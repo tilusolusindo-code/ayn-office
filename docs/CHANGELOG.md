@@ -36,3 +36,8 @@
 
 - Tambahkan pratinjau privat melalui incremental sync, cursor yang dapat dilanjutkan dan reset bertahap setelah 410. Salinan agenda bersama memerlukan persetujuan dan aman diulang.
 - Terapkan cooldown Google lintas pull dan pengiriman, pakai ulang access token per batch Cron, dan hindari permintaan Google ketika perubahan agenda hanya menyentuh informasi lokal.
+
+## V0.2 · Tinjauan perubahan Google
+
+- Tampilkan perubahan atau pembatalan Google berdampingan dengan agenda AYN yang telah ditautkan atau disalin.
+- Periksa revisi Google dan versi AYN sebelum keputusan, simpan audit, tahan pengiriman saat konflik, serta tandai versi Google yang diterima tanpa memantulkan perubahan ke Google.

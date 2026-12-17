@@ -12,6 +12,7 @@ export interface SyncJob {
   remote_id: string
   request_meet: number
   applied_version: number
+  accepted_fingerprint: string | null
   version: number
   title: string
   starts_at: number
@@ -37,7 +38,7 @@ export function agendaSyncAccess(db: D1Database, identity: AccessIdentity, sessi
   return {
     async status(agenda: string) {
       const row = await query(`
-        SELECT a.id, s.subject, a.status AS agenda_status, s.applied_version, a.version, s.last_error,
+        SELECT a.id, s.subject, a.status AS agenda_status, s.applied_version, a.version, s.last_error, s.review_hold,
           s.meet_status, s.meet_url, g.subject IS NOT NULL AND ${mandate} AS active,
           EXISTS (SELECT 1 FROM google_calendar_imports i WHERE i.workspace_id = a.workspace_id AND i.agenda_id = a.id) AS imported
         FROM actor JOIN agenda_entries AS a ON a.workspace_id = ?4 AND a.id = ?5 AND a.visibility = 'office'
@@ -45,7 +46,7 @@ export function agendaSyncAccess(db: D1Database, identity: AccessIdentity, sessi
         LEFT ${grantJoin}
       `).bind(...actor, agenda).first<{
         id: string; subject: string | null; agenda_status: string; applied_version: number; version: number
-        last_error: string | null; meet_status: GoogleSyncStatus['meet']; meet_url: string | null; active: number; imported: number
+        last_error: string | null; review_hold: number; meet_status: GoogleSyncStatus['meet']; meet_url: string | null; active: number; imported: number
       }>()
       if (!row) return undefined
       if (!row.subject) {
@@ -54,14 +55,15 @@ export function agendaSyncAccess(db: D1Database, identity: AccessIdentity, sessi
         }) : null
       }
       const state = !row.active || row.last_error === 'google_reauth' ? 'paused'
-        : row.last_error === 'remote_conflict' ? 'conflict'
+        : row.review_hold ? 'review'
+          : row.last_error === 'remote_conflict' ? 'conflict'
           : row.last_error === 'temporary' ? 'retry'
             : row.applied_version < row.version ? 'queued'
               : row.agenda_status === 'cancelled' ? 'cancelled' : 'synced'
       return googleSyncStatus.parse({
         state, canManage: row.subject === identity.subject,
-        meet: row.agenda_status === 'cancelled' ? 'none' : row.meet_status,
-        meetUrl: row.agenda_status === 'cancelled' ? null : row.meet_url,
+        meet: row.agenda_status === 'cancelled' || row.review_hold ? 'none' : row.meet_status,
+        meetUrl: row.agenda_status === 'cancelled' || row.review_hold ? null : row.meet_url,
       })
     },
 
@@ -94,7 +96,7 @@ export function agendaSyncAccess(db: D1Database, identity: AccessIdentity, sessi
     async retry(agenda: string) {
       return query(`
         UPDATE agenda_google_sync AS s SET blocked_version = NULL, last_error = NULL, next_attempt_at = 0
-        WHERE s.workspace_id = ?4 AND s.agenda_id = ?5 AND s.subject = ?2 AND s.lease_expires_at <= unixepoch()
+        WHERE s.workspace_id = ?4 AND s.agenda_id = ?5 AND s.subject = ?2 AND s.lease_expires_at <= unixepoch() AND s.review_hold = 0
           AND EXISTS (SELECT 1 FROM actor)
           AND EXISTS (
             SELECT 1 FROM agenda_google_sync AS s2
@@ -117,7 +119,7 @@ export function agendaSyncJobs(db: D1Database) {
         WHERE remote_id = (
           SELECT s.remote_id FROM agenda_google_sync AS s ${agendaJoin} ${grantJoin}
           WHERE s.lease_expires_at <= unixepoch() AND s.next_attempt_at <= unixepoch()
-            AND g.api_retry_at <= unixepoch() AND ${mandate}
+            AND s.review_hold = 0 AND g.api_retry_at <= unixepoch() AND ${mandate}
             AND (s.applied_version < a.version OR (s.meet_status = 'pending' AND a.status = 'scheduled'))
             AND (s.blocked_version IS NULL OR s.blocked_version < a.version)
             AND (?2 IS NULL OR (s.workspace_id = ?2 AND s.agenda_id = ?3 AND s.subject = ?4))
@@ -130,21 +132,22 @@ export function agendaSyncJobs(db: D1Database) {
     async load(remote: string, lease: string) {
       return db.prepare(`
         SELECT s.workspace_id, s.agenda_id, s.subject, s.calendar_id, s.remote_id, s.request_meet, s.applied_version,
-          a.version, a.title, a.starts_at, a.ends_at, a.status, g.refresh_sealed, s.generation
+          a.version, a.title, a.starts_at, a.ends_at, a.status, g.refresh_sealed, s.generation, s.accepted_fingerprint
         FROM agenda_google_sync AS s ${agendaJoin} ${grantJoin}
-        WHERE s.remote_id = ? AND s.lease = ? AND s.lease_expires_at > unixepoch() AND g.api_retry_at <= unixepoch() AND ${mandate}
+        WHERE s.remote_id = ? AND s.lease = ? AND s.lease_expires_at > unixepoch() AND s.review_hold = 0 AND g.api_retry_at <= unixepoch() AND ${mandate}
       `).bind(remote, lease).first<SyncJob>()
     },
 
     async finish(job: SyncJob, lease: string, result: {
-      meet: GoogleSyncStatus['meet']; url: string | null
+      meet: GoogleSyncStatus['meet']; url: string | null; clearAccepted?: boolean
     }) {
       await db.prepare(`
         UPDATE agenda_google_sync SET applied_version = ?, meet_status = ?, meet_url = ?,
+          accepted_fingerprint = CASE WHEN ? THEN NULL ELSE accepted_fingerprint END,
           next_attempt_at = unixepoch() + ?, blocked_version = NULL, last_error = NULL,
           lease = NULL, lease_expires_at = 0
         WHERE remote_id = ? AND lease = ?
-      `).bind(job.version, result.meet, result.url, result.meet === 'pending' ? 60 : 0, job.remote_id, lease).run()
+      `).bind(job.version, result.meet, result.url, Number(result.clearAccepted ?? false), result.meet === 'pending' ? 60 : 0, job.remote_id, lease).run()
     },
 
     async cooldown(job: SyncJob, seconds: number) {

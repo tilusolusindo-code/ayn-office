@@ -10,6 +10,7 @@ const labels: Record<GoogleSyncStatus['state'], string> = {
   paused: 'Sinkronisasi dijeda',
   cancelled: 'Pembatalan tersinkron',
   imported: 'Salinan dari Google Calendar',
+  review: 'Sinkronisasi dijeda. Periksa perubahan di panel Google Calendar.',
 }
 
 export function AgendaGoogle({ endpoint, scheduled }: { endpoint: string; scheduled: boolean }) {

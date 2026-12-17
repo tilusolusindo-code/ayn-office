@@ -1,5 +1,5 @@
 import {
-  API_V1, GOOGLE_COMPLETE_PATH, googleCalendarPage, googleCalendarSelection, googleImportQuery, googleImportSelection, googleOAuthComplete, workspaceId,
+  API_V1, GOOGLE_COMPLETE_PATH, googleAgendaDecision, googleCalendarPage, googleCalendarSelection, googleImportQuery, googleImportSelection, googleOAuthComplete, workspaceId,
 } from '@ayn/contracts'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
@@ -198,6 +198,16 @@ export function googleRoutes(verifyAccess: AccessVerifier = createAccessVerifier
     const saved = await repository.importEvent(choice.data.id, choice.data.etag, crypto.randomUUID())
     if (!saved) return context.json({ error: { code: 'conflict' } }, 409)
     return context.json({ agendaId: saved.agendaId }, saved.created ? 201 : 200)
+  })
+
+  router.post(`${base}/changes/reconcile`, origin, authorized, workspaceParam, json, limit, async (context) => {
+    const { access: { db, identity, idHash }, workspace } = context.var
+    const choice = googleAgendaDecision.safeParse(await context.req.json().catch(() => null))
+    if (!choice.success) return context.json({ error: { code: 'invalid_request' } }, 400)
+    const repository = googleImportRepository(db, identity, idHash, workspace)
+    const result = await repository.decide(choice.data)
+    if (!result) return context.json({ error: { code: 'conflict' } }, 409)
+    return context.json({ agendaId: result.agenda_id })
   })
 
   router.delete(base, origin, authorized, workspaceParam, async (context) => {

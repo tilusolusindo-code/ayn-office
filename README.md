@@ -38,4 +38,4 @@ Setelah migrasi dan pembukaan sesi, mandat pimpinan atau asisten di tingkat work
 
 ## Google Calendar
 
-Di bagian agenda, pilih **Hubungkan Google Calendar** dengan akun Google yang memakai email Access yang sama. Setelah consent, pilih kalender milik akun dan simpan. Pada agenda bersama, buka bagian **Google Calendar** untuk menyetujui pengiriman judul dan waktu serta meminta Meet. Briefing harian tersedia di panel agenda. [Konfigurasi Google Calendar](docs/DEPLOYMENT.md#google-calendar-oauth)
+Di bagian agenda, pilih **Hubungkan Google Calendar** dengan akun Google yang memakai email Access yang sama. Setelah consent, pilih kalender milik akun dan simpan. Pada agenda bersama, buka bagian **Google Calendar** untuk menyetujui pengiriman judul dan waktu serta meminta Meet. Briefing harian tersedia di panel agenda. **Impor agenda dari Google** juga menampilkan usulan perubahan agenda tertaut atau salinan yang dapat dibandingkan dan dikonfirmasi. [Konfigurasi Google Calendar](docs/DEPLOYMENT.md#google-calendar-oauth)

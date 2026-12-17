@@ -184,7 +184,7 @@ export function googleClient(settings: GoogleSettings, request: typeof fetch) {
       const url = new URL(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendar)}/events`)
       url.search = new URLSearchParams({
         maxResults: '40', showDeleted: 'true', singleEvents: 'false',
-        fields: 'items(id,etag,status,visibility,eventType,summary,start(dateTime),end(dateTime),recurrence,recurringEventId,extendedProperties(private(aynLink))),nextPageToken,nextSyncToken',
+        fields: 'items(id,etag,updated,status,visibility,eventType,summary,start(dateTime),end(dateTime),recurrence,recurringEventId,extendedProperties(private(aynLink,aynFingerprint))),nextPageToken,nextSyncToken',
       }).toString()
       if (cursor.sync_token) url.searchParams.set('syncToken', cursor.sync_token)
       if (cursor.page_token) url.searchParams.set('pageToken', cursor.page_token)
@@ -217,6 +217,10 @@ export function googleClient(settings: GoogleSettings, request: typeof fetch) {
 export class GoogleEventConflict extends Error {}
 
 export interface GoogleEvent {
+  visibility?: string
+  eventType?: string
+  recurrence?: string[]
+  recurringEventId?: string
   id?: string
   etag?: string
   summary?: string
@@ -237,8 +241,5 @@ export interface GoogleEvent {
 }
 
 export interface GoogleEventChange extends GoogleEvent {
-  visibility?: string
-  eventType?: string
-  recurrence?: string[]
-  recurringEventId?: string
+  updated?: string
 }

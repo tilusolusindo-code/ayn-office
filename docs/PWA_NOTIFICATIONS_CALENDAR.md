@@ -32,10 +32,18 @@ Pemutusan koneksi menghentikan operasi kalender terlebih dahulu, lalu mencabut g
 
 - Pemilik koneksi meninjau pratinjau kalender secara privat. Tombol **Periksa perubahan di Google** mengambil maksimal 40 event per permintaan dan hanya meminta field yang diperlukan. Cursor halaman tersimpan di D1. Setelah halaman terakhir, pemeriksaan berikutnya memakai sync token. Pembacaan dan pagination pratinjau lokal tidak menghubungi Google.
 - D1 menyembunyikan pratinjau dari pemindaian sebelumnya saat Google mengembalikan 410. Pemindaian ulang dijalankan bertahap melalui tombol yang sama. Pemetaan salinan yang sudah diimpor tetap tersimpan sehingga event tidak tersalin ulang setelah reset.
-- Hanya acara bertimestamp yang dikonfirmasi dan belum berakhir dapat ditinjau. Event pribadi, rahasia, seharian, berulang, event sistem Google dan event yang dikelola AYN dikecualikan. Pemilik koneksi menyetujui penyalinan judul dan waktu per event. Salinan berada dalam agenda bersama dan tidak dikirim kembali ke Google pada checkpoint ini. Perubahan atau pembatalan Google mengoreksi pratinjau. Salinan yang sudah dibuat tetap dikelola lokal.
+- Hanya acara bertimestamp yang dikonfirmasi dan belum berakhir dapat ditinjau. Event pribadi, rahasia, seharian, berulang, event sistem Google dan event yang dikelola AYN dikecualikan. Pemilik koneksi menyetujui penyalinan judul dan waktu per event. Salinan berada dalam agenda bersama dan tidak dikirim kembali ke Google pada checkpoint ini. Perubahan atau pembatalan Google mengoreksi pratinjau. Untuk salinan yang sudah dibuat, perubahan tersebut masuk daftar tinjauan.
 - Penarikan memerlukan aksi pengguna, dengan jeda sedikitnya lima detik saat berhalaman dan satu menit setelah pemeriksaan selesai. Pull dan pengiriman agenda memakai cooldown D1 bersama saat Google membatasi permintaan. Cron memakai ulang access token dalam batch kecil. Perubahan lokasi dan catatan AYN yang tidak memengaruhi event terbit tidak memicu permintaan Google.
 
-Rekonsiliasi perubahan dua arah untuk salinan atau event terkelola, dukungan event seharian/berulang, dan pengiriman briefing lewat Web Push masih mengikuti checkpoint berikutnya.
+### Tinjauan perubahan dari Google
+
+Perubahan judul, waktu atau pembatalan pada agenda yang telah tertaut atau disalin ditinjau dari halaman delta yang sama. Pemilik koneksi melihat versi AYN saat ini berdampingan dengan snapshot Google. Versi lokal dan revisi Google diperiksa kembali saat konfirmasi. Aplikasi menolak keputusan terhadap agenda atau pratinjau yang sudah berubah.
+
+- **Terapkan versi Google** mengubah judul dan waktu atau menerapkan pembatalan di AYN. Lokasi dan catatan AYN tetap tersimpan. Untuk event tertaut, versi diterima dicatat sebagai sudah sinkron sehingga perubahan yang sama tidak dikirim kembali. Perubahan AYN berikutnya tetap menggunakan pengecekan fingerprint dan ETag.
+- **Pertahankan AYN** mencatat keputusan dan membiarkan kedua jadwal tetap seperti saat ditinjau. Untuk tautan keluar dengan perubahan Google yang belum diselaraskan, pengiriman tetap dijeda. Salinan agenda tetap bisa dikelola di AYN tanpa mengubah event sumber di Google.
+- Perubahan menjadi privat atau bentuk yang belum didukung menghapus detail pratinjau. Cursor 410 menyembunyikan usulan dari epoch lama. Tinjauan dan penerapan tidak meminta ulang event Google.
+
+Penimpaan Google dari keputusan **Pertahankan AYN**, dukungan event seharian/berulang, penarikan otomatis, dan pengiriman briefing lewat Web Push masih dijadwalkan.
 
 ## Web Push · V0.3 dan V0.7
 

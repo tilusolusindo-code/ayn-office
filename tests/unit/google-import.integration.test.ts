@@ -68,7 +68,7 @@ describe('impor Google terotorisasi dan efisien', () => {
     expect(h.changeCalls).toHaveLength(1)
     expect(await previews()).toEqual({
       entries: [{ id: 'copy', etag: '"copy-1"', title: 'Agenda Google copy', startsAt: start, endsAt: end }],
-      next: null, moreFromGoogle: true,
+      next: null, moreFromGoogle: true, reviews: [],
     })
     expect(h.changeCalls[0]?.get('maxResults')).toBe('40')
     expect(h.changeCalls[0]?.get('fields')).not.toContain('description')

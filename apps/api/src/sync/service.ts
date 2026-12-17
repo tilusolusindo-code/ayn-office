@@ -1,8 +1,9 @@
 import type { D1Database } from '@cloudflare/workers-types'
-import { hashToken, opaqueToken } from '../access/repository'
+import { opaqueToken } from '../access/repository'
 import type { WorkerBindings } from '../env'
 import { GoogleEventConflict, GoogleProviderError, googleClient, googleSettings } from '../google/client'
 import type { GoogleEvent, GoogleSettings } from '../google/client'
+import { agendaFingerprint, supportedAgendaShape } from '../google/agenda-fingerprint'
 import { googleTokenVault } from '../google/crypto'
 import { agendaSyncJobs } from './repository'
 import type { SyncJob } from './repository'
@@ -19,14 +20,6 @@ function meeting(event: GoogleEvent, requested: boolean) {
   return { meet: failed ? 'failed' as const : 'pending' as const, url: null }
 }
 
-function fingerprint(event: GoogleEvent) {
-  return hashToken(JSON.stringify([
-    event.summary,
-    Date.parse(event.start?.dateTime ?? ''),
-    Date.parse(event.end?.dateTime ?? ''),
-  ]))
-}
-
 async function push(
   job: SyncJob, settings: GoogleSettings, client: ReturnType<typeof googleClient>, isCurrent: () => Promise<boolean>,
 ) {
@@ -35,19 +28,24 @@ async function push(
   const calendar = await client.events(refresh, job.calendar_id)
   const remote = await calendar.get(job.remote_id)
 
+  let remoteFingerprint: string | undefined
   if (remote && remote.status !== 'cancelled') {
     const marker = remote.extendedProperties?.private
+    remoteFingerprint = await agendaFingerprint(remote)
     if (remote.id !== job.remote_id || !remote.etag || marker?.aynLink !== job.remote_id
-      || marker.aynFingerprint !== await fingerprint(remote)) throw new GoogleEventConflict()
+      || !supportedAgendaShape(remote)
+      || (marker.aynFingerprint !== remoteFingerprint && job.accepted_fingerprint !== remoteFingerprint)) {
+      throw new GoogleEventConflict()
+    }
 
     if (job.status === 'cancelled') {
       if (remote.attendees?.length) throw new GoogleEventConflict()
       if (!await isCurrent()) return null
       await calendar.remove(job.remote_id, remote.etag)
-      return noMeet
+      return { ...noMeet, clearAccepted: true }
     }
   } else if (job.status === 'cancelled') {
-    return noMeet
+    return { ...noMeet, clearAccepted: true }
   } else if (remote?.status === 'cancelled' || job.applied_version > 0) {
     throw new GoogleEventConflict()
   }
@@ -57,10 +55,10 @@ async function push(
     start: { dateTime: new Date(job.starts_at).toISOString() },
     end: { dateTime: new Date(job.ends_at).toISOString() },
   }
-  const desiredFingerprint = await fingerprint(desired)
+  const desiredFingerprint = await agendaFingerprint(desired)
   const marker = remote?.extendedProperties?.private
-  if (remote && marker?.aynFingerprint === desiredFingerprint) {
-    return meeting(remote, Boolean(job.request_meet))
+  if (remote && remoteFingerprint === desiredFingerprint) {
+    return { ...meeting(remote, Boolean(job.request_meet)), clearAccepted: marker?.aynFingerprint === remoteFingerprint }
   }
 
   desired.extendedProperties = { private: {
@@ -80,7 +78,7 @@ async function push(
     ? await calendar.patch(job.remote_id, desired, remote.etag!)
     : await calendar.insert({ id: job.remote_id, ...desired })
   if (!written) throw new GoogleProviderError('unavailable')
-  return meeting(written, Boolean(job.request_meet))
+  return { ...meeting(written, Boolean(job.request_meet)), clearAccepted: true }
 }
 
 async function processAgendaSync(

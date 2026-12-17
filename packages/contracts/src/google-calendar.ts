@@ -37,7 +37,7 @@ export const GOOGLE_COMPLETE_PATH = '/api/v1/integrations/google/complete'
 
 export const googleSyncConsent = z.strictObject({ consent: z.literal(true), meet: z.boolean() })
 export const googleSyncStatus = z.object({
-  state: z.enum(['queued', 'synced', 'retry', 'conflict', 'paused', 'cancelled', 'imported']),
+  state: z.enum(['queued', 'synced', 'retry', 'conflict', 'paused', 'cancelled', 'imported', 'review']),
   meet: z.enum(['none', 'pending', 'ready', 'failed']),
   meetUrl: z.url({ protocol: /^https$/, hostname: /^meet\.google\.com$/ }).nullable(),
   canManage: z.boolean(),
@@ -46,11 +46,11 @@ export type GoogleSyncStatus = z.infer<typeof googleSyncStatus>
 
 export const googleCalendarInstant = z.iso.datetime({ offset: true })
 
-const importEtag = z.string().min(1).max(256).refine((value) => !/[\p{Cc}\p{Cs}]/u.test(value))
+export const googleEventEtag = z.string().min(1).max(256).refine((value) => !/[\p{Cc}\p{Cs}]/u.test(value))
 
 export const googleImportCandidate = z.object({
   id: googleCalendarId,
-  etag: importEtag,
+  etag: googleEventEtag,
   title: z.string().min(1).max(160),
   startsAt: z.iso.datetime({ precision: 3 }),
   endsAt: z.iso.datetime({ precision: 3 }),
@@ -62,16 +62,37 @@ export const googleImportQuery = z.strictObject({
   afterId: googleCalendarId.optional(),
 }).refine((input) => (input.afterStart === undefined) === (input.afterId === undefined))
 
+const googleReviewRevision = z.string().min(1).max(270).refine((value) => !/[\p{Cc}\p{Cs}]/u.test(value))
+const agendaSnapshot = googleImportCandidate.pick({ title: true, startsAt: true, endsAt: true })
+
+export const googleAgendaReview = z.object({
+  agendaId: z.uuid(),
+  revision: googleReviewRevision,
+  localVersion: z.number().int().positive(),
+  local: agendaSnapshot.extend({ status: z.enum(['scheduled', 'cancelled']) }),
+  google: agendaSnapshot.nullable(),
+})
+export const googleAgendaDecision = z.strictObject({
+  agendaId: z.uuid(),
+  revision: googleReviewRevision,
+  localVersion: z.number().int().positive(),
+  choice: z.enum(['google', 'local']),
+})
+
 export const googleImportPage = z.object({
   entries: z.array(googleImportCandidate),
   next: googleImportCursor.nullable(),
   moreFromGoogle: z.boolean(),
+  reviews: z.array(googleAgendaReview),
 })
 
-export const googleImportSelection = z.strictObject({ id: googleCalendarId, etag: importEtag, consent: z.literal(true) })
+export const googleImportSelection = z.strictObject({ id: googleCalendarId, etag: googleEventEtag, consent: z.literal(true) })
 export const googlePullResult = z.object({
   status: z.enum(['more', 'current', 'reset']),
 })
 
 export type GoogleImportCandidate = z.infer<typeof googleImportCandidate>
 export type GoogleImportQuery = z.infer<typeof googleImportQuery>
+
+export type GoogleAgendaReview = z.infer<typeof googleAgendaReview>
+export type GoogleAgendaDecision = z.infer<typeof googleAgendaDecision>

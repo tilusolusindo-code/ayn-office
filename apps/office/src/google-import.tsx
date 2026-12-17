@@ -1,5 +1,5 @@
 import { googleImportPage, googlePullResult } from '@ayn/contracts'
-import type { GoogleImportCandidate } from '@ayn/contracts'
+import type { GoogleAgendaReview, GoogleImportCandidate } from '@ayn/contracts'
 import { useState } from 'react'
 
 type ImportPage = ReturnType<typeof googleImportPage.parse>
@@ -76,6 +76,33 @@ export function GoogleImport({ endpoint, onImported }: { endpoint: string; onImp
     })
   }
 
+  function reconcile(review: GoogleAgendaReview, choice: 'google' | 'local') {
+    const prompt = choice === 'local' ? 'Pertahankan agenda AYN tanpa mengubah kalender Google?'
+      : review.google ? 'Terapkan judul dan waktu dari Google ke agenda bersama?'
+        : 'Terapkan pembatalan dari Google ke agenda bersama?'
+    if (!window.confirm(prompt)) return
+    return perform(async () => {
+      const response = await fetch(`${base}/reconcile`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          agendaId: review.agendaId, revision: review.revision, localVersion: review.localVersion, choice,
+        }),
+      })
+      if (response.status === 409) {
+        await load()
+        setFeedback('Agenda sudah berubah atau sinkronisasi masih berjalan. Tinjau ulang sebelum mengonfirmasi.')
+        return
+      }
+      if (!response.ok) throw new Error('Reconciliation failed')
+      if (choice === 'google') onImported()
+      setPage((previous) => previous && {
+        ...previous, reviews: previous.reviews.filter((item) => item.agendaId !== review.agendaId),
+      })
+      setFeedback(choice === 'google' ? 'Perubahan Google diterapkan.' : 'Versi AYN dipertahankan.')
+    })
+  }
+
   return (
     <details className="agenda-google" onToggle={(event) => {
       if (event.currentTarget.open && !page && !busy) void perform(() => load())
@@ -94,6 +121,25 @@ export function GoogleImport({ endpoint, onImported }: { endpoint: string; onImp
             <p>{displayTime.formatRange(new Date(entry.startsAt), new Date(entry.endsAt))}</p>
           </div>
           <button type="button" disabled={busy} onClick={() => importEvent(entry)}>Impor ke agenda bersama</button>
+        </article>
+      ))}
+      {Boolean(page?.reviews.length) && <h4>Perubahan agenda yang sudah terhubung</h4>}
+      {page?.reviews.map((review) => (
+        <article key={review.agendaId} className="agenda-item" aria-label={`Tinjau ${review.local.title}`}>
+          <div>
+            <h4>{review.local.title}</h4>
+            <p>AYN · {displayTime.formatRange(new Date(review.local.startsAt), new Date(review.local.endsAt))}
+              {review.local.status === 'cancelled' && ' · Dibatalkan'}</p>
+            {review.google ? (
+              <p>Google · {review.google.title} · {displayTime.formatRange(new Date(review.google.startsAt), new Date(review.google.endsAt))}</p>
+            ) : <p>Google · Dibatalkan</p>}
+          </div>
+          <div className="agenda-actions">
+            <button type="button" disabled={busy || review.local.status === 'cancelled'} onClick={() => reconcile(review, 'google')}>
+              Terapkan versi Google
+            </button>
+            <button type="button" disabled={busy} onClick={() => reconcile(review, 'local')}>Pertahankan AYN</button>
+          </div>
         </article>
       ))}
       {page?.next && (

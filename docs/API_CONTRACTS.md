@@ -75,3 +75,9 @@ Prefix endpoint mengikuti koneksi Google per workspace. Semua aksi memakai akun 
 | `POST /changes/import` | Menerima `{id,etag,consent:true}` dan menyalin judul serta waktu ke agenda bersama. Respons 201 untuk salinan baru, 200 untuk salinan yang sudah ada, atau 409 jika pratinjau berubah/tidak lagi memenuhi syarat. |
 
 Salinan menampilkan status Google `imported` dan belum dapat diterbitkan kembali oleh fitur sinkronisasi keluar.
+
+### Tinjauan perubahan agenda terhubung
+
+`GET /changes` juga mengembalikan `reviews` berisi maksimal 20 usulan yang sudah ditarik untuk koneksi pemilik sesi. Setiap usulan menyertakan `agendaId`, revisi Google, versi AYN terkini, snapshot AYN dan snapshot Google. Snapshot Google bernilai `null` untuk pembatalan.
+
+`POST /changes/reconcile` menerima `{agendaId, revision, localVersion, choice}`. Pilihan `google` menerapkan perubahan atau pembatalan pada AYN. Pilihan `local` menyimpan keputusan tanpa mengubah kalender Google. Respons 200 menandakan keputusan tercatat. Respons 409 mencakup usulan atau versi lokal yang sudah berubah, keputusan yang telah dipakai, koneksi lain dan sinkronisasi yang sedang memegang lease. Kedua pilihan memakai snapshot lokal dari pull sebelumnya tanpa request Google tambahan.

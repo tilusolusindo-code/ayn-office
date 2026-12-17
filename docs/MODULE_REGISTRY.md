@@ -25,3 +25,5 @@ Google Calendar sekarang mempunyai alur OAuth, pemilihan kalender milik akun dan
 Checkpoint lanjutan V0.2 menambah outbox sinkronisasi agenda ke Google, Meet, dan briefing dalam aplikasi. Impor dan rekonsiliasi dua arah serta verifikasi staging masih dijadwalkan.
 
 Impor Google kini tersedia sebagai pratinjau bertahap dan salinan agenda bersama dengan persetujuan. Pembatalan dan perubahan pada Google memperbarui pratinjau. Rekonsiliasi otomatis dua arah terhadap record lokal yang sudah disalin masih terjadwal.
+
+Personal Assistant kini dapat meninjau perubahan atau pembatalan Google terhadap agenda tertaut dan salinan impor. Tinjauan memakai cursor yang sudah ada serta keputusan eksplisit versi Google atau AYN. Uji Google nyata, penarikan otomatis dan kasus event seharian serta berulang masih terbuka.

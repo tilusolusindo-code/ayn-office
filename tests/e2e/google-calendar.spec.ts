@@ -82,6 +82,25 @@ test('PA memilih kalender, menyinkronkan agenda dan Meet, lalu mencabut akses', 
       .toBe('Undangan Google sintetis')
 
 
+    harness.changePage('browser-cursor', null, Response.json({
+      items: [{
+        id: 'browser-import', etag: '"review-2"', status: 'confirmed', summary: 'Undangan Google diperbarui',
+        start: { dateTime: '2090-02-01T11:00:00.000Z' }, end: { dateTime: '2090-02-01T12:00:00.000Z' },
+      }],
+      nextSyncToken: 'browser-review-cursor',
+    }))
+    await harness.database.prepare('UPDATE google_calendar_pull SET next_at = 0').run()
+    await panel.getByRole('button', { name: 'Periksa perubahan di Google' }).click()
+    const review = panel.getByRole('article', { name: 'Tinjau Undangan Google sintetis' })
+    await expect(review.getByText(/Google · Undangan Google diperbarui/)).toBeVisible()
+    const calls = harness.refreshCount()
+    page.once('dialog', (dialog) => dialog.accept())
+    await review.getByRole('button', { name: 'Terapkan versi Google' }).click()
+    await expect(panel.getByText('Perubahan Google diterapkan.')).toBeVisible()
+    expect(harness.refreshCount()).toBe(calls)
+    expect(await harness.database.prepare("SELECT title FROM agenda_entries WHERE title = 'Undangan Google diperbarui'").first('title'))
+      .toBe('Undangan Google diperbarui')
+
     page.once('dialog', (dialog) => dialog.accept())
     await panel.getByRole('button', { name: 'Putuskan Google Calendar' }).click()
     await expect(panel.getByRole('button', { name: 'Hubungkan Google Calendar' })).toBeVisible()

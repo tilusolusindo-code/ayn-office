@@ -29,3 +29,9 @@ UI menafsirkan tanggal dan jam dalam zona perangkat dan menampilkan nama zona be
 `0006_google_calendar_incremental_import.sql` menambah cursor per koneksi, pratinjau privat pemilik koneksi, pemetaan impor yang tahan replay, dan cooldown Google per grant. Satu batch D1 menerapkan perubahan pratinjau beserta cursor halaman. Epoch baru menyembunyikan pratinjau lama saat token kedaluwarsa, dan pembersihan epoch lama dibatasi 40 row per halaman sukses. Pergantian kalender atau pencabutan koneksi menghapus cache pratinjau. Trigger impor membuat agenda serta audit dalam statement yang sama. Judul dan waktu yang sudah disalin tetap disimpan sebagai agenda lokal.
 
 `0007_google_skip_local_only_updates.sql` melanjutkan versi pemetaan yang sudah sinkron saat judul, waktu, status, dan visibilitas tidak berubah. Agenda yang belum tersinkron tetap menunggu antrean normal.
+
+## Tinjauan perubahan agenda terhubung
+
+`0008_google_agenda_reconciliation.sql` menambah mapping baca untuk agenda tertaut dan salinan impor, pratinjau revisi per epoch, serta audit keputusan berdasarkan agenda dan revisi Google. Tinjauan muncul dari tahap D1 yang sama dengan commit cursor. Trigger keputusan memperbarui agenda AYN dan penanda versi pengiriman secara atomik saat pilihan Google diterima. Pemilihan versi AYN mencatat keputusan tanpa menulis ke salah satu kalender.
+
+Pemetaan tertaut menyimpan fingerprint yang disetujui pengguna agar perubahan berikutnya dapat menggunakan ETag Google terkini. Penanda tersebut dibersihkan setelah Google kembali cocok dengan snapshot terkelola. Usulan bermasalah menjeda antrean hingga versi Google diterapkan, atau event Google kembali selaras.
