@@ -2,65 +2,52 @@
 
 ## Milestone aktif
 
-V0.1. Checkpoint pertama untuk fondasi lokal selesai pada 17 Desember 2026. Subcheckpoint PWA lokal menambahkan manifest, ikon, service worker dan pemasangan. Tahap fondasi data dan akses masih terbuka.
+V0.1. Fondasi lokal, PWA dan subcheckpoint identitas serta akses sudah diuji. Staging privat masih menunggu akses dan verifikasi kuota Cloudflare. Tahap pengembangan lokal berikutnya adalah V0.2.
 
 ## Pekerjaan selesai
 
-- Repository Git lokal mandiri pada branch `main` dan monorepo pnpm dengan lockfile.
-- React/Vite/TypeScript dan Tailwind untuk halaman status responsif. Browser membaca health check Hono dari Worker lokal dan dapat memeriksa ulang saat API bermasalah.
-- Cloudflare CLI dan Vite plugin membangun Worker dengan Static Assets. Rute API versi pertama tersedia di `/api/v1/health`.
-- Kontrak lintas aplikasi, registry delapan kategori, validasi environment, laporan pengujian dan dokumentasi awal.
-
-- PWA installable di Chromium lokal dengan panduan Home Screen untuk iPhone. Service worker terdaftar tanpa menyimpan data atau mencegat permintaan.
-- PWA, Web Push dan Google Calendar ditetapkan sebagai fitur aktif wajib V1. [Rincian implementasi dan syarat penerimaan](PWA_NOTIFICATIONS_CALENDAR.md).
+- Monorepo pnpm, React/Vite, Hono, kontrak API, registry, Cloudflare Worker dan PWA installable di Chromium. Panduan iPhone tersedia. Pengiriman Web Push dan koneksi Google Calendar masih terjadwal sebagai fitur aktif wajib V1.
+- D1 lokal menyimpan workspace, identitas, undangan, sesi, mandat, cakupan event/divisi dan audit. Undangan menerima satu penukaran dengan email Access yang cocok. Token undangan dan sesi tersimpan sebagai hash.
+- Worker memverifikasi JWT Access sebelum akses privat. Mutasi auth memeriksa origin. Browser dapat menerima undangan, melihat mandat aktif dan mengakhiri sesi aplikasi.
+- Akses turunan diperiksa terhadap peran, cakupan dan batas waktu seluruh rantai mandat. Pencabutan atau akhir masa mandat induk memutus cabangnya tanpa menghilangkan akses sah di cabang lain.
+- Perintah operator lokal untuk migrasi serta penerbitan undangan pimpinan sintetis. Penerbitan undangan berjenjang dari UI, perpanjangan, pengalihan mandat dan serah terima tetap berada di V0.3.
 
 ## File yang berubah
 
-- `apps/office/`, `apps/api/`, `apps/public-web/README.md`.
-- `packages/contracts/`, `packages/core/`, direktori modul, workspace, adapter dan UI, serta `configs/defaults.ts`.
-- `database/` berisi penanda struktur migrasi, seed dan pengujian.
-- Manifest dan lockfile workspace, konfigurasi TypeScript, lint, Vitest, Playwright, serta `tests/`.
-- `AGENTS.md`, `README.md` dan `docs/`.
-
-Subcheckpoint PWA mengubah `apps/office/index.html`, `apps/office/public/`, `apps/office/src/`, `packages/core/src/index.ts`, `tests/e2e/pwa.spec.ts`, `README.md` dan dokumen terkait produk, registry, pengujian serta handoff.
+- `apps/api/src/access/`, `apps/api/src/env.ts`, `apps/api/src/index.ts`, `packages/contracts/src/index.ts`.
+- `apps/office/cloudflare.config.ts`, `apps/office/src/access-panel.tsx`, `apps/office/src/main.tsx`, `apps/office/src/styles.css`.
+- `configs/database.ts`, `database/migrations/`, `database/local.mjs`, manifest workspace dan lockfile.
+- `tests/support/access.ts`, `tests/unit/access.integration.test.ts`, `tests/e2e/access.spec.ts`.
+- `README.md` serta dokumentasi API, database, deployment, registry, migrasi, izin, keamanan, pengujian, changelog dan handoff.
 
 ## Migrasi terakhir
 
-Belum ada migrasi. Belum ada binding D1 atau data tersimpan.
+`0002_atomic_invitation_identity.sql`, sesudah `0001_identity_and_access.sql`. Migrasi pertama memasang skema keamanan dan yang kedua menyatukan pembuatan identitas, mandat dan audit dengan penukaran undangan dalam satu statement D1.
 
 ## Hasil pengujian
 
 | Pemeriksaan | Hasil |
 | --- | --- |
-| `pnpm build` | Lulus. Worker dan aset React dibangun. |
-| `pnpm typecheck` | Lulus. |
-| `pnpm lint` | Lulus. |
-| `pnpm test` | 15 lulus. Mencakup konfigurasi, registry, kontrak dan integrasi Hono. |
-| `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium pnpm test:e2e` | 12 lulus pada desktop dan emulasi Pixel 7. Mencakup health, pemulihan gangguan, API 404, manifest, service worker, kriteria instalabilitas Chromium dan panduan pemasangan. |
-| Smoke build dengan `vite preview` dan profil Chromium persisten | Lulus. Memeriksa CSP, health, aktivasi service worker dan kriteria instalabilitas Chromium. |
-| `pnpm exec cf deploy --dry-run` dari `apps/office` | Lulus pada checkpoint sebelumnya. |
-
-Pengujian otorisasi lintas event, delegasi, kedaluwarsa, penyimpanan, cleanup dan snapshot ditunda hingga alur terkait tersedia.
+| `pnpm db:migrate:local` | Kedua migrasi terpasang. Pemeriksaan integritas SQLite pada penyimpanan lokal menghasilkan `ok`. |
+| `pnpm db:invite:local checkpoint-v01@example.invalid` | Berhasil menerbitkan satu undangan sintetis. Token tidak dicatat pada handoff. |
+| `pnpm typecheck`, `pnpm lint`, `pnpm build` | Lulus. |
+| `pnpm test` | 18 lulus, termasuk JWT RS256, origin, penukaran paralel, hash, audit dan isolasi serta kedaluwarsa mandat di D1. |
+| `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium pnpm test:e2e` | 16 lulus pada desktop dan emulasi Pixel 7. Alur positif memakai assertion RS256 fixture dan Hono/D1 asli secara lokal. |
 
 ## Commit
 
-`ef71c2b` memuat fondasi awal. `abd6342` mencatat checkpoint sebelumnya dan lifecycle server Playwright. Gunakan `git log -1 --oneline` untuk commit subcheckpoint PWA.
+`c43714c` adalah checkpoint PWA sebelumnya. Gunakan `git log -1 --oneline` untuk commit checkpoint IAM.
 
 ## Known issues dan blocker
 
-- GitHub mengembalikan `403 Resource not accessible by integration` saat membuat repository privat khusus AYN Office. Sumber tersimpan di Git lokal.
-- Cloudflare CLI belum terautentikasi. Kuota akun belum diverifikasi dan belum ada provisioning atau deployment.
-- Miniflare memakai nilai `Request.cf` lokal bawaan setelah lookup metadata jaringan timeout. Health check tidak bergantung pada metadata tersebut.
-
-- Pengiriman Web Push, Google OAuth dan sinkronisasi belum diimplementasikan. Pemasangan iPhone dan perilaku notifikasi pada perangkat nyata belum diuji.
+- Cloudflare CLI belum terautentikasi. Login melalui Access edge, kebijakan MFA, rate limiting, kuota, dan hostname staging belum diverifikasi. Binding D1 saat ini menargetkan simulator.
+- GitHub menolak pembuatan repository privat dengan HTTP 403. Pekerjaan masih tersimpan di Git lokal.
+- Miniflare dapat menggunakan nilai `Request.cf` lokal bawaan setelah lookup metadata jaringan timeout.
+- Pengujian perangkat iPhone fisik, Web Push dan koneksi Google belum dilakukan. Uji backup, pemulihan dan cleanup demo menunggu kemampuan terkait.
 
 ## Pekerjaan berikutnya
 
-Tambahkan migrasi D1 lokal untuk workspace, identitas, sesi, undangan, mandat dan audit. Implementasikan verifikasi JWT Access, invite-only dan pemeriksaan cakupan di server beserta tes negatif. Setelah akses akun dan kuota terverifikasi, siapkan staging privat tanpa mengaktifkan layanan berbayar.
-
-Jadwal integrasi setelah fondasi data dan akses selesai.
-
-1. V0.2 membuat agenda lokal, OAuth Google Calendar, sinkronisasi perubahan dan pembatalan, Meet, serta data sumber briefing harian.
-2. V0.3 menyediakan kejadian domain yang diperlukan dan pencabutan mandat.
-3. V0.7 mengimplementasikan Web Push, izin per perangkat, preferensi kategori, quiet hours, jadwal Cron, deep link terotorisasi dan deduplikasi terhadap pengingat kalender.
-4. V0.8 menyempurnakan pemasangan. V0.9 memverifikasi keseluruhan integrasi dan perangkat nyata sebagai syarat rilis V1.
+1. V0.2 membangun agenda lokal Executive dan PA dengan cakupan serta izin tindakan eksplisit, lalu menambah Google OAuth, sinkronisasi perubahan dan pembatalan, Meet, pengingat serta sumber briefing harian.
+2. V0.3 menyediakan UI undangan berjenjang, perpanjangan dan pencabutan mandat serta kejadian domain notifikasi.
+3. V0.7 memakai Workers, D1 dan Cron untuk Web Push per perangkat, preferensi, quiet hours, deduplikasi dan deep link privat. V0.9 memverifikasi perangkat nyata.
+4. Setelah akses akun dan kuota terverifikasi, siapkan staging privat dengan resource independen dan uji Access edge tanpa mengaktifkan layanan berbayar.

@@ -15,3 +15,5 @@ Registry akan menjadi sumber metadata modul. Enablement server dan izin per peng
 | `web-push` | System Management | V0.3 sumber kejadian dan V0.7 pengiriman | Dijadwalkan |
 
 Executive menyediakan briefing. Team Office, IAM dan engine persetujuan menerbitkan kejadian domain. Modul sumber memiliki otorisasi untuk target deep link. System Management memiliki preferensi, subscription per perangkat, pengiriman, audit dan pencabutan subscription. [Rincian integrasi](PWA_NOTIFICATIONS_CALENDAR.md)
+
+Fondasi System Management mencakup identitas, pengaktifan undangan, sesi dan evaluasi cakupan dengan D1. UI pengelolaan mandat dan izin tindakan lintas modul mengikuti milestone modul terkait.

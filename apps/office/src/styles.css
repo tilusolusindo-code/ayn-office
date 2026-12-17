@@ -36,5 +36,9 @@
   .connection-status span { @apply size-2 rounded-full bg-[#7b7175]; }
   .connection-status[data-state="ready"] span { @apply bg-[#246749]; }
   .connection-status[data-state="error"] span { @apply bg-burgundy; }
+  .access-panel { @apply mt-5 border border-[#e4dbde] bg-white px-6 py-5 sm:px-8; }
+  .access-panel h2 { @apply text-base font-semibold; }
+  .access-panel p, .access-panel li { @apply mt-2 text-sm text-[#5b5255]; }
+  .access-panel button { @apply mt-4 mr-2 min-h-11 rounded-sm border border-[#ddcbd1] px-4 text-sm font-semibold text-burgundy hover:bg-[#f7eff1] disabled:opacity-50; }
   .connection-panel button { @apply min-h-11 rounded-sm border border-[#ddcbd1] px-4 text-sm font-semibold text-burgundy hover:bg-[#f7eff1] disabled:opacity-50; }
 }

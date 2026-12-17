@@ -11,5 +11,31 @@ export const healthResponse = z.object({
 export type HealthResponse = z.infer<typeof healthResponse>
 
 export type ApiError = {
-  error: { code: 'not_found' | 'unavailable' }
+  error: { code: 'not_found' | 'unavailable' | 'unauthorized' | 'forbidden' | 'invalid_request' | 'invalid_invitation' }
 }
+
+export const SESSION_PATH = `${API_V1}/auth/session` as const
+export const ACCEPT_INVITATION_PATH = `${API_V1}/auth/invitations/accept` as const
+
+export const accessRole = z.enum([
+  'owner', 'assistant', 'event_lead', 'division_lead', 'member', 'treasurer', 'administrator',
+])
+
+export type AccessRole = z.infer<typeof accessRole>
+
+export const invitationClaim = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/) })
+
+export const sessionResponse = z.object({
+  email: z.email(),
+  mandates: z.array(z.object({
+    id: z.string(),
+    workspaceId: z.string(),
+    workspaceName: z.string(),
+    eventId: z.string().nullable(),
+    eventName: z.string().nullable(),
+    divisionId: z.string().nullable(),
+    divisionName: z.string().nullable(),
+    role: accessRole,
+    expiresAt: z.iso.datetime(),
+  })),
+})

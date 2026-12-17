@@ -1,9 +1,13 @@
+import type { D1Database } from '@cloudflare/workers-types'
 import { officeDefaults } from '../../../configs/defaults'
 
 export interface WorkerBindings {
   APP_NAME?: string
   APP_MODE?: string
   ENABLE_DEMO?: string
+  ACCESS_TEAM_DOMAIN?: string
+  ACCESS_AUDIENCE?: string
+  DB?: D1Database
 }
 
 export function validateEnv(bindings: WorkerBindings) {

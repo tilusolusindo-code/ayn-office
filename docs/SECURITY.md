@@ -1,7 +1,9 @@
 # Security
 
-Scaffold lokal menggunakan respons galat generik, header API tanpa cache, CSP untuk build aset, dan arahan noindex. Worker tidak punya binding data. Semua rute API di luar health mengembalikan 404.
+Scaffold lokal menggunakan respons galat generik, header API tanpa cache, CSP, noindex, dan service worker tanpa cache konten. Worker Office mempunyai binding D1 lokal untuk akses. Worker website demo kelak memakai penyimpanan snapshot yang terpisah.
 
-Sebelum deployment privat, selesaikan Cloudflare Access, verifikasi JWT Access, invite-only, sesi yang dapat dicabut dan otorisasi aplikasi. Gunakan token undangan acak sekali pakai dengan hash di penyimpanan serta masa berlaku undangan dan mandat terpisah. Uji skenario negatif, termasuk manipulasi ID, pencarian, ekspor dan unduhan.
+Untuk akses privat, Worker memverifikasi JWT Access, mencocokkan subject dan alamat email dengan sesi aplikasi dan membaca mandat aktif dari D1 pada tiap permintaan. Batas sesi mengikuti akhir JWT saat dibuat dan maksimum delapan jam. Sesi dicabut server saat pengguna mengakhirinya. Akhir sesi aplikasi terpisah dari sesi Cloudflare Access. Kebijakan Cloudflare Access harus menetapkan durasi dan MFA bagi akses sensitif.
 
-Simpan rahasia di bindings atau pengelola rahasia. Hindari cache PWA, penyimpanan browser dan logging pada data rahasia. Pisahkan database privat dari deployment website demo.
+Tautan undangan membawa token 256 bit pada fragmen URL. Halaman menghapus fragmen sebelum menampilkan aksi konfirmasi. Token hanya dikirim saat pengguna memilih menerima undangan. D1 menyimpan hash undangan dan sesi. Mutasi auth memeriksa origin. Simpan rincian undangan, JWT dan cookie di luar log.
+
+Deployment privat memerlukan akun Access, kebijakan identitas dan MFA yang terverifikasi, pembatasan laju, konfigurasi rahasia dan uji alur ujung-ke-ujung pada hostname staging. Modul bisnis berikutnya harus menguji manipulasi ID, otorisasi pencarian, ekspor dan unduhan dengan cakupan lintas workspace/event/divisi.

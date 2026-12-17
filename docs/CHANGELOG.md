@@ -10,3 +10,9 @@
 
 - Tambahkan manifest, ikon Android dan Apple, service worker tanpa cache konten, serta bantuan pemasangan.
 - Tetapkan PWA, Web Push dan Google Calendar sebagai syarat rilis aktif V1. Jadwalkan OAuth dan sinkronisasi pada V0.2 serta pengiriman Web Push pada V0.7.
+
+## V0.1 · Fondasi identitas dan akses
+
+- Tambahkan migrasi D1, verifikasi JWT Access, undangan terikat email, sesi aplikasi dan audit.
+- Evaluasi rantai mandat per workspace, event dan divisi berdasarkan peran, cakupan, masa berlaku dan status pencabutan.
+- Tambahkan UI penerimaan undangan, pembukaan sesi dan daftar cakupan aktif.

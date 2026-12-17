@@ -1,7 +1,14 @@
 # Permissions
 
-Checkpoint menyediakan endpoint diagnostik minimal. Implementasi login, sesi dan RBAC dijadwalkan pada checkpoint berikutnya.
+Worker memverifikasi tanda tangan, issuer, audience dan kedaluwarsa JWT Access. Sesi aplikasi dibuat untuk subject dan email yang memiliki mandat aktif. Sesi tersimpan sebagai hash dengan cookie `__Host-ayn_session` beratribut Secure, HttpOnly dan SameSite Strict. Mutasi auth hanya menerima origin aplikasi.
 
-Terapkan default deny. Permintaan privat memerlukan identitas terverifikasi, sesi aktif dan mandat aktif yang mencakup permission, workspace, event, dan divisi terkait. Pengguna dapat memiliki beberapa mandat independen.
+| Pemberi mandat | Peran turunan | Cakupan |
+| --- | --- | --- |
+| Pimpinan | Asisten/tim inti, administrator atau bendahara | Workspace yang sama |
+| Asisten/tim inti | Ketua pelaksana | Event di workspace pemberi mandat |
+| Ketua pelaksana | Ketua divisi | Divisi di event pemberi mandat |
+| Ketua divisi | Anggota | Divisi pemberi mandat |
 
-Delegasi berjenjang mengikuti pimpinan, PA atau tim inti, ketua pelaksana, ketua divisi, kemudian anggota. Batas izin dan waktu mandat turunan mengikuti pemberi mandat. Pencabutan menilai rantai turunan dan menyimpan riwayat pekerjaan. Periksa pembatasan yang sama untuk listing, pencarian, ekspor dan file.
+Pimpinan dibootstrap oleh operator. Undangan terikat ke email Access dan mempunyai waktu berlaku sendiri. Saat ditukar, schema menguji bahwa parent tetap aktif, cakupan sama atau lebih sempit dan akhir masa mandat tidak melampaui parent. Mandat yang dicabut atau kedaluwarsa menghilangkan akses efektif seluruh cabangnya. Mandat lain yang sah tetap dapat dipakai. Baris historis tetap tersimpan.
+
+Endpoint cakupan saat ini hanya menguji izin membaca metadata lingkup. Modul bisnis wajib menambahkan izin tindakan dan pembatasan informasi, termasuk mandat eksplisit untuk informasi pribadi pimpinan. Penerbitan undangan berjenjang melalui UI, perpanjangan, pengalihan mandat dan serah terima mengikuti V0.3.

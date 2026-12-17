@@ -1,4 +1,5 @@
 import { bindings, defineConfig } from 'cf/config'
+import { localDatabaseId } from '../../configs/database.ts'
 import * as entrypoint from '../api/src/index.ts' with { type: 'cf-worker' }
 
 export default defineConfig({
@@ -10,6 +11,7 @@ export default defineConfig({
     previewUrls: false,
     env: {
       APP_MODE: bindings.text('development'),
+      DB: bindings.d1({ id: localDatabaseId }),
     },
     assets: { runWorkerFirst: ['/api', '/api/*'] },
   },

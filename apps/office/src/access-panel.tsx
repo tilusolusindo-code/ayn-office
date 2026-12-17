@@ -1,0 +1,129 @@
+import { ACCEPT_INVITATION_PATH, SESSION_PATH, invitationClaim, sessionResponse } from '@ayn/contracts'
+import { useEffect, useState } from 'react'
+
+type Session = ReturnType<typeof sessionResponse.parse>
+
+const roleNames = {
+  owner: 'Pimpinan',
+  assistant: 'Asisten atau tim inti',
+  event_lead: 'Ketua pelaksana',
+  division_lead: 'Ketua divisi',
+  member: 'Anggota',
+  treasurer: 'Bendahara',
+  administrator: 'Administrator',
+}
+
+export function AccessPanel() {
+  const [invitation, setInvitation] = useState<string>()
+  const [session, setSession] = useState<Session>()
+  const [busy, setBusy] = useState(true)
+  const [message, setMessage] = useState('')
+
+  useEffect(() => {
+    const fragment = new URLSearchParams(window.location.hash.slice(1))
+    if (fragment.has('undangan')) {
+      const claim = invitationClaim.safeParse({ token: fragment.get('undangan') })
+      history.replaceState(history.state, '', window.location.pathname + window.location.search)
+      if (claim.success) setInvitation(claim.data.token)
+      else setMessage('Tautan undangan tidak valid.')
+    }
+
+    const controller = new AbortController()
+    void (async () => {
+      try {
+        const response = await fetch(SESSION_PATH, { signal: controller.signal, cache: 'no-store' })
+        if (response.ok) setSession(sessionResponse.parse(await response.json()))
+        else if (response.status !== 401) setMessage('Status sesi tidak dapat diperiksa.')
+      } catch {
+        if (!controller.signal.aborted) setMessage('Status sesi tidak dapat diperiksa.')
+      } finally {
+        if (!controller.signal.aborted) setBusy(false)
+      }
+    })()
+    return () => controller.abort()
+  }, [])
+
+  async function signIn() {
+    setBusy(true)
+    setMessage('')
+    let accepted = false
+    try {
+      if (invitation) {
+        const response = await fetch(ACCEPT_INVITATION_PATH, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: invitation }),
+        })
+        if (!response.ok) {
+          setMessage(response.status === 401
+            ? 'Masuk melalui Cloudflare Access dengan email penerima undangan.'
+            : response.status === 403
+              ? 'Undangan tidak dapat digunakan oleh akun ini atau sudah tidak berlaku.'
+              : 'Undangan belum dapat diproses. Coba lagi.')
+          return
+        }
+        accepted = true
+        setInvitation(undefined)
+      }
+
+      const response = await fetch(SESSION_PATH, { method: 'POST' })
+      if (!response.ok) {
+        setMessage(response.status === 403
+          ? 'Akun ini belum memiliki mandat aktif.'
+          : response.status === 401
+            ? 'Masuk melalui Cloudflare Access untuk melanjutkan.'
+            : 'Sesi belum dapat dibuat. Coba lagi.')
+        return
+      }
+
+      const result = await fetch(SESSION_PATH, { cache: 'no-store' })
+      if (!result.ok) throw new Error('Session could not be read')
+      setSession(sessionResponse.parse(await result.json()))
+    } catch {
+      setMessage(accepted ? 'Undangan diterima. Pilih Masuk untuk membuka sesi.' : 'Sesi belum dapat dibuka. Coba lagi.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function signOut() {
+    setBusy(true)
+    setMessage('')
+    try {
+      const response = await fetch(SESSION_PATH, { method: 'DELETE' })
+      if (!response.ok) throw new Error('Could not revoke session')
+      setSession(undefined)
+    } catch {
+      setMessage('Sesi belum dapat diakhiri. Coba lagi.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="access-panel" aria-labelledby="access-title">
+      <h2 id="access-title">Akses ruang kerja</h2>
+      {session && (
+        <>
+          <p>{session.email}</p>
+          <ul>
+            {session.mandates.map((mandate) => (
+              <li key={mandate.id}>
+                {[mandate.workspaceName, mandate.eventName, mandate.divisionName].filter(Boolean).join(' / ')}
+                {' · '}{roleNames[mandate.role]}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {invitation && <p>Gunakan akun Cloudflare Access yang menerima undangan ini.</p>}
+      {message && <p aria-live="polite">{message}</p>}
+      {(!session || invitation) && (
+        <button disabled={busy} type="button" onClick={signIn}>
+          {invitation ? 'Terima undangan' : 'Masuk'}
+        </button>
+      )}
+      {session && <button disabled={busy} type="button" onClick={signOut}>Akhiri sesi aplikasi</button>}
+    </section>
+  )
+}

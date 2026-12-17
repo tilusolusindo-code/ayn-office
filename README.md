@@ -27,3 +27,7 @@ Untuk Chromium yang sudah tersedia, isi `PLAYWRIGHT_CHROMIUM_EXECUTABLE` dengan 
 Lihat [checkpoint](docs/HANDOFF.md), [arsitektur](docs/ARCHITECTURE.md), dan [deployment](docs/DEPLOYMENT.md).
 
 Panduan pemasangan Android dan iPhone tersedia di [PWA, Notifikasi dan Kalender](docs/PWA_NOTIFICATIONS_CALENDAR.md).
+
+## Fondasi identitas dan akses
+
+Jalankan `pnpm db:migrate:local` untuk membuat skema D1 lokal. `pnpm db:invite:local nama@example.invalid` menghasilkan tautan pimpinan sintetis untuk pemeriksaan lokal. Penukaran link membutuhkan JWT Access yang valid untuk email penerima. [Konfigurasi D1 dan Access](docs/DEPLOYMENT.md#d1-dan-access-pada-v01)

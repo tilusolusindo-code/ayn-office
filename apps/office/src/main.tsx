@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { officeDefaults } from '../../../configs/defaults'
 import { InstallApp } from './install-app'
+import { AccessPanel } from './access-panel'
 import './styles.css'
 
 type Connection = { state: 'loading' | 'error' } | { state: 'ready'; appName: string }
@@ -73,6 +74,7 @@ function App() {
             Periksa ulang
           </button>
         </section>
+        <AccessPanel />
         <InstallApp />
       </main>
     </div>

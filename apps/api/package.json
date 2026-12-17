@@ -5,6 +5,7 @@
   "dependencies": {
     "@ayn/contracts": "workspace:*",
     "@ayn/core": "workspace:*",
-    "hono": "^4.12.0"
+    "hono": "^4.12.0",
+    "jose": "^6.3.1"
   }
 }
