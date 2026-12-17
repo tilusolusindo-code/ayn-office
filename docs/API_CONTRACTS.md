@@ -63,3 +63,15 @@ Respons tidak memuat refresh token, access token, maupun verifier PKCE. Grant ya
 | `POST /api/v1/workspaces/:workspaceId/agenda/:agendaId/google/retry` | Pemilik tautan dengan mandat aktif dapat memproses antrean atau memeriksa kembali Meet. |
 
 Mutasi valid yang tidak dapat segera mencapai Google tetap menyimpan antrean dan status. Status dapat berupa `queued`, `synced`, `retry`, `conflict`, `paused`, atau `cancelled`. Konflik melindungi perubahan yang dibuat langsung di Google. Agenda pribadi dan mandat di luar workspace ditolak.
+
+## Peninjauan dan impor Google
+
+Prefix endpoint mengikuti koneksi Google per workspace. Semua aksi memakai akun Google yang sedang terhubung dan pemilik sesi Access di workspace tersebut.
+
+| Permintaan | Perilaku |
+| --- | --- |
+| `GET /changes` | Membaca pratinjau lokal tanpa request Google. Cursor `afterStart` dan `afterId` melanjutkan daftar setelah item terakhir. |
+| `POST /changes/pull` | Mengambil satu halaman Google. Status `more` berarti ada halaman berikutnya, `current` berarti sync token sudah diperbarui, dan `reset` berarti pemindaian ulang diperlukan setelah 410. Rate limit mengembalikan 429 dengan `Retry-After`. |
+| `POST /changes/import` | Menerima `{id,etag,consent:true}` dan menyalin judul serta waktu ke agenda bersama. Respons 201 untuk salinan baru, 200 untuk salinan yang sudah ada, atau 409 jika pratinjau berubah/tidak lagi memenuhi syarat. |
+
+Salinan menampilkan status Google `imported` dan belum dapat diterbitkan kembali oleh fitur sinkronisasi keluar.

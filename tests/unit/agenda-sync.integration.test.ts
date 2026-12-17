@@ -113,6 +113,37 @@ describe('Sinkronisasi agenda dan briefing harian', () => {
     expect(await status(shared.endpoint)).toMatchObject({ state: 'cancelled', meet: 'none' })
   })
 
+  it('memakai satu refresh untuk satu batch dan melewati perubahan catatan lokal tanpa request Google', async () => {
+    const first = await entry()
+    const second = await entry()
+    harness.eventsOffline(true)
+    for (const item of [first, second]) {
+      expect((await request(item.endpoint, 'POST', { consent: true, meet: false })).status).toBe(200)
+    }
+    harness.eventsOffline(false)
+    await harness.database.prepare("UPDATE agenda_google_sync SET next_attempt_at = 0 WHERE last_error = 'temporary'").run()
+    const before = harness.refreshCount()
+    await runScheduledAgendaSync(harness.bindings, harness.provider)
+    expect(harness.refreshCount() - before).toBe(1)
+    expect(harness.events.size).toBe(2)
+
+    const writes = harness.eventWrites.length
+    for (const item of [first, second]) {
+      const response = await request(`${path}/${item.id}`, 'PATCH', { ...draft, notes: 'Koreksi lokal', version: 1 })
+      expect(response.status).toBe(200)
+      expect(await status(item.endpoint)).toMatchObject({ state: 'synced' })
+    }
+    await runScheduledAgendaSync(harness.bindings, harness.provider)
+    expect(harness.refreshCount() - before).toBe(1)
+    expect(harness.eventWrites).toHaveLength(writes)
+
+    for (const item of [first, second]) {
+      expect((await request(`${path}/${item.id}/cancel`, 'POST', { version: 2 })).status).toBe(200)
+    }
+    await runScheduledAgendaSync(harness.bindings, harness.provider)
+    expect(harness.events.size).toBe(0)
+  })
+
   it('mencoba kembali kegagalan sementara dan tidak menimpa perubahan Google', async () => {
     const shared = await entry()
     harness.eventsOffline(true)

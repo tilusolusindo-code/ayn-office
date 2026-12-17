@@ -1,4 +1,4 @@
-import { googleCalendarOption } from '@ayn/contracts'
+import { googleCalendarOption, googleCalendarId } from '@ayn/contracts'
 import type { WorkerBindings } from '../env'
 import { pkceChallenge } from './crypto'
 
@@ -29,17 +29,37 @@ interface TokenBody {
   access_token?: string
   refresh_token?: string
   scope?: string
+  expires_in?: number
 }
 
 export class GoogleProviderError extends Error {
-  constructor(readonly reason: 'reauthentication' | 'access_denied' | 'unavailable') {
+  constructor(readonly reason: 'reauthentication' | 'access_denied' | 'unavailable' | 'rate_limited',
+    readonly retryAfter = 60) {
     super('Google provider request failed')
   }
 }
 
+async function checkQuota(response: Response) {
+  if (response.status === 403) {
+    const body = await response.clone().json().catch(() => null) as { error?: { errors?: { reason?: string }[] } } | null
+    if (!body?.error?.errors?.some(({ reason }) => ['rateLimitExceeded', 'userRateLimitExceeded', 'quotaExceeded'].includes(reason ?? ''))) return
+  } else if (response.status !== 429) return
+
+  const header = response.headers.get('Retry-After')
+  const seconds = header && /^\d+$/.test(header) ? Number(header)
+    : header ? Math.ceil((Date.parse(header) - Date.now()) / 1000) : NaN
+  throw new GoogleProviderError('rate_limited', Number.isFinite(seconds) ? Math.max(60, Math.min(seconds, 86400)) : 60)
+}
+
+export class GoogleSyncCursorExpired extends Error {}
+
 export function googleClient(settings: GoogleSettings, request: typeof fetch) {
-  function send(url: string, init: RequestInit = {}) {
-    return request(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(7_000) })
+  const refreshed = new Map<string, { token: string; expiresAt: number }>()
+
+  async function send(url: string, init: RequestInit = {}) {
+    const response = await request(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(7_000) })
+    await checkQuota(response)
+    return response
   }
 
   function form(params: Record<string, string>): RequestInit {
@@ -63,7 +83,17 @@ export function googleClient(settings: GoogleSettings, request: typeof fetch) {
     }
     const result: TokenBody = await response.json()
     if (typeof result.access_token !== 'string' || !result.access_token) throw new GoogleProviderError('unavailable')
-    return { access_token: result.access_token, refresh_token: result.refresh_token, scope: result.scope }
+    return { access_token: result.access_token, refresh_token: result.refresh_token, scope: result.scope, expiresIn: result.expires_in }
+  }
+
+  async function refreshAccess(refresh: string) {
+    const cached = refreshed.get(refresh)
+    if (cached && cached.expiresAt > Date.now()) return cached.token
+    const grant = await token({ refresh_token: refresh, grant_type: 'refresh_token' })
+    if (typeof grant.expiresIn === 'number' && Number.isFinite(grant.expiresIn) && grant.expiresIn > 30) {
+      refreshed.set(refresh, { token: grant.access_token, expiresAt: Date.now() + (Math.min(grant.expiresIn, 3600) - 30) * 1000 })
+    }
+    return grant.access_token
   }
 
   function option(value: { id?: unknown; summary?: unknown; summaryOverride?: unknown; timeZone?: unknown; accessRole?: unknown }) {
@@ -118,7 +148,7 @@ export function googleClient(settings: GoogleSettings, request: typeof fetch) {
     },
 
     async list(refresh: string, after?: string) {
-      const { access_token: access } = await token({ refresh_token: refresh, grant_type: 'refresh_token' })
+      const access = await refreshAccess(refresh)
       const query = new URLSearchParams({ minAccessRole: 'owner', maxResults: '50' })
       if (after) query.set('pageToken', after)
       const response = await send(`${calendarApi}?${query}`, bearer(access))
@@ -131,7 +161,7 @@ export function googleClient(settings: GoogleSettings, request: typeof fetch) {
     },
 
     async getOwned(refresh: string, id: string) {
-      const { access_token: access } = await token({ refresh_token: refresh, grant_type: 'refresh_token' })
+      const access = await refreshAccess(refresh)
       const response = await send(`${calendarApi}/${encodeURIComponent(id)}`, bearer(access))
       if (response.status === 403 || response.status === 404) return null
       if (!response.ok) throw new GoogleProviderError('unavailable')
@@ -140,13 +170,39 @@ export function googleClient(settings: GoogleSettings, request: typeof fetch) {
     },
 
     async events(refresh: string, calendar: string) {
-      const { access_token: access } = await token({ refresh_token: refresh, grant_type: 'refresh_token' })
+      const access = await refreshAccess(refresh)
       return {
         get: (id: string) => eventRequest(access, calendar, id, 'GET'),
         insert: (body: GoogleEvent) => eventRequest(access, calendar, null, 'POST', body),
         patch: (id: string, body: GoogleEvent, etag: string) => eventRequest(access, calendar, id, 'PATCH', body, etag),
         remove: (id: string, etag: string) => eventRequest(access, calendar, id, 'DELETE', undefined, etag),
       }
+    },
+
+    async changes(refresh: string, calendar: string, cursor: { sync_token: string | null; page_token: string | null }) {
+      const access = await refreshAccess(refresh)
+      const url = new URL(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendar)}/events`)
+      url.search = new URLSearchParams({
+        maxResults: '40', showDeleted: 'true', singleEvents: 'false',
+        fields: 'items(id,etag,status,visibility,eventType,summary,start(dateTime),end(dateTime),recurrence,recurringEventId,extendedProperties(private(aynLink))),nextPageToken,nextSyncToken',
+      }).toString()
+      if (cursor.sync_token) url.searchParams.set('syncToken', cursor.sync_token)
+      if (cursor.page_token) url.searchParams.set('pageToken', cursor.page_token)
+      const response = await send(url.href, bearer(access))
+      if (response.status === 410 && (cursor.sync_token || cursor.page_token)) throw new GoogleSyncCursorExpired()
+      if (!response.ok) throw new GoogleProviderError('unavailable')
+      const page = await response.json() as { items?: unknown; nextPageToken?: unknown; nextSyncToken?: unknown }
+      if ((page.items !== undefined && !Array.isArray(page.items)) || (Array.isArray(page.items) && page.items.length > 40)) {
+        throw new GoogleProviderError('unavailable')
+      }
+      const validToken = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 4096
+      const nextPage = validToken(page.nextPageToken) ? page.nextPageToken : null
+      const nextSync = validToken(page.nextSyncToken) ? page.nextSyncToken : null
+      if ((nextPage === null) === (nextSync === null)
+        || nextPage && nextPage === cursor.page_token) throw new GoogleProviderError('unavailable')
+      const items = (page.items ?? []) as GoogleEventChange[]
+      if (items.some((item) => !item || !googleCalendarId.safeParse(item.id).success)) throw new GoogleProviderError('unavailable')
+      return { items, nextPage, nextSync }
     },
 
     async revoke(refresh: string) {
@@ -178,4 +234,11 @@ export interface GoogleEvent {
     }
     entryPoints?: { entryPointType?: string; uri?: string }[]
   }
+}
+
+export interface GoogleEventChange extends GoogleEvent {
+  visibility?: string
+  eventType?: string
+  recurrence?: string[]
+  recurringEventId?: string
 }

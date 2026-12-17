@@ -31,3 +31,8 @@
 
 - Tambahkan sinkronisasi agenda bersama yang disetujui ke kalender pilihan, dengan antrean versi D1, retry, pembatalan, Cron dan proteksi perubahan eksternal.
 - Tambahkan opsi Google Meet pada penerbitan agenda serta briefing harian yang menghormati izin workspace dan agenda pribadi.
+
+## V0.2 · Impor Google dan penghematan kuota
+
+- Tambahkan pratinjau privat melalui incremental sync, cursor yang dapat dilanjutkan dan reset bertahap setelah 410. Salinan agenda bersama memerlukan persetujuan dan aman diulang.
+- Terapkan cooldown Google lintas pull dan pengiriman, pakai ulang access token per batch Cron, dan hindari permintaan Google ketika perubahan agenda hanya menyentuh informasi lokal.

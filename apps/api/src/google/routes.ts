@@ -1,5 +1,5 @@
 import {
-  API_V1, GOOGLE_COMPLETE_PATH, googleCalendarPage, googleCalendarSelection, googleOAuthComplete, workspaceId,
+  API_V1, GOOGLE_COMPLETE_PATH, googleCalendarPage, googleCalendarSelection, googleImportQuery, googleImportSelection, googleOAuthComplete, workspaceId,
 } from '@ayn/contracts'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
@@ -11,6 +11,8 @@ import { hashToken, opaqueToken } from '../access/repository'
 import { GoogleProviderError, googleClient, googleSettings } from './client'
 import { googleTokenVault } from './crypto'
 import { googleRepository } from './repository'
+import { googleImportRepository } from './import-repository'
+import { pullGoogleCalendar } from './import-service'
 
 type GoogleEnv = AccessEnv & {
   Variables: { access: NonNullable<Awaited<ReturnType<ReturnType<typeof accessAuth>['session']>>>; workspace: string }
@@ -56,6 +58,10 @@ export function googleRoutes(verifyAccess: AccessVerifier = createAccessVerifier
     if (error instanceof GoogleProviderError) {
       if (error.reason === 'reauthentication') return context.json({ error: { code: 'google_reauth' } }, 409)
       if (error.reason === 'access_denied') return context.json({ error: { code: 'forbidden' } }, 403)
+      if (error.reason === 'rate_limited') {
+        context.header('Retry-After', String(error.retryAfter))
+        return context.json({ error: { code: 'rate_limited' } }, 429)
+      }
     }
     return context.json({ error: { code: 'unavailable' } }, 503)
   })
@@ -159,6 +165,39 @@ export function googleRoutes(verifyAccess: AccessVerifier = createAccessVerifier
       return context.json({ error: { code: 'not_found' } }, 404)
     }
     return context.json(selected)
+  })
+
+  router.get(`${base}/changes`, authorized, workspaceParam, async (context) => {
+    const { access: { db, identity, idHash }, workspace } = context.var
+    const cursor = googleImportQuery.safeParse(context.req.query())
+    if (!cursor.success) return context.json({ error: { code: 'invalid_request' } }, 400)
+    const page = await googleImportRepository(db, identity, idHash, workspace).list(cursor.data)
+    if (!page) return context.json({ error: { code: 'not_found' } }, 404)
+    return context.json(page)
+  })
+
+  router.post(`${base}/changes/pull`, origin, authorized, workspaceParam, async (context) => {
+    const { access: { db, identity, idHash }, workspace } = context.var
+    const settings = googleSettings(context.env, new URL(context.req.url).origin)
+    if (!settings) return context.json({ error: { code: 'unavailable' } }, 503)
+    const repository = googleImportRepository(db, identity, idHash, workspace)
+    const result = await pullGoogleCalendar(repository, settings, request, { subject: identity.subject, workspace })
+    if (result.status === 'hidden') return context.json({ error: { code: 'not_found' } }, 404)
+    if (result.status === 'limited') {
+      context.header('Retry-After', String(result.seconds))
+      return context.json({ error: { code: 'rate_limited' } }, 429)
+    }
+    return context.json(result)
+  })
+
+  router.post(`${base}/changes/import`, origin, authorized, workspaceParam, json, limit, async (context) => {
+    const { access: { db, identity, idHash }, workspace } = context.var
+    const choice = googleImportSelection.safeParse(await context.req.json().catch(() => null))
+    if (!choice.success) return context.json({ error: { code: 'invalid_request' } }, 400)
+    const repository = googleImportRepository(db, identity, idHash, workspace)
+    const saved = await repository.importEvent(choice.data.id, choice.data.etag, crypto.randomUUID())
+    if (!saved) return context.json({ error: { code: 'conflict' } }, 409)
+    return context.json({ agendaId: saved.agendaId }, saved.created ? 201 : 200)
   })
 
   router.delete(base, origin, authorized, workspaceParam, async (context) => {

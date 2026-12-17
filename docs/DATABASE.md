@@ -23,3 +23,9 @@ UI menafsirkan tanggal dan jam dalam zona perangkat dan menampilkan nama zona be
 ## Antrean sinkronisasi
 
 `0005_agenda_google_sync.sql` menambah generasi grant dan pemetaan agenda bersama ke event Google. Pemetaan menyimpan ID event, versi yang sudah diterapkan, pilihan Meet, waktu pemrosesan berikutnya dan lease. Versi terbaru pada `agenda_entries` tetap merupakan sumber dari antrean. Pemetaan disimpan setelah pembatalan agar percobaan ulang tidak membuat duplikat. Putus koneksi atau ganti kalender menjeda pemetaan. Pengguna yang menghubungkan kembali akun dan kalender semula harus mengizinkan kelanjutan pada agenda tersebut.
+
+## Impor bertahap Google
+
+`0006_google_calendar_incremental_import.sql` menambah cursor per koneksi, pratinjau privat pemilik koneksi, pemetaan impor yang tahan replay, dan cooldown Google per grant. Satu batch D1 menerapkan perubahan pratinjau beserta cursor halaman. Epoch baru menyembunyikan pratinjau lama saat token kedaluwarsa, dan pembersihan epoch lama dibatasi 40 row per halaman sukses. Pergantian kalender atau pencabutan koneksi menghapus cache pratinjau. Trigger impor membuat agenda serta audit dalam statement yang sama. Judul dan waktu yang sudah disalin tetap disimpan sebagai agenda lokal.
+
+`0007_google_skip_local_only_updates.sql` melanjutkan versi pemetaan yang sudah sinkron saat judul, waktu, status, dan visibilitas tidak berubah. Agenda yang belum tersinkron tetap menunggu antrean normal.

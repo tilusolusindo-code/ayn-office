@@ -1,6 +1,6 @@
 import { agendaPage, agendaPath } from '@ayn/contracts'
 import type { AgendaEntry, sessionResponse } from '@ayn/contracts'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { AgendaEditor } from './agenda-editor'
 import { AgendaBriefing } from './agenda-briefing'
 import { AgendaGoogle } from './agenda-google'
@@ -15,6 +15,8 @@ const agendaDate = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeS
 
 export function AgendaPanel({ session }: { session: Session }) {
   const [selected, setSelected] = useState('')
+  const [importRevision, setImportRevision] = useState(0)
+  const onImported = useCallback(() => setImportRevision((revision) => revision + 1), [])
   const options = new Map<string, { name: string; principal: boolean }>()
   for (const mandate of session.mandates) {
     if (mandate.eventId || mandate.divisionId || !['owner', 'assistant'].includes(mandate.role)) continue
@@ -41,13 +43,13 @@ export function AgendaPanel({ session }: { session: Session }) {
           </label>
         )}
       </div>
-      <AgendaCalendar key={workspace} workspace={workspace} principal={office.principal} />
-      <GoogleCalendarPanel workspace={workspace} onConnected={setSelected} />
+      <AgendaCalendar key={workspace} workspace={workspace} principal={office.principal} importRevision={importRevision} />
+      <GoogleCalendarPanel workspace={workspace} onConnected={setSelected} onImported={onImported} />
     </section>
   )
 }
 
-function AgendaCalendar({ workspace, principal }: { workspace: string; principal: boolean }) {
+function AgendaCalendar({ workspace, principal, importRevision }: { workspace: string; principal: boolean; importRevision: number }) {
   const [period, setPeriod] = useState<AgendaPeriod>('day')
   const [date, setDate] = useState(() => dateInput(new Date()))
   const [editor, setEditor] = useState<'new' | AgendaEntry>()
@@ -62,7 +64,7 @@ function AgendaCalendar({ workspace, principal }: { workspace: string; principal
 
   return (
     <>
-      <AgendaBriefing workspace={workspace} revision={refresh + briefingRevision} />
+      <AgendaBriefing workspace={workspace} revision={refresh + briefingRevision + importRevision} />
       <div className="agenda-toolbar">
         <label>
           Periode
@@ -99,7 +101,7 @@ function AgendaCalendar({ workspace, principal }: { workspace: string; principal
         />
       )}
       <AgendaList
-        key={`${start.toISOString()}/${end.toISOString()}/${refresh}`}
+        key={`${start.toISOString()}/${end.toISOString()}/${refresh}/${importRevision}`}
         endpoint={agendaPath(workspace)}
         from={start.toISOString()}
         to={end.toISOString()}

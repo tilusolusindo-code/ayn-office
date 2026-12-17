@@ -28,7 +28,14 @@ Pemutusan koneksi menghentikan operasi kalender terlebih dahulu, lalu mencabut g
 - Opsi Meet menyertakan `conferenceData.createRequest` dengan ID tetap dan `conferenceDataVersion=1`. Worker membaca kembali hasil asinkron. Hanya tautan HTTPS Google Meet yang ditampilkan kepada pengguna dengan akses agenda bersama.
 - **Briefing hari ini** memakai batas hari zona perangkat serta izin agenda yang sama. Jumlah kegiatan, benturan dan pembatalan mencakup seluruh hari. Daftar memuat maksimal lima agenda berlangsung atau berikutnya.
 
-Impor event Google, incremental sync, penanganan perubahan eksternal dua arah, event seharian/berulang dan pengiriman briefing lewat Web Push masih mengikuti checkpoint berikutnya.
+### Impor bertahap dan pemakaian kuota
+
+- Pemilik koneksi meninjau pratinjau kalender secara privat. Tombol **Periksa perubahan di Google** mengambil maksimal 40 event per permintaan dan hanya meminta field yang diperlukan. Cursor halaman tersimpan di D1. Setelah halaman terakhir, pemeriksaan berikutnya memakai sync token. Pembacaan dan pagination pratinjau lokal tidak menghubungi Google.
+- D1 menyembunyikan pratinjau dari pemindaian sebelumnya saat Google mengembalikan 410. Pemindaian ulang dijalankan bertahap melalui tombol yang sama. Pemetaan salinan yang sudah diimpor tetap tersimpan sehingga event tidak tersalin ulang setelah reset.
+- Hanya acara bertimestamp yang dikonfirmasi dan belum berakhir dapat ditinjau. Event pribadi, rahasia, seharian, berulang, event sistem Google dan event yang dikelola AYN dikecualikan. Pemilik koneksi menyetujui penyalinan judul dan waktu per event. Salinan berada dalam agenda bersama dan tidak dikirim kembali ke Google pada checkpoint ini. Perubahan atau pembatalan Google mengoreksi pratinjau. Salinan yang sudah dibuat tetap dikelola lokal.
+- Penarikan memerlukan aksi pengguna, dengan jeda sedikitnya lima detik saat berhalaman dan satu menit setelah pemeriksaan selesai. Pull dan pengiriman agenda memakai cooldown D1 bersama saat Google membatasi permintaan. Cron memakai ulang access token dalam batch kecil. Perubahan lokasi dan catatan AYN yang tidak memengaruhi event terbit tidak memicu permintaan Google.
+
+Rekonsiliasi perubahan dua arah untuk salinan atau event terkelola, dukungan event seharian/berulang, dan pengiriman briefing lewat Web Push masih mengikuti checkpoint berikutnya.
 
 ## Web Push · V0.3 dan V0.7
 

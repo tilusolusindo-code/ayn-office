@@ -23,3 +23,5 @@ Executive dan Personal Assistant berstatus fondasi untuk agenda bersama, agenda 
 Google Calendar sekarang mempunyai alur OAuth, pemilihan kalender milik akun dan pencabutan yang dapat diuji lokal dengan provider sintetis. Status V1 masih menunggu sinkronisasi agenda, Google Meet dan verifikasi akun Google pada staging.
 
 Checkpoint lanjutan V0.2 menambah outbox sinkronisasi agenda ke Google, Meet, dan briefing dalam aplikasi. Impor dan rekonsiliasi dua arah serta verifikasi staging masih dijadwalkan.
+
+Impor Google kini tersedia sebagai pratinjau bertahap dan salinan agenda bersama dengan persetujuan. Pembatalan dan perubahan pada Google memperbarui pratinjau. Rekonsiliasi otomatis dua arah terhadap record lokal yang sudah disalin masih terjadwal.

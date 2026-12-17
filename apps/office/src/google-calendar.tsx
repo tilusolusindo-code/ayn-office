@@ -2,6 +2,7 @@ import {
   GOOGLE_COMPLETE_PATH, googleCalendarList, googleCalendarPath, googleCalendarStatus, workspaceId,
 } from '@ayn/contracts'
 import { useEffect, useState } from 'react'
+import { GoogleImport } from './google-import'
 import { takeGoogleReturn } from './google-return'
 
 type CalendarPage = ReturnType<typeof googleCalendarList.parse>
@@ -19,9 +20,10 @@ async function failure(response: Response) {
   return 'Google Calendar belum dapat diproses. Coba lagi.'
 }
 
-export function GoogleCalendarPanel({ workspace, onConnected }: {
+export function GoogleCalendarPanel({ workspace, onConnected, onImported }: {
   workspace: string
   onConnected: (workspace: string) => void
+  onImported: () => void
 }) {
   const [returnMessage, setReturnMessage] = useState('')
   const [revision, setRevision] = useState(0)
@@ -63,12 +65,12 @@ export function GoogleCalendarPanel({ workspace, onConnected }: {
       <h3 id="google-calendar-title">Google Calendar</h3>
       {completing && <p aria-live="polite">Memeriksa izin Google…</p>}
       {returnMessage && <p aria-live="polite">{returnMessage}</p>}
-      {!completing && <Connection key={`${workspace}/${revision}`} workspace={workspace} />}
+      {!completing && <Connection key={`${workspace}/${revision}`} workspace={workspace} onImported={onImported} />}
     </section>
   )
 }
 
-function Connection({ workspace }: { workspace: string }) {
+function Connection({ workspace, onImported }: { workspace: string; onImported: () => void }) {
   const endpoint = googleCalendarPath(workspace)
   const [status, setStatus] = useState<Status>()
   const [revision, setRevision] = useState(0)
@@ -182,6 +184,7 @@ function Connection({ workspace }: { workspace: string }) {
             <button type="button" disabled={busy} onClick={() => load()}>Pilih kalender</button>
             <button type="button" disabled={busy} onClick={disconnect}>Putuskan Google Calendar</button>
           </div>
+          {status.calendar && <GoogleImport key={status.calendar.id} endpoint={endpoint} onImported={onImported} />}
         </>
       )}
       {page && (

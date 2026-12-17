@@ -61,6 +61,27 @@ test('PA memilih kalender, menyinkronkan agenda dan Meet, lalu mencabut akses', 
     await expect(item.getByText('Pembatalan tersinkron')).toBeVisible()
     expect(harness.events.size).toBe(0)
 
+    harness.changePage(null, null, Response.json({
+      items: [{
+        id: 'browser-import', etag: '"review-1"', status: 'confirmed', summary: 'Undangan Google sintetis',
+        start: { dateTime: '2090-02-01T09:00:00.000Z' }, end: { dateTime: '2090-02-01T10:00:00.000Z' },
+      }],
+      nextSyncToken: 'browser-cursor',
+    }))
+    await panel.getByText('Impor agenda dari Google').click()
+    await expect(panel.getByText('Belum ada agenda untuk ditinjau.')).toBeVisible()
+    expect(harness.changeCalls).toHaveLength(0)
+    await panel.getByRole('button', { name: 'Periksa perubahan di Google' }).click()
+    const candidate = panel.getByRole('article', { name: 'Undangan Google sintetis' })
+    await expect(candidate).toBeVisible()
+    page.once('dialog', (dialog) => dialog.accept())
+    await candidate.getByRole('button', { name: 'Impor ke agenda bersama' }).click()
+    await expect(panel.getByText('Salinan ditambahkan ke agenda bersama.')).toBeVisible()
+    expect(harness.changeCalls).toHaveLength(1)
+    expect(await harness.database.prepare("SELECT title FROM agenda_entries WHERE title = 'Undangan Google sintetis'").first('title'))
+      .toBe('Undangan Google sintetis')
+
+
     page.once('dialog', (dialog) => dialog.accept())
     await panel.getByRole('button', { name: 'Putuskan Google Calendar' }).click()
     await expect(panel.getByRole('button', { name: 'Hubungkan Google Calendar' })).toBeVisible()

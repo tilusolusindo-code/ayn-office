@@ -28,11 +28,11 @@ function fingerprint(event: GoogleEvent) {
 }
 
 async function push(
-  job: SyncJob, settings: GoogleSettings, request: typeof fetch, isCurrent: () => Promise<boolean>,
+  job: SyncJob, settings: GoogleSettings, client: ReturnType<typeof googleClient>, isCurrent: () => Promise<boolean>,
 ) {
   const vault = await googleTokenVault(settings.tokenKey)
   const refresh = await vault.open(job.refresh_sealed, ['google-refresh', job.subject, job.workspace_id])
-  const calendar = await googleClient(settings, request).events(refresh, job.calendar_id)
+  const calendar = await client.events(refresh, job.calendar_id)
   const remote = await calendar.get(job.remote_id)
 
   if (remote && remote.status !== 'cancelled') {
@@ -59,7 +59,7 @@ async function push(
   }
   const desiredFingerprint = await fingerprint(desired)
   const marker = remote?.extendedProperties?.private
-  if (remote && marker?.aynVersion === String(job.version) && marker.aynFingerprint === desiredFingerprint) {
+  if (remote && marker?.aynFingerprint === desiredFingerprint) {
     return meeting(remote, Boolean(job.request_meet))
   }
 
@@ -83,34 +83,46 @@ async function push(
   return meeting(written, Boolean(job.request_meet))
 }
 
-export async function runAgendaSync(
-  db: D1Database, settings: GoogleSettings, request: typeof fetch,
+async function processAgendaSync(
+  db: D1Database, settings: GoogleSettings, client: ReturnType<typeof googleClient>,
   target?: { workspace: string; agenda: string; subject: string },
 ) {
   const jobs = agendaSyncJobs(db)
   const lease = opaqueToken()
   const claimed = await jobs.claim(lease, target)
-  if (!claimed) return false
+  if (!claimed) return 'idle'
   const remote = claimed.remote_id
   const job = await jobs.load(remote, lease)
   if (!job) {
     await jobs.release(remote, lease)
-    return true
+    return 'processed'
   }
 
   try {
-    const result = await push(job, settings, request, async () => {
+    const result = await push(job, settings, client, async () => {
       const current = await jobs.load(remote, lease)
       return current?.version === job.version
     })
     if (result) await jobs.finish(job, lease, result)
     else await jobs.release(remote, lease)
   } catch (error) {
+    if (error instanceof GoogleProviderError && error.reason === 'rate_limited') {
+      await jobs.cooldown(job, error.retryAfter)
+      await jobs.release(remote, lease, { error: 'temporary', blockedVersion: null })
+      return 'throttled'
+    }
     const code = error instanceof GoogleEventConflict ? 'remote_conflict'
       : error instanceof GoogleProviderError && error.reason === 'reauthentication' ? 'google_reauth' : 'temporary'
     await jobs.release(remote, lease, { error: code, blockedVersion: code === 'temporary' ? null : job.version })
   }
-  return true
+  return 'processed'
+}
+
+export function runAgendaSync(
+  db: D1Database, settings: GoogleSettings, request: typeof fetch,
+  target?: { workspace: string; agenda: string; subject: string },
+) {
+  return processAgendaSync(db, settings, googleClient(settings, request), target)
 }
 
 export async function runScheduledAgendaSync(env: WorkerBindings, request: typeof fetch = fetch) {
@@ -123,8 +135,9 @@ export async function runScheduledAgendaSync(env: WorkerBindings, request: typeo
   }
   const settings = googleSettings(env, origin)
   if (!settings) return
-  // Keep each invocation within the Workers Free subrequest budget.
+  // Tokens are reused only within this bounded invocation and never persisted.
+  const client = googleClient(settings, request)
   for (let processed = 0; processed < 4; processed += 1) {
-    if (!await runAgendaSync(env.DB, settings, request)) break
+    if (await processAgendaSync(env.DB, settings, client) !== 'processed') break
   }
 }

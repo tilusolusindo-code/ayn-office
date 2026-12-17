@@ -37,9 +37,41 @@ export const GOOGLE_COMPLETE_PATH = '/api/v1/integrations/google/complete'
 
 export const googleSyncConsent = z.strictObject({ consent: z.literal(true), meet: z.boolean() })
 export const googleSyncStatus = z.object({
-  state: z.enum(['queued', 'synced', 'retry', 'conflict', 'paused', 'cancelled']),
+  state: z.enum(['queued', 'synced', 'retry', 'conflict', 'paused', 'cancelled', 'imported']),
   meet: z.enum(['none', 'pending', 'ready', 'failed']),
   meetUrl: z.url({ protocol: /^https$/, hostname: /^meet\.google\.com$/ }).nullable(),
   canManage: z.boolean(),
 })
 export type GoogleSyncStatus = z.infer<typeof googleSyncStatus>
+
+export const googleCalendarInstant = z.iso.datetime({ offset: true })
+
+const importEtag = z.string().min(1).max(256).refine((value) => !/[\p{Cc}\p{Cs}]/u.test(value))
+
+export const googleImportCandidate = z.object({
+  id: googleCalendarId,
+  etag: importEtag,
+  title: z.string().min(1).max(160),
+  startsAt: z.iso.datetime({ precision: 3 }),
+  endsAt: z.iso.datetime({ precision: 3 }),
+})
+
+export const googleImportCursor = z.object({ start: z.iso.datetime({ precision: 3 }), id: googleCalendarId })
+export const googleImportQuery = z.strictObject({
+  afterStart: z.iso.datetime({ precision: 3 }).optional(),
+  afterId: googleCalendarId.optional(),
+}).refine((input) => (input.afterStart === undefined) === (input.afterId === undefined))
+
+export const googleImportPage = z.object({
+  entries: z.array(googleImportCandidate),
+  next: googleImportCursor.nullable(),
+  moreFromGoogle: z.boolean(),
+})
+
+export const googleImportSelection = z.strictObject({ id: googleCalendarId, etag: importEtag, consent: z.literal(true) })
+export const googlePullResult = z.object({
+  status: z.enum(['more', 'current', 'reset']),
+})
+
+export type GoogleImportCandidate = z.infer<typeof googleImportCandidate>
+export type GoogleImportQuery = z.infer<typeof googleImportQuery>

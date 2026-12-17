@@ -17,6 +17,9 @@ export async function startGoogleHarness(origin = 'https://ayn-office.example.in
   const revoked: string[] = []
   const events = new Map<string, GoogleEvent>()
   const eventWrites: { method: string; event: GoogleEvent; ifMatch: string | null }[] = []
+  const changes = new Map<string, Response>()
+  const changeCalls: URLSearchParams[] = []
+  let refreshCalls = 0
   let offlineEvents = false
   let revision = 0
   let outage = false
@@ -31,9 +34,10 @@ export async function startGoogleHarness(origin = 'https://ayn-office.example.in
         return Response.json({ error: 'invalid_client' }, { status: 400 })
       }
       if (form.get('grant_type') === 'refresh_token') {
+        refreshCalls += 1
         if (expiredRefresh) return Response.json({ error: 'invalid_grant' }, { status: 400 })
         if (!form.get('refresh_token')?.startsWith('synthetic-refresh-')) return new Response(null, { status: 403 })
-        return Response.json({ access_token: 'refreshed' })
+        return Response.json({ access_token: 'refreshed', expires_in: 3600 })
       }
       const code = form.get('code') ?? ''
       if (form.get('grant_type') !== 'authorization_code' || form.get('redirect_uri') !== origin + '/'
@@ -70,6 +74,11 @@ export async function startGoogleHarness(origin = 'https://ayn-office.example.in
       const [, calendar, resource, eventId] = url.pathname.split('/').slice(3)
       if (decodeURIComponent(calendar ?? '') !== ownedCalendar.id || resource !== 'events') {
         return new Response(null, { status: 404 })
+      }
+      if (request.method === 'GET' && !eventId) {
+        changeCalls.push(url.searchParams)
+        const key = JSON.stringify([url.searchParams.get('syncToken'), url.searchParams.get('pageToken')])
+        return changes.get(key)?.clone() ?? Response.json({ items: [], nextSyncToken: 'empty-pass' })
       }
       const before = eventId ? events.get(eventId) : undefined
       if (request.method === 'GET') return before ? Response.json(before) : new Response(null, { status: 404 })
@@ -133,6 +142,11 @@ export async function startGoogleHarness(origin = 'https://ayn-office.example.in
     provider,
     events,
     eventWrites,
+    changeCalls,
+    refreshCount: () => refreshCalls,
+    changePage(sync: string | null, page: string | null, response: Response) {
+      changes.set(JSON.stringify([sync, page]), response)
+    },
     eventsOffline: (value: boolean) => { offlineEvents = value },
     updateEvent(id: string, patch: Partial<GoogleEvent>) {
       const event = events.get(id)

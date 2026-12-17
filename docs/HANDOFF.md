@@ -2,50 +2,48 @@
 
 ## Milestone aktif
 
-V0.2 · sinkronisasi agenda keluar, Google Meet, dan briefing dalam aplikasi. Checkpoint gabungan selesai diuji secara lokal. Impor dan rekonsiliasi dua arah serta verifikasi Google nyata masih terbuka.
+V0.2 · impor Google Calendar bertahap dan penghematan kuota. Pratinjau privat serta penyalinan agenda dengan konfirmasi tersedia lokal. Rekonsiliasi dua arah terhadap agenda yang sudah ditautkan atau disalin masih terbuka.
 
 ## Pekerjaan selesai
 
-- OAuth dan pilihan kalender tetap mengikuti mandat workspace dan email Access. Sinkronisasi memakai persetujuan per agenda bersama dan menyimpan target akun Google, kalender serta generasi koneksi.
-- Pengiriman hanya memuat judul serta waktu mulai/selesai. Outbox D1 mengikuti versi terbaru dari agenda. ID event stabil, lease, pemeriksaan mandat, dan ETag menjaga pemrosesan paralel serta konflik. Jadwal Worker memproses maksimal empat item per sepuluh menit. UI juga mendukung retry per agenda.
-- Pembatalan AYN menghapus event Google yang dikelola AYN, kecuali perubahan eksternal atau peserta yang ditambahkan langsung menuntut pemeriksaan.
-- Opsi Google Meet memakai ID permintaan stabil dan memproses status asinkron. Tautan HTTPS tampil pada detail agenda bersama bagi pengguna berwenang.
-- Briefing hari ini menampilkan jumlah agenda yang terjadwal, berbenturan, dibatalkan, dan maksimal lima agenda berlangsung atau berikutnya. Zona waktu mengikuti perangkat. Akses pribadi tetap mengikuti mandat agenda.
+- Pull manual membaca maksimal 40 event Google per permintaan, menyimpan page token sampai halaman terakhir, lalu menyimpan sync token. Cursor 410 memulai epoch pratinjau baru. Pembersihan row epoch lama dibatasi 40 per halaman sukses. Membuka dan memaginasi pratinjau lokal tidak memanggil Google.
+- Pemilik koneksi dengan mandat aktif dapat meninjau acara terjadwal yang memenuhi syarat. Event pribadi, rahasia, berulang, seharian dan event yang sudah dikelola AYN dikecualikan. Google cancellation menghapus pratinjau. Pemilihan kalender lain atau pemutusan grant membersihkan cache tersebut.
+- Dengan persetujuan eksplisit, AYN menyalin judul dan waktu ke agenda bersama. ETag melindungi pilihan pratinjau dari perubahan. Mapping unik mencegah duplikasi, termasuk setelah pemindaian ulang atau reconnect. Salinan tidak otomatis dihapus ketika event Google dibatalkan dan tidak dapat dipublikasikan balik pada checkpoint ini.
+- Google rate limit mengaktifkan cooldown D1 per grant untuk pull dan pengiriman Cron. Cron memakai ulang satu access token selama satu batch ketika aman. Edit catatan/lokasi pada agenda yang telah sinkron maju secara atomik tanpa request Google.
+- Sinkronisasi keluar, Meet, dan briefing dari checkpoint sebelumnya tetap diuji.
 
 ## File yang berubah
 
-- `apps/api/src/sync/`, `apps/api/src/google/client.ts`, briefing melalui rute dan repository agenda, serta entrypoint scheduled Worker.
-- `apps/office/src/agenda-google.tsx`, `agenda-briefing.tsx`, panel agenda, CSS dan `cloudflare.config.ts`.
-- `packages/contracts/src/agenda.ts`, `google-calendar.ts`, dan `database/migrations/0005_agenda_google_sync.sql`.
-- `tests/unit/agenda-sync.integration.test.ts`, fixture Google, tes API serta Playwright. Dokumentasi deploy, izin, API, database, pengujian, registry, changelog dan handoff.
+- `apps/api/src/google/`, `apps/api/src/sync/`, kontrak Google di `packages/contracts/src/`.
+- `apps/office/src/google-import.tsx`, panel Calendar dan agenda.
+- `database/migrations/0006_google_calendar_incremental_import.sql` dan `0007_google_skip_local_only_updates.sql`.
+- Tes integrasi impor dan kuota, fixture Google, alur browser serta dokumentasi API, izin, database, deployment, pengujian dan registry.
 
 ## Migrasi terakhir
 
-`0005_agenda_google_sync.sql` terpasang pada simulator D1 setelah `0004_google_calendar_connection.sql`. Migrasi menambah generasi grant dan pemetaan/antrean agenda Google. Koneksi lama mendapatkan generasi saat migrasi.
+`0007_google_skip_local_only_updates.sql` terpasang setelah `0006_google_calendar_incremental_import.sql` pada simulator D1. Migrasi 0006 menambah cursor, cache pratinjau, mapping impor dan cooldown. Migrasi 0007 menambah indeks mapping dan trigger untuk perubahan internal saja.
 
 ## Hasil pengujian
 
 | Pemeriksaan | Hasil |
 | --- | --- |
-| `pnpm db:migrate:local` | Migrasi antrean terpasang. Pemeriksaan integritas SQLite menghasilkan `ok` tanpa pelanggaran foreign key. |
+| `pnpm db:migrate:local` | Kedua migrasi terpasang di D1 lokal. Pemeriksaan integritas menghasilkan `ok` tanpa pelanggaran foreign key. |
 | `pnpm typecheck`, `pnpm lint`, `pnpm build` | Lulus. |
-| `pnpm test` | 29 lulus, termasuk otorisasi publikasi, briefing, retry, konkurensi, reschedule, pembatalan dan status Meet dengan provider sintetis. |
+| `pnpm test` | 34 lulus, termasuk pagination dan delta, 410, perubahan privat dan pembatalan, consent dan impor paralel, cooldown lintas pull/Cron, reuse token, serta edit lokal tanpa panggilan ke Google. |
 | `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium pnpm test:e2e` | 20 lulus pada Chromium desktop dan emulasi Pixel 7 dengan Google sintetis dan D1 simulator. |
 
 ## Commit
 
-`ef63e26` menyimpan checkpoint koneksi OAuth. Gunakan `git log -1 --oneline` untuk commit checkpoint sinkronisasi, Meet dan briefing.
+`35bd256` menyimpan sinkronisasi keluar, Google Meet dan briefing. Gunakan `git log -1 --oneline` untuk commit checkpoint impor.
 
-## Known issues dan blocker
+## Batasan dan blocker
 
-- Belum ada staging Cloudflare atau OAuth client Google nyata terkonfigurasi. Cron hanya telah dikonfigurasi pada paket lokal. Pengujian sinkronisasi tidak memakai akun atau kalender nyata.
-- Sinkronisasi dalam checkpoint ini satu arah dari AYN ke Google. Perubahan Google terdeteksi sebagai konflik saat item berikutnya diproses. Pembuatan agenda dari Google, pencarian perubahan dengan sync token dan pemulihan 410 belum tersedia.
-- Agenda seharian, agenda berulang dan pengiriman briefing otomatis masih terjadwal. Pengguna yang kehilangan mandat atau memutuskan koneksi tidak dapat memproses pemetaan sampai akses kembali dan kelanjutan diberi izin.
-- GitHub pernah menolak pembuatan repository privat dengan HTTP 403. Perubahan ada di Git lokal. Miniflare dapat memakai nilai `Request.cf` bawaan setelah lookup gagal.
+- Koneksi Google nyata dan staging Cloudflare belum tersedia. Pengujian memakai data sintetis, tanpa provisioning atau aktivasi layanan berbayar.
+- AYN belum menyatukan perubahan yang dibuat pada kedua sisi. Pengguna mengimpor salinan dengan konfirmasi. Pembatalan dan perubahan berikutnya memperbarui pratinjau, sementara salinan lokal tetap dikelola sendiri. Agenda seharian dan berulang belum didukung.
+- GitHub pernah menolak pembuatan repo privat dengan HTTP 403. Perubahan ada di Git lokal. Miniflare kadang memakai nilai `Request.cf` bawaan setelah lookup gagal.
 
 ## Pekerjaan berikutnya
 
-1. Selesaikan impor dan rekonsiliasi Google dua arah dengan sync token, ETag, pembatalan dan pemulihan 410. Tetapkan cara menangani event seharian/berulang dan kejadian yang berubah di kedua sisi.
-2. Uji alur OAuth, Calendar, Meet dan Cron di staging privat setelah konfigurasi akun, kuota serta kebijakan akses tersedia.
-3. V0.3 menyediakan UI undangan berjenjang, perpanjangan, pencabutan mandat dan kejadian domain notifikasi.
-4. V0.7 memakai Workers, D1 dan Cron untuk Web Push per perangkat, preferensi, quiet hours, deduplikasi dan deep link privat. V0.9 memverifikasi perangkat nyata.
+1. Tambahkan rekonsiliasi terarah untuk event yang sudah ditautkan dan salinan yang sudah dibuat. Gunakan state versi di kedua sisi, ETag, dan keputusan eksplisit saat perubahan bersaing. Pertahankan tes kuota serta isolasi data.
+2. Uji OAuth, Calendar, Meet, Cron dan respons rate limit pada staging privat ketika kredensial dan otorisasi akun siap.
+3. V0.3 menyediakan UI undangan berjenjang, perpanjangan, pencabutan mandat dan kejadian domain notifikasi. V0.7 menambah Web Push per perangkat, quiet hours, deduplikasi dan deep link privat.
