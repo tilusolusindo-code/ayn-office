@@ -1,0 +1,9 @@
+# Architecture
+
+Monolit modular. `apps/office` menggabungkan frontend React/Vite dan konfigurasi build Worker. `apps/api` memegang Hono dan komposisi batas runtime. Frontend dan API menggunakan kontrak bersama pada `packages/contracts`. Registry pada `packages/core` bebas dari kode infrastruktur. Default konfigurasi terpusat di `configs`.
+
+Modul domain yang datang kemudian menempatkan kebijakan, layanan dan antarmuka repository di `packages/modules`. `packages/workspaces` memegang komposisi workspace. Implementasi Cloudflare berada di `packages/adapters` dan antarmuka dibuat saat kebutuhan integrasi muncul. UI bersama berkembang di `packages/ui`.
+
+Arah dependensi berjalan dari aplikasi ke paket. Layanan domain menerima antarmuka repository dan adapter melalui komposisi aplikasi. Domain memakai operasi atomik untuk perubahan satu penyimpanan. Integrasi lintas penyimpanan akan memakai outbox, retry dan rekonsiliasi.
+
+Website demo kelak dibangun di `apps/public-web` sebagai Worker mandiri yang membaca snapshot yang disetujui. Worker tersebut tidak memiliki binding penyimpanan privat.

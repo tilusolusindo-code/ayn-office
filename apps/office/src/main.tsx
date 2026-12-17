@@ -1,0 +1,80 @@
+import { HEALTH_PATH, healthResponse } from '@ayn/contracts'
+import { useEffect, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { officeDefaults } from '../../../configs/defaults'
+import './styles.css'
+
+type Connection = { state: 'loading' | 'error' } | { state: 'ready'; appName: string }
+
+function App() {
+  const [connection, setConnection] = useState<Connection>({ state: 'loading' })
+  const [attempt, setAttempt] = useState(0)
+  const appName = connection.state === 'ready' ? connection.appName : officeDefaults.appName
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8_000)])
+
+    async function checkHealth() {
+      try {
+        const response = await fetch(HEALTH_PATH, { signal, cache: 'no-store' })
+        if (!response.ok) throw new Error('API unavailable')
+        const { appName } = healthResponse.parse(await response.json())
+        if (!controller.signal.aborted) setConnection({ state: 'ready', appName })
+      } catch {
+        if (!controller.signal.aborted) setConnection({ state: 'error' })
+      }
+    }
+
+    void checkHealth()
+    return () => controller.abort()
+  }, [attempt])
+
+  useEffect(() => {
+    document.title = appName
+  }, [appName])
+
+  const status = {
+    loading: 'Memeriksa koneksi',
+    ready: 'Terhubung',
+    error: 'API tidak tersedia',
+  }[connection.state]
+
+  return (
+    <div className="office-shell">
+      <header className="office-header">
+        <div className="page-width header-content">
+          <span className="monogram" aria-hidden="true">A</span>
+          <span>{appName}</span>
+        </div>
+      </header>
+      <main className="page-width">
+        <section className="intro" aria-labelledby="office-title">
+          <p className="eyebrow">V0.1 · Lingkungan pengembangan</p>
+          <h1 id="office-title">{appName}</h1>
+          <p>Ruang kerja privat untuk administrasi pimpinan dan tim.</p>
+        </section>
+        <section className="connection-panel" aria-labelledby="connection-title">
+          <div>
+            <h2 id="connection-title">Koneksi aplikasi</h2>
+            <p role="status" className="connection-status" data-state={connection.state}>
+              <span aria-hidden="true" />{status}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={connection.state === 'loading'}
+            onClick={() => {
+              setConnection({ state: 'loading' })
+              setAttempt((previous) => previous + 1)
+            }}
+          >
+            Periksa ulang
+          </button>
+        </section>
+      </main>
+    </div>
+  )
+}
+
+createRoot(document.getElementById('root')!).render(<App />)

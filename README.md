@@ -1,0 +1,27 @@
+# AYN Office
+
+Ruang kerja privat untuk administrasi pimpinan dan tim. Checkpoint pertama V0.1 menyediakan halaman status dan API health pada simulasi lokal Cloudflare Workers.
+
+## Pengembangan lokal
+
+Gunakan Node.js 24 dan pnpm 11.25.0.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Buka URL lokal yang ditampilkan terminal. Aplikasi memakai `GET /api/v1/health` pada origin yang sama.
+
+```sh
+pnpm typecheck
+pnpm lint
+pnpm test
+pnpm build
+pnpm exec playwright install chromium
+pnpm test:e2e
+```
+
+Untuk Chromium yang sudah tersedia, isi `PLAYWRIGHT_CHROMIUM_EXECUTABLE` dengan path executable.
+
+Lihat [checkpoint](docs/HANDOFF.md), [arsitektur](docs/ARCHITECTURE.md), dan [deployment](docs/DEPLOYMENT.md).
