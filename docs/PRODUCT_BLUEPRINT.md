@@ -4,15 +4,19 @@ AYN Office mendukung administrasi pimpinan, PA, tim inti, PORA, kepanitiaan, keu
 
 | Milestone | Sasaran |
 | --- | --- |
-| V0.1 | Fondasi lokal, lalu D1, Access, invite-only dan otorisasi aplikasi |
-| V0.2 | Executive Office dan Personal Assistant |
-| V0.3 | Tim, mandat, undangan berjenjang dan akses sementara |
+| V0.1 | Fondasi lokal dan PWA installable, lalu D1, Access, invite-only dan otorisasi aplikasi |
+| V0.2 | Executive Office, Personal Assistant, agenda, Google Calendar OAuth dan sinkronisasi Google Meet |
+| V0.3 | Tim, mandat, undangan berjenjang, akses sementara dan domain event notifikasi tugas, undangan, persetujuan serta deadline |
 | V0.4 | Program PORA, event, kepanitiaan dan GIS administratif |
 | V0.5 | Keuangan, sekretariat, dokumen dan LPJ |
 | V0.6 | CMS, snapshot, gift card sintetis dan perdagangan simulasi |
-| V0.7 | Sistem, pengelola data demo dan pemulihan |
-| V0.8 | Mobile, aksesibilitas, PWA dan performa |
-| V0.9 | Integrasi, audit keamanan dan latihan migrasi |
-| V1.0 | Rilis privat fungsional |
+| V0.7 | Sistem, pengelola data demo, pemulihan dan pengiriman Web Push melalui D1 dan Cron |
+| V0.8 | Mobile, aksesibilitas, pengalaman pemasangan PWA dan performa |
+| V0.9 | Integrasi, audit keamanan, latihan migrasi dan uji perangkat nyata Android/iPhone, lock screen, multi-device, deduplikasi serta pencabutan akses |
+| V1.0 | Rilis privat fungsional dengan PWA, Web Push dan Google Calendar aktif |
 
 Gunakan data sintetis untuk demonstrasi. Publikasi, transaksi, voucher nyata dan pengaitan situs resmi memerlukan otorisasi sesuai ruang lingkupnya.
+
+## Syarat rilis V1
+
+PWA installable di Android dan iPhone, Web Push dan integrasi Google Calendar wajib tersedia dan dikonfigurasi aktif pada rilis V1. Pengiriman Web Push tetap mengikuti izin browser dan preferensi pengguna. Koneksi Google Calendar tetap memerlukan persetujuan OAuth dari pemilik akun. Jalur implementasi, perlindungan data dan kriteria uji tercatat di [PWA, Notifikasi dan Kalender](PWA_NOTIFICATIONS_CALENDAR.md).

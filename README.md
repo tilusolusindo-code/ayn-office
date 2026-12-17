@@ -25,3 +25,5 @@ pnpm test:e2e
 Untuk Chromium yang sudah tersedia, isi `PLAYWRIGHT_CHROMIUM_EXECUTABLE` dengan path executable.
 
 Lihat [checkpoint](docs/HANDOFF.md), [arsitektur](docs/ARCHITECTURE.md), dan [deployment](docs/DEPLOYMENT.md).
+
+Panduan pemasangan Android dan iPhone tersedia di [PWA, Notifikasi dan Kalender](docs/PWA_NOTIFICATIONS_CALENDAR.md).

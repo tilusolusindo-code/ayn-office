@@ -10,12 +10,17 @@
     @apply min-w-0 bg-[#f7f5f3] font-sans text-charcoal antialiased;
   }
 
-  button:focus-visible {
+  button:focus-visible, summary:focus-visible {
     @apply outline-2 outline-offset-4 outline-burgundy;
   }
 }
 
 @layer components {
+  .install-guide, .install-button { @apply mt-5 mb-8 text-sm; }
+  .install-guide { @apply border border-[#e4dbde] bg-white px-6 sm:px-8; }
+  .install-guide summary { @apply cursor-pointer py-4 font-semibold text-burgundy; }
+  .install-guide p { @apply pb-4 leading-relaxed text-[#5b5255]; }
+  .install-button { @apply min-h-11 rounded-sm bg-burgundy px-4 font-semibold text-white hover:bg-[#491321]; }
   .office-shell { @apply min-h-dvh; }
   .page-width { @apply mx-auto w-full max-w-5xl px-5 sm:px-10 lg:px-14; }
   .office-header { @apply border-b border-[#e4dbde] bg-white; }

@@ -1,12 +1,20 @@
 export const moduleRegistry = Object.freeze({
   executive: { label: 'Executive', state: 'planned' },
-  'personal-assistant': { label: 'Personal Assistant', state: 'planned' },
+  'personal-assistant': {
+    label: 'Personal Assistant',
+    state: 'planned',
+    requiredForV1: ['google-calendar'],
+  },
   'team-office': { label: 'Team Office', state: 'planned' },
   wilayah: { label: 'Administrasi Wilayah', state: 'planned' },
   pora: { label: 'PORA Office', state: 'planned' },
   finance: { label: 'Finance', state: 'planned' },
   website: { label: 'Website Management', state: 'planned' },
-  system: { label: 'System Management', state: 'foundation' },
+  system: {
+    label: 'System Management',
+    state: 'foundation',
+    requiredForV1: ['installable-pwa', 'web-push'],
+  },
 } as const)
 
 export type ModuleId = keyof typeof moduleRegistry

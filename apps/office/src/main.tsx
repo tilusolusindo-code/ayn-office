@@ -2,6 +2,7 @@ import { HEALTH_PATH, healthResponse } from '@ayn/contracts'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { officeDefaults } from '../../../configs/defaults'
+import { InstallApp } from './install-app'
 import './styles.css'
 
 type Connection = { state: 'loading' | 'error' } | { state: 'ready'; appName: string }
@@ -72,9 +73,16 @@ function App() {
             Periksa ulang
           </button>
         </section>
+        <InstallApp />
       </main>
     </div>
   )
 }
 
 createRoot(document.getElementById('root')!).render(<App />)
+
+if (window.isSecureContext && 'serviceWorker' in navigator) {
+  void navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch((error: unknown) => {
+    console.error('Pendaftaran service worker gagal', error)
+  })
+}
