@@ -2,6 +2,8 @@ import { agendaPage, agendaPath } from '@ayn/contracts'
 import type { AgendaEntry, sessionResponse } from '@ayn/contracts'
 import { useEffect, useState } from 'react'
 import { AgendaEditor } from './agenda-editor'
+import { AgendaBriefing } from './agenda-briefing'
+import { AgendaGoogle } from './agenda-google'
 import { GoogleCalendarPanel } from './google-calendar'
 import { agendaPeriod, dateInput } from './agenda-period'
 import type { AgendaPeriod } from './agenda-period'
@@ -50,6 +52,7 @@ function AgendaCalendar({ workspace, principal }: { workspace: string; principal
   const [date, setDate] = useState(() => dateInput(new Date()))
   const [editor, setEditor] = useState<'new' | AgendaEntry>()
   const [refresh, setRefresh] = useState(0)
+  const [briefingRevision, setBriefingRevision] = useState(0)
   const [message, setMessage] = useState('')
   const { start, end } = agendaPeriod(date, period)
   const lastDay = new Date(end)
@@ -59,6 +62,7 @@ function AgendaCalendar({ workspace, principal }: { workspace: string; principal
 
   return (
     <>
+      <AgendaBriefing workspace={workspace} revision={refresh + briefingRevision} />
       <div className="agenda-toolbar">
         <label>
           Periode
@@ -100,13 +104,15 @@ function AgendaCalendar({ workspace, principal }: { workspace: string; principal
         from={start.toISOString()}
         to={end.toISOString()}
         onEdit={(entry) => { setMessage(''); setEditor(entry) }}
+        onCancelled={() => setBriefingRevision((value) => value + 1)}
       />
     </>
   )
 }
 
-function AgendaList({ endpoint, from, to, onEdit }: {
+function AgendaList({ endpoint, from, to, onEdit, onCancelled }: {
   endpoint: string; from: string; to: string; onEdit: (entry: AgendaEntry) => void
+  onCancelled: () => void
 }) {
   const [page, setPage] = useState<AgendaPage>()
   const [cursor, setCursor] = useState<AgendaPage['next']>(null)
@@ -177,6 +183,7 @@ function AgendaList({ endpoint, from, to, onEdit }: {
         if (response.status === 401 || response.status === 404) reload()
       } else {
         setFeedback('Agenda dibatalkan.')
+        onCancelled()
         reload()
       }
     } catch {
@@ -208,6 +215,9 @@ function AgendaList({ endpoint, from, to, onEdit }: {
               <button type="button" disabled={Boolean(cancelling)} onClick={() => onEdit(entry)}>Ubah</button>
               <button type="button" disabled={Boolean(cancelling)} onClick={() => void cancel(entry)}>Batalkan</button>
             </div>
+          )}
+          {entry.visibility === 'office' && (
+            <AgendaGoogle endpoint={`${endpoint}/${entry.id}/google`} scheduled={entry.status === 'scheduled'} />
           )}
         </article>
       ))}

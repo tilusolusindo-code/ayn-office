@@ -52,3 +52,14 @@ Prefix workspace adalah `/api/v1/workspaces/:workspaceId/integrations/google`. O
 | `DELETE` prefix | Menghentikan penggunaan grant, meminta pencabutan di Google, dan menghapus koneksi setelah Google mengonfirmasi. Jika pencabutan gagal, operasi dapat diulang. |
 
 Respons tidak memuat refresh token, access token, maupun verifier PKCE. Grant yang kedaluwarsa saat membaca kalender menghasilkan 409 `google_reauth`. Kegagalan penyedia sementara menghasilkan 503. State kedaluwarsa, salah sesi dan replay menghasilkan 400. Koneksi di luar workspace atau kalender yang tidak dimiliki ditolak.
+
+## Sinkronisasi agenda dan briefing
+
+| Permintaan | Perilaku |
+| --- | --- |
+| `GET /api/v1/workspaces/:workspaceId/agenda/briefing?from=…&to=…` | Mengembalikan jumlah terjadwal, benturan, batal dan maksimal lima agenda berlangsung atau berikutnya. Rentang sampai 26 jam mendukung satu hari lokal. |
+| `GET /api/v1/workspaces/:workspaceId/agenda/:agendaId/google` | Mengembalikan `{sync}`, atau `{sync:null}` jika agenda bersama belum ditautkan. Jika pengguna berhak membaca, tautan Meet muncul bila sudah siap. |
+| `POST /api/v1/workspaces/:workspaceId/agenda/:agendaId/google` | Body `{consent:true,meet:boolean}` mengotorisasi pengiriman agenda bersama dan opsional membuat Meet. Worker menyimpan tujuan serta mencoba mengerjakan satu item. |
+| `POST /api/v1/workspaces/:workspaceId/agenda/:agendaId/google/retry` | Pemilik tautan dengan mandat aktif dapat memproses antrean atau memeriksa kembali Meet. |
+
+Mutasi valid yang tidak dapat segera mencapai Google tetap menyimpan antrean dan status. Status dapat berupa `queued`, `synced`, `retry`, `conflict`, `paused`, atau `cancelled`. Konflik melindungi perubahan yang dibuat langsung di Google. Agenda pribadi dan mandat di luar workspace ditolak.

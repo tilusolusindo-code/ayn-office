@@ -38,3 +38,5 @@ Untuk lokal gunakan `apps/office/.dev.vars` yang diabaikan Git. Untuk staging, t
 Scope yang digunakan adalah `openid`, email terverifikasi Google, daftar kalender baca-saja serta event pada kalender milik akun. Pastikan akun uji memenuhi aturan consent dan domain Google Workspace. Jalankan uji staging dengan akun sintetis sebelum memberi akses operasional. Pengujian checkpoint ini memakai provider sintetis dan tidak mengaktifkan atau menerbitkan resource Google.
 
 Rujukan [Scope Google Calendar](https://developers.google.com/workspace/calendar/api/auth), [OAuth aplikasi web Google](https://developers.google.com/identity/protocols/oauth2/web-server), dan [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect).
+
+Migrasi `0005_agenda_google_sync.sql` perlu diterapkan sebelum mengaktifkan Worker dengan Cron `*/10 * * * *`. Setiap invokasi menjadwalkan maksimal empat item. Worker tidak menghubungi Google tanpa konfigurasi yang valid, agenda yang sudah diberi persetujuan, grant aktif dan mandat workspace yang masih berlaku. Uji akun Google nyata pada staging sebelum mengandalkan Cron atau Google Meet secara operasional.

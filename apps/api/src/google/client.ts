@@ -21,7 +21,7 @@ export function googleSettings(bindings: WorkerBindings, origin: string) {
   return { clientId, secret, redirect, tokenKey }
 }
 
-type GoogleSettings = NonNullable<ReturnType<typeof googleSettings>>
+export type GoogleSettings = NonNullable<ReturnType<typeof googleSettings>>
 const calendarApi = 'https://www.googleapis.com/calendar/v3/users/me/calendarList'
 const tokenEndpoint = 'https://oauth2.googleapis.com/token'
 
@@ -74,6 +74,21 @@ export function googleClient(settings: GoogleSettings, request: typeof fetch) {
     return calendar.success ? calendar.data : null
   }
 
+  async function eventRequest(access: string, calendar: string, event: string | null, method: string, body?: GoogleEvent, etag?: string) {
+    const collection = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendar)}/events`
+    const url = new URL(event ? `${collection}/${encodeURIComponent(event)}` : collection)
+    if (method !== 'GET') url.searchParams.set('sendUpdates', 'none')
+    if (method === 'POST' || method === 'PATCH') url.searchParams.set('conferenceDataVersion', '1')
+    const headers = new Headers(bearer(access).headers)
+    if (body) headers.set('Content-Type', 'application/json')
+    if (etag) headers.set('If-Match', etag)
+    const response = await send(url.href, { method, headers, body: body && JSON.stringify(body) })
+    if ((response.status === 404 || response.status === 410) && (method === 'GET' || method === 'DELETE')) return null
+    if (response.status === 412) throw new GoogleEventConflict()
+    if (!response.ok) throw new GoogleProviderError('unavailable')
+    return method === 'DELETE' ? null : await response.json() as GoogleEvent
+  }
+
   return {
     async authorizationUrl(state: string, verifier: string) {
       const url = new URL('https://accounts.google.com/o/oauth2/v2/auth')
@@ -124,11 +139,43 @@ export function googleClient(settings: GoogleSettings, request: typeof fetch) {
       return selected?.id === id ? selected : null
     },
 
+    async events(refresh: string, calendar: string) {
+      const { access_token: access } = await token({ refresh_token: refresh, grant_type: 'refresh_token' })
+      return {
+        get: (id: string) => eventRequest(access, calendar, id, 'GET'),
+        insert: (body: GoogleEvent) => eventRequest(access, calendar, null, 'POST', body),
+        patch: (id: string, body: GoogleEvent, etag: string) => eventRequest(access, calendar, id, 'PATCH', body, etag),
+        remove: (id: string, etag: string) => eventRequest(access, calendar, id, 'DELETE', undefined, etag),
+      }
+    },
+
     async revoke(refresh: string) {
       const response = await send('https://oauth2.googleapis.com/revoke', form({ token: refresh }))
       if (response.ok) return
       const data = response.status === 400 ? await response.json().catch(() => null) as { error?: unknown } | null : null
       if (data?.error !== 'invalid_token') throw new GoogleProviderError('unavailable')
     },
+  }
+}
+
+export class GoogleEventConflict extends Error {}
+
+export interface GoogleEvent {
+  id?: string
+  etag?: string
+  summary?: string
+  start?: { dateTime?: string }
+  end?: { dateTime?: string }
+  status?: string
+  attendees?: unknown[]
+  hangoutLink?: string
+  extendedProperties?: { private?: Record<string, string> }
+  conferenceData?: {
+    createRequest?: {
+      requestId?: string
+      conferenceSolutionKey?: { type: 'hangoutsMeet' }
+      status?: { statusCode?: string }
+    }
+    entryPoints?: { entryPointType?: string; uri?: string }[]
   }
 }

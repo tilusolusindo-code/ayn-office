@@ -34,3 +34,12 @@ export type GoogleCalendarOption = z.infer<typeof googleCalendarOption>
 export const googleCalendarPath = (workspace: string) =>
   `/api/v1/workspaces/${encodeURIComponent(workspace)}/integrations/google`
 export const GOOGLE_COMPLETE_PATH = '/api/v1/integrations/google/complete'
+
+export const googleSyncConsent = z.strictObject({ consent: z.literal(true), meet: z.boolean() })
+export const googleSyncStatus = z.object({
+  state: z.enum(['queued', 'synced', 'retry', 'conflict', 'paused', 'cancelled']),
+  meet: z.enum(['none', 'pending', 'ready', 'failed']),
+  meetUrl: z.url({ protocol: /^https$/, hostname: /^meet\.google\.com$/ }).nullable(),
+  canManage: z.boolean(),
+})
+export type GoogleSyncStatus = z.infer<typeof googleSyncStatus>

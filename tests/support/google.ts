@@ -1,5 +1,6 @@
 import { base64url } from 'jose'
 import { scopes } from '../../apps/api/src/google/client'
+import type { GoogleEvent } from '../../apps/api/src/google/client'
 import { pkceChallenge } from '../../apps/api/src/google/crypto'
 import { startAgendaHarness } from './agenda'
 import { testEmail } from './access'
@@ -14,6 +15,10 @@ export async function startGoogleHarness(origin = 'https://ayn-office.example.in
   const challenges = new Map<string, string>()
   const completed: string[] = []
   const revoked: string[] = []
+  const events = new Map<string, GoogleEvent>()
+  const eventWrites: { method: string; event: GoogleEvent; ifMatch: string | null }[] = []
+  let offlineEvents = false
+  let revision = 0
   let outage = false
   let expiredRefresh = false
 
@@ -59,6 +64,39 @@ export async function startGoogleHarness(origin = 'https://ayn-office.example.in
         nextPageToken: 'page-two',
       })
     }
+    if (url.origin === 'https://www.googleapis.com' && url.pathname.startsWith('/calendar/v3/calendars/')
+      && request.headers.get('Authorization') === 'Bearer refreshed') {
+      if (offlineEvents) return new Response(null, { status: 503 })
+      const [, calendar, resource, eventId] = url.pathname.split('/').slice(3)
+      if (decodeURIComponent(calendar ?? '') !== ownedCalendar.id || resource !== 'events') {
+        return new Response(null, { status: 404 })
+      }
+      const before = eventId ? events.get(eventId) : undefined
+      if (request.method === 'GET') return before ? Response.json(before) : new Response(null, { status: 404 })
+      const ifMatch = request.headers.get('If-Match')
+      if (url.searchParams.get('sendUpdates') !== 'none') throw new Error('Unexpected attendee notifications')
+      if (request.method === 'DELETE') {
+        if (!before) return new Response(null, { status: 404 })
+        if (ifMatch !== before.etag) return new Response(null, { status: 412 })
+        eventWrites.push({ method: request.method, event: before, ifMatch })
+        events.delete(eventId!)
+        return new Response(null, { status: 204 })
+      }
+      if (url.searchParams.get('conferenceDataVersion') !== '1') throw new Error('Expected conference data version')
+      const body = await request.json() as GoogleEvent
+      eventWrites.push({ method: request.method, event: body, ifMatch })
+      const id = eventId ?? body.id
+      if (!id) return new Response(null, { status: 400 })
+      if (request.method === 'POST' && events.has(id)) return new Response(null, { status: 409 })
+      if (request.method === 'PATCH' && !before) return new Response(null, { status: 404 })
+      if (request.method === 'PATCH' && ifMatch !== before?.etag) return new Response(null, { status: 412 })
+      const event = { ...before, ...body, id, etag: `"synthetic-${++revision}"` }
+      if (body.conferenceData?.createRequest) {
+        event.conferenceData = { createRequest: { ...body.conferenceData.createRequest, status: { statusCode: 'pending' } } }
+      }
+      events.set(id, event)
+      return Response.json(event)
+    }
     if (url.href === 'https://oauth2.googleapis.com/revoke') {
       if (outage) return new Response(null, { status: 503 })
       const token = new URLSearchParams(await request.text()).get('token')
@@ -92,6 +130,15 @@ export async function startGoogleHarness(origin = 'https://ayn-office.example.in
     consent,
     completed,
     revoked,
+    provider,
+    events,
+    eventWrites,
+    eventsOffline: (value: boolean) => { offlineEvents = value },
+    updateEvent(id: string, patch: Partial<GoogleEvent>) {
+      const event = events.get(id)
+      if (!event) throw new Error('Event unavailable')
+      events.set(id, { ...event, ...patch, etag: `"synthetic-${++revision}"` })
+    },
     outage: (value: boolean) => { outage = value },
     expireRefresh: () => { expiredRefresh = true },
   }

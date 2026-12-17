@@ -21,3 +21,5 @@ Fondasi System Management mencakup identitas, pengaktifan undangan, sesi dan eva
 Executive dan Personal Assistant berstatus fondasi untuk agenda bersama, agenda pribadi pimpinan, tampilan harian/mingguan/bulanan dan audit jadwal. Status wajib Google Calendar tetap dijadwalkan pada V0.2 setelah fondasi agenda.
 
 Google Calendar sekarang mempunyai alur OAuth, pemilihan kalender milik akun dan pencabutan yang dapat diuji lokal dengan provider sintetis. Status V1 masih menunggu sinkronisasi agenda, Google Meet dan verifikasi akun Google pada staging.
+
+Checkpoint lanjutan V0.2 menambah outbox sinkronisasi agenda ke Google, Meet, dan briefing dalam aplikasi. Impor dan rekonsiliasi dua arah serta verifikasi staging masih dijadwalkan.

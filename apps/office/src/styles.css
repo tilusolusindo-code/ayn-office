@@ -73,3 +73,20 @@
   .google-calendar p { @apply mt-1 break-words text-sm text-[#5b5255]; }
   .google-calendar .agenda-actions { @apply items-end; }
 }
+
+@layer components {
+  .agenda-briefing { @apply my-4 border border-[#e4dbde] bg-[#faf6f7] p-4; }
+  .agenda-briefing h3 { @apply mb-3 font-semibold text-charcoal; }
+  .agenda-briefing dl { @apply mb-3 grid grid-cols-3 gap-2; }
+  .agenda-briefing dt, .agenda-briefing p { @apply text-sm text-[#5b5255]; }
+  .agenda-briefing dd { @apply font-serif text-xl font-semibold tabular-nums; }
+  .agenda-briefing ul { @apply grid gap-1 text-sm; }
+  .agenda-briefing li { @apply flex gap-3 wrap-anywhere; }
+  .agenda-briefing time { @apply tabular-nums text-[#5b5255]; }
+  .agenda-google { @apply mt-2 w-full text-sm; }
+  .agenda-google summary, .agenda-google a { @apply text-burgundy underline decoration-[#ddcbd1] underline-offset-3; }
+  .agenda-google summary { @apply cursor-pointer py-1; }
+  .agenda-google label { @apply my-2 flex items-center gap-2; }
+  .agenda-google input[type="checkbox"] { @apply min-h-0 w-4 accent-burgundy; }
+  .agenda-google button { @apply mt-2; }
+}

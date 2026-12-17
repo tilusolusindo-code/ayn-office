@@ -1,4 +1,4 @@
-import { API_V1, agendaCancel, agendaCreate, agendaId, agendaRange, agendaUpdate, workspaceId } from '@ayn/contracts'
+import { API_V1, agendaCancel, agendaCreate, agendaId, agendaRange, agendaUpdate, briefingRange, workspaceId } from '@ayn/contracts'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
@@ -40,6 +40,14 @@ export function agendaRoutes(verifyAccess: AccessVerifier = createAccessVerifier
     const page = await context.var.agenda.list(range.data)
     if (!page) return context.json({ error: { code: 'not_found' } }, 404)
     return context.json(page)
+  })
+
+  router.get(`${base}/briefing`, authorize, async (context) => {
+    const range = briefingRange.safeParse(context.req.query())
+    if (!range.success) return context.json({ error: { code: 'invalid_request' } }, 400)
+    const summary = await context.var.agenda.briefing(range.data)
+    if (!summary) return context.json({ error: { code: 'not_found' } }, 404)
+    return context.json(summary)
   })
 
   router.get(`${base}/:id`, authorize, async (context) => {

@@ -19,3 +19,7 @@ UI menafsirkan tanggal dan jam dalam zona perangkat dan menampilkan nama zona be
 ## Koneksi Google Calendar
 
 `0004_google_calendar_connection.sql` menambah state sementara yang terikat sesi, koneksi per identitas dan akun Google, pilihan kalender, serta audit. D1 menyimpan ciphertext verifier dan refresh token dengan AES-GCM. AAD mengikat verifier ke identitas, hash sesi dan hash state serta mengikat refresh token ke identitas dan workspace. Status pencabutan memblokir pemakaian grant selama penghapusan eksternal menunggu. Audit mencatat jenis perubahan, workspace, aktor dan waktu tanpa credential.
+
+## Antrean sinkronisasi
+
+`0005_agenda_google_sync.sql` menambah generasi grant dan pemetaan agenda bersama ke event Google. Pemetaan menyimpan ID event, versi yang sudah diterapkan, pilihan Meet, waktu pemrosesan berikutnya dan lease. Versi terbaru pada `agenda_entries` tetap merupakan sumber dari antrean. Pemetaan disimpan setelah pembatalan agar percobaan ulang tidak membuat duplikat. Putus koneksi atau ganti kalender menjeda pemetaan. Pengguna yang menghubungkan kembali akun dan kalender semula harus mengizinkan kelanjutan pada agenda tersebut.

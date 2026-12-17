@@ -5,6 +5,9 @@ import { Hono } from 'hono'
 import { accessRoutes } from './access/routes'
 import { agendaRoutes } from './agenda/routes'
 import { googleRoutes } from './google/routes'
+import { agendaSyncRoutes } from './sync/routes'
+import { runScheduledAgendaSync } from './sync/service'
+import type { ExecutionContext, ScheduledController } from '@cloudflare/workers-types'
 import type { createAccessVerifier } from './access/identity'
 import { validateEnv } from './env'
 import type { WorkerBindings } from './env'
@@ -33,6 +36,7 @@ export function createApp(verifyAccess?: ReturnType<typeof createAccessVerifier>
   app.route('/', accessRoutes(verifyAccess))
   app.route('/', agendaRoutes(verifyAccess))
   app.route('/', googleRoutes(verifyAccess, googleFetch))
+  app.route('/', agendaSyncRoutes(verifyAccess, googleFetch))
 
   app.notFound((context) => {
     const body: ApiError = { error: { code: 'not_found' } }
@@ -44,4 +48,9 @@ export function createApp(verifyAccess?: ReturnType<typeof createAccessVerifier>
   return app
 }
 
-export default createApp()
+export default {
+  fetch: createApp().fetch,
+  scheduled(_event: ScheduledController, env: WorkerBindings, context: ExecutionContext) {
+    context.waitUntil(runScheduledAgendaSync(env))
+  },
+}

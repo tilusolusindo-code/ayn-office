@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { ownedCalendar, startGoogleHarness } from '../support/google'
 
-test('PA menghubungkan Google, memilih kalender, lalu mencabut akses', async ({ page, baseURL }) => {
+test('PA memilih kalender, menyinkronkan agenda dan Meet, lalu mencabut akses', async ({ page, baseURL }) => {
   const harness = await startGoogleHarness(baseURL!)
   try {
     const jwt = await harness.assertion('assistant')
@@ -33,6 +33,34 @@ test('PA menghubungkan Google, memilih kalender, lalu mencabut akses', async ({ 
     await expect(panel.getByText(`Kalender tujuan: ${ownedCalendar.name}`)).toBeVisible()
     await page.reload()
     await expect(panel.getByText(`Kalender tujuan: ${ownedCalendar.name}`)).toBeVisible()
+    const briefing = page.getByRole('region', { name: 'Briefing hari ini' })
+    await page.getByRole('button', { name: 'Tambah agenda' }).click()
+    const editor = page.getByRole('region', { name: 'Tambah agenda' })
+    await editor.getByLabel('Judul').fill('Koordinasi sintetis')
+    await editor.getByLabel('Catatan').fill('Catatan tetap di AYN')
+    await editor.getByRole('button', { name: 'Simpan agenda' }).click()
+    await expect(briefing.locator('dd').first()).toHaveText('1')
+
+    const item = page.getByRole('article', { name: 'Koordinasi sintetis' })
+    await item.getByText('Google Calendar', { exact: true }).click()
+    await item.getByRole('checkbox', { name: 'Tambahkan Google Meet' }).check()
+    await item.getByRole('button', { name: 'Kirim ke Google' }).click()
+    await expect(item.getByText('Google Meet sedang disiapkan.')).toBeVisible()
+    const [eventId] = harness.events.keys()
+    expect(harness.eventWrites[0]?.event).not.toHaveProperty('description')
+    harness.updateEvent(eventId!, { hangoutLink: 'https://meet.google.com/abc-defg-hij' })
+    await item.getByRole('button', { name: 'Sinkronkan ulang' }).click()
+    await expect(item.getByRole('link', { name: 'Buka Google Meet' })).toHaveAttribute('href', 'https://meet.google.com/abc-defg-hij')
+
+    page.once('dialog', (dialog) => dialog.accept())
+    await item.getByRole('button', { name: 'Batalkan' }).click()
+    await expect(item.getByText('Dibatalkan', { exact: true })).toBeVisible()
+    await expect(briefing.locator('dd').last()).toHaveText('1')
+    await item.getByText('Google Calendar', { exact: true }).click()
+    await item.getByRole('button', { name: 'Sinkronkan ulang' }).click()
+    await expect(item.getByText('Pembatalan tersinkron')).toBeVisible()
+    expect(harness.events.size).toBe(0)
+
     page.once('dialog', (dialog) => dialog.accept())
     await panel.getByRole('button', { name: 'Putuskan Google Calendar' }).click()
     await expect(panel.getByRole('button', { name: 'Hubungkan Google Calendar' })).toBeVisible()

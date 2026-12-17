@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import app from '../../apps/api/src/index'
+import { createApp } from '../../apps/api/src/index'
+
+const app = createApp()
 import { HEALTH_PATH, healthResponse } from '../../packages/contracts/src/index'
 
 const bindings = { APP_MODE: 'development', APP_NAME: 'Nama Uji' }

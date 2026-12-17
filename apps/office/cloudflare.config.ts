@@ -1,4 +1,4 @@
-import { bindings, defineConfig } from 'cf/config'
+import { bindings, defineConfig, triggers } from 'cf/config'
 import { localDatabaseId } from '../../configs/database.ts'
 import * as entrypoint from '../api/src/index.ts' with { type: 'cf-worker' }
 
@@ -7,6 +7,7 @@ export default defineConfig({
     name: 'ayn-office',
     entrypoint,
     compatibilityDate: '2026-12-17',
+    triggers: [triggers.scheduled({ schedule: '*/10 * * * *' })],
     workersDev: false,
     previewUrls: false,
     env: {

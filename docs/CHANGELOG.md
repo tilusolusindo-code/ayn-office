@@ -26,3 +26,8 @@
 
 - Tambahkan OAuth Google dengan PKCE, state sekali pakai, pencocokan email, dan penyimpanan refresh token terenkripsi.
 - Pimpinan dan PA dapat memilih kalender miliknya lalu mencabut grant. Operasi eksternal diuji dengan provider sintetis.
+
+## V0.2 · Agenda ke Google, Meet dan briefing
+
+- Tambahkan sinkronisasi agenda bersama yang disetujui ke kalender pilihan, dengan antrean versi D1, retry, pembatalan, Cron dan proteksi perubahan eksternal.
+- Tambahkan opsi Google Meet pada penerbitan agenda serta briefing harian yang menghormati izin workspace dan agenda pribadi.

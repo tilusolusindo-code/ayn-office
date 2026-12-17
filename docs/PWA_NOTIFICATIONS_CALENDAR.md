@@ -20,11 +20,15 @@ Worker menggunakan authorization code, PKCE S256, dan state sekali pakai yang te
 
 Pemutusan koneksi menghentikan operasi kalender terlebih dahulu, lalu mencabut grant melalui Google. Jika Google gagal merespons, UI menawarkan pencabutan ulang. Izin yang kedaluwarsa memerlukan pemutusan dan penghubungan ulang. [Konfigurasi deployment](DEPLOYMENT.md#google-calendar-oauth)
 
-### Sinkronisasi yang masih dijadwalkan
+### Pengiriman agenda, rekonsiliasi Meet dan briefing
 
-- Pemetaan ID agenda AYN ↔ kalender dan event Google perlu menyimpan zona waktu, versi atau ETag, status dan sync token. Tulis perubahan dan pembatalan lewat outbox. Gunakan incremental sync untuk perubahan Google dan full resync saat Google mengembalikan 410. Pisahkan event seharian dan berulang dari event bertimestamp. Terapkan aturan konflik dan ID stabil sebelum mengirim data.
-- Pembuatan Google Meet memakai `conferenceData.createRequest` dengan ID permintaan stabil serta `conferenceDataVersion=1`. Rekonsiliasi permintaan yang masih diproses dan batasi akses tautan.
-- Pengiriman detail agenda harus melalui persetujuan eksplisit. Pemilihan kalender saat ini menyimpan tujuan dan belum mengirim agenda, undangan, pembatalan atau tautan Meet.
+- Pihak dengan mandat aktif memilih **Kirim ke Google** pada agenda bersama. Persetujuan per agenda hanya mengekspor judul, waktu mulai, dan waktu selesai. Agenda pribadi, catatan, lokasi dan daftar peserta berada di luar payload. Pemetaan dipatok ke akun, kalender dan generasi koneksi yang disetujui.
+- Pemetaan versi bertindak sebagai outbox D1. Pengiriman mengklaim lease, mengecek mandat dan grant terkini, serta memakai ID event stabil. Cron dijadwalkan setiap sepuluh menit dengan maksimal empat item per pemanggilan. Pengguna juga dapat memproses satu item dengan **Sinkronkan ulang**.
+- AYN menjadi sumber jadwal yang dikirim ke Google. Worker membandingkan fingerprint field terkelola dan memakai ETag untuk perubahan atau pembatalan. Perubahan langsung atas judul/jam di Google memicu status konflik. Sinkronisasi juga menahan penghapusan saat ada peserta yang ditambahkan secara eksternal.
+- Opsi Meet menyertakan `conferenceData.createRequest` dengan ID tetap dan `conferenceDataVersion=1`. Worker membaca kembali hasil asinkron. Hanya tautan HTTPS Google Meet yang ditampilkan kepada pengguna dengan akses agenda bersama.
+- **Briefing hari ini** memakai batas hari zona perangkat serta izin agenda yang sama. Jumlah kegiatan, benturan dan pembatalan mencakup seluruh hari. Daftar memuat maksimal lima agenda berlangsung atau berikutnya.
+
+Impor event Google, incremental sync, penanganan perubahan eksternal dua arah, event seharian/berulang dan pengiriman briefing lewat Web Push masih mengikuti checkpoint berikutnya.
 
 ## Web Push · V0.3 dan V0.7
 

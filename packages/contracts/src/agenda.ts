@@ -59,3 +59,17 @@ export type AgendaUpdate = z.infer<typeof agendaUpdate>
 export type AgendaRange = z.infer<typeof agendaRange>
 
 export const agendaPath = (workspace: string) => `/api/v1/workspaces/${encodeURIComponent(workspace)}/agenda`
+
+export const briefingRange = z.strictObject({ from: instant, to: instant }).refine((range) => {
+  const duration = Date.parse(range.to) - Date.parse(range.from)
+  return duration > 0 && duration <= 26 * 3600 * 1000
+})
+
+export const agendaBriefing = z.object({
+  scheduled: z.number().int().nonnegative(),
+  cancelled: z.number().int().nonnegative(),
+  conflicts: z.number().int().nonnegative(),
+  upcoming: z.array(agendaEntry.pick({ id: true, title: true, startsAt: true, endsAt: true, hasConflict: true })),
+})
+
+export type BriefingRange = z.infer<typeof briefingRange>

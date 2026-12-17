@@ -18,3 +18,5 @@ Endpoint cakupan saat ini hanya menguji izin membaca metadata lingkup. Modul bis
 Mandat workspace aktif berperan `owner` atau `assistant` memberi izin membaca, membuat, mengubah dan membatalkan agenda bersama di workspace tersebut. Mandat event/divisi, bendahara dan administrator tidak memberi izin agenda.
 
 Agenda `principal` hanya dapat dibuat dan dikelola oleh pimpinan pemilik entri yang masih memiliki mandat aktif. Asisten tidak mendapat judul, detail, atau indikasi benturan dari agenda pribadi. Delegasi khusus atas agenda pribadi mengikuti subcheckpoint berikutnya jika mandat eksplisit tersedia. Evaluasi sesi, rantai mandat dan visibilitas dilakukan di kueri D1 yang membaca atau mengubah row.
+
+Sinkronisasi Google hanya tersedia pada agenda bersama. Pengguna dengan mandat workspace aktif dapat membaca status dan tautan Meet agenda yang dapat diaksesnya. Pemilik koneksi yang memberi persetujuan dapat menjalankan ulang antrean dan mengizinkan kelanjutannya setelah menghubungkan kembali kalender semula. Cron menghentikan penggunaan grant ketika mandat, koneksi, akun Google, kalender atau generasi grant yang dipatok sudah tidak berlaku.

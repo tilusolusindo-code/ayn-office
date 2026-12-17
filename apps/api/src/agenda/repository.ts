@@ -1,11 +1,11 @@
 import type { D1Database } from '@cloudflare/workers-types'
-import type { AgendaCreate, AgendaEntry, AgendaRange, AgendaUpdate } from '@ayn/contracts'
+import type { AgendaCreate, AgendaEntry, AgendaRange, AgendaUpdate, BriefingRange } from '@ayn/contracts'
 import type { AccessIdentity } from '../access/identity'
 
 const pageSize = 30
 
 // Every query resolves the current session and workspace role inside the same D1 statement.
-const actorQuery = `
+export const workspaceAgendaActor = `
   WITH actor AS (
     SELECT i.subject, MAX(m.role = 'owner') AS principal
     FROM sessions AS s
@@ -57,7 +57,7 @@ function toEntry(row: AgendaRow): AgendaEntry {
 
 export function agendaRepository(db: D1Database, identity: AccessIdentity, idHash: string, workspace: string) {
   const actor = [idHash, identity.subject, identity.email, workspace] as const
-  const prepare = (sql: string) => db.prepare(actorQuery + sql)
+  const prepare = (sql: string) => db.prepare(workspaceAgendaActor + sql)
 
   function find(id: string) {
     return prepare(`
@@ -86,6 +86,38 @@ export function agendaRepository(db: D1Database, identity: AccessIdentity, idHas
       const entries = list.results.slice(0, pageSize).map(toEntry)
       const last = list.results.length > pageSize ? entries.at(-1) : undefined
       return { entries, next: last ? { start: last.startsAt, id: last.id } : null }
+    },
+
+    async briefing(range: BriefingRange) {
+      const eligible = `
+        FROM actor JOIN agenda_entries AS a ON a.workspace_id = ?4
+        WHERE ${visible} AND a.starts_at < ?6 AND a.ends_at > ?5
+      `
+      const params = [...actor, Date.parse(range.from), Date.parse(range.to)] as const
+      const [summary, upcoming] = await db.batch([
+        prepare(`
+          SELECT (SELECT COUNT(*) FROM actor) AS allowed,
+            COUNT(*) FILTER (WHERE a.status = 'scheduled') AS scheduled,
+            COUNT(*) FILTER (WHERE a.status = 'cancelled') AS cancelled,
+            COUNT(*) FILTER (WHERE ${conflict}) AS conflicts
+          ${eligible}
+        `).bind(...params),
+        prepare(`
+          SELECT a.*, ${conflict} AS has_conflict ${eligible}
+            AND a.status = 'scheduled' AND a.ends_at > unixepoch() * 1000
+          ORDER BY a.starts_at, a.id LIMIT 5
+        `).bind(...params),
+      ])
+      const counts = summary?.results[0] as { allowed: number; scheduled: number; cancelled: number; conflicts: number } | undefined
+      if (!counts?.allowed || !upcoming) return null
+      const { scheduled, cancelled, conflicts } = counts
+      return {
+        scheduled, cancelled, conflicts,
+        upcoming: (upcoming.results as unknown as AgendaRow[]).map((row) => {
+          const { id, title, startsAt, endsAt, hasConflict } = toEntry(row)
+          return { id, title, startsAt, endsAt, hasConflict }
+        }),
+      }
     },
 
     async get(id: string) {
