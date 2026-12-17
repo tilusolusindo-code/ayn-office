@@ -1,42 +1,25 @@
 import { ACCEPT_INVITATION_PATH, API_V1, SESSION_PATH, invitationClaim } from '@ayn/contracts'
 import { Hono } from 'hono'
-import type { Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
-import { getCookie, setCookie } from 'hono/cookie'
+import { setCookie } from 'hono/cookie'
 import { validateEnv } from '../env'
-import type { WorkerBindings } from '../env'
 import { createAccessVerifier } from './identity'
 import { accessRepository, hashToken, opaqueToken } from './repository'
 
-const sessionCookie = '__Host-ayn_session'
+import { accessAuth, sameOrigin, sessionCookie, sessionId } from './auth'
+import type { AccessEnv } from './auth'
 const cookieOptions = { httpOnly: true, secure: true, sameSite: 'Strict', path: '/' } as const
-type AccessEnv = { Bindings: WorkerBindings }
-
-function sessionId(context: Context<AccessEnv>) {
-  const token = getCookie(context, sessionCookie)
-  return token && /^[a-f0-9]{64}$/.test(token) ? token : undefined
-}
-
 export function accessRoutes(verifyAccess = createAccessVerifier()) {
   const router = new Hono<AccessEnv>()
+  const { identify, session } = accessAuth(verifyAccess)
 
   router.use(`${API_V1}/auth/*`, async (context, next) => {
     if (context.req.method !== 'GET' && context.req.method !== 'HEAD'
-      && context.req.header('Origin') !== new URL(context.req.url).origin) {
+      && !sameOrigin(context)) {
       return context.json({ error: { code: 'forbidden' } }, 403)
     }
     await next()
   })
-
-  async function identify(context: Context<AccessEnv>) {
-    validateEnv(context.env)
-    const identity = await verifyAccess(context.req.header('Cf-Access-Jwt-Assertion'), context.env)
-    if (!identity) return undefined
-
-    const db = context.env.DB
-    if (!db) throw new Error('D1 binding is required')
-    return { identity, repository: accessRepository(db) }
-  }
 
   router.post(
     ACCEPT_INVITATION_PATH,
@@ -50,7 +33,7 @@ export function accessRoutes(verifyAccess = createAccessVerifier()) {
 
       const claim = invitationClaim.safeParse(await context.req.json().catch(() => null))
       if (!claim.success) return context.json({ error: { code: 'invalid_request' } }, 400)
-      if (!await access.repository.acceptInvitation(access.identity, claim.data.token)) {
+      if (!await accessRepository(access.db).acceptInvitation(access.identity, claim.data.token)) {
         return context.json({ error: { code: 'invalid_invitation' } }, 403)
       }
       return context.body(null, 204)
@@ -64,7 +47,7 @@ export function accessRoutes(verifyAccess = createAccessVerifier()) {
     const now = Math.floor(Date.now() / 1000)
     const expiresAt = Math.min(access.identity.expiresAt, now + 8 * 3600)
     const token = opaqueToken()
-    if (!await access.repository.startSession(access.identity, await hashToken(token), expiresAt)) {
+    if (!await accessRepository(access.db).startSession(access.identity, await hashToken(token), expiresAt)) {
       return context.json({ error: { code: 'forbidden' } }, 403)
     }
 
@@ -73,11 +56,10 @@ export function accessRoutes(verifyAccess = createAccessVerifier()) {
   })
 
   router.get(SESSION_PATH, async (context) => {
-    const token = sessionId(context)
-    const access = token && await identify(context)
+    const access = await session(context)
     if (!access) return context.json({ error: { code: 'unauthorized' } }, 401)
 
-    const mandates = await access.repository.listMandates(access.identity, await hashToken(token))
+    const mandates = await accessRepository(access.db).listMandates(access.identity, access.idHash)
     if (!mandates.length) return context.json({ error: { code: 'unauthorized' } }, 401)
     return context.json({ email: access.identity.email, mandates })
   })
@@ -95,8 +77,7 @@ export function accessRoutes(verifyAccess = createAccessVerifier()) {
   })
 
   router.get(`${API_V1}/access/workspaces/:workspaceId`, async (context) => {
-    const token = sessionId(context)
-    const access = token && await identify(context)
+    const access = await session(context)
     if (!access) return context.json({ error: { code: 'unauthorized' } }, 401)
 
     const workspace = context.req.param('workspaceId')
@@ -107,7 +88,7 @@ export function accessRoutes(verifyAccess = createAccessVerifier()) {
       || (division !== null && (!event || !validId(division)))) {
       return context.json({ error: { code: 'invalid_request' } }, 400)
     }
-    if (!await access.repository.canReadScope(access.identity, await hashToken(token), workspace, event, division)) {
+    if (!await accessRepository(access.db).canReadScope(access.identity, access.idHash, workspace, event, division)) {
       return context.json({ error: { code: 'not_found' } }, 404)
     }
     return context.body(null, 204)

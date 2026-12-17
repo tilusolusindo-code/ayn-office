@@ -11,7 +11,7 @@ export const healthResponse = z.object({
 export type HealthResponse = z.infer<typeof healthResponse>
 
 export type ApiError = {
-  error: { code: 'not_found' | 'unavailable' | 'unauthorized' | 'forbidden' | 'invalid_request' | 'invalid_invitation' }
+  error: { code: 'not_found' | 'unavailable' | 'unauthorized' | 'forbidden' | 'invalid_request' | 'invalid_invitation' | 'conflict' }
 }
 
 export const SESSION_PATH = `${API_V1}/auth/session` as const
@@ -39,3 +39,5 @@ export const sessionResponse = z.object({
     expiresAt: z.iso.datetime(),
   })),
 })
+
+export * from './agenda'

@@ -3,6 +3,7 @@ import type { ApiError, HealthResponse } from '@ayn/contracts'
 import { resolveModule } from '@ayn/core'
 import { Hono } from 'hono'
 import { accessRoutes } from './access/routes'
+import { agendaRoutes } from './agenda/routes'
 import type { createAccessVerifier } from './access/identity'
 import { validateEnv } from './env'
 import type { WorkerBindings } from './env'
@@ -29,6 +30,7 @@ export function createApp(verifyAccess?: ReturnType<typeof createAccessVerifier>
   })
 
   app.route('/', accessRoutes(verifyAccess))
+  app.route('/', agendaRoutes(verifyAccess))
 
   app.notFound((context) => {
     const body: ApiError = { error: { code: 'not_found' } }

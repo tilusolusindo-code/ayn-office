@@ -1,5 +1,6 @@
 import { ACCEPT_INVITATION_PATH, SESSION_PATH, invitationClaim, sessionResponse } from '@ayn/contracts'
 import { useEffect, useState } from 'react'
+import { AgendaPanel } from './agenda-panel'
 
 type Session = ReturnType<typeof sessionResponse.parse>
 
@@ -101,29 +102,32 @@ export function AccessPanel() {
   }
 
   return (
-    <section className="access-panel" aria-labelledby="access-title">
-      <h2 id="access-title">Akses ruang kerja</h2>
-      {session && (
-        <>
-          <p>{session.email}</p>
-          <ul>
-            {session.mandates.map((mandate) => (
-              <li key={mandate.id}>
-                {[mandate.workspaceName, mandate.eventName, mandate.divisionName].filter(Boolean).join(' / ')}
-                {' · '}{roleNames[mandate.role]}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {invitation && <p>Gunakan akun Cloudflare Access yang menerima undangan ini.</p>}
-      {message && <p aria-live="polite">{message}</p>}
-      {(!session || invitation) && (
-        <button disabled={busy} type="button" onClick={signIn}>
-          {invitation ? 'Terima undangan' : 'Masuk'}
-        </button>
-      )}
-      {session && <button disabled={busy} type="button" onClick={signOut}>Akhiri sesi aplikasi</button>}
-    </section>
+    <>
+      <section className="access-panel" aria-labelledby="access-title">
+        <h2 id="access-title">Akses ruang kerja</h2>
+        {session && (
+          <>
+            <p>{session.email}</p>
+            <ul>
+              {session.mandates.map((mandate) => (
+                <li key={mandate.id}>
+                  {[mandate.workspaceName, mandate.eventName, mandate.divisionName].filter(Boolean).join(' / ')}
+                  {' · '}{roleNames[mandate.role]}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {invitation && <p>Gunakan akun Cloudflare Access yang menerima undangan ini.</p>}
+        {message && <p aria-live="polite">{message}</p>}
+        {(!session || invitation) && (
+          <button disabled={busy} type="button" onClick={signIn}>
+            {invitation ? 'Terima undangan' : 'Masuk'}
+          </button>
+        )}
+        {session && <button disabled={busy} type="button" onClick={signOut}>Akhiri sesi aplikasi</button>}
+      </section>
+      {session && <AgendaPanel session={session} />}
+    </>
   )
 }

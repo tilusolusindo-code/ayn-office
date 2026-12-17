@@ -12,3 +12,9 @@ Worker memverifikasi tanda tangan, issuer, audience dan kedaluwarsa JWT Access. 
 Pimpinan dibootstrap oleh operator. Undangan terikat ke email Access dan mempunyai waktu berlaku sendiri. Saat ditukar, schema menguji bahwa parent tetap aktif, cakupan sama atau lebih sempit dan akhir masa mandat tidak melampaui parent. Mandat yang dicabut atau kedaluwarsa menghilangkan akses efektif seluruh cabangnya. Mandat lain yang sah tetap dapat dipakai. Baris historis tetap tersimpan.
 
 Endpoint cakupan saat ini hanya menguji izin membaca metadata lingkup. Modul bisnis wajib menambahkan izin tindakan dan pembatasan informasi, termasuk mandat eksplisit untuk informasi pribadi pimpinan. Penerbitan undangan berjenjang melalui UI, perpanjangan, pengalihan mandat dan serah terima mengikuti V0.3.
+
+## Agenda
+
+Mandat workspace aktif berperan `owner` atau `assistant` memberi izin membaca, membuat, mengubah dan membatalkan agenda bersama di workspace tersebut. Mandat event/divisi, bendahara dan administrator tidak memberi izin agenda.
+
+Agenda `principal` hanya dapat dibuat dan dikelola oleh pimpinan pemilik entri yang masih memiliki mandat aktif. Asisten tidak mendapat judul, detail, atau indikasi benturan dari agenda pribadi. Delegasi khusus atas agenda pribadi mengikuti subcheckpoint berikutnya jika mandat eksplisit tersedia. Evaluasi sesi, rantai mandat dan visibilitas dilakukan di kueri D1 yang membaca atau mengubah row.

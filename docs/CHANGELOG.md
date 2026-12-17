@@ -16,3 +16,8 @@
 - Tambahkan migrasi D1, verifikasi JWT Access, undangan terikat email, sesi aplikasi dan audit.
 - Evaluasi rantai mandat per workspace, event dan divisi berdasarkan peran, cakupan, masa berlaku dan status pencabutan.
 - Tambahkan UI penerimaan undangan, pembukaan sesi dan daftar cakupan aktif.
+
+## V0.2 · Agenda Executive dan Personal Assistant
+
+- Tambahkan agenda D1 dengan daftar harian, mingguan dan bulanan, pembuatan, perubahan jadwal, pembatalan, deteksi benturan serta audit.
+- Pisahkan agenda bersama dan pribadi. Terapkan izin pada statement D1, cursor daftar dan versi untuk menghindari penimpaan perubahan rekan.

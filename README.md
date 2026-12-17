@@ -31,3 +31,7 @@ Panduan pemasangan Android dan iPhone tersedia di [PWA, Notifikasi dan Kalender]
 ## Fondasi identitas dan akses
 
 Jalankan `pnpm db:migrate:local` untuk membuat skema D1 lokal. `pnpm db:invite:local nama@example.invalid` menghasilkan tautan pimpinan sintetis untuk pemeriksaan lokal. Penukaran link membutuhkan JWT Access yang valid untuk email penerima. [Konfigurasi D1 dan Access](docs/DEPLOYMENT.md#d1-dan-access-pada-v01)
+
+## Agenda Executive dan Personal Assistant
+
+Setelah migrasi dan pembukaan sesi, mandat pimpinan atau asisten di tingkat workspace menampilkan **Agenda pimpinan**. Pilih periode harian, mingguan atau bulanan. Agenda bersama dapat dikelola kedua peran. Pimpinan dapat membuat agenda pribadi yang tersimpan terpisah melalui pilihan akses pada formulir. [Izin agenda](docs/PERMISSIONS.md#agenda)

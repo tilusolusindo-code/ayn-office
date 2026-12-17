@@ -9,3 +9,9 @@ D1 merupakan target pertama. Migrasi `0001_identity_and_access.sql` memasang wor
 - Gunakan parameter terikat untuk kueri dan tempelkan pemeriksaan cakupan pada setiap operasi privat. Sebelum memindahkan D1 ke penyimpanan lain, pelihara perilaku transaksi, foreign key dan resolusi rantai mandat.
 
 Jalankan `pnpm db:migrate:local` untuk menerapkan migrasi ke simulator D1. [Panduan deployment](DEPLOYMENT.md)
+
+## Agenda
+
+`0003_agenda.sql` menambah `agenda_entries` dan `agenda_audit`. Kunci gabungan workspace dan UUID agenda menjaga pemisahan tenant. Jadwal disimpan sebagai milidetik UTC. Versi berubah satu tingkat tiap mutasi dan pembatalan menyimpan record untuk rekonsiliasi. Trigger menulis audit pada statement yang sama dan menyimpan jenis perubahan, pelaku, waktu serta versi tanpa menyalin judul atau catatan. Indeks workspace dan waktu mulai mendukung pencarian rentang serta cursor.
+
+UI menafsirkan tanggal dan jam dalam zona perangkat dan menampilkan nama zona bersama periode agenda. Integrasi Calendar mendatang akan membutuhkan zona eksplisit untuk agenda berulang dan agenda seharian.

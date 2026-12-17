@@ -1,8 +1,8 @@
 export const moduleRegistry = Object.freeze({
-  executive: { label: 'Executive', state: 'planned' },
+  executive: { label: 'Executive', state: 'foundation' },
   'personal-assistant': {
     label: 'Personal Assistant',
-    state: 'planned',
+    state: 'foundation',
     requiredForV1: ['google-calendar'],
   },
   'team-office': { label: 'Team Office', state: 'planned' },
