@@ -35,3 +35,7 @@ Jalankan `pnpm db:migrate:local` untuk membuat skema D1 lokal. `pnpm db:invite:l
 ## Agenda Executive dan Personal Assistant
 
 Setelah migrasi dan pembukaan sesi, mandat pimpinan atau asisten di tingkat workspace menampilkan **Agenda pimpinan**. Pilih periode harian, mingguan atau bulanan. Agenda bersama dapat dikelola kedua peran. Pimpinan dapat membuat agenda pribadi yang tersimpan terpisah melalui pilihan akses pada formulir. [Izin agenda](docs/PERMISSIONS.md#agenda)
+
+## Google Calendar
+
+Di bagian agenda, pilih **Hubungkan Google Calendar** dengan akun Google yang memakai email Access yang sama. Setelah consent, pilih kalender milik akun dan simpan. Checkpoint saat ini menyimpan koneksi serta tujuan. Pengiriman agenda dan pembuatan Meet mengikuti checkpoint sinkronisasi. [Konfigurasi Google Calendar](docs/DEPLOYMENT.md#google-calendar-oauth)

@@ -12,10 +12,19 @@ Manifest menyediakan mode standalone, ikon aplikasi dan start URL origin kantor.
 
 ## Google Calendar · V0.2
 
-- Gunakan Google Calendar API dan OAuth 2.0 authorization code dengan PKCE S256, redirect URI yang terdaftar, dan state sekali pakai yang terikat pengguna, sesi dan kedaluwarsa. Gunakan scope paling sempit sesuai operasi dan pilih kalender secara eksplisit. Pertukaran token dan refresh dijalankan di Worker. Refresh token terenkripsi di D1 dengan kunci Worker Secret. Pisahkan koneksi per pengguna dan workspace, audit perubahan tanpa token, hentikan sinkronisasi dan cabut token saat koneksi diputus.
-- Sediakan pemetaan ID agenda AYN ↔ kalender dan event Google. Simpan zona waktu, versi atau ETag, status serta sync token per kalender. Tulis perubahan dan pembatalan AYN lewat outbox, sinkronkan perubahan dan pembatalan Google lewat incremental sync, dan lakukan full resync saat Google mengembalikan 410. Pisahkan event seharian dari event bertimestamp. Tetapkan sumber perubahan dan kebijakan konflik yang eksplisit. Gunakan ID stabil untuk operasi tulis yang aman diulang.
-- Untuk Google Meet, kirim `conferenceData.createRequest` dengan ID permintaan stabil dan `conferenceDataVersion=1`, lalu rekonsiliasi hasil yang tertunda. Pastikan kalender mendukung pembuatan Meet dan batasi akses tautan sesuai mandat.
-- Minta persetujuan sebelum mengirim detail agenda ke kalender eksternal. Batasi payload berdasarkan data yang diotorisasi untuk sinkronisasi. Kelola undangan peserta dan perubahan eksternal sebagai operasi yang eksplisit dan teraudit.
+### Koneksi dan pemilihan kalender
+
+Pimpinan atau PA dengan mandat workspace aktif dapat menghubungkan akun Google yang memiliki email terverifikasi sama dengan sesi Access. Satu identitas AYN dan satu akun Google masing-masing hanya dapat memiliki satu koneksi di satu workspace. Ini membatasi dampak pencabutan grant OAuth pada proyek Google yang sama. Daftar dan pilihan kalender dibatasi pada kalender milik akun tersebut.
+
+Worker menggunakan authorization code, PKCE S256, dan state sekali pakai yang terikat ke sesi serta workspace selama sepuluh menit. OAuth memakai redirect tepat pada origin kantor dengan path `/`. Halaman membersihkan code dan state dari URL serta mengirimkannya lewat POST same-origin. Mekanisme itu memungkinkan cookie SameSite Strict dipakai dari halaman kantor setelah browser kembali dari Google. Token penyegaran dan verifier PKCE dienkripsi dengan AES-GCM serta konteks identitas yang sesuai. Pilihan kalender dan perubahan koneksi diaudit tanpa menyimpan token atau detail agenda pada audit.
+
+Pemutusan koneksi menghentikan operasi kalender terlebih dahulu, lalu mencabut grant melalui Google. Jika Google gagal merespons, UI menawarkan pencabutan ulang. Izin yang kedaluwarsa memerlukan pemutusan dan penghubungan ulang. [Konfigurasi deployment](DEPLOYMENT.md#google-calendar-oauth)
+
+### Sinkronisasi yang masih dijadwalkan
+
+- Pemetaan ID agenda AYN ↔ kalender dan event Google perlu menyimpan zona waktu, versi atau ETag, status dan sync token. Tulis perubahan dan pembatalan lewat outbox. Gunakan incremental sync untuk perubahan Google dan full resync saat Google mengembalikan 410. Pisahkan event seharian dan berulang dari event bertimestamp. Terapkan aturan konflik dan ID stabil sebelum mengirim data.
+- Pembuatan Google Meet memakai `conferenceData.createRequest` dengan ID permintaan stabil serta `conferenceDataVersion=1`. Rekonsiliasi permintaan yang masih diproses dan batasi akses tautan.
+- Pengiriman detail agenda harus melalui persetujuan eksplisit. Pemilihan kalender saat ini menyimpan tujuan dan belum mengirim agenda, undangan, pembatalan atau tautan Meet.
 
 ## Web Push · V0.3 dan V0.7
 

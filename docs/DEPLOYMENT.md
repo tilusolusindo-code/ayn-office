@@ -21,3 +21,20 @@ Tambahkan binding `ACCESS_TEAM_DOMAIN` berupa hostname tim `*.cloudflareaccess.c
 `pnpm db:invite:local nama@example.invalid` menerbitkan undangan sintetis pimpinan pada D1 lokal serta menulis audit penerbitan. Jalankan setelah migrasi. Tautan rahasia yang ditampilkan berupa fragmen yang ditambahkan ke origin aplikasi. Perintah ini hanya memakai D1 lokal dan alamat sintetis. Penukaran masih memerlukan assertion Access valid dari email penerima. Integrasi otomatis menandatangani assertion sintetis dengan keyset pengujian terpisah.
 
 Rujukan [validasi token Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/) dan [migrasi D1](https://developers.cloudflare.com/d1/reference/migrations/).
+
+## Google Calendar OAuth
+
+Gunakan proyek Google khusus AYN Office dengan Calendar API dan OAuth Client jenis **Web application**. Daftarkan URI pengalihan yang sama dengan `GOOGLE_REDIRECT_URI`, berupa origin kantor lengkap diikuti `/`. Worker menerima HTTPS atau HTTP loopback dalam mode pengembangan.
+
+| Binding | Kegunaan |
+| --- | --- |
+| `GOOGLE_CLIENT_ID` | Identitas OAuth client dari proyek AYN Office. |
+| `GOOGLE_CLIENT_SECRET` | Worker Secret untuk pertukaran token. |
+| `GOOGLE_REDIRECT_URI` | URI root yang terdaftar di Google dan sesuai origin permintaan. |
+| `GOOGLE_TOKEN_KEY` | Worker Secret berisi 32 byte acak dalam base64url tanpa padding. |
+
+Untuk lokal gunakan `apps/office/.dev.vars` yang diabaikan Git. Untuk staging, terapkan migrasi `0004_google_calendar_connection.sql` dan gunakan penyimpanan rahasia pada Worker. Pertahankan kunci enkripsi selama koneksi masih aktif. Sebelum mengganti kunci tanpa migrasi ciphertext, cabut grant dan hubungkan ulang. Batasi pencatatan lintasan OAuth agar query code dan state, body token, dan header otorisasi tidak disimpan pada log yang dapat diakses operator umum.
+
+Scope yang digunakan adalah `openid`, email terverifikasi Google, daftar kalender baca-saja serta event pada kalender milik akun. Pastikan akun uji memenuhi aturan consent dan domain Google Workspace. Jalankan uji staging dengan akun sintetis sebelum memberi akses operasional. Pengujian checkpoint ini memakai provider sintetis dan tidak mengaktifkan atau menerbitkan resource Google.
+
+Rujukan [Scope Google Calendar](https://developers.google.com/workspace/calendar/api/auth), [OAuth aplikasi web Google](https://developers.google.com/identity/protocols/oauth2/web-server), dan [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect).

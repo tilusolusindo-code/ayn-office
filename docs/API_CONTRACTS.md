@@ -37,3 +37,18 @@ Gunakan `/api/v1/workspaces/:workspaceId/agenda` dengan JWT Access dan cookie se
 | `POST /agenda/:id/cancel` | Membatalkan agenda dengan body `{"version":1}` untuk contoh versi pertama. Pembatalan dari versi yang sama aman diulang. |
 
 Contoh waktu kanonis `2027-01-03T09:00:00.000Z`. Akhir harus setelah awal. Mutasi yang berhasil mengembalikan `{id,version}`. Jika versi telah berubah atau agenda dibatalkan, perubahan baru menghasilkan 409. Cakupan `office` dan `principal` dipilih saat membuat agenda. `hasConflict` hanya merepresentasikan agenda aktif lain yang boleh dibaca peminta, dan slot yang hanya bersentuhan di awal atau akhir tidak dianggap benturan.
+
+## Google Calendar
+
+Prefix workspace adalah `/api/v1/workspaces/:workspaceId/integrations/google`. Operasi memerlukan sesi aplikasi, assertion Access, serta mandat workspace aktif sebagai pimpinan atau asisten. Mutasi memeriksa origin, dan endpoint dengan payload menerima JSON.
+
+| Permintaan | Perilaku |
+| --- | --- |
+| `GET` prefix | Status koneksi. Nilai dapat berupa `unavailable`, `disconnected`, `connected_elsewhere`, `connected`, atau `revoking`. Status terhubung menyertakan email dan kalender yang telah dipilih jika ada. |
+| `POST /start` | Menghasilkan URL consent Google dengan state dan PKCE. |
+| `POST /api/v1/integrations/google/complete` | Menerima `{state,code}` dari halaman kantor dan mengembalikan ID workspace terhubung. |
+| `GET /calendars?after=…` | Mengembalikan kalender milik akun dan cursor `next` bila masih ada halaman. |
+| `PUT /calendar` | Menerima `{id}`, memverifikasi ulang peran pemilik di Google, dan menyimpan kalender tujuan. |
+| `DELETE` prefix | Menghentikan penggunaan grant, meminta pencabutan di Google, dan menghapus koneksi setelah Google mengonfirmasi. Jika pencabutan gagal, operasi dapat diulang. |
+
+Respons tidak memuat refresh token, access token, maupun verifier PKCE. Grant yang kedaluwarsa saat membaca kalender menghasilkan 409 `google_reauth`. Kegagalan penyedia sementara menghasilkan 503. State kedaluwarsa, salah sesi dan replay menghasilkan 400. Koneksi di luar workspace atau kalender yang tidak dimiliki ditolak.

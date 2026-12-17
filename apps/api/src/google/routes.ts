@@ -1,0 +1,191 @@
+import {
+  API_V1, GOOGLE_COMPLETE_PATH, googleCalendarPage, googleCalendarSelection, googleOAuthComplete, workspaceId,
+} from '@ayn/contracts'
+import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
+import { createMiddleware } from 'hono/factory'
+import { accessAuth, sameOrigin } from '../access/auth'
+import type { AccessEnv, AccessVerifier } from '../access/auth'
+import { createAccessVerifier } from '../access/identity'
+import { hashToken, opaqueToken } from '../access/repository'
+import { GoogleProviderError, googleClient, googleSettings } from './client'
+import { googleTokenVault } from './crypto'
+import { googleRepository } from './repository'
+
+type GoogleEnv = AccessEnv & {
+  Variables: { access: NonNullable<Awaited<ReturnType<ReturnType<typeof accessAuth>['session']>>>; workspace: string }
+}
+const base = `${API_V1}/workspaces/:workspaceId/integrations/google`
+const refreshBinding = (subject: string, workspace: string) => ['google-refresh', subject, workspace] as const
+
+export function googleRoutes(verifyAccess: AccessVerifier = createAccessVerifier(), request: typeof fetch = fetch) {
+  const router = new Hono<GoogleEnv>()
+  const { session } = accessAuth(verifyAccess)
+  const authorized = createMiddleware<GoogleEnv>(async (context, next) => {
+    const access = await session(context)
+    if (!access) return context.json({ error: { code: 'unauthorized' } }, 401)
+    context.set('access', access)
+    await next()
+  })
+
+  const workspaceParam = createMiddleware<GoogleEnv>(async (context, next) => {
+    const workspace = workspaceId.safeParse(context.req.param('workspaceId'))
+    if (!workspace.success) return context.json({ error: { code: 'invalid_request' } }, 400)
+    context.set('workspace', workspace.data)
+    await next()
+  })
+
+  const origin = createMiddleware<GoogleEnv>(async (context, next) => {
+    if (!sameOrigin(context)) return context.json({ error: { code: 'forbidden' } }, 403)
+    await next()
+  })
+
+  const json = createMiddleware<GoogleEnv>(async (context, next) => {
+    if (context.req.header('Content-Type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') {
+      return context.json({ error: { code: 'invalid_request' } }, 415)
+    }
+    await next()
+  })
+
+  const limit = bodyLimit({
+    maxSize: 8192,
+    onError: (context) => context.json({ error: { code: 'invalid_request' } }, 413),
+  })
+
+  router.onError((error, context) => {
+    if (error instanceof GoogleProviderError) {
+      if (error.reason === 'reauthentication') return context.json({ error: { code: 'google_reauth' } }, 409)
+      if (error.reason === 'access_denied') return context.json({ error: { code: 'forbidden' } }, 403)
+    }
+    return context.json({ error: { code: 'unavailable' } }, 503)
+  })
+
+  router.get(base, authorized, workspaceParam, async (context) => {
+    const { access: { db, identity, idHash }, workspace } = context.var
+    const connection = await googleRepository(db, identity, idHash).status(workspace)
+    if (!connection) return context.json({ error: { code: 'not_found' } }, 404)
+    if (!googleSettings(context.env, new URL(context.req.url).origin)) return context.json({ status: 'unavailable' })
+    if (connection.workspace_id === null) return context.json({ status: 'disconnected' })
+    if (connection.workspace_id !== workspace) return context.json({ status: 'connected_elsewhere' })
+    if (connection.revoking) return context.json({ status: 'revoking' })
+    return context.json({
+      status: 'connected',
+      email: connection.google_email,
+      calendar: connection.calendar_id ? {
+        id: connection.calendar_id, name: connection.calendar_name, timeZone: connection.calendar_timezone,
+      } : null,
+    })
+  })
+
+  router.post(`${base}/start`, origin, authorized, workspaceParam, async (context) => {
+    const { access: { db, identity, idHash }, workspace } = context.var
+    const settings = googleSettings(context.env, new URL(context.req.url).origin)
+    if (!settings) return context.json({ error: { code: 'unavailable' } }, 503)
+    const repository = googleRepository(db, identity, idHash)
+    const status = await repository.status(workspace)
+    if (!status) return context.json({ error: { code: 'not_found' } }, 404)
+    if (status.workspace_id) return context.json({ error: { code: 'conflict' } }, 409)
+
+    const state = opaqueToken()
+    const verifier = opaqueToken()
+    const stateHash = await hashToken(state)
+    const vault = await googleTokenVault(settings.tokenKey)
+    const sealed = await vault.seal(verifier, ['google-pkce', identity.subject, idHash, stateHash])
+    if (!await repository.begin(workspace, stateHash, sealed, settings.redirect)) {
+      return context.json({ error: { code: 'conflict' } }, 409)
+    }
+    return context.json({ url: await googleClient(settings, request).authorizationUrl(state, verifier) })
+  })
+
+  router.post(GOOGLE_COMPLETE_PATH, origin, authorized, json, limit, async (context) => {
+    const { db, identity, idHash } = context.var.access
+    const input = googleOAuthComplete.safeParse(await context.req.json().catch(() => null))
+    if (!input.success) return context.json({ error: { code: 'invalid_request' } }, 400)
+    const settings = googleSettings(context.env, new URL(context.req.url).origin)
+    if (!settings) return context.json({ error: { code: 'unavailable' } }, 503)
+
+    const repository = googleRepository(db, identity, idHash)
+    const stateHash = await hashToken(input.data.state)
+    const state = await repository.claim(stateHash, settings.redirect)
+    if (!state) return context.json({ error: { code: 'invalid_request' } }, 400)
+    const workspace = state.workspace_id
+    try {
+      const vault = await googleTokenVault(settings.tokenKey)
+      const verifier = await vault.open(state.verifier_sealed, ['google-pkce', identity.subject, idHash, stateHash])
+      const grant = await googleClient(settings, request).exchange(input.data.code, verifier)
+      if (grant.email !== identity.email) return context.json({ error: { code: 'forbidden' } }, 403)
+      const sealed = await vault.seal(grant.refresh, refreshBinding(identity.subject, workspace))
+      const saved = await repository.save(workspace, stateHash, grant.googleSubject, grant.email, sealed)
+      if (!saved) return context.json({ error: { code: 'conflict' } }, 409)
+      return context.json({ workspaceId: saved.workspace_id })
+    } finally {
+      await repository.discardState(stateHash)
+    }
+  })
+
+  router.get(`${base}/calendars`, authorized, workspaceParam, async (context) => {
+    const { access: { db, identity, idHash }, workspace } = context.var
+    const page = googleCalendarPage.safeParse(context.req.query())
+    if (!page.success) return context.json({ error: { code: 'invalid_request' } }, 400)
+    const settings = googleSettings(context.env, new URL(context.req.url).origin)
+    if (!settings) return context.json({ error: { code: 'unavailable' } }, 503)
+    const repository = googleRepository(db, identity, idHash)
+    const grant = await repository.grant(workspace)
+    if (!grant) return context.json({ error: { code: 'not_found' } }, 404)
+    const vault = await googleTokenVault(settings.tokenKey)
+    const refresh = await vault.open(grant.refresh_sealed, refreshBinding(identity.subject, workspace))
+    const calendars = await googleClient(settings, request).list(refresh, page.data.after)
+    const current = await repository.grant(workspace)
+    if (current?.refresh_sealed !== grant.refresh_sealed) {
+      return context.json({ error: { code: 'not_found' } }, 404)
+    }
+    return context.json(calendars)
+  })
+
+  router.put(`${base}/calendar`, origin, authorized, workspaceParam, json, limit, async (context) => {
+    const { access: { db, identity, idHash }, workspace } = context.var
+    const input = googleCalendarSelection.safeParse(await context.req.json().catch(() => null))
+    if (!input.success) return context.json({ error: { code: 'invalid_request' } }, 400)
+    const settings = googleSettings(context.env, new URL(context.req.url).origin)
+    if (!settings) return context.json({ error: { code: 'unavailable' } }, 503)
+    const repository = googleRepository(db, identity, idHash)
+    const grant = await repository.grant(workspace)
+    if (!grant) return context.json({ error: { code: 'not_found' } }, 404)
+    const vault = await googleTokenVault(settings.tokenKey)
+    const refresh = await vault.open(grant.refresh_sealed, refreshBinding(identity.subject, workspace))
+    const selected = await googleClient(settings, request).getOwned(refresh, input.data.id)
+    if (!selected) return context.json({ error: { code: 'not_found' } }, 404)
+    if (!await repository.select(workspace, grant.refresh_sealed, selected)) {
+      return context.json({ error: { code: 'not_found' } }, 404)
+    }
+    return context.json(selected)
+  })
+
+  router.delete(base, origin, authorized, workspaceParam, async (context) => {
+    const { access: { db, identity, idHash }, workspace } = context.var
+    const settings = googleSettings(context.env, new URL(context.req.url).origin)
+    if (!settings) return context.json({ error: { code: 'unavailable' } }, 503)
+    const repository = googleRepository(db, identity, idHash)
+    const grant = await repository.claimRevocation(workspace)
+    if (!grant) {
+      const status = await repository.status(workspace)
+      if (!status || (status.workspace_id && status.workspace_id !== workspace)) {
+        return context.json({ error: { code: 'not_found' } }, 404)
+      }
+      if (status.workspace_id) return context.json({ error: { code: 'conflict' } }, 409)
+      return context.body(null, 204)
+    }
+    try {
+      const vault = await googleTokenVault(settings.tokenKey)
+      const refresh = await vault.open(grant.refresh_sealed, refreshBinding(identity.subject, workspace))
+      await googleClient(settings, request).revoke(refresh)
+      await repository.finishRevocation(workspace, grant.refresh_sealed, grant.revocation_claimed_at)
+      return context.body(null, 204)
+    } catch (error) {
+      await repository.retryRevocation(workspace, grant.refresh_sealed, grant.revocation_claimed_at)
+      throw error
+    }
+  })
+
+  return router
+}

@@ -66,3 +66,10 @@
   .agenda-list .agenda-conflict { @apply font-medium text-burgundy; }
   .agenda-notes { @apply whitespace-pre-wrap; }
 }
+
+@layer components {
+  .google-calendar { @apply mt-5 border-t border-[#e4dbde] pt-4; }
+  .google-calendar h3 { @apply mb-2 font-semibold text-charcoal; }
+  .google-calendar p { @apply mt-1 break-words text-sm text-[#5b5255]; }
+  .google-calendar .agenda-actions { @apply items-end; }
+}

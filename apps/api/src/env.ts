@@ -7,6 +7,10 @@ export interface WorkerBindings {
   ENABLE_DEMO?: string
   ACCESS_TEAM_DOMAIN?: string
   ACCESS_AUDIENCE?: string
+  GOOGLE_CLIENT_ID?: string
+  GOOGLE_CLIENT_SECRET?: string
+  GOOGLE_REDIRECT_URI?: string
+  GOOGLE_TOKEN_KEY?: string
   DB?: D1Database
 }
 

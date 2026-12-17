@@ -2,6 +2,7 @@ import { agendaPage, agendaPath } from '@ayn/contracts'
 import type { AgendaEntry, sessionResponse } from '@ayn/contracts'
 import { useEffect, useState } from 'react'
 import { AgendaEditor } from './agenda-editor'
+import { GoogleCalendarPanel } from './google-calendar'
 import { agendaPeriod, dateInput } from './agenda-period'
 import type { AgendaPeriod } from './agenda-period'
 
@@ -39,6 +40,7 @@ export function AgendaPanel({ session }: { session: Session }) {
         )}
       </div>
       <AgendaCalendar key={workspace} workspace={workspace} principal={office.principal} />
+      <GoogleCalendarPanel workspace={workspace} onConnected={setSelected} />
     </section>
   )
 }

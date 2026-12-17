@@ -19,3 +19,5 @@ Executive menyediakan briefing. Team Office, IAM dan engine persetujuan menerbit
 Fondasi System Management mencakup identitas, pengaktifan undangan, sesi dan evaluasi cakupan dengan D1. UI pengelolaan mandat dan izin tindakan lintas modul mengikuti milestone modul terkait.
 
 Executive dan Personal Assistant berstatus fondasi untuk agenda bersama, agenda pribadi pimpinan, tampilan harian/mingguan/bulanan dan audit jadwal. Status wajib Google Calendar tetap dijadwalkan pada V0.2 setelah fondasi agenda.
+
+Google Calendar sekarang mempunyai alur OAuth, pemilihan kalender milik akun dan pencabutan yang dapat diuji lokal dengan provider sintetis. Status V1 masih menunggu sinkronisasi agenda, Google Meet dan verifikasi akun Google pada staging.

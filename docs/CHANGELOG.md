@@ -21,3 +21,8 @@
 
 - Tambahkan agenda D1 dengan daftar harian, mingguan dan bulanan, pembuatan, perubahan jadwal, pembatalan, deteksi benturan serta audit.
 - Pisahkan agenda bersama dan pribadi. Terapkan izin pada statement D1, cursor daftar dan versi untuk menghindari penimpaan perubahan rekan.
+
+## V0.2 · Koneksi Google Calendar
+
+- Tambahkan OAuth Google dengan PKCE, state sekali pakai, pencocokan email, dan penyimpanan refresh token terenkripsi.
+- Pimpinan dan PA dapat memilih kalender miliknya lalu mencabut grant. Operasi eksternal diuji dengan provider sintetis.

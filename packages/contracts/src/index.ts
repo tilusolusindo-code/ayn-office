@@ -11,7 +11,7 @@ export const healthResponse = z.object({
 export type HealthResponse = z.infer<typeof healthResponse>
 
 export type ApiError = {
-  error: { code: 'not_found' | 'unavailable' | 'unauthorized' | 'forbidden' | 'invalid_request' | 'invalid_invitation' | 'conflict' }
+  error: { code: 'not_found' | 'unavailable' | 'unauthorized' | 'forbidden' | 'invalid_request' | 'invalid_invitation' | 'conflict' | 'google_reauth' }
 }
 
 export const SESSION_PATH = `${API_V1}/auth/session` as const
@@ -41,3 +41,5 @@ export const sessionResponse = z.object({
 })
 
 export * from './agenda'
+
+export * from './google-calendar'

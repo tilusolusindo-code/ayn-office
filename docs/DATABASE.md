@@ -15,3 +15,7 @@ Jalankan `pnpm db:migrate:local` untuk menerapkan migrasi ke simulator D1. [Pand
 `0003_agenda.sql` menambah `agenda_entries` dan `agenda_audit`. Kunci gabungan workspace dan UUID agenda menjaga pemisahan tenant. Jadwal disimpan sebagai milidetik UTC. Versi berubah satu tingkat tiap mutasi dan pembatalan menyimpan record untuk rekonsiliasi. Trigger menulis audit pada statement yang sama dan menyimpan jenis perubahan, pelaku, waktu serta versi tanpa menyalin judul atau catatan. Indeks workspace dan waktu mulai mendukung pencarian rentang serta cursor.
 
 UI menafsirkan tanggal dan jam dalam zona perangkat dan menampilkan nama zona bersama periode agenda. Integrasi Calendar mendatang akan membutuhkan zona eksplisit untuk agenda berulang dan agenda seharian.
+
+## Koneksi Google Calendar
+
+`0004_google_calendar_connection.sql` menambah state sementara yang terikat sesi, koneksi per identitas dan akun Google, pilihan kalender, serta audit. D1 menyimpan ciphertext verifier dan refresh token dengan AES-GCM. AAD mengikat verifier ke identitas, hash sesi dan hash state serta mengikat refresh token ke identitas dan workspace. Status pencabutan memblokir pemakaian grant selama penghapusan eksternal menunggu. Audit mencatat jenis perubahan, workspace, aktor dan waktu tanpa credential.

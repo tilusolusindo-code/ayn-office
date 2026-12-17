@@ -4,12 +4,13 @@ import { resolveModule } from '@ayn/core'
 import { Hono } from 'hono'
 import { accessRoutes } from './access/routes'
 import { agendaRoutes } from './agenda/routes'
+import { googleRoutes } from './google/routes'
 import type { createAccessVerifier } from './access/identity'
 import { validateEnv } from './env'
 import type { WorkerBindings } from './env'
 
 const unavailable = { error: { code: 'unavailable' } } satisfies ApiError
-export function createApp(verifyAccess?: ReturnType<typeof createAccessVerifier>) {
+export function createApp(verifyAccess?: ReturnType<typeof createAccessVerifier>, googleFetch?: typeof fetch) {
   const app = new Hono<{ Bindings: WorkerBindings }>()
 
   app.use('*', async (context, next) => {
@@ -31,6 +32,7 @@ export function createApp(verifyAccess?: ReturnType<typeof createAccessVerifier>
 
   app.route('/', accessRoutes(verifyAccess))
   app.route('/', agendaRoutes(verifyAccess))
+  app.route('/', googleRoutes(verifyAccess, googleFetch))
 
   app.notFound((context) => {
     const body: ApiError = { error: { code: 'not_found' } }

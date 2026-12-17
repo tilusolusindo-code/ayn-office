@@ -8,7 +8,7 @@ export const testAudience = 'a'.repeat(64)
 export const testEmail = (subject: string) => `${subject}@example.invalid`
 const team = 'ayn-test.cloudflareaccess.com'
 
-export async function startAccessHarness() {
+export async function startAccessHarness(googleFetch?: typeof fetch) {
   const runtime = new Miniflare(convertV4MiniflareOptions({
     modules: true,
     script: 'export default { fetch() { return new Response(null, { status: 404 }) } }',
@@ -26,7 +26,7 @@ export async function startAccessHarness() {
     }
     const pair = await generateKeyPair('RS256')
     const keySet = createLocalJWKSet({ keys: [{ ...await exportJWK(pair.publicKey), kid: 'test', alg: 'RS256' }] })
-    const app = createApp(createAccessVerifier(() => keySet))
+    const app = createApp(createAccessVerifier(() => keySet), googleFetch)
     return {
       runtime,
       database,

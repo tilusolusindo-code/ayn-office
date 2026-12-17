@@ -5,8 +5,8 @@ const identities = ['principal', 'assistant', 'other-owner', 'other-office', 'tr
 type Subject = typeof identities[number]
 const origin = 'https://ayn-office.example.invalid'
 
-export async function startAgendaHarness() {
-  const harness = await startAccessHarness()
+export async function startAgendaHarness(googleFetch?: typeof fetch) {
+  const harness = await startAccessHarness(googleFetch)
   try {
     const { database } = harness
     await database.batch([
