@@ -17,6 +17,7 @@ it('ports one-time invitations, renewal, handover and revocation with transactio
   try {
     await pg.exec(await baseline('0001_iam_foundation.sql'))
     await pg.exec(await baseline('0003_iam_lifecycle.sql'))
+    await pg.exec(await baseline('0004_pora_events.sql'))
     await pg.exec(`
       INSERT INTO ayn_office.workspaces VALUES ('w','Workspace sintetis'),('other','Workspace luar');
       INSERT INTO ayn_office.identities VALUES ('owner','owner@example.invalid',1),('blocked','blocked@example.invalid',1);
@@ -29,9 +30,9 @@ it('ports one-time invitations, renewal, handover and revocation with transactio
     const wrong=postgresDelegation(pg,owner,hash,'outside')
     const accept=postgresInvitationAcceptance(pg)
     const input={email:pa.email,role:'assistant' as const,scopeId:null,membershipExpiresAt:expiry(exp-200)}
-    expect(await repo.issueWorkspace({...input,membershipExpiresAt:expiry(exp+900)})).toBeNull()
-    expect(await repo.issueWorkspace({...input,scopeId:'e'})).toBeNull()
-    const [first,second]=await Promise.all([repo.issueWorkspace(input),repo.issueWorkspace(input)])
+    expect(await repo.issue({...input,membershipExpiresAt:expiry(exp+900)})).toBeNull()
+    expect(await repo.issue({...input,scopeId:'e'})).toBeNull()
+    const [first,second]=await Promise.all([repo.issue(input),repo.issue(input)])
     const invite=first??second
     expect([first,second].filter(Boolean)).toHaveLength(1)
     expect(invite).not.toBeNull()
@@ -73,7 +74,7 @@ it('ports one-time invitations, renewal, handover and revocation with transactio
     expect(await repo.revokeMandate(transfer.id)).toBe(true)
     expect(await repo.revokeMandate(transfer.id)).toBe(false)
     expect((await pg.query("SELECT id FROM ayn_office.active_mandates WHERE id='lead'")).rows).toEqual([])
-    const revoked=await repo.issueWorkspace({...input,email:'unused@example.invalid'})
+    const revoked=await repo.issue({...input,email:'unused@example.invalid'})
     if (!revoked) throw new Error('Missing revocation fixture')
     expect(await repo.revokeInvitation(revoked.id)).toBe(true)
     expect(await accept(id('unused'),revoked.token)).toBe(false)

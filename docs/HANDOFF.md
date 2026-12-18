@@ -91,14 +91,18 @@ Pemilik membuat repository privat [tilusolusindo-code/ayn-office](https://github
 
 Baseline `11c8bca`. Backup di `../ayn-office-backup/pre-postgres-11c8bca/` berisi bundle, ZIP dan D1 simulator. Semua checksum terverifikasi. Latihan impor menyandingkan delapan tabel IAM melalui PostgreSQL lokal. Kode mencakup pilot sesi SQL, adapter Storage privat dan tes akses. Typecheck, lint dan build lulus. Vitest 73/73 dengan `--maxWorkers=2 --testTimeout=15000` dan Playwright 32/32 di Chromium desktop dan emulasi ponsel. Pada batas default 5 detik, satu tes integrasi PORA sempat timeout di simulator. [Audit, runbook dan syarat cutover](MIGRATION.md) mencatat detail.
 
-Cloudflare pribadi terverifikasi. Koneksi Supabase berlabel Akun aditya hanya menampilkan Rekhastha dan tidak menyediakan email profil untuk verifikasi independen. Belum ada proyek AYN Office yang bisa dipakai. Belum ada staging Cloudflare Access atau perubahan resource provider.
+Cloudflare pribadi terverifikasi. Pemilik mengonfirmasi koneksi Supabase Akun aditya sebagai akun pribadi. Proyek Supabase AYN Office saat ini tersedia sesuai checkpoint 3.
 
 ## Checkpoint 2 · Mutasi IAM PostgreSQL
 
-Port lokal mencakup penerbitan undangan workspace, pencabutan undangan, penerimaan sekali pakai, perpanjangan, serah terima, pencabutan mandat, dan inbox akses. Latihan impor membandingkan sembilan tabel. Typecheck, lint, build, Vitest 74/74, dan Playwright 32/32 di desktop/emulasi ponsel lulus. Koneksi Supabase pribadi kembali diperiksa dan belum menampilkan proyek khusus AYN Office.
+Port lokal mencakup penerbitan undangan workspace, pencabutan undangan, penerimaan sekali pakai, perpanjangan, serah terima, pencabutan mandat, dan inbox akses. Latihan impor membandingkan sembilan tabel. Typecheck, lint, build, Vitest 74/74, dan Playwright 32/32 di desktop/emulasi ponsel lulus. Pada checkpoint 2 belum ada proyek Supabase khusus AYN Office.
+
+## Checkpoint 3 · Supabase Free dan PORA
+
+Proyek `ayn-office` (`nscbitmsewmixfcojaka`) aktif di Singapore. Empat migrasi PostgreSQL sudah diterapkan dan bucket privat terverifikasi. SQL smoke pada Supabase memeriksa audit penutupan event dan notifikasi, lalu melakukan rollback fixture. Worker belum beralih ke PostgreSQL. Cloudflare Access masih nonaktif. Typecheck, lint, build, Vitest 75/75 dan Playwright 32/32 di Chromium desktop/emulasi ponsel lulus pada checkpoint ini.
 
 ## Pekerjaan berikutnya
 
-1. Port scope PORA, undangan event/divisi dan penutupan event, lalu modul lain dengan uji paritas dan integritas. Uji transaksi pada dua koneksi PostgreSQL independen sebelum mengganti runtime.
-2. Setelah proyek AYN Office pribadi terverifikasi, uji koneksi Workers ke Supabase dan salin data sintetis serta lampiran. Uji keamanan, kuota dan rollback sebelum staging terbuka kepada penguji.
+1. Port sisa repository PORA, agenda, tim dan keuangan. Uji transaksi dengan dua koneksi PostgreSQL independen sebelum mengganti runtime.
+2. Uji koneksi Workers ke Supabase dengan role server khusus, Storage privat dan data sintetis. Aktifkan Cloudflare Access pada paket gratis sebelum membuka staging kepada penguji.
 3. Lanjutkan V0.6 dari draf/persetujuan CMS dan snapshot publik terisolasi, kemudian gift card sintetis dan perdagangan demo.

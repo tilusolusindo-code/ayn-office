@@ -28,15 +28,22 @@ Baseline memiliki 37 migrasi D1, 24 file API yang memakai tipe D1 dan 71 deklara
 
 ### Verifikasi sebelum staging atau cutover
 
-1. Verifikasi proyek Supabase berdiri sendiri pada koneksi pribadi. Koneksi yang diperiksa hanya menampilkan organisasi `copukdilatrskisezwxx` dan proyek Rekhastha. Akun Cloudflare pribadi yang diverifikasi adalah `13e2dfb297f8a9691e35439e594d731d`. Jangan jalankan migrasi atau membuat bucket pada proyek itu.
+1. Untuk staging gunakan hanya proyek Supabase `ayn-office` (`nscbitmsewmixfcojaka`) pada organisasi pribadi `copukdilatrskisezwxx` dan akun Cloudflare pribadi `13e2dfb297f8a9691e35439e594d731d`. Verifikasi ref serta paket Free sebelum operasi cloud. Proyek Rekhastha terpisah.
 2. Tuntaskan port mutasi IAM dan audit, lalu agenda, tim, PORA, keuangan, dokumen dan LPJ. Uji persaingan transaksi dengan dua koneksi PostgreSQL independen, termasuk rollback sebelum audit. Buat role server khusus dan batasi koneksi gateway publik.
 3. Uji Supavisor mode transaksi dari Worker dengan koneksi TLS dan prepared statement sisi driver nonaktif. Ukur p95 dan jumlah koneksi dengan data sintetis, baca `EXPLAIN ANALYZE` untuk query dan pagination. Evaluasi Hyperdrive jika kuota gratisnya terverifikasi dan pengukuran mendukung.
 4. Bandingkan data, saldo, lampiran dan audit versus D1/R2, lalu uji rollback. Staging sintetis memerlukan Access privat, identitas penguji, Worker terpisah dan pemeriksaan paket/kuota. Pertahankan D1/R2 selama kedua jalur belum setara. Setelah latihan migrasi, lanjutkan V0.6 CMS dan snapshot publik, gift card dan perdagangan demo.
 
 ### Checkpoint kedua · Mutasi IAM dan notifikasi akses
 
-`0003_iam_lifecycle.sql` menambahkan mutasi atomik dengan trigger PostgreSQL untuk penyiapan identitas, klaim undangan, transfer anak mandat, audit dan notifikasi. Repository pilot menerima serta mencabut undangan, menerbitkan undangan workspace, serta memperpanjang, mengalihkan dan mencabut mandat. Repository notifikasi IAM menyediakan daftar berpaginasi dan penanda baca dengan pengecekan sesi, pemilik, dan scope. Undangan event/divisi yang baru serta integrasi penutupan event tetap menunggu port PORA. Notifikasi tugas dan persetujuan belum terhubung.
+`0003_iam_lifecycle.sql` menambahkan mutasi atomik dengan trigger PostgreSQL untuk penyiapan identitas, klaim undangan, transfer anak mandat, audit dan notifikasi. Repository pilot menerima serta mencabut undangan, menerbitkan undangan workspace, serta memperpanjang, mengalihkan dan mencabut mandat. Repository notifikasi IAM menyediakan daftar berpaginasi dan penanda baca dengan pengecekan sesi, pemilik, dan scope. Undangan event/divisi dan penutupan event kemudian ditambahkan pada checkpoint ketiga. Notifikasi tugas dan persetujuan belum terhubung.
 
 Mutasi IAM pilot memperoleh kunci baris workspace, lalu mengevaluasi ulang hak pada statement berikutnya. Driver harus menahan satu koneksi selama transaksi `READ COMMITTED`. Uji lokal mencakup permintaan ganda, rollback jika penulisan audit gagal, transfer anak mandat, pencabutan akses efektif dan penolakan lintas scope. Uji dengan dua koneksi PostgreSQL independen, port penutupan event dan pemeriksaan hak runtime tetap syarat cutover. PostgreSQL pilot belum dipilih oleh Worker.
 
 Latihan impor kini membandingkan sembilan tabel IAM. Trigger lifecycle dipasang setelah histori audit termuat. Impor notifikasi historis menggunakan ID dan isi yang sudah ada agar audit lama tidak menerbitkan notifikasi ganda.
+
+### Checkpoint ketiga · Proyek Free dan pilot scope PORA
+
+- Proyek Supabase khusus `ayn-office` dibuat dengan taksiran biaya bulanan 0 pada region Singapore `ap-southeast-1`. PostgreSQL 17.12 menerima migrasi `ayn_0001_iam_foundation`, `ayn_0002_private_storage_bucket`, `ayn_0003_iam_lifecycle`, dan `ayn_0004_pora_events`.
+- Bucket `ayn-office-private` terverifikasi privat dengan batas 5 MiB dan policy restriktif bagi klien. Role `anon` dan `authenticated` tidak memiliki akses penggunaan schema privat. Seluruh 15 tabel `ayn_office` yang sudah dipasang memiliki RLS. Akses byte end-to-end dari Worker belum diuji.
+- Pilot PORA menggunakan kunci workspace yang sama untuk undangan dan perubahan event. Undangan mengikuti event/divisi yang sah dan menolak event/program final. Penutupan event mencabut undangan tertunda dan mandat event, serta menyimpan pelaku penutupan pada audit. SQL smoke dijalankan di proyek baru dengan fixture sintetis dalam subtransaksi rollback, lalu workspace, event dan audit diperiksa kembali kosong.
+- Worker masih melayani D1/R2. Pembuatan/baca program/event dari Worker, alur finansial lain, role server, pooling dan uji dua koneksi PostgreSQL independen tetap syarat cutover. Cloudflare Access pada akun pribadi belum aktif. Belum ada Worker staging dan tidak ada migrasi data produksi.

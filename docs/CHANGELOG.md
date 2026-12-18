@@ -1,5 +1,9 @@
 # Changelog
 
+## Migrasi PostgreSQL dan Storage · checkpoint 3
+
+- Proyek Supabase Free khusus AYN Office dibuat di Singapore, dengan empat migrasi dan bucket privat. Pilot PORA mencakup undangan event/divisi dan penutupan dengan audit atomik. SQL smoke di cloud lulus dengan rollback fixture. Runtime masih D1/R2.
+
 ## Migrasi PostgreSQL dan Storage · checkpoint 2
 
 - Pilot mutasi IAM menambahkan undangan workspace, serah terima, pencabutan dan notifikasi akses dengan audit atomik. Latihan impor memverifikasi sembilan tabel. Worker masih memakai D1/R2.

@@ -3,10 +3,10 @@ import type { AccessIdentity } from './identity'
 import { hashToken, opaqueToken } from './repository'
 
 type Param = string | number | null
-interface QueryClient {
+export interface QueryClient {
   query<Row>(sql:string,params?:Param[]):Promise<{rows:Row[]}>
 }
-interface TransactionClient {
+export interface TransactionClient {
   transaction<T>(operation:(client:QueryClient)=>Promise<T>):Promise<T>
 }
 
@@ -48,7 +48,7 @@ export function postgresInvitationAcceptance(db:TransactionClient) {
   }
 }
 
-/** Workspace mutation pilot. A Read Committed transaction must retain one PostgreSQL connection. */
+/** Scoped mutation pilot. A Read Committed transaction must retain one PostgreSQL connection. */
 export function postgresDelegation(db:TransactionClient,identity:AccessIdentity,idHash:string,mandateId:string) {
   const actor = [idHash,identity.subject,identity.email,mandateId]
   function mutate<T>(denied:T,operation:(tx:QueryClient)=>Promise<T>) {
@@ -60,20 +60,36 @@ export function postgresDelegation(db:TransactionClient,identity:AccessIdentity,
   }
 
   return {
-    async issueWorkspace(input:DelegatedInvitationCreate) {
-      if (input.scopeId!==null) return null
+    async issue(input:DelegatedInvitationCreate,poraEvent:string|null=null) {
       const id=crypto.randomUUID(),token=opaqueToken(),hash=await hashToken(token)
       const expiry=Math.floor(Date.parse(input.membershipExpiresAt)/1000)
       return mutate(null,async (tx)=>{
         const result = await tx.query<Issued>(parent+`
-          INSERT INTO ayn_office.invitations(id,token_hash,email,workspace_id,role,parent_id,issued_at,expires_at,membership_expires_at)
-          SELECT $5,$6,$7,p.workspace_id,r.child_role,p.id,${now},LEAST(${now}+86400,$9),$9
-          FROM parent p JOIN ayn_office.access_delegation_rules r ON r.parent_role=p.role AND r.child_role=$8
-          WHERE r.scope_kind='workspace' AND $9>${now} AND $9<=p.expires_at
-            AND NOT EXISTS (SELECT 1 FROM ayn_office.invitations i
-              WHERE i.parent_id=p.id AND i.email=$7 AND i.role=$8 AND i.event_id IS NULL AND i.division_id IS NULL
-                AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at>${now})
-          RETURNING expires_at,membership_expires_at`,[...actor,id,hash,input.email,input.role,expiry])
+          , eligible AS (
+            SELECT p.id AS parent_id,p.workspace_id,r.child_role AS role,
+              CASE WHEN r.scope_kind='event' THEN $10::text ELSE p.event_id END AS event_id,
+              CASE WHEN r.scope_kind='division' THEN $10::text ELSE p.division_id END AS division_id
+            FROM parent p JOIN ayn_office.access_delegation_rules r ON r.parent_role=p.role AND r.child_role=$8
+            WHERE $9>${now} AND $9<=p.expires_at AND (
+              (r.scope_kind IN ('workspace','inherit') AND $10::text IS NULL)
+              OR (r.scope_kind='event' AND EXISTS (SELECT 1 FROM ayn_office.access_events e
+                WHERE e.workspace_id=p.workspace_id AND e.id=$10))
+              OR (r.scope_kind='division' AND EXISTS (SELECT 1 FROM ayn_office.access_divisions d
+                WHERE d.workspace_id=p.workspace_id AND d.event_id=p.event_id AND d.id=$10))
+            )
+          )
+          INSERT INTO ayn_office.invitations(id,token_hash,email,workspace_id,event_id,division_id,role,parent_id,
+            issued_at,expires_at,membership_expires_at)
+          SELECT $5,$6,$7,e.workspace_id,e.event_id,e.division_id,e.role,e.parent_id,${now},LEAST(${now}+86400,$9),$9
+          FROM eligible e WHERE ($11::text IS NULL OR e.event_id=$11)
+            AND NOT EXISTS (SELECT 1 FROM ayn_office.pora_events pe JOIN ayn_office.pora_programs pp
+              ON pp.workspace_id=pe.workspace_id AND pp.id=pe.program_id
+              WHERE pe.workspace_id=e.workspace_id AND pe.id=e.event_id
+                AND (pe.status IN ('completed','cancelled') OR pp.status IN ('completed','cancelled')))
+            AND NOT EXISTS (SELECT 1 FROM ayn_office.invitations i WHERE i.parent_id=e.parent_id AND i.email=$7 AND i.role=$8
+              AND i.event_id IS NOT DISTINCT FROM e.event_id AND i.division_id IS NOT DISTINCT FROM e.division_id
+              AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at>${now})
+          RETURNING expires_at,membership_expires_at`,[...actor,id,hash,input.email,input.role,expiry,input.scopeId,poraEvent])
         const row=result.rows[0]
         return row ? issued(id,token,row) : null
       })
