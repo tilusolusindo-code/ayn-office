@@ -62,7 +62,7 @@ test('penerima undangan membuka, memuat ulang, lalu mencabut sesi aplikasi', asy
   }
 })
 
-test('mengelola undangan tim, menerima di perangkat lain, dan menarik tautan aktif', async ({ page, browser }) => {
+test('mengelola undangan tim dan akses penerima di perangkat lain', async ({ page, browser }) => {
   const { startAccessHarness, testEmail } = await import('../support/access')
   const { hashToken, opaqueToken } = await import('../../apps/api/src/access/repository')
   const harness = await startAccessHarness()
@@ -129,6 +129,29 @@ test('mengelola undangan tim, menerima di perangkat lain, dan menarik tautan akt
     await page.getByRole('button', { name: 'Kelola undangan' }).click()
     await expect(pending).toContainText('Ditarik')
     await expect(page.getByLabel('Tautan undangan', { exact: true })).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Kelola mandat aktif' }).click()
+    const member = page.getByRole('region', { name: 'Mandat anggota aktif' }).getByRole('listitem')
+      .filter({ hasText: testEmail('team-recipient') })
+    await expect(member).toBeVisible()
+    const later = await page.evaluate((previous) => {
+      const local = new Date(previous)
+      local.setMinutes(local.getMinutes() + 20)
+      return new Date(local.valueOf() - local.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+    }, await member.locator('time').getAttribute('datetime') as string)
+    await member.getByRole('button', { name: 'Perpanjang mandat', exact: true }).click()
+    await member.getByLabel('Akhir mandat baru (waktu perangkat)').fill(later)
+    await member.getByRole('button', { name: 'Simpan perpanjangan' }).click()
+    await expect(page.getByText('Mandat diperpanjang.', { exact: true })).toBeVisible()
+    const renewedExpiry = await member.locator('time').getAttribute('datetime')
+    expect(await harness.database.prepare("SELECT expires_at FROM mandates WHERE subject = 'team-recipient'")
+      .first('expires_at')).toBe(Date.parse(renewedExpiry!) / 1000)
+    await member.getByRole('button', { name: 'Cabut mandat', exact: true }).click()
+    await member.getByRole('button', { name: 'Ya, cabut mandat' }).click()
+    await expect(page.getByText('Mandat dicabut.', { exact: true })).toBeVisible()
+    await expect(member).toHaveCount(0)
+    await recipientPage.reload()
+    await expect(recipientPage.getByRole('button', { name: 'Masuk', exact: true })).toBeVisible()
   } finally {
     await recipientContext.close()
     await harness.runtime.dispose()

@@ -11,7 +11,9 @@ Worker memverifikasi tanda tangan, issuer, audience dan kedaluwarsa JWT Access. 
 
 Pimpinan dibootstrap oleh operator. Undangan terikat ke email Access dan mempunyai waktu berlaku sendiri. Saat ditukar, schema menguji bahwa parent tetap aktif, cakupan sama atau lebih sempit dan akhir masa mandat tidak melampaui parent. Mandat yang dicabut atau kedaluwarsa menghilangkan akses efektif seluruh cabangnya. Mandat lain yang sah tetap dapat dipakai. Baris historis tetap tersimpan.
 
-Panel Undangan Tim memakai mandat pemberi undangan yang dipilih. API memeriksa sesi, pemilik mandat, peran turunan, workspace, event, divisi, dan batas masa berlaku sebelum mencatat undangan. Riwayat dan penarikan terbatas pada mandat penerbit. Tautan berlaku maksimal 24 jam dan dapat berakhir lebih awal sesuai akhir akses. Menarik tautan menghentikan penukaran sebelum penerimaan. Perpanjangan, pencabutan mandat dari UI, pengalihan mandat dan serah terima masih dijadwalkan di V0.3.
+Panel Undangan Tim memakai mandat pemberi undangan yang dipilih. API memeriksa sesi, pemilik mandat, peran turunan, workspace, event, divisi, dan batas masa berlaku sebelum mencatat undangan. Riwayat dan penarikan terbatas pada mandat penerbit. Tautan berlaku maksimal 24 jam dan dapat berakhir lebih awal sesuai akhir akses. Menarik tautan menghentikan penukaran sebelum penerimaan.
+
+Pemberi mandat aktif dapat memperpanjang atau mencabut mandat turunan langsung. Perpanjangan hanya berlaku sebelum akses berakhir dan dibatasi oleh tanggal akhir induk. Turunan lebih dalam tetap memakai tanggalnya masing-masing. Pencabutan menghentikan akses efektif pada seluruh cabang termasuk penukaran tautan tertunda. Akses dari mandat independen tetap sah. D1 mencatat audit bersama pembaruan mandat dalam satu operasi. Pengalihan mandat dan serah terima mengikuti checkpoint V0.3 berikutnya.
 
 Endpoint cakupan saat ini menguji izin membaca metadata lingkup. Modul bisnis wajib menambahkan izin tindakan dan pembatasan informasi, termasuk mandat eksplisit untuk informasi pribadi pimpinan.
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## V0.3 · Perpanjangan dan pencabutan mandat
+
+- Pemberi mandat dapat meninjau mandat turunan langsung yang aktif, memperpanjangnya dalam batas tanggal induk, atau mencabutnya dengan konfirmasi.
+- Audit D1 menyimpan tanggal sebelum dan sesudah perpanjangan. Pencabutan menghentikan akses cabang dan penukaran undangan tertunda dengan riwayat tersimpan.
+
 ## V0.3 · Undangan berjenjang
 
 - Panel Undangan Tim memilih cakupan dari mandat yang berlaku, membuat tautan sekali pakai, menampilkan status, dan menarik undangan yang belum dipakai.

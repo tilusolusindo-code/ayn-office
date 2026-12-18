@@ -95,4 +95,7 @@
   .invitation-content { @apply mt-4; }
   .invitations .agenda-list h3, .invitations .agenda-item h4 { @apply font-semibold text-charcoal; }
   .invitations .agenda-list ul { @apply mt-3; }
+  .mandate-panel { @apply mt-5 border-t border-[#e4dbde] pt-4; }
+  .mandate-panel h3 { @apply font-semibold text-charcoal; }
+  .mandate-panel p { @apply mt-1 text-sm text-[#5b5255]; }
 }

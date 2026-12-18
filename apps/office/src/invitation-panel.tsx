@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { mandateLabel, roleNames } from './access-labels'
 import type { AccessMandate } from './access-labels'
+import { MandatePanel } from './mandate-panel'
 
 const delegateRoles = new Set(['owner', 'assistant', 'event_lead', 'division_lead'])
 const statusNames = { active: 'Menunggu penerima', accepted: 'Diterima', revoked: 'Ditarik', expired: 'Kedaluwarsa' }
@@ -36,7 +37,8 @@ export function InvitationPanel({ mandates }: { mandates: AccessMandate[] }) {
               </select>
             </label>
           )}
-          <MandateInvitations key={mandate.id} mandate={mandate} />
+          <MandateInvitations key={'invitations:' + mandate.id} mandate={mandate} />
+          <MandatePanel key={'mandates:' + mandate.id} mandate={mandate} />
         </div>
       )}
     </section>

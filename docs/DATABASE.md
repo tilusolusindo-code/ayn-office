@@ -5,6 +5,7 @@ D1 merupakan target pertama. Migrasi `0001_identity_and_access.sql` memasang wor
 - Identitas memakai subject dari issuer Access yang dikonfigurasi. Email akun dicocokkan saat undangan ditukar dan sesi dipakai.
 - Cakupan bertingkat menggunakan foreign key gabungan untuk mencegah divisi lintas event atau event lintas workspace. Mandat dan undangan menyimpan parent serta masa berlaku masing-masing.
 - `active_mandates` menelusuri rantai aktif dari mandat pimpinan. `redeemable_invitations` menerapkan batas peran, cakupan dan waktu sebelum penukaran gabungan. Trigger membuat mandat dan audit saat undangan berhasil ditukar.
+- `0010_mandate_lifecycle_audit.sql` menambah audit perpanjangan dan pencabutan dengan trigger pada `mandates`. Audit menyimpan pelaku, target dan perubahan waktu dalam detik Unix. Perubahan audit dan mandat terjadi pada statement yang sama. Cakupan efektif keturunan dihitung melalui `active_mandates`.
 - Simpan token undangan dan sesi dalam hash SHA-256. Gunakan detik Unix UTC pada kolom waktu IAM agar perbandingan dilakukan langsung di SQLite. Kontrak API mengeluarkan waktu sebagai ISO 8601. Nilai uang kelak memakai integer.
 - Gunakan parameter terikat untuk kueri dan tempelkan pemeriksaan cakupan pada setiap operasi privat. Sebelum memindahkan D1 ke penyimpanan lain, pelihara perilaku transaksi, foreign key dan resolusi rantai mandat.
 

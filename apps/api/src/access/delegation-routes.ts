@@ -1,4 +1,4 @@
-import { API_V1, delegatedInvitationCreate, delegatedInvitationsQuery, delegationId, delegationScopesQuery } from '@ayn/contracts'
+import { API_V1, delegatedInvitationCreate, delegatedInvitationsQuery, delegatedMandateRenewal, delegationId, delegationScopesQuery } from '@ayn/contracts'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
@@ -63,6 +63,33 @@ export function delegationRoutes(verify: AccessVerifier = createAccessVerifier()
     const invitation = delegationId.safeParse(context.req.param('invitationId'))
     if (!invitation.success) return context.json({ error: { code: 'invalid_request' } }, 400)
     return await context.var.delegation.revoke(invitation.data)
+      ? context.body(null, 204)
+      : context.json({ error: { code: 'not_found' } }, 404)
+  })
+
+  router.get(`${base}/mandates`, authorize, async (context) => {
+    const page = delegationScopesQuery.safeParse(context.req.query())
+    if (!page.success) return context.json({ error: { code: 'invalid_request' } }, 400)
+    const mandates = await context.var.delegation.listMandates(page.data.after)
+    return mandates ? context.json(mandates) : context.json({ error: { code: 'not_found' } }, 404)
+  })
+
+  router.patch(`${base}/mandates/:childId`, authorize, limit, async (context) => {
+    if (context.req.header('Content-Type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') {
+      return context.json({ error: { code: 'invalid_request' } }, 415)
+    }
+    const child = delegationId.safeParse(context.req.param('childId'))
+    const input = delegatedMandateRenewal.safeParse(await context.req.json().catch(() => null))
+    if (!child.success || !input.success) return context.json({ error: { code: 'invalid_request' } }, 400)
+    const result = await context.var.delegation.renewMandate(child.data, input.data)
+    if (result === 'renewed') return context.body(null, 204)
+    return context.json({ error: { code: result } }, result === 'conflict' ? 409 : 404)
+  })
+
+  router.delete(`${base}/mandates/:childId`, authorize, async (context) => {
+    const child = delegationId.safeParse(context.req.param('childId'))
+    if (!child.success) return context.json({ error: { code: 'invalid_request' } }, 400)
+    return await context.var.delegation.revokeMandate(child.data)
       ? context.body(null, 204)
       : context.json({ error: { code: 'not_found' } }, 404)
   })

@@ -1,5 +1,5 @@
 import type { D1Database } from '@cloudflare/workers-types'
-import type { DelegatedInvitationCreate, DelegatedInvitationList, DelegatedInvitationsQuery, DelegationScopes } from '@ayn/contracts'
+import type { DelegatedInvitationCreate, DelegatedInvitationList, DelegatedInvitationsQuery, DelegatedMandateList, DelegatedMandateRenewal, DelegationScopes } from '@ayn/contracts'
 import type { AccessIdentity } from './identity'
 import { hashToken, opaqueToken } from './repository'
 
@@ -33,6 +33,10 @@ interface InvitationRow {
 export function delegationRepository(db: D1Database, identity: AccessIdentity, idHash: string, mandateId: string) {
   const actor = [idHash, identity.subject, identity.email, mandateId] as const
   const query = (sql: string) => db.prepare(authorizedParent + sql)
+  const activeChild = `
+    SELECT child.id FROM parent p JOIN active_mandates child ON child.parent_id = p.id
+    WHERE child.id = ?5
+  `
 
   return {
     async canDelegate() {
@@ -146,6 +150,46 @@ export function delegationRepository(db: D1Database, identity: AccessIdentity, i
           AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > unixepoch()
         RETURNING id
       `).bind(...actor, invitationId).first())
+    },
+
+    async listMandates(after?: string): Promise<DelegatedMandateList | null> {
+      const [permission, mandates] = await db.batch([
+        query('SELECT 1 FROM parent').bind(...actor),
+        query(`
+          SELECT m.id, i.email, m.role, e.name AS eventName, d.name AS divisionName, m.expires_at
+          FROM parent p JOIN active_mandates m ON m.parent_id = p.id
+          JOIN identities i ON i.subject = m.subject
+          LEFT JOIN access_events e ON e.workspace_id = m.workspace_id AND e.id = m.event_id
+          LEFT JOIN access_divisions d ON d.workspace_id = m.workspace_id AND d.event_id = m.event_id AND d.id = m.division_id
+          WHERE (?5 IS NULL OR m.id > ?5)
+          ORDER BY m.id LIMIT ?6
+        `).bind(...actor, after ?? null, limit + 1),
+      ])
+      if (!permission?.results.length || !mandates) return null
+      const rows = mandates.results as unknown as (Omit<DelegatedMandateList['entries'][number], 'expiresAt'> & { expires_at: number })[]
+      const entries = rows.slice(0, limit).map(({ expires_at, ...entry }) => ({ ...entry, expiresAt: utc(expires_at) }))
+      return { entries, next: rows.length > limit ? entries.at(-1)!.id : null }
+    },
+
+    async renewMandate(childId: string, input: DelegatedMandateRenewal) {
+      const expected = Date.parse(input.expectedExpiresAt) / 1000
+      const expiry = Math.floor(Date.parse(input.expiresAt) / 1000)
+      const updated = await query(`
+        UPDATE mandates SET expires_at = ?7
+        WHERE id = (${activeChild}) AND expires_at = ?6 AND ?7 > expires_at
+          AND ?7 <= (SELECT expires_at FROM parent)
+        RETURNING id
+      `).bind(...actor, childId, expected, expiry).first()
+      if (updated) return 'renewed'
+      return await query(activeChild).bind(...actor, childId).first() ? 'conflict' : 'not_found'
+    },
+
+    async revokeMandate(childId: string) {
+      return Boolean(await query(`
+        UPDATE mandates SET revoked_at = unixepoch()
+        WHERE id = (${activeChild})
+        RETURNING id
+      `).bind(...actor, childId).first())
     },
   }
 }

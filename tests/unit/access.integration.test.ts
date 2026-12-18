@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { hashToken, opaqueToken } from '../../apps/api/src/access/repository'
-import { ACCEPT_INVITATION_PATH, SESSION_PATH, delegatedInvitationIssued, delegatedInvitationList, delegationPath, delegationScopes, sessionResponse } from '../../packages/contracts/src/index'
+import { ACCEPT_INVITATION_PATH, SESSION_PATH, delegatedInvitationIssued, delegatedInvitationList, delegatedMandateList, delegationPath, delegationScopes, sessionResponse } from '../../packages/contracts/src/index'
 import type { AccessRole } from '../../packages/contracts/src/index'
 
 import { startAccessHarness, testAudience as audience, testEmail as email } from '../support/access'
@@ -252,4 +252,68 @@ describe('API undangan berjenjang', () => {
     expect(await database.prepare('SELECT action FROM access_audit WHERE target_id = ? ORDER BY rowid').bind(issued.id)
       .all().then((rows) => rows.results)).toEqual([{ action: 'invitation.issued' }, { action: 'invitation.revoked' }])
   })
+})
+
+it('memperpanjang hanya mandat langsung yang aktif dan mencabut satu cabang dengan audit atomik', async () => {
+  const root = await grant('lifecycle-root', 'owner', { duration: 7200 })
+  const assistant = await grant('lifecycle-pa', 'assistant', { parent: root.id, duration: 6300 })
+  const chairA = await grant('lifecycle-chair-a', 'event_lead', { parent: assistant.id, event: 'event-a', duration: 5000 })
+  const chairB = await grant('lifecycle-chair-b', 'event_lead', { parent: assistant.id, event: 'event-b', duration: 5000 })
+  const lead = await grant('lifecycle-shared', 'division_lead', { parent: chairA.id, event: 'event-a', division: 'div-a', duration: 4000 })
+  const other = await grant('lifecycle-shared', 'division_lead', { parent: chairB.id, event: 'event-b', division: 'div-a', duration: 3900 })
+  const pending = await invite('lifecycle-recipient', 'member', {
+    parent: lead.id, event: 'event-a', division: 'div-a', duration: 3600,
+  })
+  const member = await grant('lifecycle-member', 'member', {
+    parent: lead.id, event: 'event-a', division: 'div-a', duration: 3500,
+  })
+  const actor = { jwt: assistant.jwt, cookie: await login(assistant.jwt) }
+  const managerA = { jwt: chairA.jwt, cookie: await login(chairA.jwt) }
+  const assignee = { jwt: lead.jwt, cookie: await login(lead.jwt) }
+  const descendant = { jwt: member.jwt, cookie: await login(member.jwt) }
+  const managed = (parentId: string) => delegationPath(parentId) + '/mandates'
+  const direct = (parentId: string, childId: string) => managed(parentId) + '/' + childId
+
+  expect((await request(managed(assistant.id))).status).toBe(401)
+  expect((await request(managed(assistant.id), managerA)).status).toBe(404)
+  const listed = await request(managed(assistant.id), actor)
+  expect(listed.headers.get('Cache-Control')).toBe('no-store')
+  const page = delegatedMandateList.parse(await listed.json())
+  expect(page.entries.map(({ id }) => id).sort()).toEqual([chairA.id, chairB.id].sort())
+  const expiresAt = (id: string) => database.prepare('SELECT expires_at FROM mandates WHERE id = ?').bind(id).first<number>('expires_at')
+  const iso = (seconds: number) => new Date(seconds * 1000).toISOString()
+  const previous = (await expiresAt(chairA.id))!
+  const originalLeadExpiry = await expiresAt(lead.id)
+  const newExpiry = previous + 600
+  const body = { expectedExpiresAt: iso(previous), expiresAt: iso(newExpiry) }
+  const patch = { ...actor, method: 'PATCH', body }
+
+  expect((await request(direct(assistant.id, lead.id), patch)).status).toBe(404)
+  expect((await request(direct(chairA.id, other.id), { ...managerA, method: 'DELETE' })).status).toBe(404)
+  expect((await request(direct(assistant.id, chairA.id), { ...patch, requestOrigin: 'https://elsewhere.example.invalid' })).status).toBe(403)
+  expect((await request(direct(assistant.id, chairA.id), { ...patch, body: { ...body, expiresAt: iso(previous + 1600) } })).status).toBe(409)
+  expect((await request(direct(assistant.id, chairA.id), { ...patch, body: { ...body, expiresAt: iso(previous - 60) } })).status).toBe(409)
+  const updated = await Promise.all([1, 2].map(() => request(direct(assistant.id, chairA.id), patch)))
+  expect(updated.map(({ status }) => status).sort()).toEqual([204, 409])
+  expect(await expiresAt(chairA.id)).toBe(newExpiry)
+  expect(await expiresAt(lead.id)).toBe(originalLeadExpiry)
+  expect((await request(scopePath('event-a', 'div-a'), descendant)).status).toBe(204)
+
+  expect((await request(direct(assistant.id, chairA.id), { ...actor, method: 'DELETE' })).status).toBe(204)
+  expect((await request(direct(assistant.id, chairA.id), patch)).status).toBe(404)
+  expect((await request(direct(assistant.id, chairA.id), { ...actor, method: 'DELETE' })).status).toBe(404)
+  expect((await request(scopePath('event-a', 'div-a'), descendant)).status).toBe(404)
+  expect((await request(scopePath('event-a', 'div-a'), assignee)).status).toBe(404)
+  expect((await request(scopePath('event-b', 'div-a'), assignee)).status).toBe(204)
+  expect((await accept(await assertion('lifecycle-recipient'), pending.token)).status).toBe(403)
+  expect(await database.prepare('SELECT count(*) FROM mandates WHERE id IN (?, ?)').bind(lead.id, member.id)
+    .first<number>('count(*)')).toBe(2)
+  const audit = await database.prepare(`
+    SELECT action, actor_subject, previous_expires_at, new_expires_at FROM access_audit
+    WHERE target_id = ? AND action IN ('mandate.renewed', 'mandate.revoked') ORDER BY id
+  `).bind(chairA.id).all()
+  expect(audit.results).toEqual([
+    { action: 'mandate.renewed', actor_subject: 'lifecycle-pa', previous_expires_at: previous, new_expires_at: newExpiry },
+    { action: 'mandate.revoked', actor_subject: 'lifecycle-pa', previous_expires_at: newExpiry, new_expires_at: null },
+  ])
 })

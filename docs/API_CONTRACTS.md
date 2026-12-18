@@ -25,6 +25,9 @@ Mutasi membutuhkan header `Origin` yang sama dengan origin aplikasi. Identitas b
 | `GET /api/v1/access/delegation/:mandateId/invitations` | Memuat riwayat undangan yang diterbitkan dari mandat tersebut. Gunakan pasangan `beforeAt` dan `beforeId` untuk halaman berikutnya. Respons berisi status dan tanggal, tanpa token. |
 | `POST /api/v1/access/delegation/:mandateId/invitations` | Menerima `email`, `role`, `scopeId` (atau `null` untuk workspace dan cakupan warisan), serta `membershipExpiresAt` dalam UTC. Respons 201 memuat token sekali tampil. Undangan ganda yang masih aktif atau cakupan dan masa berlaku yang melampaui mandat menghasilkan 409. |
 | `DELETE /api/v1/access/delegation/:mandateId/invitations/:invitationId` | Menarik tautan aktif dari mandat penerbit dan mengembalikan 204. Undangan di luar cakupan atau sudah ditutup menghasilkan 404. |
+| `GET /api/v1/access/delegation/:mandateId/mandates?after=…` | Mengembalikan hingga 20 mandat turunan langsung yang aktif. Gunakan `next` sebagai `after` untuk mengambil halaman berikutnya. |
+| `PATCH /api/v1/access/delegation/:mandateId/mandates/:childId` | Memperpanjang mandat aktif dengan `expectedExpiresAt` dan `expiresAt` dalam UTC. Respons 204 menandai perubahan tersimpan. Tanggal awal yang berubah, pengurangan masa berlaku, atau tanggal yang melebihi mandat induk menghasilkan 409. |
+| `DELETE /api/v1/access/delegation/:mandateId/mandates/:childId` | Mencabut mandat aktif dengan respons 204. Mandat di luar cakupan, kedaluwarsa, atau sudah dicabut menghasilkan 404. |
 
 Identity atau sesi yang tidak valid pada endpoint yang memerlukannya menghasilkan 401. Pengguna Access yang belum mempunyai mandat menerima 403 saat membuka sesi. Respons memiliki header `Cache-Control: no-store`.
 
