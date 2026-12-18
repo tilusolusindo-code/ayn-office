@@ -1,5 +1,10 @@
 # Changelog
 
+## V0.3 · Checklist tugas Team Office
+
+- Pengelola langsung mengatur hingga 20 item aktif, penerima mencentang atau membuka kembali item saat mengerjakan tugas, dan progres terlihat pada kedua sisi.
+- Pengajuan dengan item terbuka ditolak API. Mutasi checklist memakai versi tugas, otorisasi D1 serta audit atomik tanpa menambah notifikasi transisi. Penghapusan mempertahankan riwayat.
+
 ## V0.3 · Notifikasi tugas dan tenggat
 
 - Kotak masuk terpadu menampilkan tugas baru, mulai dikerjakan, pengajuan, pengembalian, persetujuan, pengingat 24 jam dan keterlambatan. Kejadian perubahan mengikuti audit atomik; pengingat Cron dibatasi dan idempoten.

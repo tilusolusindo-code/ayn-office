@@ -579,4 +579,123 @@ describe('Team Office', () => {
     expect((await request(readPath, { ...staff, method: 'PATCH' })).status).toBe(404)
     expect(await tasks(leadA.id, manager)).toEqual([expect.objectContaining({ status: 'completed', allowedStatuses: [] })])
   })
+
+  it('mengelola checklist atomik, batas item, konflik versi, dan isolasi mandat', async () => {
+    const owner = await grant('checklist-owner', 'owner', { duration: 7200 })
+    const member = await grant('checklist-member', 'assistant', { parent: owner.id, duration: 6000 })
+    const other = await grant('checklist-other', 'owner', { workspace: 'other', duration: 7200 })
+    const second = await grant('checklist-member', 'assistant', { workspace: 'other', parent: other.id, duration: 6000 })
+    const manager = { jwt: owner.jwt, cookie: await login(owner.jwt) }
+    const staff = { jwt: member.jwt, cookie: await login(member.jwt) }
+    const outsider = { jwt: other.jwt, cookie: await login(other.jwt) }
+    const taskId = crypto.randomUUID()
+    const taskPath = (mandate: string) => teamPath(mandate) + '/tasks'
+    const path = (mandate: string) => taskPath(mandate) + '/' + taskId
+    const itemId = crypto.randomUUID()
+    const extraId = crypto.randomUUID()
+    const item = { id: itemId, label: 'Susun dokumen sintetis', version: 1 }
+    const add = (mandate: string, actor: typeof staff, body = item, requestOrigin = origin) =>
+      request(path(mandate) + '/checklist', { ...actor, method: 'POST', body, requestOrigin })
+    const change = (mandate: string, actor: typeof staff, version: number, action: string, id: string = itemId) =>
+      request(path(mandate) + '/checklist/' + id, { ...actor, method: 'PATCH', body: { version, action } })
+    const transition = (mandate: string, actor: typeof staff, version: number, status: string) =>
+      request(path(mandate), { ...actor, method: 'PATCH', body: { version, status } })
+    const list = async (mandate: string, actor: typeof staff) =>
+      teamTasksPage.parse(await (await request(taskPath(mandate), actor)).json()).entries
+
+    expect((await request(taskPath(owner.id), { ...manager, method: 'POST', body: {
+      id: taskId, assigneeMandateId: member.id, title: 'Tugas checklist sintetis', description: '',
+      dueAt: new Date(Date.now() + 1800_000).toISOString(),
+    } })).status).toBe(201)
+    expect((await add(owner.id, manager, item, 'https://foreign.example.invalid')).status).toBe(403)
+    expect((await add(owner.id, manager, { ...item, label: '   ' })).status).toBe(400)
+    expect((await add(member.id, staff)).status).toBe(409)
+    expect((await add(second.id, staff)).status).toBe(404)
+    expect((await add(other.id, outsider)).status).toBe(404)
+    const added = await Promise.all([add(owner.id, manager), add(owner.id, manager)])
+    expect(added.map(({ status }) => status).sort()).toEqual([201, 409])
+    expect((await list(owner.id, manager))[0]).toMatchObject({
+      version: 2, checklist: [{ id: itemId, label: item.label, completed: false }],
+      canManageChecklist: true, canCheckItems: false,
+    })
+    expect(await list(second.id, staff)).toEqual([])
+    expect((await change(member.id, staff, 2, 'complete')).status).toBe(409)
+    expect((await transition(member.id, staff, 2, 'in_progress')).status).toBe(204)
+    expect((await list(member.id, staff))[0]).toMatchObject({
+      version: 3, allowedStatuses: [], canManageChecklist: false, canCheckItems: true,
+    })
+    expect((await transition(member.id, staff, 3, 'submitted')).status).toBe(409)
+    expect((await change(owner.id, manager, 3, 'complete')).status).toBe(409)
+    expect((await change(member.id, staff, 3, 'remove')).status).toBe(409)
+    expect((await change(second.id, staff, 3, 'complete')).status).toBe(404)
+    expect((await change(other.id, outsider, 3, 'complete')).status).toBe(404)
+
+    expect((await add(owner.id, manager, { id: extraId, label: 'Item opsional', version: 3 })).status).toBe(201)
+    expect((await change(owner.id, manager, 4, 'remove', extraId)).status).toBe(204)
+    expect((await change(owner.id, manager, 5, 'remove', extraId)).status).toBe(409)
+    expect((await change(member.id, staff, 5, 'complete', extraId)).status).toBe(409)
+    const changes = await Promise.all([change(member.id, staff, 5, 'complete'), change(member.id, staff, 5, 'complete')])
+    expect(changes.map(({ status }) => status).sort()).toEqual([204, 409])
+    expect((await list(member.id, { ...staff, cookie: await login(member.jwt) }))[0]).toMatchObject({
+      version: 6, checklist: [{ id: itemId, completed: true }], allowedStatuses: ['submitted'],
+    })
+
+    // Opening an item and submitting with the same version cannot both succeed.
+    const race = await Promise.all([change(member.id, staff, 6, 'reopen'), transition(member.id, staff, 6, 'submitted')])
+    expect(race.map(({ status }) => status).sort()).toEqual([204, 409])
+    let task = (await list(member.id, staff))[0]!
+    if (task.status === 'submitted') {
+      expect(task.checklist.every(({ completed }) => completed)).toBe(true)
+      expect((await change(member.id, staff, task.version, 'reopen')).status).toBe(409)
+      expect((await transition(owner.id, manager, task.version, 'in_progress')).status).toBe(204)
+    } else {
+      expect(task.checklist[0]?.completed).toBe(false)
+      expect((await change(member.id, staff, task.version, 'complete')).status).toBe(204)
+    }
+    task = (await list(member.id, staff))[0]!
+    if (!task.checklist[0]?.completed) {
+      expect((await change(member.id, staff, task.version, 'complete')).status).toBe(204)
+      task = (await list(member.id, staff))[0]!
+    }
+
+    for (let i = 1; i < 20; i++) {
+      expect((await add(owner.id, manager, { id: crypto.randomUUID(), label: 'Item ' + i, version: task.version + i - 1 })).status).toBe(201)
+    }
+    task = (await list(member.id, staff))[0]!
+    expect(task.checklist).toHaveLength(20)
+    expect((await add(owner.id, manager, { id: crypto.randomUUID(), label: 'Melebihi batas', version: task.version })).status).toBe(409)
+    expect((await transition(member.id, staff, task.version, 'submitted')).status).toBe(409)
+    // Close the remaining items and verify the full review loop, irrespective of who won the prior race.
+    let version = task.version
+    for (const remaining of task.checklist.filter(({ completed }) => !completed)) {
+      expect((await change(member.id, staff, version++, 'complete', remaining.id)).status).toBe(204)
+    }
+    expect((await transition(member.id, staff, version++, 'submitted')).status).toBe(204)
+    expect((await change(member.id, staff, version, 'reopen')).status).toBe(409)
+    expect((await add(owner.id, manager, { id: crypto.randomUUID(), label: 'Saat diperiksa', version })).status).toBe(409)
+    expect((await change(owner.id, manager, version, 'remove')).status).toBe(409)
+    expect((await transition(owner.id, manager, version++, 'completed')).status).toBe(204)
+    expect((await change(member.id, staff, version, 'reopen')).status).toBe(409)
+    task = (await list(member.id, staff))[0]!
+    expect(task).toMatchObject({ version, status: 'completed', canManageChecklist: false, canCheckItems: false })
+    expect(task.checklist.every(({ completed }) => completed)).toBe(true)
+    const audits = await database.prepare(`
+      SELECT version, actor_mandate_id, previous_state, state FROM team_checklist_audit WHERE task_id = ? ORDER BY version
+    `).bind(taskId).all()
+    expect(audits.results.slice(0, 4)).toEqual([
+      { version: 2, actor_mandate_id: owner.id, previous_state: null, state: 'open' },
+      { version: 4, actor_mandate_id: owner.id, previous_state: null, state: 'open' },
+      { version: 5, actor_mandate_id: owner.id, previous_state: 'open', state: 'removed' },
+      { version: 6, actor_mandate_id: member.id, previous_state: 'open', state: 'done' },
+    ])
+    const statusAudits = await database.prepare('SELECT version FROM team_task_audit WHERE task_id = ?').bind(taskId).all()
+    expect(new Set([...audits.results, ...statusAudits.results].map((entry) => entry.version)).size).toBe(task.version)
+    expect(await database.prepare('SELECT count(*) FROM team_task_notifications WHERE task_id = ?').bind(taskId).first('count(*)')).toBe(statusAudits.results.length)
+    expect((await request(delegationPath(owner.id) + '/mandates/' + member.id, { ...manager, method: 'DELETE' })).status).toBe(204)
+    expect((await request(taskPath(member.id), staff)).status).toBe(404)
+    expect((await change(member.id, staff, task.version, 'reopen')).status).toBe(404)
+    expect((await list(owner.id, manager))[0]).toMatchObject({ canManageChecklist: false, canCheckItems: false, checklist: task.checklist })
+    expect((await add(owner.id, manager, { id: crypto.randomUUID(), label: 'Akses dicabut', version: task.version })).status).toBe(409)
+  })
+
 })

@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { mandateLabel, roleNames } from './access-labels'
 import type { AccessMandate } from './access-labels'
+import { TaskChecklist } from './team-checklist'
+import type { ChecklistMutation } from './team-checklist'
 
 type Task = TeamTasksPage['entries'][number]
 const labels = { assigned: 'Ditugaskan', in_progress: 'Dikerjakan', submitted: 'Menunggu pemeriksaan', completed: 'Selesai' }
@@ -141,6 +143,35 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
     }
   }
 
+  async function updateChecklist(task: Task, mutation: ChecklistMutation) {
+    if (busy || loading) return
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      const item = 'itemId' in mutation ? '/' + mutation.itemId : ''
+      const response = await fetch(base + '/tasks/' + task.id + '/checklist' + item, {
+        method: item ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(mutation.input),
+      })
+      if (response.ok) {
+        setMessage('Checklist diperbarui.')
+        reload(cursor)
+      } else if (response.status === 404 || response.status === 409) {
+        reload(cursor)
+        setError('Checklist atau akses sudah berubah. Periksa tugas terbaru.')
+      } else {
+        setError('Checklist belum dapat diperbarui.')
+      }
+    } catch {
+      reload(cursor)
+      setError('Hasil perubahan belum dapat dikonfirmasi. Periksa daftar checklist terbaru.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function transition(task: Task, status: Task['status']) {
     if (busy || loading) return
     setBusy(true)
@@ -224,6 +255,7 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
                   <p>{labels[task.status]} · {task.assigneeEmail}</p>
                   <p>Tenggat <time dateTime={task.dueAt}>{dateTime.format(new Date(task.dueAt))}</time></p>
                   {task.description && <p className="agenda-notes">{task.description}</p>}
+                  <TaskChecklist task={task} busy={busy} mutate={(mutation) => void updateChecklist(task, mutation)} />
                 </div>
                 <div className="agenda-actions">
                   {task.allowedStatuses.map((status) => (

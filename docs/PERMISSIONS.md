@@ -29,6 +29,8 @@ Direktori menampilkan mandat anggota langsung yang aktif dalam workspace, event,
 
 Pemberi tugas memilih anggota aktif dan tenggat dalam masa mandat penerima. Penerima dapat memulai tugas dan mengajukannya untuk pemeriksaan. Pengelola langsung dapat menyetujui atau mengembalikan hasil. Pencabutan atau kedaluwarsa mandat segera menghentikan akses penerima. Riwayat tugas tetap tersedia bagi pengelola langsung yang masih berwenang.
 
+Pengelola langsung dari mandat penerima yang masih aktif dapat menambah/menghapus item checklist selama tugas berstatus ditugaskan atau dikerjakan. Hanya penerima dengan mandat penugasan asli yang aktif dapat mencentang dan membuka kembali item saat tugas dikerjakan. Pengajuan mensyaratkan semua item yang belum dihapus selesai. Semua mutasi memeriksa sesi, rantai mandat, versi tugas dan status dalam statement D1; setelah pencabutan hanya pengelola yang masih berwenang dapat membaca checklist historis, tanpa mengubahnya.
+
 ## Agenda
 
 Mandat workspace aktif berperan `owner` atau `assistant` memberi izin membaca, membuat, mengubah dan membatalkan agenda bersama di workspace tersebut. Mandat event/divisi, bendahara dan administrator tidak memberi izin agenda.

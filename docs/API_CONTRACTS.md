@@ -50,11 +50,15 @@ Gunakan `/api/v1/team/:mandateId` dengan JWT Access dan sesi aplikasi. Setiap op
 | Permintaan | Perilaku |
 | --- | --- |
 | `GET /members?after=…` | Menampilkan hingga 20 anggota turunan langsung yang aktif. Gunakan `next` sebagai `after` untuk halaman berikutnya. |
-| `GET /tasks` | Menampilkan tugas pada mandat sendiri dan tugas turunan langsung. Respons memberikan `allowedStatuses` dan cursor `next` untuk diteruskan sebagai `beforeAt` dan `beforeId`. |
+| `GET /tasks` | Menampilkan tugas pada mandat sendiri dan tugas turunan langsung. Respons memberikan `allowedStatuses`, `checklist` (maksimal 20 item aktif), `canManageChecklist`, `canCheckItems`, serta cursor `next` untuk diteruskan sebagai `beforeAt` dan `beforeId`. |
 | `POST /tasks` | Membuat tugas untuk mandat anggota langsung yang aktif. Body memuat `id` UUID, `assigneeMandateId`, `title`, `description`, dan `dueAt` UTC. Respons 201 membuat tugas dan respons 200 mengenali pengulangan payload yang sama. |
 | `PATCH /tasks/:id` | Menerima `version` dan `status` untuk memulai, mengajukan pemeriksaan, mengembalikan, atau menyetujui tugas. Respons 204 menandai perubahan tersimpan. |
+| `POST /tasks/:id/checklist` | Membuat item dengan `id` UUID klien, `label` 1–160 karakter, dan `version` tugas saat ini. Respons 201 memuat ID item. |
+| `PATCH /tasks/:id/checklist/:itemId` | Menerima `version` tugas dan `action` (`complete`, `reopen`, atau `remove`). Respons 204 menandai perubahan tersimpan. |
 
-Cakupan di luar mandat menghasilkan 404. Versi yang berubah, perubahan status yang tidak diizinkan, atau tenggat di luar masa mandat penerima menghasilkan 409.
+Checklist ditampilkan dalam urutan penambahan dengan bentuk `{id,label,completed}`. Pengelola langsung dapat menambah dan menghapus item pada tugas terbuka; penerima dapat mencentang/membuka kembali item saat tugas sedang dikerjakan. Semua item aktif harus selesai sebelum pengajuan; berlaku pula jika UI dilewati. Tugas tanpa checklist tetap dapat diajukan. Menghapus item menyembunyikannya dari daftar tanpa menghapus riwayat. Setiap perubahan memakai dan menaikkan versi tugas yang sama; setelah konflik atau respons hilang, baca ulang daftar sebelum mengulang.
+
+Cakupan di luar mandat menghasilkan 404. Versi yang berubah, perubahan yang tidak diizinkan, item pada tugas terlihat yang sudah hilang/dihapus, checklist belum lengkap atau melebihi batas, serta tenggat di luar masa mandat penerima menghasilkan 409.
 
 ## Agenda Executive dan Personal Assistant
 

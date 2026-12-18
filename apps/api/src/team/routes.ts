@@ -1,4 +1,4 @@
-import { delegationId, delegationScopesQuery, teamTaskCreate, teamTaskId, teamTasksQuery, teamTaskTransition } from '@ayn/contracts'
+import { delegationId, delegationScopesQuery, teamChecklistCreate, teamChecklistChange, teamChecklistItemId, teamTaskCreate, teamTaskId, teamTasksQuery, teamTaskTransition } from '@ayn/contracts'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
@@ -61,6 +61,31 @@ export function teamRoutes(verify: AccessVerifier = createAccessVerifier()) {
     const input = teamTaskTransition.safeParse(await context.req.json().catch(() => null))
     if (!id.success || !input.success) return context.json({ error: { code: 'invalid_request' } }, 400)
     const result = await context.var.team.transition(id.data, input.data)
+    if (result === 'updated') return context.body(null, 204)
+    return context.json({ error: { code: result } }, result === 'conflict' ? 409 : 404)
+  })
+
+  router.post(base + '/tasks/:id/checklist', authorize, limit, async (context) => {
+    if (context.req.header('Content-Type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') {
+      return context.json({ error: { code: 'invalid_request' } }, 415)
+    }
+    const id = teamTaskId.safeParse(context.req.param('id'))
+    const input = teamChecklistCreate.safeParse(await context.req.json().catch(() => null))
+    if (!id.success || !input.success) return context.json({ error: { code: 'invalid_request' } }, 400)
+    const result = await context.var.team.addChecklistItem(id.data, input.data)
+    if (result === 'created') return context.json({ id: input.data.id }, 201)
+    return context.json({ error: { code: result } }, result === 'conflict' ? 409 : 404)
+  })
+
+  router.patch(base + '/tasks/:id/checklist/:itemId', authorize, limit, async (context) => {
+    if (context.req.header('Content-Type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') {
+      return context.json({ error: { code: 'invalid_request' } }, 415)
+    }
+    const id = teamTaskId.safeParse(context.req.param('id'))
+    const item = teamChecklistItemId.safeParse(context.req.param('itemId'))
+    const input = teamChecklistChange.safeParse(await context.req.json().catch(() => null))
+    if (!id.success || !item.success || !input.success) return context.json({ error: { code: 'invalid_request' } }, 400)
+    const result = await context.var.team.changeChecklistItem(id.data, item.data, input.data)
     if (result === 'updated') return context.body(null, 204)
     return context.json({ error: { code: result } }, result === 'conflict' ? 409 : 404)
   })

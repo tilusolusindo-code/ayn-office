@@ -1,35 +1,25 @@
 import type { TeamMembersPage, TeamTaskCreate, TeamTasksPage, TeamTasksQuery, TeamTaskTransition } from '@ayn/contracts'
 import type { D1Database } from '@cloudflare/workers-types'
 import type { AccessIdentity } from '../access/identity'
+import { checklistRepository } from './checklist-repository'
+import { teamPermissions } from './scope'
 
 const limit = 20
 const utc = (seconds: number) => new Date(seconds * 1000).toISOString()
 
-const permissions = `
-  WITH actor AS (
-    SELECT a.* FROM sessions AS s JOIN identities AS i ON i.subject = s.subject
-    JOIN active_mandates AS a ON a.subject = i.subject
-    WHERE s.id_hash = ?1 AND i.subject = ?2 AND i.email = ?3 AND a.id = ?4
-      AND s.revoked_at IS NULL AND s.expires_at > unixepoch()
-  ), permitted AS (
-    SELECT id, 0 AS can_review FROM actor
-    UNION ALL
-    SELECT child.id, 1 FROM actor AS a JOIN mandates AS child ON child.parent_id = a.id
-    JOIN access_delegation_rules AS rule ON rule.parent_role = a.role AND rule.child_role = child.role
-    WHERE child.workspace_id = a.workspace_id AND (a.event_id IS NULL OR a.event_id = child.event_id)
-      AND (a.division_id IS NULL OR a.division_id = child.division_id)
-  )
-`
 
 type MemberRow = Omit<TeamMembersPage['entries'][number], 'expiresAt'> & { expires_at: number }
 type TaskEntry = TeamTasksPage['entries'][number]
-type TaskRow = Omit<TaskEntry, 'dueAt' | 'allowedStatuses'> & { due_at: number; created_at: number; allowed: string }
+type TaskRow = Omit<TaskEntry, 'dueAt' | 'allowedStatuses' | 'checklist' | 'canManageChecklist' | 'canCheckItems'> & {
+  due_at: number; created_at: number; allowed: string; checklist_json: string; can_manage: number; can_check: number
+}
 
 export function teamRepository(db: D1Database, identity: AccessIdentity, sessionHash: string, mandate: string) {
   const actor = [sessionHash, identity.subject, identity.email, mandate] as const
-  const query = (sql: string) => db.prepare(permissions + sql)
+  const query = (sql: string) => db.prepare(teamPermissions + sql)
 
   return {
+    ...checklistRepository(db, actor),
     async members(after?: string): Promise<TeamMembersPage | null> {
       const [permission, page] = await db.batch([
         query('SELECT id FROM actor').bind(...actor),
@@ -57,7 +47,17 @@ export function teamRepository(db: D1Database, identity: AccessIdentity, session
           SELECT t.id, t.assignee_mandate_id AS assigneeMandateId, i.email AS assigneeEmail,
             t.title, t.description, t.due_at, t.status, t.version, t.created_at,
             (SELECT json_group_array(r.next_status) FROM team_task_transitions AS r
-              WHERE r.can_review = p.can_review AND r.previous_status = t.status AND active.id IS NOT NULL) AS allowed
+              WHERE r.can_review = p.can_review AND r.previous_status = t.status AND active.id IS NOT NULL
+                AND (r.next_status <> 'submitted' OR NOT EXISTS (
+                  SELECT 1 FROM team_task_checklist WHERE task_id = t.id AND state = 'open'
+                ))) AS allowed,
+            (SELECT json_group_array(json_object('id', item.id, 'label', item.label,
+                'completed', json(CASE WHEN item.state = 'done' THEN 'true' ELSE 'false' END)))
+              FROM (SELECT id, label, state FROM team_task_checklist
+                WHERE task_id = t.id AND state <> 'removed' ORDER BY created_version, id) AS item
+            ) AS checklist_json,
+            (p.can_review = 1 AND active.id IS NOT NULL AND t.status IN ('assigned', 'in_progress')) AS can_manage,
+            (p.can_review = 0 AND active.id IS NOT NULL AND t.status = 'in_progress') AS can_check
           FROM permitted AS p JOIN team_tasks AS t ON t.assignee_mandate_id = p.id
           JOIN mandates AS m ON m.id = p.id JOIN identities AS i ON i.subject = m.subject
           LEFT JOIN active_mandates AS active ON active.id = p.id
@@ -71,6 +71,8 @@ export function teamRepository(db: D1Database, identity: AccessIdentity, session
         id: row.id, title: row.title, description: row.description, dueAt: utc(row.due_at),
         assigneeMandateId: row.assigneeMandateId, assigneeEmail: row.assigneeEmail,
         status: row.status, version: row.version, allowedStatuses: JSON.parse(row.allowed) as TaskEntry['allowedStatuses'],
+        checklist: JSON.parse(row.checklist_json) as TaskEntry['checklist'],
+        canManageChecklist: Boolean(row.can_manage), canCheckItems: Boolean(row.can_check),
       }))
       const last = rows.length > limit ? rows[limit - 1] : undefined
       return { entries, next: last ? { at: utc(last.created_at), id: last.id } : null }
@@ -103,7 +105,10 @@ export function teamRepository(db: D1Database, identity: AccessIdentity, session
     async transition(id: string, input: TeamTaskTransition) {
       const updated = await query(`
         UPDATE team_tasks SET status = ?7, version = version + 1, updated_by_mandate_id = ?4
-        WHERE id = ?5 AND version = ?6 AND EXISTS (
+        WHERE id = ?5 AND version = ?6
+          AND (?7 <> 'submitted' OR NOT EXISTS (
+            SELECT 1 FROM team_task_checklist WHERE task_id = team_tasks.id AND state = 'open'
+          )) AND EXISTS (
           SELECT 1 FROM permitted AS p JOIN active_mandates AS m ON m.id = p.id
           JOIN team_task_transitions AS r ON r.can_review = p.can_review
           WHERE p.id = team_tasks.assignee_mandate_id AND r.previous_status = team_tasks.status AND r.next_status = ?7

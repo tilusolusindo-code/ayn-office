@@ -18,7 +18,7 @@ Executive menyediakan briefing. Team Office, IAM dan engine persetujuan menerbit
 
 Fondasi System Management mencakup identitas, penerimaan undangan, sesi dan evaluasi cakupan dengan D1. V0.3 menambah panel Undangan Tim untuk penerbitan, riwayat, dan penarikan undangan berdasarkan mandat aktif serta perpanjangan, pencabutan, dan serah terima mandat turunan langsung. Kotak masuk menampilkan perubahan akses dengan status baca lintas perangkat dan pemeriksaan mandat di server.
 
-Team Office menampilkan direktori turunan langsung dan penugasan berdasarkan mandat aktif, dengan tenggat, pemeriksaan hasil, dan audit versi. Notifikasi tugas dan pengingat tenggat tersedia di kotak masuk yang sama dengan notifikasi akses. Checklist, komentar, lampiran, serta pengalihan tugas masih tertunda.
+Team Office menampilkan direktori turunan langsung dan penugasan berdasarkan mandat aktif, dengan tenggat, pemeriksaan hasil, dan audit versi. Notifikasi tugas dan pengingat tenggat tersedia di kotak masuk yang sama dengan notifikasi akses. Checklist per tugas dengan kemajuan, audit versi dan validasi pengajuan tersedia lokal. Komentar, lampiran, serta pengalihan tugas masih tertunda.
 
 Executive dan Personal Assistant berstatus fondasi untuk agenda bersama, agenda pribadi pimpinan, tampilan harian/mingguan/bulanan dan audit jadwal. Status wajib Google Calendar tetap dijadwalkan pada V0.2 setelah fondasi agenda.
 

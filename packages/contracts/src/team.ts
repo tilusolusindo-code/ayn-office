@@ -34,6 +34,17 @@ export const teamTaskCreate = z.strictObject({
 })
 
 const version = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
+export const teamChecklistMaxItems = 20
+export const teamChecklistItemId = z.uuid()
+export const teamChecklistCreate = z.strictObject({
+  id: teamChecklistItemId, label: z.string().trim().min(1).max(160), version,
+})
+export const teamChecklistChange = z.strictObject({
+  action: z.enum(['complete', 'reopen', 'remove']), version,
+})
+export const teamChecklistItem = z.object({
+  id: teamChecklistItemId, label: z.string().min(1).max(160), completed: z.boolean(),
+})
 export const teamTaskTransition = z.strictObject({ version, status: teamTaskStatus })
 
 export const teamTasksPage = z.object({
@@ -42,6 +53,9 @@ export const teamTasksPage = z.object({
     status: teamTaskStatus,
     version,
     allowedStatuses: z.array(teamTaskStatus),
+    checklist: z.array(teamChecklistItem).max(teamChecklistMaxItems),
+    canManageChecklist: z.boolean(),
+    canCheckItems: z.boolean(),
   })),
   next: cursor.nullable(),
 })
@@ -51,3 +65,6 @@ export type TeamTasksPage = z.infer<typeof teamTasksPage>
 export type TeamTasksQuery = z.infer<typeof teamTasksQuery>
 export type TeamTaskCreate = z.infer<typeof teamTaskCreate>
 export type TeamTaskTransition = z.infer<typeof teamTaskTransition>
+
+export type TeamChecklistCreate = z.infer<typeof teamChecklistCreate>
+export type TeamChecklistChange = z.infer<typeof teamChecklistChange>

@@ -2,7 +2,7 @@
 
 ## Milestone aktif
 
-V0.3 · notifikasi penugasan dan pengingat tenggat Team Office. V0.1 dan checkpoint V0.2 tersedia dalam riwayat branch `main`.
+V0.3 · checklist tugas Team Office (implementasi dan regresi lokal selesai; regresi browser tertunda). V0.1 dan checkpoint V0.2 tersedia dalam riwayat branch `main`.
 
 ## Pekerjaan tersimpan
 
@@ -19,35 +19,37 @@ V0.3 · notifikasi penugasan dan pengingat tenggat Team Office. V0.1 dan checkpo
 - Penerima dapat memulai dan mengajukan tugas. Pemberi tugas dapat mengembalikan atau menyetujui hasil. Otorisasi mengevaluasi mandat yang dipilih, termasuk untuk pengguna dengan beberapa penugasan. Tugas dan riwayat versi tersimpan di D1.
 - Kotak masuk terpadu menerima tugas baru, mulai dikerjakan, pengajuan pemeriksaan, pengembalian dan persetujuan dari audit tugas atomik. Penerima dapat menandai dibaca.
 - Cron mengisi pengingat 24 jam dan keterlambatan untuk tugas terbuka, maksimal 50 masing-masing per eksekusi, idempoten per tugas/mandat. Pengingat tidak tampil lagi setelah pengajuan/persetujuan atau ketika mandat terkait berakhir. Detail tugas hanya terlihat setelah pemeriksaan hak akses terkini.
+- Checklist tugas: pengelola langsung dapat menambah dan menghapus maksimal 20 item aktif saat tugas terbuka. Penerima mencentang atau membuka kembali item saat tugas dikerjakan. Progres n/m tersedia di kedua sisi, dan pengajuan ditolak server bila ada item belum selesai. Semua perubahan memakai version tugas yang sama, dicatat atomik di audit checklist, dan tidak menerbitkan notifikasi status baru. Item terhapus tetap tersimpan sebagai riwayat. Pengelola masih dapat membaca riwayat pada tugas anggota yang aksesnya dicabut, tetapi tidak dapat mengubahnya.
 - Aturan Git mengabaikan file environment, kredensial OAuth, VAPID private key, token, kunci privat, dan database lokal.
 
-## File yang berubah
+## File yang berubah pada checkpoint ini
 
-- `database/migrations/0014_team_task_notifications.sql`, `apps/api/src/team/reminders.ts`, `apps/api/src/access/notification-repository.ts`, `apps/api/src/index.ts`.
-- `packages/contracts/src/access-notifications.ts`, `apps/office/src/access-notifications.tsx`, tes integrasi akses dan browser, dokumen kontrak, basis data, izin, registry, notifikasi serta changelog.
+- `database/migrations/0015_team_task_checklists.sql`, modul `apps/api/src/team/checklist-repository.ts`, `scope.ts`, repository dan routes Team Office.
+- Kontrak `packages/contracts/src/team.ts`, komponen `apps/office/src/team-checklist.tsx` dan integrasi panel tugas.
+- Skenario integrasi serta browser Team Office, kontrak API, izin, registry, basis data, testing, changelog dan handoff.
 
 ## Migrasi terakhir
 
-`0014_team_task_notifications.sql` terpasang bersama 13 migrasi sebelumnya pada D1 lokal di lingkungan chat. SQLite melaporkan `integrity_check=ok` dan 0 pelanggaran foreign key. Tidak ada migrasi database staging/production. Tidak ada replay audit historis; pengingat yang masih berlaku untuk tugas lama akan dibuat oleh Cron.
+`0015_team_task_checklists.sql` diterapkan melalui `cf` lokal setelah 14 migrasi sebelumnya. Database lokal memiliki 15 migrasi terpasang, `integrity_check=ok` dan 0 pelanggaran foreign key. Tidak ada migrasi staging/production atau backfill.
 
 ## Hasil pengujian
 
 | Pemeriksaan | Hasil |
 | --- | --- |
-| `pnpm install --frozen-lockfile` | Lulus dengan lockfile asli. |
+| `pnpm install --frozen-lockfile` (resolusi lockfile asli) | Lulus; dependency telah tersedia, tidak ada perubahan lockfile. |
 | `pnpm typecheck`, `pnpm lint`, `pnpm build` | Lulus. |
-| `pnpm test` | 44 lulus pada 8 file. |
-| `pnpm exec vitest run tests/unit/access.integration.test.ts` | 10 lulus; skenario Team Office mencakup notifikasi transisi, replay, pembacaan lintas sesi, isolasi, Cron paralel, tenggat, keterlambatan dan pencabutan. |
-| `pnpm db:migrate:local` | Semua 14 migrasi sukses dan integritas diperiksa. |
-| `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium pnpm test:e2e` | Tertunda: dev server awal gagal enumerasi antarmuka jaringan; inspector dinonaktifkan hanya untuk percobaan lokal dan konfigurasi dikembalikan. Dua tes HTTP lulus, 20 tes yang perlu browser gagal meluncurkan executable Chromium yang tidak terpasang. Skenario browser notifikasi telah ditambah dan perlu dijalankan kembali di lingkungan yang mendukung Chromium. |
+| `pnpm test` | 45 lulus pada 8 file. |
+| `pnpm exec vitest run tests/unit/access.integration.test.ts` | 11 lulus; checklist mencakup role, CSRF, scope lintas workspace dan dua mandat satu pengguna, batas item, perubahan paralel, versi basi, pengajuan, persetujuan, pencabutan, persistensi lintas sesi, serta kaitan audit dan notifikasi. |
+| `pnpm db:migrate:local` | Migrasi ke-15 lulus; integritas dan foreign key diperiksa. |
+| `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium pnpm test:e2e` | Dev server gagal enumerasi antarmuka jaringan. Percobaan ulang dengan inspector dinonaktifkan sementara berhasil menjalankan 2 tes HTTP; 20 tes browser gagal meluncurkan Chromium karena binary tidak tersedia. Konfigurasi dipulihkan. `pnpm exec playwright install chromium` gagal unduh HTTP 403. Skenario checklist pada desktop dan mobile perlu diverifikasi ulang. |
 
-Staging Cloudflare dan Cloudflare Access nyata belum diverifikasi. Checklist, komentar, lampiran, pengalihan tugas ke mandat lain dan engine persetujuan lintas modul masih tertunda. Web Push, VAPID, preferensi kategori dan jam tenang mengikuti V0.7. Tidak ada layanan berbayar, deployment atau pengiriman eksternal.
+Staging Cloudflare dan Cloudflare Access nyata belum diverifikasi. Komentar, lampiran, pengalihan tugas ke mandat lain dan engine persetujuan lintas modul masih tertunda. Web Push, VAPID, preferensi kategori dan jam tenang mengikuti V0.7. Tidak ada layanan berbayar, provisioning, deployment atau pengiriman eksternal.
 
 ## Commit dan backup
 
-Checkpoint dasar untuk sesi chat adalah `e753f6b` (Team Office). Source dimaterialisasi dari snapshot GitHub melalui konektor karena clone HTTPS membutuhkan autentikasi. Periksa commit terbaru repository untuk checkpoint notifikasi ini; gunakan riwayat GitHub sebagai sumber kebenaran. Checkpoint V0.2 adalah `84b7a3e`.
+Checkpoint dasar sesi ini adalah `6f4c5ef` (notifikasi dan tenggat). Clone HTTPS terkendala sertifikat di lingkungan chat; salinan lokal diverifikasi terhadap 127 hash blob pada tree GitHub, tanpa perbedaan. Checkpoint checklist memakai commit induk asli melalui konektor GitHub. Periksa HEAD `main` sebagai sumber kebenaran. Checkpoint V0.2 adalah `84b7a3e`.
 
-Backup lokal checkpoint `48d2f21` tersedia di direktori sibling `../ayn-office-backup/`. `ayn-office-source.zip` memuat snapshot source. `ayn-office-full.bundle` memuat branch `main` beserta riwayatnya dan dapat dipulihkan dengan `git clone ../ayn-office-backup/ayn-office-full.bundle`. `SHA256SUMS` memuat checksum kedua arsip.
+Pada sesi sebelumnya, backup lokal checkpoint `48d2f21` dicatat tersedia di direktori sibling `../ayn-office-backup/`. `ayn-office-source.zip` memuat snapshot source. `ayn-office-full.bundle` memuat branch `main` beserta riwayatnya dan dapat dipulihkan dengan `git clone ../ayn-office-backup/ayn-office-full.bundle`. `SHA256SUMS` memuat checksum kedua arsip.
 
 ## GitHub
 
@@ -55,6 +57,6 @@ Pemilik membuat repository privat [tilusolusindo-code/ayn-office](https://github
 
 ## Pekerjaan berikutnya
 
-1. Jalankan regresi Playwright pada lingkungan Chromium yang berfungsi. Periksa fitur kotak masuk terpadu pada desktop dan mobile.
-2. Lanjutkan satu submilestone V0.3 berikutnya: checklist tugas atau engine persetujuan administratif sesuai blueprint; catat progres dan jangan mengulang checkpoint ini.
+1. Jalankan regresi Playwright pada lingkungan Chromium yang berfungsi. Periksa checklist tugas dan kotak masuk terpadu pada desktop dan mobile.
+2. Lanjutkan satu submilestone V0.3 berikutnya: engine persetujuan administratif sesuai blueprint atau komentar tugas; pertahankan versi checklist, audit, dan batas mandat. Jangan mengulang checkpoint ini.
 3. Setelah V0.3 ditutup, lanjutkan V0.4 program, event dan struktur kepanitiaan administratif. Pertahankan batas otorisasi dan data sintetis.
