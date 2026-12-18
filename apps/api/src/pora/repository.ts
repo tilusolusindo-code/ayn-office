@@ -1,18 +1,9 @@
 import type { PoraEventCreate, PoraEventsPage, PoraEventsQuery, PoraEventUpdate, PoraProgramCreate, PoraProgramsPage, PoraProgramUpdate } from '@ayn/contracts'
 import type { D1Database } from '@cloudflare/workers-types'
 import type { AccessIdentity } from '../access/identity'
+import { poraActorScope, poraEventScope } from './scope'
 
 const limit = 20
-const scope = `
-  WITH actor AS (
-    SELECT m.*, (m.role IN ('owner','assistant') AND m.event_id IS NULL AND m.division_id IS NULL) AS can_manage
-    FROM sessions AS s JOIN identities AS i ON i.subject = s.subject
-    JOIN active_mandates AS m ON m.subject = i.subject
-    WHERE s.id_hash = ?1 AND i.subject = ?2 AND i.email = ?3 AND m.id = ?4
-      AND s.revoked_at IS NULL AND s.expires_at > unixepoch()
-      AND (m.role IN ('owner','assistant') OR (m.role IN ('event_lead','division_lead','member') AND m.event_id IS NOT NULL))
-  )
-`
 type ProgramEntry = PoraProgramsPage['entries'][number]
 type EventEntry = PoraEventsPage['entries'][number]
 type EventRow = Omit<EventEntry, 'startsAt' | 'endsAt'> & { starts_at_ms: number; ends_at_ms: number }
@@ -25,7 +16,7 @@ const transition = (table: 'pora_programs' | 'pora_events', status: string) => `
 
 export function poraRepository(db: D1Database, identity: AccessIdentity, sessionHash: string, mandate: string) {
   const actor = [sessionHash, identity.subject, identity.email, mandate] as const
-  const query = (sql: string) => db.prepare(scope + sql)
+  const query = (sql: string) => db.prepare(poraActorScope + sql)
   const manager = () => query('SELECT 1 FROM actor WHERE can_manage = 1').bind(...actor).first()
   const programVisible = (id: string) => query(`
     SELECT 1 FROM actor AS a JOIN pora_programs AS p ON p.workspace_id = a.workspace_id
@@ -59,7 +50,7 @@ export function poraRepository(db: D1Database, identity: AccessIdentity, session
         query(`
           SELECT e.id, e.program_id AS programId, p.name AS programName, p.status AS programStatus, e.name, e.description, e.venue,
             e.starts_at_ms, e.ends_at_ms, e.status, e.version
-          FROM actor AS a JOIN pora_events AS e ON e.workspace_id = a.workspace_id AND (a.can_manage = 1 OR e.id = a.event_id)
+          FROM actor AS a JOIN pora_events AS e ON ${poraEventScope}
           JOIN pora_programs AS p ON p.workspace_id = e.workspace_id AND p.id = e.program_id
           WHERE (?5 IS NULL OR e.id > ?5) AND (?6 IS NULL OR e.program_id = ?6)
           ORDER BY e.id LIMIT ?7

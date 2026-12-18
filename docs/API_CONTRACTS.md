@@ -178,3 +178,12 @@ Prefix `/api/v1/pora/:mandateId`; seluruh route memerlukan JWT Access, sesi apli
 | `PATCH /events/:id` | `{name,description,venue,startsAt,endsAt,status,version}`. Program induk harus masih terbuka. Program/ID/workspace tidak dapat diganti. Nama scope IAM mengikuti rename. |
 
 Nama 1–160 karakter, deskripsi 0–2000, venue 0–160; tanggal ISO UTC presisi milidetik, selesai > mulai. Status planned → active atau cancelled; active → completed atau cancelled; perubahan data pada status terbuka diizinkan. Status akhir tidak bisa dibuka kembali. 201 create, 200 replay payload identik oleh aktor asal pada versi awal, 204 update, 400 input invalid, 413/415 body invalid, 404 role/scope/target tidak tersedia, 409 versi/status/ID konflik. Tidak ada delete, bulk, publikasi, GIS, agenda otomatis, persetujuan domain atau pencabutan mandat otomatis.
+
+### Struktur kepanitiaan
+
+| Endpoint | Hasil |
+| --- | --- |
+| `GET /events/:id/committee/divisions?after=…` | `{entries,next}` dengan `{id,name}` divisi yang terjangkau. |
+| `GET /events/:id/committee/members?after=…&divisionId=…` | `{entries,next}` dengan `{mandateId,email,role,divisionName,expiresAt}` dari mandat aktif. `divisionId` opsional mempersempit hasil. |
+
+Keduanya memakai prefix PORA, maksimal 20 entri per halaman, dan `next` diteruskan sebagai `after`. Nama divisi bernilai `null` untuk jabatan tingkat event. Cakupan event atau mandat yang tidak terjangkau menghasilkan 404. Filter divisi yang tidak terlihat menghasilkan daftar kosong. Pembuatan atau pengubahan divisi serta penugasan dari panel PORA belum tersedia.

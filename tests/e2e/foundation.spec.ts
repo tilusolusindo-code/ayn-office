@@ -36,6 +36,8 @@ test('rute PORA, lampiran, komentar, pengalihan dan persetujuan yang terdaftar m
     '/api/v1/approvals/synthetic-mandate',
     '/api/v1/pora/synthetic-mandate/programs',
     '/api/v1/pora/synthetic-mandate/events',
+    '/api/v1/pora/synthetic-mandate/events/9aef87a5-f9ca-48f0-a5e7-029c275e23b4/committee/divisions',
+    '/api/v1/pora/synthetic-mandate/events/9aef87a5-f9ca-48f0-a5e7-029c275e23b4/committee/members',
     '/api/v1/team/synthetic-mandate/tasks/9aef87a5-f9ca-48f0-a5e7-029c275e23b4/attachments',
     '/api/v1/team/synthetic-mandate/tasks/9aef87a5-f9ca-48f0-a5e7-029c275e23b4/attachments/9aef87a5-f9ca-48f0-a5e7-029c275e23b5/download?generation=1',
     '/api/v1/team/synthetic-mandate/tasks/9aef87a5-f9ca-48f0-a5e7-029c275e23b4/transfer-options',

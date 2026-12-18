@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { startAccessHarness, testEmail } from '../support/access'
 
-test('pimpinan membuat program dan event dengan scope undangan', async ({ page }) => {
+test('pimpinan membuat program dan event lalu melihat struktur kepanitiaan', async ({ page }) => {
   test.setTimeout(60_000)
   const harness = await startAccessHarness()
   try {
@@ -35,5 +35,25 @@ test('pimpinan membuat program dan event dengan scope undangan', async ({ page }
     await page.getByRole('button',{name:'Simpan event'}).click()
     await expect(page.getByRole('heading',{name:'Event uji PORA'})).toBeVisible()
     expect(await harness.database.prepare("SELECT count(*) AS n FROM access_events WHERE workspace_id='pora-e2e' AND name='Event uji PORA'").first('n')).toBe(1)
+    const id = await harness.database.prepare("SELECT id FROM pora_events WHERE workspace_id='pora-e2e'").first<string>('id')
+    await page.getByRole('button',{name:'Lihat kepanitiaan'}).click()
+    const structure = page.getByRole('region',{name:'Struktur kepanitiaan'})
+    await expect(structure.getByText('Belum ada panitia aktif pada cakupan ini.')).toBeVisible()
+    await harness.database.batch([
+      harness.database.prepare("INSERT INTO access_divisions VALUES ('pora-e2e',?,'divisi-acara','Divisi Acara')").bind(id),
+      harness.database.prepare("INSERT INTO identities VALUES ('pora-e2e-pa',?,unixepoch()),('pora-e2e-chair',?,unixepoch()),('pora-e2e-team',?,unixepoch())")
+        .bind(testEmail('pora-e2e-pa'),testEmail('pora-e2e-chair'),testEmail('pora-e2e-team')),
+      harness.database.prepare(`INSERT INTO mandates(id,subject,workspace_id,role,event_id,division_id,parent_id,starts_at,expires_at) VALUES
+        ('pora-e2e-pa','pora-e2e-pa','pora-e2e','assistant',NULL,NULL,'pora-e2e-owner',unixepoch(),unixepoch()+6500),
+        ('pora-e2e-chair','pora-e2e-chair','pora-e2e','event_lead',?,NULL,'pora-e2e-pa',unixepoch(),unixepoch()+5500),
+        ('pora-e2e-team','pora-e2e-team','pora-e2e','division_lead',?,'divisi-acara','pora-e2e-chair',unixepoch(),unixepoch()+4500)`)
+        .bind(id,id),
+    ])
+    await structure.getByRole('button',{name:'Perbarui divisi'}).click()
+    await structure.getByRole('button',{name:'Perbarui panitia'}).click()
+    await expect(structure.getByText('Ketua pelaksana · Tingkat event')).toBeVisible()
+    await structure.getByRole('button',{name:'Divisi Acara',exact:true}).click()
+    await expect(structure.getByText('Ketua divisi · Divisi Acara')).toBeVisible()
+    await expect(structure.getByText('Ketua pelaksana · Tingkat event')).toHaveCount(0)
   } finally { await harness.runtime.dispose() }
 })

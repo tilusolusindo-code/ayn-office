@@ -152,7 +152,9 @@ test('mengelola undangan tim dan akses penerima di perangkat lain', async ({ pag
     await expect(reviewerTask).toContainText('Mohon siapkan ringkasan sintetis.')
     await recipientPage.getByRole('button', { name: 'Lihat notifikasi' }).click()
     const recipientInbox = recipientPage.getByRole('region', { name: 'Notifikasi akses, tugas dan persetujuan' })
-    const assignment = recipientInbox.getByRole('listitem').filter({ hasText: 'Tugas baru' })
+    const assignment = recipientInbox.getByRole('listitem').filter({
+      has: recipientPage.getByRole('heading', { name: 'Tugas baru', exact: true }),
+    })
     await expect(assignment).toContainText('Siapkan ringkasan kegiatan')
     await expect(assignment.getByRole('link')).toHaveAttribute('href', '#team-office-title')
     await assignment.getByRole('button', { name: 'Tandai dibaca' }).click()
@@ -197,7 +199,7 @@ test('mengelola undangan tim dan akses penerima di perangkat lain', async ({ pag
     await page.getByRole('button', { name: 'Kelola persetujuan' }).click()
     const reviewerApprovals = page.getByRole('region', { name: 'Persetujuan administratif' })
     const review = reviewerApprovals.getByRole('listitem').filter({ hasText: 'Izin administrasi kegiatan' })
-    await review.getByLabel('Keputusan', { exact: true }).selectOption('approve')
+    await review.getByRole('combobox', { name: 'Keputusan', exact: true }).selectOption('approve', { timeout: 10_000 })
     await review.getByLabel('Catatan keputusan (opsional)').fill('Disetujui untuk administrasi.')
     await review.getByRole('button', { name: 'Simpan keputusan' }).click()
     await expect(review).toContainText('Disetujui · Pengajuan masuk')

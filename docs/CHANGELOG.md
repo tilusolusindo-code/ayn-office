@@ -1,5 +1,10 @@
 # Changelog
 
+## V0.4 · Struktur kepanitiaan event
+
+- Panel PORA menampilkan divisi dan panitia aktif, termasuk jabatan, cakupan dan akhir mandat. Sumbernya adalah divisi serta mandat IAM yang sudah tersedia.
+- API membatasi roster sesuai mandat pilihan dan membagi daftar divisi serta anggota ke halaman terpisah. Mandat kedaluwarsa atau dicabut langsung kehilangan akses pada pembacaan berikutnya.
+
 ## V0.4 · Fondasi program PORA dan event administratif
 
 - Model workspace-scoped, pagination, UI program/event, lokasi teks, interval waktu UTC, status administratif final, audit per versi dan optimistik. Program tidak dapat ditutup selama event terbuka.

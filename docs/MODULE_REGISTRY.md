@@ -33,4 +33,4 @@ Impor Google kini tersedia sebagai pratinjau bertahap dan salinan agenda bersama
 Personal Assistant kini dapat meninjau perubahan atau pembatalan Google terhadap agenda tertaut dan salinan impor. Tinjauan memakai cursor yang sudah ada serta keputusan eksplisit versi Google atau AYN. Uji Google nyata, penarikan otomatis dan kasus event seharian serta berulang masih terbuka.
 
 
-PORA Office V0.4 memiliki fondasi program dan event administratif lokal, terintegrasi dengan cakupan IAM dan audit versi. Tampilan manajemen owner/assistant serta read-only event/divisi tersedia. Kepanitiaan, GIS, adapter persetujuan dan pengaitan agenda belum tersedia.
+PORA Office V0.4 memiliki fondasi program dan event administratif lokal, terintegrasi dengan cakupan IAM dan audit versi. Panel kepanitiaan menampilkan divisi dan mandat efektif sesuai jabatan pengguna. Pengelolaan divisi dari PORA, GIS, adapter persetujuan dan pengaitan agenda mengikuti checkpoint selanjutnya.

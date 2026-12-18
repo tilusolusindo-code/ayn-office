@@ -25,5 +25,6 @@ PWA installable di Android dan iPhone, Web Push dan integrasi Google Calendar wa
 ## Rincian V0.4
 
 1. Fondasi program/event administratif pada workspace dan IAM yang ada — tersedia lokal. Lifecycle direncanakan, berjalan, selesai/dibatalkan (final); lokasi berupa teks. Program/event tidak memicu tindakan lintas modul otomatis.
-2. Struktur kepanitiaan/divisi dan penugasan berjenjang berdasarkan scope event — berikutnya.
-3. GIS administratif menggunakan data sintetis dan izin cakupan; tidak memublikasikan lokasi privat.
+2. Struktur kepanitiaan dengan tampilan divisi, jabatan, dan masa mandat efektif berdasarkan scope event — tersedia lokal.
+3. Pengelolaan divisi, penugasan jabatan, integrasi undangan dan mandat, serta akses sementara dan historis — berikutnya.
+4. GIS administratif menggunakan data sintetis dan izin cakupan; tidak memublikasikan lokasi privat.

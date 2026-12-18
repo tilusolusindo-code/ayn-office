@@ -6,4 +6,6 @@ Modul domain yang datang kemudian menempatkan kebijakan, layanan dan antarmuka r
 
 Arah dependensi berjalan dari aplikasi ke paket. Layanan domain menerima antarmuka repository dan adapter melalui komposisi aplikasi. Domain memakai operasi atomik untuk perubahan satu penyimpanan. Integrasi lintas penyimpanan akan memakai outbox, retry dan rekonsiliasi.
 
+Struktur kepanitiaan PORA dibaca dari event administratif dan scope IAM yang sama, melalui repository di modul PORA. Divisi berasal dari `access_divisions`, sedangkan jabatan dan masa penugasan berasal dari `active_mandates`. Hak baca mengikuti mandat pilihan dan batas workspace, event, serta divisi di D1.
+
 Website demo kelak dibangun di `apps/public-web` sebagai Worker mandiri yang membaca snapshot yang disetujui. Worker tersebut tidak memiliki binding penyimpanan privat.

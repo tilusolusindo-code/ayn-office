@@ -1,9 +1,11 @@
 import { poraEventCreate, poraEventsPage, poraEventUpdate, poraPath, poraProgramCreate, poraProgramsPage, poraProgramUpdate } from '@ayn/contracts'
 import type { PoraEventsPage, PoraProgramsPage, PoraStatus } from '@ayn/contracts'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { mandateLabel } from './access-labels'
 import type { AccessMandate } from './access-labels'
+import { PoraCommittee } from './pora-committee'
+import { usePoraPage } from './pora-page'
 
 type Program = PoraProgramsPage['entries'][number]
 type Event = PoraEventsPage['entries'][number]
@@ -33,28 +35,6 @@ export function PoraPanel({ mandates }: { mandates: AccessMandate[] }) {
   </section>
 }
 
-function usePage<T>(endpoint: string, schema: { parse(value: unknown): T }) {
-  const [page,setPage] = useState<T>()
-  const [loading,setLoading] = useState(true)
-  const [error,setError] = useState('')
-  const [revision,setRevision] = useState(0)
-  useEffect(() => {
-    const controller = new AbortController()
-    void (async () => {
-      try {
-        const response = await fetch(endpoint,{cache:'no-store',signal:controller.signal})
-        if (!response.ok) throw new Error('PORA unavailable')
-        const result = schema.parse(await response.json())
-        if (!controller.signal.aborted) { setPage(result); setError('') }
-      } catch {
-        if (!controller.signal.aborted) { setPage(undefined); setError('Data PORA tidak dapat dimuat. Periksa akses mandat.') }
-      } finally { if (!controller.signal.aborted) setLoading(false) }
-    })()
-    return () => controller.abort()
-  },[endpoint,schema,revision])
-  return { page,loading,error,refresh:() => { setLoading(true); setRevision((value) => value + 1) } }
-}
-
 function PoraWorkspace({ base,manager }: { base:string; manager:boolean }) {
   return manager ? <Programs base={base} /> : <Events base={base} />
 }
@@ -63,7 +43,7 @@ function Programs({ base }: { base:string }) {
   const [after,setAfter] = useState<string>()
   const [selected,setSelected] = useState('')
   const [editing,setEditing] = useState('')
-  const {page,loading,error,refresh} = usePage(base + '/programs' + (after ? '?after=' + after : ''),poraProgramsPage)
+  const {page,loading,error,refresh} = usePoraPage(base + '/programs' + (after ? '?after=' + after : ''),poraProgramsPage)
   const program = page?.entries.find(({id}) => id === selected)
   function move(cursor?: string) {
     setEditing(''); setSelected('')
@@ -108,12 +88,13 @@ function Programs({ base }: { base:string }) {
 function Events({ base,program }: {base:string;program?:Program}) {
   const [after,setAfter] = useState<string>()
   const [editing,setEditing] = useState('')
+  const [committee,setCommittee] = useState('')
   const params = new URLSearchParams()
   if (program) params.set('programId',program.id)
   if (after) params.set('after',after)
   const endpoint = base + '/events'
-  const {page,loading,error,refresh} = usePage(endpoint + '?' + params,poraEventsPage)
-  function move(cursor?: string) { setAfter(cursor); setEditing(''); refresh() }
+  const {page,loading,error,refresh} = usePoraPage(endpoint + '?' + params,poraEventsPage)
+  function move(cursor?: string) { setAfter(cursor); setEditing(''); setCommittee(''); refresh() }
   return <section aria-label="Event administratif">
     <div className="agenda-heading">
       <h3 className="font-semibold">{program ? 'Event · ' + program.name : 'Event administratif'}</h3>
@@ -134,7 +115,13 @@ function Events({ base,program }: {base:string;program?:Program}) {
             <p><time dateTime={item.startsAt}>{dateTime.format(new Date(item.startsAt))}</time> – <time dateTime={item.endsAt}>{dateTime.format(new Date(item.endsAt))}</time></p>
             {item.venue && <p>{item.venue}</p>}
             {item.description && <p className="agenda-notes">{item.description}</p>}
-            {page.canManage && isOpen(item.status) && isOpen(item.programStatus) && <button type="button" onClick={() => setEditing(editing === item.id ? '' : item.id)}>{editing === item.id ? 'Tutup editor' : 'Ubah event'}</button>}
+            <div className="agenda-actions">
+              <button type="button" aria-expanded={committee === item.id} onClick={() => setCommittee(committee === item.id ? '' : item.id)}>
+                {committee === item.id ? 'Tutup kepanitiaan' : 'Lihat kepanitiaan'}
+              </button>
+              {page.canManage && isOpen(item.status) && isOpen(item.programStatus) && <button type="button" onClick={() => setEditing(editing === item.id ? '' : item.id)}>{editing === item.id ? 'Tutup editor' : 'Ubah event'}</button>}
+            </div>
+            {committee === item.id && <PoraCommittee endpoint={endpoint + '/' + item.id + '/committee'} />}
             {editing === item.id && <EventEditor key={item.version} endpoint={endpoint + '/' + item.id} programId={item.programId} item={item}
               onSaved={() => { setEditing(''); refresh() }} />}
           </div>

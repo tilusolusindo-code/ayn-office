@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { readFile } from 'node:fs/promises'
-import { SESSION_PATH, poraPath, poraProgramsPage, poraEventsPage, delegationPath, delegationScopes } from '../../packages/contracts/src/index'
+import { SESSION_PATH, committeeDivisionsPage, committeeMembersPage, poraPath, poraProgramsPage, poraEventsPage, delegationPath, delegationScopes } from '../../packages/contracts/src/index'
 import type { AccessRole } from '../../packages/contracts/src/index'
 import { startAccessHarness, testEmail } from '../support/access'
 
@@ -38,6 +38,7 @@ async function grant(subject: string, role: AccessRole, params: {
 
 const programs = (actor:Actor) => poraPath(actor.id) + '/programs'
 const events = (actor:Actor) => poraPath(actor.id) + '/events'
+const committee = (actor: Actor, id: string) => events(actor) + '/' + id + '/committee'
 const programInput = (name = 'Program olahraga sintetis') => ({id:crypto.randomUUID(),name,description:'Rincian program internal sintetis'})
 const eventInput = (programId:string,name = 'Event simulasi') => ({id:crypto.randomUUID(),programId,name,description:'Rincian bersama',
   venue:'Lokasi sintetis', startsAt:'2027-02-01T01:00:00.123Z', endsAt:'2027-02-01T03:00:00.456Z'})
@@ -125,7 +126,12 @@ describe('PORA Office program dan event administratif', () => {
     expect((await eventPage(other)).entries).toHaveLength(1)
     expect((await eventPage(other)).entries[0]?.name).toBe('Event independen')
     const lead = await grant('pora-lead','event_lead',{parent:pa.id,event:event.id,duration:5000})
-    await db.prepare('INSERT INTO access_divisions VALUES (?,?,?,?)').bind('office',event.id,'div','Divisi sintetis').run()
+    await db.batch([
+      db.prepare('INSERT INTO access_divisions VALUES (?,?,?,?)').bind('office',event.id,'div','Divisi sintetis'),
+      db.prepare('INSERT INTO access_divisions VALUES (?,?,?,?)').bind('office',event.id,'second','Divisi kedua'),
+      db.prepare('INSERT INTO access_divisions VALUES (?,?,?,?)').bind('office',sibling.id,'div','Divisi event lain'),
+      db.prepare('INSERT INTO access_divisions VALUES (?,?,?,?)').bind('other',event.id,'div','Divisi workspace lain'),
+    ])
     const division = await grant('pora-division','division_lead',{parent:lead.id,event:event.id,division:'div',duration:4000})
     const member = await grant('pora-member','member',{parent:division.id,event:event.id,division:'div',duration:3000})
     const independent = await grant('pora-lead','event_lead',{parent:pa.id,event:sibling.id,duration:4900})
@@ -140,6 +146,34 @@ describe('PORA Office program dan event administratif', () => {
       expect(JSON.stringify(visible)).not.toContain(program.description)
     }
     expect((await eventPage(independent)).entries.map(({id})=>id)).toEqual([sibling.id])
+    const divisions = (actor:Actor,id=event.id) => request(committee(actor,id)+'/divisions',actor)
+    const roster = (actor:Actor,id=event.id,filter='') => request(committee(actor,id)+'/members'+filter,actor)
+    expect((await request(committee(owner,event.id)+'/members')).status).toBe(401)
+    expect((await request(committee(owner,event.id)+'/members',member)).status).toBe(404)
+    expect((await roster(lead,sibling.id)).status).toBe(404)
+    expect((await roster(treasurer)).status).toBe(404)
+    expect((await roster(admin)).status).toBe(404)
+    expect((await roster(lead,event.id,'?workspaceId=other')).status).toBe(400)
+    expect((await roster(lead)).headers.get('Cache-Control')).toBe('no-store')
+    const legacy = crypto.randomUUID()
+    await db.prepare('INSERT INTO access_events VALUES (?,?,?)').bind('office',legacy,'Legacy only').run()
+    expect((await divisions(owner,legacy)).status).toBe(404)
+    expect(committeeDivisionsPage.parse(await (await divisions(lead)).json()).entries.map(({id})=>id)).toEqual(['div','second'])
+    expect(committeeDivisionsPage.parse(await (await divisions(other)).json()).entries).toEqual([{id:'div',name:'Divisi workspace lain'}])
+    expect(committeeDivisionsPage.parse(await (await divisions(independent,sibling.id)).json()).entries).toEqual([{id:'div',name:'Divisi event lain'}])
+    expect(committeeDivisionsPage.parse(await (await divisions(division)).json()).entries).toEqual([{id:'div',name:'Divisi sintetis'}])
+    expect(committeeMembersPage.parse(await (await roster(owner)).json()).entries.map(({role})=>role).sort()).toEqual(['division_lead','event_lead','member'])
+    expect(committeeMembersPage.parse(await (await roster(division)).json()).entries.map(({role})=>role).sort()).toEqual(['division_lead','member'])
+    expect(committeeMembersPage.parse(await (await roster(member)).json()).entries).toEqual([
+      expect.objectContaining({mandateId:member.id,role:'member',divisionName:'Divisi sintetis'}),
+    ])
+    expect(committeeMembersPage.parse(await (await roster(division,event.id,'?divisionId=second')).json()).entries).toEqual([])
+    expect(committeeMembersPage.parse(await (await roster(other)).json()).entries).toEqual([])
+    expect((await request(events(owner)+'/'+event.id,owner,'PATCH',eventChange(event,1,'cancelled'))).status).toBe(204)
+    expect((await roster(member)).status).toBe(200)
+    await db.prepare('UPDATE mandates SET starts_at=unixepoch()-60, expires_at=unixepoch()-1 WHERE id=?').bind(member.id).run()
+    expect((await roster(member)).status).toBe(404)
+    expect(committeeMembersPage.parse(await (await roster(division)).json()).entries.map(({role})=>role)).toEqual(['division_lead'])
     expect((await request(events(owner),member)).status).toBe(404)
     for (const prohibited of [treasurer,admin]) {
       expect((await request(events(prohibited),prohibited)).status).toBe(404)
@@ -147,6 +181,9 @@ describe('PORA Office program dan event administratif', () => {
     }
     await db.prepare('UPDATE mandates SET revoked_at=unixepoch() WHERE id=?').bind(lead.id).run()
     expect((await request(events(member),member)).status).toBe(404)
+    expect((await roster(division)).status).toBe(404)
+    expect((await divisions(lead)).status).toBe(404)
+    expect((await roster(independent,sibling.id)).status).toBe(200)
     expect((await eventPage(independent)).entries[0]?.id).toBe(sibling.id)
     await db.prepare('UPDATE sessions SET revoked_at=unixepoch() WHERE subject=?').bind('pora-scope-pa').run()
     expect((await request(programs(pa),pa)).status).toBe(404)
@@ -178,6 +215,28 @@ describe('PORA Office program dan event administratif', () => {
     expect(new Set([...page.entries,...last.entries].map(({id})=>id)).size).toBe(21)
     expect((await eventPage(manager,crypto.randomUUID())).entries).toEqual([])
     expect((await request(events(manager)+'?after=invalid',manager)).status).toBe(400)
+    const event = page.entries[0]!.id
+    const pa = await grant('pora-page-pa','assistant',{workspace:'pages',parent:manager.id,duration:6000})
+    await db.batch(Array.from({length:21}, (_, index) => {
+      const id = 'roster-' + String(index).padStart(2,'0')
+      return [
+        db.prepare("INSERT INTO access_divisions VALUES ('pages',?,?,?)").bind(event,id,id),
+        db.prepare('INSERT INTO identities VALUES (?,?,unixepoch())').bind(id,testEmail(id)),
+        db.prepare(`INSERT INTO mandates(id,subject,workspace_id,event_id,role,parent_id,starts_at,expires_at)
+          VALUES (?,?,'pages',?,'event_lead',?,unixepoch(),unixepoch()+3600)`).bind(id,id,event,pa.id),
+      ]
+    }).flat())
+    const divisionPath = committee(manager,event)+'/divisions'
+    const membersPath = committee(manager,event)+'/members'
+    const divisionPage = committeeDivisionsPage.parse(await (await request(divisionPath,manager)).json())
+    const divisionEnd = committeeDivisionsPage.parse(await (await request(divisionPath+'?after='+divisionPage.next,manager)).json())
+    expect(divisionPage.entries).toHaveLength(20)
+    expect(divisionEnd).toEqual({entries:[{id:'roster-20',name:'roster-20'}],next:null})
+    const memberPage = committeeMembersPage.parse(await (await request(membersPath,manager)).json())
+    const memberEnd = committeeMembersPage.parse(await (await request(membersPath+'?after='+memberPage.next,manager)).json())
+    expect(memberPage.entries).toHaveLength(20)
+    expect(memberEnd.entries.map(({mandateId})=>mandateId)).toEqual(['roster-20'])
+    expect(memberEnd.next).toBeNull()
   })
   it('menserialisasi penutupan program dengan pembuatan event dan mempertahankan data IAM pada upgrade', async () => {
     const owner = await grant('pora-race-owner','owner',{duration:7200})

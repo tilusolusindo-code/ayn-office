@@ -2,7 +2,7 @@
 
 ## Milestone aktif
 
-V0.4 · fondasi program PORA dan event administratif (implementasi serta regresi lokal selesai; regresi browser/staging tertunda). V0.1 dan checkpoint V0.2 tersedia dalam riwayat branch `main`.
+V0.4 · pembacaan struktur kepanitiaan event melalui PORA Office. V0.1 dan checkpoint V0.2 tersedia dalam riwayat branch `main`.
 
 ## Pekerjaan tersimpan
 
@@ -25,17 +25,18 @@ V0.4 · fondasi program PORA dan event administratif (implementasi serta regresi
 - Pengalihan tugas: pengelola langsung aktif dapat memindahkan tugas belum selesai ke anggota langsung yang berbeda identitas, jabatan dan workspace/event/divisi persis sama dengan mandat aktif. Tugas yang tertahan karena anggota kedaluwarsa/dicabut dapat dipulihkan oleh pengelola yang masih berwenang. Pilihan calon dipaginasi, tenggat baru wajib berada dalam masa mandat, alasan wajib, dan pengalihan meminta konfirmasi eksplisit. ID, checklist/progres, riwayat komentar dan lampiran tetap melekat pada tugas; status kembali ditugaskan, akses lama ditutup. Version/generasi naik satu; audit dan notifikasi penerima baru atomik, reminder deduplikasi per generasi dan komentar basi ditolak. Alasan tersimpan dalam audit internal, tidak masuk inbox. Tidak ada notifikasi detail bagi penerima lama.
 - Lampiran privat per tugas memakai R2 simulator Cloudflare dan metadata D1. Penerima serta pengelola langsung aktif dapat unggah maksimal 10 file (5 MiB/file; PDF, PNG, JPEG, TXT dengan ekstensi dan signature/UTF-8 yang sesuai) pada tugas belum selesai. Unduhan paksa sebagai attachment memeriksa mandat, generasi terkini, ukuran dan SHA-256 sebelum audit dan pengembalian byte; tidak ada URL publik atau key storage pada API. UUID/payload identik idempoten, audit upload atomik dengan metadata, audit unduh mencatat generasi saat diakses. Riwayat ikut pengalihan (konfirmasi UI); penerima lama kehilangan hak akses server. Tugas selesai atau penerima dicabut hanya dapat dibaca sesuai hak historis. Lampiran append-only dan tidak memicu notifikasi; tidak ada scanner malware, penghapusan atau rekonsiliasi orphan otomatis. Binding dinonaktifkan untuk byte upload/download pada APP_MODE production.
 - V0.4 menambah daftar program dan event administratif per workspace dengan pagination 20, UI PORA Office, nama/rincian program, nama/rincian event, lokasi teks, mulai/selesai UTC dari waktu perangkat, serta status direncanakan/berjalan/selesai/dibatalkan. Mandat owner/assistant workspace mengelola; event_lead/division_lead/member hanya melihat event mandat mereka dan label/status program terkait, tanpa rincian/daftar program. Bendahara/administrator ditolak. Program tidak bisa ditutup selama ada event terbuka; status akhir read-only, konfirmasi eksplisit di UI. Audit versi/status atomik; retry create identik hanya untuk versi awal dan aktor asal, perubahan memakai versi. Event baru mencatat scope IAM dengan ID dan nama sama melalui trigger D1; rename menyelaraskan nama scope. Scope lama tidak diadopsi, program event tidak bisa dipindahkan, dan status administratif tidak otomatis mencabut mandat/undangan atau menjalankan approval, agenda/sinkronisasi, notifikasi, publikasi/keuangan.
+- Panel Kepanitiaan menampilkan divisi dan penugasan efektif dengan jabatan, email akun dan akhir mandat. Owner/assistant serta ketua pelaksana melihat seluruh roster dalam event yang diizinkan. Ketua divisi melihat divisinya. Anggota hanya melihat penugasan dari mandat pilihannya. Cursor divisi dan roster terpisah, dan filter divisi mempersempit hasil. Struktur mencerminkan IAM yang sama mulai dari grant, perpanjangan, sampai berakhirnya akses.
 - Aturan Git mengabaikan file environment, kredensial OAuth, VAPID private key, token, kunci privat, dan database lokal.
 
 ## File yang berubah pada checkpoint ini
 
-- `0020_pora_programs_events.sql`, model program/event, trigger scope IAM dan audit.
-- `apps/api/src/pora/`, kontrak PORA, komposisi Worker, registry dan panel PORA dalam akses privat.
-- Skenario integrasi program/event, upgrade D1, smoke/browser serta dokumentasi domain dan handoff.
+- `apps/api/src/pora/committee-repository.ts`, `scope.ts`, `routes.ts` dan kueri event PORA.
+- `packages/contracts/src/pora-committee.ts`, `apps/office/src/pora-committee.tsx`, `pora-page.ts`, panel PORA dan label versi aplikasi.
+- Integrasi PORA, smoke HTTP, alur browser dan dokumentasi domain termasuk handoff.
 
 ## Migrasi terakhir
 
-`0020_pora_programs_events.sql` diterapkan via `cf` lokal. 20 migrasi, `integrity_check=ok`, 0 pelanggaran foreign key. Tes upgrade dari 19 migrasi mempertahankan scope event/divisi lama dan rantai mandat aktif; tidak ada backfill/adopsi otomatis. Tidak ada migrasi staging/production, layanan eksternal atau provisioning.
+Migrasi terakhir tetap `0020_pora_programs_events.sql`. Struktur membaca `pora_events`, `access_divisions`, dan mandat efektif. Simulator lokal berhasil menerapkan tujuh migrasi yang tertinggal dari checkout sebelumnya dan kini memiliki 20 migrasi. SQLite melaporkan `integrity_check=ok` dan nol pelanggaran foreign key. Tes upgrade dari 19 migrasi mempertahankan scope event/divisi lama dan rantai mandat aktif.
 
 ## Hasil pengujian
 
@@ -43,15 +44,16 @@ V0.4 · fondasi program PORA dan event administratif (implementasi serta regresi
 | --- | --- |
 | `pnpm typecheck`, `pnpm lint`, `pnpm build` | Lulus. |
 | `pnpm test` | 62 lulus pada 11 file. |
-| `pnpm exec vitest run tests/unit/pora.integration.test.ts` (cakupan dalam regresi) | 4 lulus; create/retry/race, scope workspace/event/divisi, IAM legacy, pagination, audit/versi, status final, revocation, upgrade dari 19 migrasi. |
-| `pnpm db:migrate:local` | Migrasi 20 lulus; integritas dan foreign key diperiksa. |
-| `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium pnpm test:e2e --workers=1 --grep 'rute privat\|rute PORA\|pimpinan membuat program'` | Empat tes HTTP lulus. Dua skenario browser desktop/mobile gagal meluncurkan Chromium yang tidak tersedia. Inspector dinonaktifkan sementara dan konfigurasi dipulihkan. |
+| `pnpm exec vitest run tests/unit/pora.integration.test.ts` (cakupan dalam regresi) | 4 lulus; mencakup isolasi roster antar-workspace/event/divisi, akses anggota sendiri, pencabutan, kedaluwarsa, status event final dan pagination. |
+| `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium pnpm test:e2e --workers=1 tests/e2e/pora.spec.ts tests/e2e/foundation.spec.ts` | 10 lulus, termasuk panel dan filter divisi di Chromium desktop serta emulasi mobile. |
+| Regresi Playwright desktop dan mobile | 26/28 lulus pada run lengkap. Dua skenario undangan/Team Office/persetujuan yang gagal karena locator lama lulus 2/2 pada rerun terarah setelah perbaikan locator. |
+| `pnpm db:migrate:local` | Simulator lokal mencapai 20 migrasi. |
 
-Staging Cloudflare/Access nyata dan regresi browser lengkap belum diverifikasi. Kepanitiaan administratif dan GIS belum tersedia; lokasi event baru berupa teks. Penutupan event/program tidak memutus IAM, sinkronisasi agenda, mengirim notifikasi atau memicu persetujuan domain. Lampiran V0.3 masih simulator; sebelum data nyata perlu retensi/penghapusan, scanner malware, batas laju, kuota dan rekonsiliasi storage. Web Push mengikuti V0.7. Tidak ada layanan berbayar, provisioning, deployment atau pengiriman eksternal.
+Staging Cloudflare/Access nyata masih tertunda. Struktur kepanitiaan saat ini hanya membaca divisi dan mandat yang sudah ada. Roster event final tetap dapat dibaca dengan mandat aktif, sedangkan akses historis bagi mandat yang berakhir masih tertunda. Lokasi event masih berupa teks sampai checkpoint GIS. Lampiran V0.3 memakai simulator; Web Push mengikuti V0.7.
 
 ## Commit dan backup
 
-Checkpoint lampiran tugas `93f329b` terverifikasi di `main` (58 tes lokal, 19 migrasi), dengan tree lokal sama seperti tree GitHub sebelum pengembangan V0.4. Clone HTTPS di sesi sebelumnya terkendala sertifikat; checkpoint program/event memakai commit induk asli melalui konektor GitHub. Periksa HEAD `main` sebagai sumber kebenaran. Checkpoint V0.2 adalah `84b7a3e`.
+Checkpoint program dan event V0.4 sebelumnya adalah `e8ca2fb`. Branch lokal diperbarui dari `origin/main` secara fast-forward sebelum pengembangan struktur. Jalankan `git log -1 --oneline` untuk SHA checkpoint struktur. Checkpoint V0.2 adalah `84b7a3e`.
 
 Pada sesi sebelumnya, backup lokal checkpoint `48d2f21` dicatat tersedia di direktori sibling `../ayn-office-backup/`. `ayn-office-source.zip` memuat snapshot source. `ayn-office-full.bundle` memuat branch `main` beserta riwayatnya dan dapat dipulihkan dengan `git clone ../ayn-office-backup/ayn-office-full.bundle`. `SHA256SUMS` memuat checksum kedua arsip.
 
@@ -61,6 +63,6 @@ Pemilik membuat repository privat [tilusolusindo-code/ayn-office](https://github
 
 ## Pekerjaan berikutnya
 
-1. Jalankan regresi Playwright pada Chromium yang berfungsi: desktop/mobile termasuk PORA, checklist, komentar, pengalihan, lampiran, persetujuan dan kotak masuk. Ketidaktersediaan browser tidak dianggap lulus.
-2. Lanjutkan satu submilestone V0.4: struktur kepanitiaan event dan divisi administratif. Gunakan `access_events`, `access_divisions` dan mandat berjenjang yang sudah tersedia; definisikan batas pengelolaan event_lead/division_lead, audit perubahan dan alur penugasan/undangan yang sah. Jangan membuat IAM baru atau membiarkan pembuatan divisi lintas event/workspace. Rancang kebijakan event selesai dan akses historis secara eksplisit. Setelah itu, GIS administratif berbasis data sintetis.
-3. Sebelum penggunaan data nyata atau staging/production, minta izin serta periksa kebijakan/biaya penyimpanan, akses dan retensi. Tidak ada deployment otomatis.
+1. Lanjutkan V0.4 dengan pengelolaan divisi kepanitiaan. Tulis ke scope IAM yang sama, tetapkan kewenangan ketua pelaksana dan ketua divisi, dan audit perubahan.
+2. Hubungkan penugasan jabatan dan undangan kepanitiaan ke mandat yang sudah ada. Tetapkan akses sementara dan historis, lalu lanjutkan GIS administratif dengan data sintetis.
+3. Sebelum penggunaan data nyata atau staging/production, periksa izin serta kebijakan dan biaya penyimpanan, akses dan retensi.

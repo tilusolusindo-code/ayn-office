@@ -53,3 +53,4 @@ export * from './team'
 export * from './approvals'
 
 export * from './pora'
+export * from './pora-committee'
