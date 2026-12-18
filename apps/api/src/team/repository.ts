@@ -1,0 +1,120 @@
+import type { TeamMembersPage, TeamTaskCreate, TeamTasksPage, TeamTasksQuery, TeamTaskTransition } from '@ayn/contracts'
+import type { D1Database } from '@cloudflare/workers-types'
+import type { AccessIdentity } from '../access/identity'
+
+const limit = 20
+const utc = (seconds: number) => new Date(seconds * 1000).toISOString()
+
+const permissions = `
+  WITH actor AS (
+    SELECT a.* FROM sessions AS s JOIN identities AS i ON i.subject = s.subject
+    JOIN active_mandates AS a ON a.subject = i.subject
+    WHERE s.id_hash = ?1 AND i.subject = ?2 AND i.email = ?3 AND a.id = ?4
+      AND s.revoked_at IS NULL AND s.expires_at > unixepoch()
+  ), permitted AS (
+    SELECT id, 0 AS can_review FROM actor
+    UNION ALL
+    SELECT child.id, 1 FROM actor AS a JOIN mandates AS child ON child.parent_id = a.id
+    JOIN access_delegation_rules AS rule ON rule.parent_role = a.role AND rule.child_role = child.role
+    WHERE child.workspace_id = a.workspace_id AND (a.event_id IS NULL OR a.event_id = child.event_id)
+      AND (a.division_id IS NULL OR a.division_id = child.division_id)
+  )
+`
+
+type MemberRow = Omit<TeamMembersPage['entries'][number], 'expiresAt'> & { expires_at: number }
+type TaskEntry = TeamTasksPage['entries'][number]
+type TaskRow = Omit<TaskEntry, 'dueAt' | 'allowedStatuses'> & { due_at: number; created_at: number; allowed: string }
+
+export function teamRepository(db: D1Database, identity: AccessIdentity, sessionHash: string, mandate: string) {
+  const actor = [sessionHash, identity.subject, identity.email, mandate] as const
+  const query = (sql: string) => db.prepare(permissions + sql)
+
+  return {
+    async members(after?: string): Promise<TeamMembersPage | null> {
+      const [permission, page] = await db.batch([
+        query('SELECT id FROM actor').bind(...actor),
+        query(`
+          SELECT m.id AS mandateId, i.email, m.role, m.expires_at,
+            e.name AS eventName, d.name AS divisionName
+          FROM permitted AS p JOIN active_mandates AS m ON m.id = p.id
+          JOIN identities AS i ON i.subject = m.subject
+          LEFT JOIN access_events AS e ON e.workspace_id = m.workspace_id AND e.id = m.event_id
+          LEFT JOIN access_divisions AS d ON d.workspace_id = m.workspace_id AND d.event_id = m.event_id AND d.id = m.division_id
+          WHERE p.can_review = 1 AND (?5 IS NULL OR m.id > ?5)
+          ORDER BY m.id LIMIT ?6
+        `).bind(...actor, after ?? null, limit + 1),
+      ])
+      if (!permission?.results.length || !page) return null
+      const rows = page.results as unknown as MemberRow[]
+      const entries = rows.slice(0, limit).map(({ expires_at, ...member }) => ({ ...member, expiresAt: utc(expires_at) }))
+      return { entries, next: rows.length > limit ? entries.at(-1)!.mandateId : null }
+    },
+
+    async tasks(cursor: TeamTasksQuery): Promise<TeamTasksPage | null> {
+      const [permission, page] = await db.batch([
+        query('SELECT id FROM actor').bind(...actor),
+        query(`
+          SELECT t.id, t.assignee_mandate_id AS assigneeMandateId, i.email AS assigneeEmail,
+            t.title, t.description, t.due_at, t.status, t.version, t.created_at,
+            (SELECT json_group_array(r.next_status) FROM team_task_transitions AS r
+              WHERE r.can_review = p.can_review AND r.previous_status = t.status AND active.id IS NOT NULL) AS allowed
+          FROM permitted AS p JOIN team_tasks AS t ON t.assignee_mandate_id = p.id
+          JOIN mandates AS m ON m.id = p.id JOIN identities AS i ON i.subject = m.subject
+          LEFT JOIN active_mandates AS active ON active.id = p.id
+          WHERE (?5 IS NULL OR (t.created_at, t.id) < (?5, ?6))
+          ORDER BY t.created_at DESC, t.id DESC LIMIT ?7
+        `).bind(...actor, cursor.beforeAt ? Date.parse(cursor.beforeAt) / 1000 : null, cursor.beforeId ?? null, limit + 1),
+      ])
+      if (!permission?.results.length || !page) return null
+      const rows = page.results as unknown as TaskRow[]
+      const entries = rows.slice(0, limit).map((row) => ({
+        id: row.id, title: row.title, description: row.description, dueAt: utc(row.due_at),
+        assigneeMandateId: row.assigneeMandateId, assigneeEmail: row.assigneeEmail,
+        status: row.status, version: row.version, allowedStatuses: JSON.parse(row.allowed) as TaskEntry['allowedStatuses'],
+      }))
+      const last = rows.length > limit ? rows[limit - 1] : undefined
+      return { entries, next: last ? { at: utc(last.created_at), id: last.id } : null }
+    },
+
+    async create(input: TeamTaskCreate) {
+      const due = Math.floor(Date.parse(input.dueAt) / 1000)
+      const bindings = [...actor, input.id, input.assigneeMandateId, input.title, input.description, due] as const
+      const authorizedAssignee = `
+        SELECT p.id FROM permitted AS p JOIN active_mandates AS m ON m.id = p.id
+        WHERE p.can_review = 1 AND p.id = ?6
+      `
+      const inserted = await query(`
+        INSERT INTO team_tasks (id, assignee_mandate_id, created_by_mandate_id, updated_by_mandate_id,
+          title, description, due_at, created_at)
+        SELECT ?5, m.id, ?4, ?4, ?7, ?8, ?9, unixepoch()
+        FROM active_mandates AS m WHERE m.id = (${authorizedAssignee}) AND ?9 > unixepoch() AND ?9 <= m.expires_at
+        ON CONFLICT(id) DO NOTHING RETURNING id
+      `).bind(...bindings).first()
+      if (inserted) return 'created'
+      const replay = await query(`
+        SELECT 1 FROM team_tasks AS t
+        WHERE t.id = ?5 AND t.assignee_mandate_id = (${authorizedAssignee}) AND t.created_by_mandate_id = ?4
+          AND t.title = ?7 AND t.description = ?8 AND t.due_at = ?9
+      `).bind(...bindings).first()
+      if (replay) return 'replayed'
+      return await query(authorizedAssignee).bind(...actor, null, input.assigneeMandateId).first() ? 'conflict' : 'not_found'
+    },
+
+    async transition(id: string, input: TeamTaskTransition) {
+      const updated = await query(`
+        UPDATE team_tasks SET status = ?7, version = version + 1, updated_by_mandate_id = ?4
+        WHERE id = ?5 AND version = ?6 AND EXISTS (
+          SELECT 1 FROM permitted AS p JOIN active_mandates AS m ON m.id = p.id
+          JOIN team_task_transitions AS r ON r.can_review = p.can_review
+          WHERE p.id = team_tasks.assignee_mandate_id AND r.previous_status = team_tasks.status AND r.next_status = ?7
+        )
+        RETURNING id
+      `).bind(...actor, id, input.version, input.status).first()
+      if (updated) return 'updated'
+      const visible = await query(`
+        SELECT 1 FROM permitted AS p JOIN team_tasks AS t ON t.assignee_mandate_id = p.id WHERE t.id = ?5
+      `).bind(...actor, id).first()
+      return visible ? 'conflict' : 'not_found'
+    },
+  }
+}

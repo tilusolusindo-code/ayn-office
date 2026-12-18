@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { hashToken, opaqueToken } from '../../apps/api/src/access/repository'
-import { ACCEPT_INVITATION_PATH, ACCESS_NOTIFICATIONS_PATH, SESSION_PATH, accessNotificationRead, accessNotificationsPage, delegatedInvitationIssued, delegatedInvitationList, delegatedMandateList, delegationPath, delegationScopes, sessionResponse } from '../../packages/contracts/src/index'
+import { ACCEPT_INVITATION_PATH, ACCESS_NOTIFICATIONS_PATH, SESSION_PATH, accessNotificationRead, accessNotificationsPage, delegatedInvitationIssued, delegatedInvitationList, delegatedMandateList, delegationPath, delegationScopes, sessionResponse, teamMembersPage, teamPath, teamTasksPage } from '../../packages/contracts/src/index'
 import type { AccessRole } from '../../packages/contracts/src/index'
 
 import { startAccessHarness, testAudience as audience, testEmail as email } from '../support/access'
@@ -472,5 +472,71 @@ describe('kotak masuk perubahan akses', () => {
     expect(second.entries).toHaveLength(3)
     expect(second.next).toBeNull()
     expect(new Set([...first.entries, ...second.entries].map(({ id }) => id)).size).toBe(23)
+  })
+})
+
+describe('Team Office', () => {
+  it('membatasi direktori dan penugasan pada mandat yang tepat dan mencatat siklus tugas', async () => {
+    const owner = await grant('tasks-owner', 'owner', { duration: 6900 })
+    const assistant = await grant('tasks-assistant', 'assistant', { parent: owner.id, duration: 6400 })
+    const chairA = await grant('tasks-chair-a', 'event_lead', { parent: assistant.id, event: 'event-a', duration: 5600 })
+    const chairB = await grant('tasks-chair-b', 'event_lead', { parent: assistant.id, event: 'event-b', duration: 5500 })
+    const leadA = await grant('tasks-lead-a', 'division_lead', { parent: chairA.id, event: 'event-a', division: 'div-a', duration: 5000 })
+    const leadB = await grant('tasks-lead-b', 'division_lead', { parent: chairB.id, event: 'event-b', division: 'div-a', duration: 4900 })
+    const first = await grant('tasks-staff', 'member', { parent: leadA.id, event: 'event-a', division: 'div-a', duration: 4000 })
+    const second = await grant('tasks-staff', 'member', { parent: leadB.id, event: 'event-b', division: 'div-a', duration: 4000 })
+    const manager = { jwt: leadA.jwt, cookie: await login(leadA.jwt) }
+    const otherManager = { jwt: leadB.jwt, cookie: await login(leadB.jwt) }
+    const staff = { jwt: first.jwt, cookie: await login(first.jwt) }
+    const paths = (id: string) => ({ members: teamPath(id) + '/members', tasks: teamPath(id) + '/tasks' })
+    const limited = paths(leadA.id)
+    expect((await request(limited.members)).status).toBe(401)
+    expect((await request(limited.members, otherManager)).status).toBe(404)
+    const directory = await request(limited.members, manager)
+    expect(directory.headers.get('Cache-Control')).toBe('no-store')
+    expect(teamMembersPage.parse(await directory.json()).entries).toEqual([
+      expect.objectContaining({ mandateId: first.id, email: email('tasks-staff'), eventName: 'Kegiatan A' }),
+    ])
+    const staffDirectory = await request(paths(first.id).members, staff)
+    expect(teamMembersPage.parse(await staffDirectory.json()).entries).toEqual([])
+
+    const body = {
+      id: crypto.randomUUID(), assigneeMandateId: first.id, title: 'Ringkasan panitia', description: 'Draf singkat',
+      dueAt: new Date(Date.now() + 1800_000).toISOString(),
+    }
+    const create = (target: string, actor = manager, input = body) => request(target, { ...actor, method: 'POST', body: input })
+    expect((await create(limited.tasks, manager, { ...body, assigneeMandateId: second.id })).status).toBe(404)
+    expect((await create(limited.tasks, manager, { ...body, dueAt: new Date(Date.now() + 4100_000).toISOString() })).status).toBe(409)
+    expect((await create(paths(first.id).tasks, staff)).status).toBe(404)
+    const replies = await Promise.all([create(limited.tasks), create(limited.tasks)])
+    expect(replies.map(({ status }) => status).sort()).toEqual([200, 201])
+    expect((await create(limited.tasks, manager, { ...body, title: 'Judul berbeda' })).status).toBe(409)
+
+    const tasks = async (id: string, actor = staff) => teamTasksPage.parse(await (await request(paths(id).tasks, actor)).json()).entries
+    expect(await tasks(second.id)).toEqual([])
+    expect(await tasks(leadB.id, otherManager)).toEqual([])
+    expect(await tasks(first.id)).toEqual([
+      expect.objectContaining({ id: body.id, title: body.title, status: 'assigned', version: 1, allowedStatuses: ['in_progress'] }),
+    ])
+    const update = (id: string, actor: typeof staff, version: number, status: string) => request(paths(id).tasks + '/' + body.id, {
+      ...actor, method: 'PATCH', body: { version, status },
+    })
+    expect((await update(second.id, staff, 1, 'in_progress')).status).toBe(404)
+    expect((await update(first.id, staff, 1, 'completed')).status).toBe(409)
+    expect((await update(leadA.id, manager, 1, 'in_progress')).status).toBe(409)
+    expect((await update(first.id, staff, 1, 'in_progress')).status).toBe(204)
+    expect((await update(first.id, staff, 1, 'submitted')).status).toBe(409)
+    expect((await update(first.id, staff, 2, 'submitted')).status).toBe(204)
+    expect((await update(leadA.id, manager, 3, 'in_progress')).status).toBe(204)
+    expect((await update(first.id, staff, 4, 'submitted')).status).toBe(204)
+    expect((await update(leadA.id, manager, 5, 'completed')).status).toBe(204)
+    expect(await tasks(first.id)).toEqual([expect.objectContaining({ status: 'completed', version: 6, allowedStatuses: [] })])
+    expect(await database.prepare('SELECT count(*) FROM team_task_audit WHERE task_id = ?').bind(body.id).first('count(*)')).toBe(6)
+
+    const branch = delegationPath(leadA.id) + '/mandates/' + first.id
+    expect((await request(branch, { ...manager, method: 'DELETE' })).status).toBe(204)
+    expect((await request(paths(first.id).tasks, staff)).status).toBe(404)
+    expect(await tasks(second.id)).toEqual([])
+    expect(await tasks(leadA.id, manager)).toEqual([expect.objectContaining({ status: 'completed', allowedStatuses: [] })])
   })
 })

@@ -21,6 +21,12 @@ Endpoint cakupan saat ini menguji izin membaca metadata lingkup. Modul bisnis wa
 
 Kotak masuk notifikasi memeriksa JWT Access, sesi, identitas penerima, dan mandat di D1 pada pembacaan dan saat menandai dibaca. Entri aktivasi, perpanjangan, dan serah terima hanya terlihat selama mandat aslinya masih aktif. Pemberitahuan pencabutan tetap bersifat umum dan hanya terlihat jika penerima masih mempunyai mandat lain di workspace yang sama.
 
+## Team Office
+
+Direktori menampilkan mandat anggota langsung yang aktif dalam workspace, event, dan divisi yang diizinkan oleh mandat pemberi tugas. Penerima melihat pekerjaan yang ditautkan ke mandat pilihannya. Mandat lain dari pengguna yang sama membuka daftar terpisah.
+
+Pemberi tugas memilih anggota aktif dan tenggat dalam masa mandat penerima. Penerima dapat memulai tugas dan mengajukannya untuk pemeriksaan. Pengelola langsung dapat menyetujui atau mengembalikan hasil. Pencabutan atau kedaluwarsa mandat segera menghentikan akses penerima. Riwayat tugas tetap tersedia bagi pengelola langsung yang masih berwenang.
+
 ## Agenda
 
 Mandat workspace aktif berperan `owner` atau `assistant` memberi izin membaca, membuat, mengubah dan membatalkan agenda bersama di workspace tersebut. Mandat event/divisi, bendahara dan administrator tidak memberi izin agenda.

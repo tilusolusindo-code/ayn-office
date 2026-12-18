@@ -1,5 +1,10 @@
 # Changelog
 
+## V0.3 · Direktori dan penugasan Team Office
+
+- Direktori menampilkan anggota langsung yang aktif. Penugasan tersimpan bersama tenggat, mandat penerima, status, dan audit perubahan.
+- Penerima dapat mulai bekerja dan mengajukan pemeriksaan. Pengelola dapat mengembalikan atau menyetujui pekerjaan. API memeriksa mandat dan versi pada setiap perubahan status.
+
 ## V0.3 · Notifikasi perubahan akses
 
 - Kotak masuk menampilkan aktivasi, perpanjangan, serah terima, dan pencabutan mandat yang bisa dilihat penerima. Status baca disimpan di D1 dan berlaku lintas sesi.

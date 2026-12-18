@@ -1,6 +1,6 @@
 # Module Registry
 
-Registry server di `packages/core/src/index.ts` mendefinisikan ID untuk delapan kategori navigasi. System Management berstatus fondasi untuk health check. Kategori lain berstatus rencana. Registry belum menampilkan menu privat.
+Registry server di `packages/core/src/index.ts` mendefinisikan ID untuk delapan kategori navigasi. Executive, Personal Assistant, Team Office, dan System Management berstatus fondasi. Registry belum merender menu privat.
 
 Registry akan menjadi sumber metadata modul. Enablement server dan izin per pengguna diperiksa sebelum pendaftaran atau pemanggilan fitur yang dilindungi. Label navigasi tidak menentukan izin.
 
@@ -17,6 +17,8 @@ Registry akan menjadi sumber metadata modul. Enablement server dan izin per peng
 Executive menyediakan briefing. Team Office, IAM dan engine persetujuan menerbitkan kejadian domain. Modul sumber memiliki otorisasi untuk target deep link. System Management memiliki preferensi, subscription per perangkat, pengiriman, audit dan pencabutan subscription. [Rincian integrasi](PWA_NOTIFICATIONS_CALENDAR.md)
 
 Fondasi System Management mencakup identitas, penerimaan undangan, sesi dan evaluasi cakupan dengan D1. V0.3 menambah panel Undangan Tim untuk penerbitan, riwayat, dan penarikan undangan berdasarkan mandat aktif serta perpanjangan, pencabutan, dan serah terima mandat turunan langsung. Kotak masuk menampilkan perubahan akses dengan status baca lintas perangkat dan pemeriksaan mandat di server.
+
+Team Office menampilkan direktori turunan langsung dan penugasan berdasarkan mandat aktif, dengan tenggat, pemeriksaan hasil, dan audit versi. Notifikasi tugas dan tenggat, checklist, komentar, serta lampiran mengikuti checkpoint Team Office berikutnya.
 
 Executive dan Personal Assistant berstatus fondasi untuk agenda bersama, agenda pribadi pimpinan, tampilan harian/mingguan/bulanan dan audit jadwal. Status wajib Google Calendar tetap dijadwalkan pada V0.2 setelah fondasi agenda.
 

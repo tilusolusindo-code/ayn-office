@@ -5,7 +5,7 @@ export const moduleRegistry = Object.freeze({
     state: 'foundation',
     requiredForV1: ['google-calendar'],
   },
-  'team-office': { label: 'Team Office', state: 'planned' },
+  'team-office': { label: 'Team Office', state: 'foundation' },
   wilayah: { label: 'Administrasi Wilayah', state: 'planned' },
   pora: { label: 'PORA Office', state: 'planned' },
   finance: { label: 'Finance', state: 'planned' },

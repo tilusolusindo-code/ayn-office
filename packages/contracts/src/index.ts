@@ -47,3 +47,5 @@ export * from './google-calendar'
 export * from './delegation'
 
 export * from './access-notifications'
+
+export * from './team'

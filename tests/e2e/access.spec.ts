@@ -93,7 +93,7 @@ test('mengelola undangan tim dan akses penerima di perangkat lain', async ({ pag
     const recipientPage = await recipientContext.newPage()
     const successorPage = await successorContext.newPage()
     for (const [target, assertion] of [[page, ownerJwt], [recipientPage, recipientJwt], [successorPage, successorJwt]] as const) {
-      await target.route(/\/api\/v1\/(auth\/.*|access\/delegation\/.*)/, async (route) => {
+      await target.route(/\/api\/v1\/(auth\/.*|access\/delegation\/.*|team\/.*)/, async (route) => {
         const incoming = route.request()
         const headers = new Headers(await incoming.allHeaders())
         headers.set('Cf-Access-Jwt-Assertion', assertion)
@@ -130,6 +130,28 @@ test('mengelola undangan tim dan akses penerima di perangkat lain', async ({ pag
     await expect(accepted).toContainText('Diterima')
     await page.getByRole('button', { name: 'Sembunyikan tautan' }).click()
     await expect(page.getByLabel('Tautan undangan', { exact: true })).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Buka Team Office' }).click()
+    await page.getByLabel('Anggota penerima').selectOption({ label: testEmail('team-recipient') + ' · Asisten atau tim inti' })
+    const taskEnd = await page.evaluate(() => {
+      const future = new Date(Date.now() + 25 * 60_000)
+      return new Date(future.valueOf() - future.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+    })
+    await page.getByLabel('Tenggat (waktu perangkat)').fill(taskEnd)
+    await page.getByLabel('Judul tugas').fill('Siapkan ringkasan kegiatan')
+    await page.getByRole('button', { name: 'Simpan tugas' }).click()
+    await expect(page.getByText('Tugas tersimpan.')).toBeVisible()
+    await recipientPage.getByRole('button', { name: 'Buka Team Office' }).click()
+    const recipientTask = recipientPage.getByRole('listitem').filter({ hasText: 'Siapkan ringkasan kegiatan' })
+    await recipientTask.getByRole('button', { name: 'Mulai tugas' }).click()
+    await recipientTask.getByRole('button', { name: 'Ajukan pemeriksaan' }).click()
+    await expect(recipientTask).toContainText('Menunggu pemeriksaan')
+    const reviewerTask = page.getByRole('listitem').filter({ hasText: 'Siapkan ringkasan kegiatan' })
+    await page.getByRole('button', { name: 'Perbarui tugas' }).click()
+    await reviewerTask.getByRole('button', { name: 'Setujui tugas' }).click()
+    await expect(reviewerTask).toContainText('Selesai')
+    await recipientPage.getByRole('button', { name: 'Perbarui tugas' }).click()
+    await expect(recipientTask).toContainText('Selesai')
 
     await issue('team-withdrawn')
     const pending = page.getByRole('listitem').filter({ hasText: testEmail('team-withdrawn') })

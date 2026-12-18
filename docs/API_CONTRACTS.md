@@ -43,6 +43,19 @@ Penerus memakai endpoint penerimaan undangan yang sama. Riwayat serah terima men
 
 Respons memuat ID buram, jenis, waktu kejadian, waktu baca, dan label cakupan jika akses terkait masih aktif. Pemberitahuan pencabutan memiliki `scope: null` dan hanya terlihat oleh penerima yang masih memiliki mandat aktif di workspace yang sama.
 
+## Team Office
+
+Gunakan `/api/v1/team/:mandateId` dengan JWT Access dan sesi aplikasi. Setiap operasi diperiksa terhadap mandat yang dipilih.
+
+| Permintaan | Perilaku |
+| --- | --- |
+| `GET /members?after=…` | Menampilkan hingga 20 anggota turunan langsung yang aktif. Gunakan `next` sebagai `after` untuk halaman berikutnya. |
+| `GET /tasks` | Menampilkan tugas pada mandat sendiri dan tugas turunan langsung. Respons memberikan `allowedStatuses` dan cursor `next` untuk diteruskan sebagai `beforeAt` dan `beforeId`. |
+| `POST /tasks` | Membuat tugas untuk mandat anggota langsung yang aktif. Body memuat `id` UUID, `assigneeMandateId`, `title`, `description`, dan `dueAt` UTC. Respons 201 membuat tugas dan respons 200 mengenali pengulangan payload yang sama. |
+| `PATCH /tasks/:id` | Menerima `version` dan `status` untuk memulai, mengajukan pemeriksaan, mengembalikan, atau menyetujui tugas. Respons 204 menandai perubahan tersimpan. |
+
+Cakupan di luar mandat menghasilkan 404. Versi yang berubah, perubahan status yang tidak diizinkan, atau tenggat di luar masa mandat penerima menghasilkan 409.
+
 ## Agenda Executive dan Personal Assistant
 
 Gunakan `/api/v1/workspaces/:workspaceId/agenda` dengan JWT Access dan cookie sesi. Mutasi hanya menerima JSON dari origin aplikasi. Cakupan yang tidak diizinkan menghasilkan 404.
