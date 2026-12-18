@@ -20,3 +20,10 @@ Gunakan data sintetis untuk demonstrasi. Publikasi, transaksi, voucher nyata dan
 ## Syarat rilis V1
 
 PWA installable di Android dan iPhone, Web Push dan integrasi Google Calendar wajib tersedia dan dikonfigurasi aktif pada rilis V1. Pengiriman Web Push tetap mengikuti izin browser dan preferensi pengguna. Koneksi Google Calendar tetap memerlukan persetujuan OAuth dari pemilik akun. Jalur implementasi, perlindungan data dan kriteria uji tercatat di [PWA, Notifikasi dan Kalender](PWA_NOTIFICATIONS_CALENDAR.md).
+
+
+## Rincian V0.4
+
+1. Fondasi program/event administratif pada workspace dan IAM yang ada — tersedia lokal. Lifecycle direncanakan, berjalan, selesai/dibatalkan (final); lokasi berupa teks. Program/event tidak memicu tindakan lintas modul otomatis.
+2. Struktur kepanitiaan/divisi dan penugasan berjenjang berdasarkan scope event — berikutnya.
+3. GIS administratif menggunakan data sintetis dan izin cakupan; tidak memublikasikan lokasi privat.

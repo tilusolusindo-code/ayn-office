@@ -6,6 +6,7 @@ import { accessRoutes } from './access/routes'
 import { delegationRoutes } from './access/delegation-routes'
 import { notificationRoutes } from './access/notification-routes'
 import { teamRoutes } from './team/routes'
+import { poraRoutes } from './pora/routes'
 import { approvalRoutes } from './approvals/routes'
 import { runScheduledTeamReminders } from './team/reminders'
 import { agendaRoutes } from './agenda/routes'
@@ -43,6 +44,7 @@ export function createApp(verifyAccess?: ReturnType<typeof createAccessVerifier>
   app.route('/', notificationRoutes(verifyAccess))
   app.route('/', teamRoutes(verifyAccess))
   app.route('/', approvalRoutes(verifyAccess))
+  app.route('/', poraRoutes(verifyAccess))
   app.route('/', agendaRoutes(verifyAccess))
   app.route('/', googleRoutes(verifyAccess, googleFetch))
   app.route('/', agendaSyncRoutes(verifyAccess, googleFetch))

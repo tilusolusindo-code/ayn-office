@@ -6,6 +6,7 @@ import type { AccessSession } from './access-labels'
 import { InvitationPanel } from './invitation-panel'
 import { AccessNotifications } from './access-notifications'
 import { TeamPanel } from './team-panel'
+import { PoraPanel } from './pora-panel'
 import { ApprovalPanel } from './approval-panel'
 
 export function AccessPanel() {
@@ -126,6 +127,7 @@ export function AccessPanel() {
           <InvitationPanel key={session.email} mandates={session.mandates} />
           <TeamPanel key={'team:' + session.email} mandates={session.mandates} />
           <ApprovalPanel key={'approvals:' + session.email} mandates={session.mandates} />
+          <PoraPanel key={'pora:' + session.email} mandates={session.mandates} />
           <AgendaPanel session={session} />
         </>
       )}

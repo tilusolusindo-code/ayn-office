@@ -1,5 +1,10 @@
 # Changelog
 
+## V0.4 · Fondasi program PORA dan event administratif
+
+- Model workspace-scoped, pagination, UI program/event, lokasi teks, interval waktu UTC, status administratif final, audit per versi dan optimistik. Program tidak dapat ditutup selama event terbuka.
+- Event baru otomatis membuat scope IAM yang sama; rename menyelaraskan nama. Mandat event/divisi membaca event terkait saja; owner/assistant workspace mengelola. Cakupan lama tidak diadopsi otomatis; penutupan tidak mencabut mandat. Kepanitiaan/GIS masih berikutnya.
+
 ## V0.3 · Lampiran privat Team Office
 
 - Metadata D1, blob R2 simulator, panel upload dan unduh paksa berdasarkan mandat dan generasi. Batas 10 file/tugas, 5 MiB/file, PDF/PNG/JPEG/TXT; SHA-256, audit upload dan download, retry identik dan kuota atomik.

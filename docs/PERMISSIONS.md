@@ -55,3 +55,8 @@ Tinjauan perubahan Google sama privatnya dengan pratinjau impor. Pemilik koneksi
 
 
 Lampiran tugas memakai ACL tugas melalui mandat aktif pilihan server, tidak melalui nama file atau ID global. Penerima dan pengelola langsung dapat mengunggah hanya jika mandat penerima efektif, generasi saat ini cocok dan tugas belum selesai. Mereka dapat membaca sesuai aturan riwayat tugas, termasuk pengelola yang masih berwenang atas anggota kedaluwarsa. Pengalihan eksplisit mencakup riwayat file; akses dan generasi penerima lama langsung tidak berlaku pada API. Izin diperiksa sebelum storage dan sebelum pengembalian byte; file yang sudah diunduh sebelumnya tidak dapat ditarik kembali. Tidak ada akses publik atau presigned URL.
+
+
+## PORA Office
+
+Owner dan assistant dengan mandat workspace aktif boleh melihat/membuat/mengubah program dan event di workspace masing-masing. Event_lead, division_lead, member aktif membaca metadata event persis dalam mandat (termasuk nama/status program terkait, tidak deskripsi atau daftar program); divisi tidak menambah hak lintas event. Bendahara dan administrator tidak mendapat akses PORA pada fondasi ini. Pemilihan mandat lain tidak menggabungkan izin. API cek sesi, identitas, rantai mandat, workspace/event saat membaca dan pada mutasi D1. Mandat dicabut/kedaluwarsa kehilangan akses; duplikasi ID antar-workspace tidak mengubah isolasi. Status administratif final tidak memutus mandat/undangan atau mengeksekusi efek domain lain; akses historis masih bergantung pada mandat efektif. Kebijakan penutupan struktur kepanitiaan menunggu submilestone berikutnya.

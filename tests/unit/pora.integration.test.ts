@@ -1,0 +1,219 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { readFile } from 'node:fs/promises'
+import { SESSION_PATH, poraPath, poraProgramsPage, poraEventsPage, delegationPath, delegationScopes } from '../../packages/contracts/src/index'
+import type { AccessRole } from '../../packages/contracts/src/index'
+import { startAccessHarness, testEmail } from '../support/access'
+
+const origin = 'https://ayn-office.example.invalid'
+type Actor = { id: string; jwt: string; cookie: string }
+let harness: Awaited<ReturnType<typeof startAccessHarness>>
+let db: typeof harness.database
+
+async function request(path: string, actor?: Actor, method = 'GET', body?: object, requestOrigin = origin) {
+  const headers = new Headers({ Origin: requestOrigin })
+  if (actor) {
+    headers.set('Cf-Access-Jwt-Assertion', actor.jwt)
+    headers.set('Cookie', actor.cookie)
+  }
+  if (body) headers.set('Content-Type', 'application/json')
+  return harness.app.request(origin + path, { method, headers, body: body ? JSON.stringify(body) : undefined }, harness.bindings)
+}
+
+async function grant(subject: string, role: AccessRole, params: {
+  parent?: string; workspace?: string; event?: string; division?: string; duration?: number
+} = {}): Promise<Actor> {
+  const id = crypto.randomUUID()
+  await db.batch([
+    db.prepare('INSERT INTO identities(subject,email,created_at) VALUES (?,?,unixepoch()) ON CONFLICT(subject) DO NOTHING').bind(subject,testEmail(subject)),
+    db.prepare(`
+      INSERT INTO mandates(id,subject,workspace_id,event_id,division_id,role,parent_id,starts_at,expires_at)
+      VALUES (?,?,?,?,?,?,?,unixepoch(),unixepoch()+?)
+    `).bind(id,subject,params.workspace ?? 'office',params.event ?? null,params.division ?? null,role,params.parent ?? null,params.duration ?? 3600),
+  ])
+  const jwt = await harness.assertion(subject)
+  const session = await request(SESSION_PATH, { id, jwt, cookie: '' }, 'POST')
+  expect(session.status, await session.clone().text()).toBe(204)
+  return { id, jwt, cookie: session.headers.get('set-cookie')!.split(';')[0]! }
+}
+
+const programs = (actor:Actor) => poraPath(actor.id) + '/programs'
+const events = (actor:Actor) => poraPath(actor.id) + '/events'
+const programInput = (name = 'Program olahraga sintetis') => ({id:crypto.randomUUID(),name,description:'Rincian program internal sintetis'})
+const eventInput = (programId:string,name = 'Event simulasi') => ({id:crypto.randomUUID(),programId,name,description:'Rincian bersama',
+  venue:'Lokasi sintetis', startsAt:'2027-02-01T01:00:00.123Z', endsAt:'2027-02-01T03:00:00.456Z'})
+const programChange = (input:ReturnType<typeof programInput>,version:number,status:string) =>
+  ({name:input.name,description:input.description,version,status})
+const eventChange = (input:ReturnType<typeof eventInput>,version:number,status:string) =>
+  ({name:input.name,description:input.description,venue:input.venue,startsAt:input.startsAt,endsAt:input.endsAt,version,status})
+async function programPage(actor:Actor,after?:string) {
+  const response = await request(programs(actor)+(after?'?after='+after:''),actor)
+  expect(response.status,await response.clone().text()).toBe(200)
+  return poraProgramsPage.parse(await response.json())
+}
+async function eventPage(actor:Actor,programId?:string) {
+  const response = await request(events(actor)+(programId?'?programId='+programId:''),actor)
+  expect(response.status,await response.clone().text()).toBe(200)
+  return poraEventsPage.parse(await response.json())
+}
+beforeAll(async () => {
+  harness = await startAccessHarness()
+  db = harness.database
+  await db.batch([
+    db.prepare("INSERT INTO workspaces VALUES ('office','Kantor sintetis'),('other','Kantor lain'),('pages','Kantor paging')"),
+    db.prepare("INSERT INTO access_events VALUES ('office','legacy','Scope lama')"),
+  ])
+},15000)
+afterAll(async () => { await harness?.runtime.dispose() })
+
+describe('PORA Office program dan event administratif', () => {
+  it('membuat event beserta scope IAM, audit versi, pengubahan nama dan penutupan terotorisasi', async () => {
+    const owner = await grant('pora-owner','owner',{duration:7200})
+    const pa = await grant('pora-pa','assistant',{parent:owner.id,duration:6000})
+    const p = programInput()
+    const input = eventInput(p.id)
+    expect((await request(programs(owner))).status).toBe(401)
+    expect((await request(programs(owner),owner,'POST',p,'https://elsewhere.example.invalid')).status).toBe(403)
+    expect((await request(programs(owner),owner,'POST',{...p,workspaceId:'other'})).status).toBe(400)
+    expect((await request(programs(owner),owner,'POST',p)).status).toBe(201)
+    expect((await request(programs(owner),owner,'POST',p)).status).toBe(200)
+    expect((await request(programs(owner),owner,'POST',{...p,name:'Berbeda'})).status).toBe(409)
+    expect((await request(events(pa),pa,'POST',{...input,endsAt:input.startsAt})).status).toBe(400)
+    expect((await request(events(pa),pa,'POST',{...input,programId:crypto.randomUUID()})).status).toBe(404)
+    const concurrent = await Promise.all([request(events(pa),pa,'POST',input),request(events(pa),pa,'POST',input)])
+    expect(concurrent.map(({status})=>status).sort()).toEqual([200,201])
+    expect((await eventPage(owner,p.id)).entries).toEqual([{...input,programName:p.name,programStatus:'planned',status:'planned',version:1}])
+    const scope = await request(delegationPath(pa.id)+'/scopes',pa)
+    expect(delegationScopes.parse(await scope.json()).options).toContainEqual({id:input.id,name:input.name})
+    expect((await request(programs(owner)+'/'+p.id,owner,'PATCH',programChange(p,1,'cancelled'))).status).toBe(409)
+    expect((await request(programs(owner)+'/'+p.id,owner,'PATCH',programChange(p,1,'active'))).status).toBe(204)
+    const updates = await Promise.all([
+      request(events(owner)+'/'+input.id,owner,'PATCH',{...eventChange(input,1,'active'),name:'Nama A'}),
+      request(events(pa)+'/'+input.id,pa,'PATCH',{...eventChange(input,1,'active'),name:'Nama B'}),
+    ])
+    expect(updates.map(({status})=>status).sort()).toEqual([204,409])
+    const entry = (await eventPage(owner,p.id)).entries[0]!
+    expect(entry.version).toBe(2)
+    expect(await db.prepare('SELECT name FROM access_events WHERE workspace_id=? AND id=?').bind('office',input.id).first('name')).toBe(entry.name)
+    expect((await request(events(pa)+'/'+input.id,pa,'PATCH',eventChange({...input,name:entry.name},2,'completed'))).status).toBe(204)
+    expect((await request(events(pa)+'/'+input.id,pa,'PATCH',eventChange(input,3,'active'))).status).toBe(409)
+    expect((await request(programs(owner)+'/'+p.id,owner,'PATCH',programChange(p,2,'completed'))).status).toBe(204)
+    expect((await request(events(pa),pa,'POST',eventInput(p.id))).status).toBe(409)
+    expect((await request(programs(owner)+'/'+p.id,owner,'PATCH',programChange(p,3,'active'))).status).toBe(409)
+    expect(await db.prepare('SELECT group_concat(status) AS states FROM (SELECT status FROM pora_program_audit WHERE program_id=? ORDER BY version)').bind(p.id).first('states')).toBe('planned,active,completed')
+    expect(await db.prepare('SELECT group_concat(status) AS states FROM (SELECT status FROM pora_event_audit WHERE event_id=? ORDER BY version)').bind(input.id).first('states')).toBe('planned,active,completed')
+    expect(await db.prepare("SELECT count(*) AS n FROM access_events WHERE id='legacy'").first('n')).toBe(1)
+  })
+
+  it('menjaga workspace komposit, cakupan event/divisi, mandat pilihan, sesi dan cabang dicabut', async () => {
+    const owner = await grant('pora-scope-owner','owner',{duration:7200})
+    const pa = await grant('pora-scope-pa','assistant',{parent:owner.id,duration:6000})
+    const other = await grant('pora-scope-other','owner',{workspace:'other',duration:7200})
+    const treasurer = await grant('pora-scope-finance','treasurer',{parent:owner.id,duration:6000})
+    const admin = await grant('pora-scope-admin','administrator',{parent:owner.id,duration:6000})
+    const program = programInput('Program lingkup')
+    const event = eventInput(program.id)
+    const sibling = eventInput(program.id,'Event lain')
+    expect((await request(programs(owner),owner,'POST',program)).status).toBe(201)
+    expect((await request(events(pa),pa,'POST',event)).status).toBe(201)
+    expect((await request(events(pa),pa,'POST',sibling)).status).toBe(201)
+    expect((await request(programs(other)+'/'+program.id,other,'PATCH',programChange(program,1,'active'))).status).toBe(404)
+    expect((await request(events(other)+'/'+event.id,other,'PATCH',eventChange(event,1,'active'))).status).toBe(404)
+    expect((await request(events(other),other,'POST',event)).status).toBe(404)
+    // Identical IDs in independent workspaces do not alter the original rows.
+    expect((await request(programs(other),other,'POST',{...program,name:'Program independen'})).status).toBe(201)
+    expect((await request(events(other),other,'POST',{...event,name:'Event independen'})).status).toBe(201)
+    expect((await eventPage(other)).entries).toHaveLength(1)
+    expect((await eventPage(other)).entries[0]?.name).toBe('Event independen')
+    const lead = await grant('pora-lead','event_lead',{parent:pa.id,event:event.id,duration:5000})
+    await db.prepare('INSERT INTO access_divisions VALUES (?,?,?,?)').bind('office',event.id,'div','Divisi sintetis').run()
+    const division = await grant('pora-division','division_lead',{parent:lead.id,event:event.id,division:'div',duration:4000})
+    const member = await grant('pora-member','member',{parent:division.id,event:event.id,division:'div',duration:3000})
+    const independent = await grant('pora-lead','event_lead',{parent:pa.id,event:sibling.id,duration:4900})
+    for (const scoped of [lead,division,member]) {
+      expect((await request(programs(scoped),scoped)).status).toBe(404)
+      expect((await request(events(scoped),scoped,'POST',eventInput(program.id))).status).toBe(404)
+      expect((await request(events(scoped)+'/'+event.id,scoped,'PATCH',eventChange(event,1,'active'))).status).toBe(404)
+      const visible = await eventPage(scoped)
+      expect(visible.canManage).toBe(false)
+      expect(visible.entries).toHaveLength(1)
+      expect(visible.entries[0]?.id).toBe(event.id)
+      expect(JSON.stringify(visible)).not.toContain(program.description)
+    }
+    expect((await eventPage(independent)).entries.map(({id})=>id)).toEqual([sibling.id])
+    expect((await request(events(owner),member)).status).toBe(404)
+    for (const prohibited of [treasurer,admin]) {
+      expect((await request(events(prohibited),prohibited)).status).toBe(404)
+      expect((await request(programs(prohibited),prohibited,'POST',programInput())).status).toBe(404)
+    }
+    await db.prepare('UPDATE mandates SET revoked_at=unixepoch() WHERE id=?').bind(lead.id).run()
+    expect((await request(events(member),member)).status).toBe(404)
+    expect((await eventPage(independent)).entries[0]?.id).toBe(sibling.id)
+    await db.prepare('UPDATE sessions SET revoked_at=unixepoch() WHERE subject=?').bind('pora-scope-pa').run()
+    expect((await request(programs(pa),pa)).status).toBe(404)
+  })
+
+  it('membatasi pagination dan tidak mengklaim scope IAM lama saat migrasi atau collision', async () => {
+    const manager = await grant('pora-page-owner','owner',{workspace:'pages',duration:7200})
+    const legacy = crypto.randomUUID()
+    await db.prepare('INSERT INTO access_events VALUES (?,?,?)').bind('pages',legacy,'Legacy UUID').run()
+    const p = programInput()
+    expect((await request(programs(manager),manager,'POST',p)).status).toBe(201)
+    expect((await request(events(manager),manager,'POST',{...eventInput(p.id),id:legacy})).status).toBe(409)
+    expect(await db.prepare('SELECT name FROM access_events WHERE workspace_id=? AND id=?').bind('pages',legacy).first('name')).toBe('Legacy UUID')
+    for (let i=0;i<21;i++) {
+      expect((await request(programs(manager),manager,'POST',programInput('Program '+i))).status).toBe(201)
+      expect((await request(events(manager),manager,'POST',eventInput(p.id,'Event '+i))).status).toBe(201)
+    }
+    const first = await programPage(manager)
+    expect(first.entries).toHaveLength(20)
+    const second = await programPage(manager,first.next!)
+    expect(second.entries).toHaveLength(2)
+    expect(new Set([...first.entries,...second.entries].map(({id})=>id)).size).toBe(22)
+    const page = await eventPage(manager,p.id)
+    expect(page.entries).toHaveLength(20)
+    const next = await request(events(manager)+'?programId='+p.id+'&after='+page.next,manager)
+    const last = poraEventsPage.parse(await next.json())
+    expect(last.entries).toHaveLength(1)
+    expect(last.next).toBeNull()
+    expect(new Set([...page.entries,...last.entries].map(({id})=>id)).size).toBe(21)
+    expect((await eventPage(manager,crypto.randomUUID())).entries).toEqual([])
+    expect((await request(events(manager)+'?after=invalid',manager)).status).toBe(400)
+  })
+  it('menserialisasi penutupan program dengan pembuatan event dan mempertahankan data IAM pada upgrade', async () => {
+    const owner = await grant('pora-race-owner','owner',{duration:7200})
+    const program = programInput('Program perlombaan')
+    expect((await request(programs(owner),owner,'POST',program)).status).toBe(201)
+    const race = await Promise.all([
+      request(programs(owner)+'/'+program.id,owner,'PATCH',programChange(program,1,'cancelled')),
+      request(events(owner),owner,'POST',eventInput(program.id)),
+    ])
+    expect([race[0]!.status,race[1]!.status]).toEqual(race[0]!.status===204?[204,409]:[409,201])
+    const row = (await programPage(owner)).entries.find(({id})=>id===program.id)!
+    const children = await eventPage(owner,program.id)
+    expect(row.status==='cancelled' ? children.entries.length===0 : children.entries.length===1).toBe(true)
+
+    const upgrade = await startAccessHarness(undefined,19)
+    try {
+      const old = upgrade.database
+      await old.batch([
+        old.prepare("INSERT INTO workspaces VALUES ('old-office','Workspace lama')"),
+        old.prepare("INSERT INTO access_events VALUES ('old-office','old-event','Event lama')"),
+        old.prepare("INSERT INTO access_divisions VALUES ('old-office','old-event','old-division','Divisi lama')"),
+        old.prepare("INSERT INTO identities VALUES ('old-owner','old-owner@example.invalid',unixepoch()),('old-pa','old-pa@example.invalid',unixepoch()),('old-lead','old-lead@example.invalid',unixepoch())"),
+        old.prepare(`INSERT INTO mandates(id,subject,workspace_id,event_id,division_id,role,parent_id,starts_at,expires_at) VALUES
+          ('old-owner','old-owner','old-office',NULL,NULL,'owner',NULL,unixepoch(),unixepoch()+7200),
+          ('old-pa','old-pa','old-office',NULL,NULL,'assistant','old-owner',unixepoch(),unixepoch()+6000),
+          ('old-lead','old-lead','old-office','old-event',NULL,'event_lead','old-pa',unixepoch(),unixepoch()+3600)`),
+      ])
+      const before = await old.prepare('SELECT id,event_id,role FROM active_mandates ORDER BY id').all()
+      const migration = await readFile(new URL('../../database/migrations/0020_pora_programs_events.sql',import.meta.url),'utf8')
+      await old.batch(migration.trim().split(';\n\n').map((sql)=>old.prepare(sql)))
+      expect((await old.prepare('SELECT id,event_id,role FROM active_mandates ORDER BY id').all()).results).toEqual(before.results)
+      expect(await old.prepare("SELECT name FROM access_events WHERE id='old-event'").first('name')).toBe('Event lama')
+      expect(await old.prepare("SELECT name FROM access_divisions WHERE id='old-division'").first('name')).toBe('Divisi lama')
+      expect(await old.prepare('SELECT count(*) AS n FROM pora_events').first('n')).toBe(0)
+      expect((await old.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
+    } finally { await upgrade.runtime.dispose() }
+  },15000)
+
+})

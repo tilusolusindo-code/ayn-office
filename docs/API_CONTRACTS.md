@@ -162,3 +162,19 @@ Prefix `/api/v1/team/:mandateId/tasks/:id`.
 | `GET /attachments/:attachmentId/download?generation=n` | Otorisasi ulang, audit generasi terkini, byte sebagai `application/octet-stream`, Content-Disposition attachment UTF-8, no-store/nosniff; 404/409/503 tanpa byte jika gagal. |
 
 Allowlist PDF/PNG/JPEG/TXT; ekstensi dan magic bytes atau UTF-8 divalidasi, 1 byte–5 MiB, maksimal 10 file/tugas. Validasi bukan scanner malware; file tidak ditampilkan inline. Metadata dan audit append-only. Pengalihan mempertahankan file, bukan hak akses penerima lama. Tidak mengubah versi tugas atau notifikasi.
+
+
+## PORA Office (fondasi V0.4)
+
+Prefix `/api/v1/pora/:mandateId`; seluruh route memerlukan JWT Access, sesi aplikasi, mandat aktif pilihan server; mutasi same-origin JSON maksimum 12 KB.
+
+| Endpoint | Hasil |
+| --- | --- |
+| `GET /programs?after=uuid` | Owner/assistant workspace saja; `{entries,next}`, maksimal 20 baris berisi id, name, description, status, version. Cursor UUID berurutan stabil secara leksikografis. |
+| `POST /programs` | `{id,name,description}`, status awal planned dan versi 1. |
+| `PATCH /programs/:id` | `{name,description,status,version}`; status final tidak dapat diubah, penutupan ditolak bila ada event planned/active. |
+| `GET /events?after=uuid&programId=uuid` | `{canManage,entries,next}` dengan maksimum 20 baris. Filter program opsional. Entry memuat id, programId, programName, programStatus, name, description, venue, startsAt, endsAt, status, version. Cakupan event/divisi hanya membaca event persis miliknya. |
+| `POST /events` | `{id,programId,name,description,venue,startsAt,endsAt}`. Program harus di workspace yang sama dan masih terbuka. Otomatis membuat scope IAM event; tidak mengklaim ID scope lama. |
+| `PATCH /events/:id` | `{name,description,venue,startsAt,endsAt,status,version}`. Program induk harus masih terbuka. Program/ID/workspace tidak dapat diganti. Nama scope IAM mengikuti rename. |
+
+Nama 1–160 karakter, deskripsi 0–2000, venue 0–160; tanggal ISO UTC presisi milidetik, selesai > mulai. Status planned → active atau cancelled; active → completed atau cancelled; perubahan data pada status terbuka diizinkan. Status akhir tidak bisa dibuka kembali. 201 create, 200 replay payload identik oleh aktor asal pada versi awal, 204 update, 400 input invalid, 413/415 body invalid, 404 role/scope/target tidak tersedia, 409 versi/status/ID konflik. Tidak ada delete, bulk, publikasi, GIS, agenda otomatis, persetujuan domain atau pencabutan mandat otomatis.

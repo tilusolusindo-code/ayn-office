@@ -38,3 +38,6 @@ Tes pengalihan memeriksa calon mandat dengan role/scope identik, CSRF, deadline 
 
 
 Tes lampiran menggunakan D1 dan R2 Miniflare dengan payload sintetis. Memeriksa tipe, signature, ukuran, kuota atomik, retry identik serentak, audit saat unduh, cross-workspace/cross-task, CSRF, riwayat selesai, pengalihan, pencabutan selama storage I/O, integritas byte, serta fail-closed tanpa bucket dan dalam production. Skenario Playwright pengalihan ditambah upload dan akses metadata generasi baru; smoke HTTP memeriksa rute daftar/download tanpa sesi. Browser tetap perlu diuji pada Chromium yang tersedia.
+
+
+Tes PORA memakai D1 Miniflare dengan data sintetis: idempotensi UUID/payload awal, create event+scope atomik, nama IAM, batas input/waktu, konflik optimistik, perlombaan penutupan vs create event, role dan workspace komposit, event/divisi read-only, mandat independen dan pencabutan/sesi, pagination, audit versi/status, collision scope lama serta upgrade dari 19 migrasi. Playwright memuat form program/event dan memeriksa scope baru; smoke HTTP menolak rute program/event tanpa sesi. Regresi browser belum dapat dijalankan karena Chromium tidak tersedia.
