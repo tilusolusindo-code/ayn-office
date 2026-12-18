@@ -1,3 +1,4 @@
+import { FinanceProofPanel } from './finance-proof'
 import { budgetCreate, budgetDecision, budgetPage, cashExport, financeCreate, financeDecision, financeEvents, financePage, financePath } from '@ayn/contracts'
 import type { BudgetPage, FinancePage } from '@ayn/contracts'
 import { useState } from 'react'
@@ -228,6 +229,7 @@ function CashBook({ endpoint, eventId }: { endpoint: string; eventId: string | n
           <h4 className="font-semibold">{entry.memo}</h4>
           <p>{entry.occurredOn} · {entry.direction === 'income' ? 'Pemasukan' : 'Pengeluaran'} · {rupiah.format(entry.amountIdr)} · {statuses[entry.status]}</p>
           {entry.note && <p>{entry.note}</p>}
+          {entry.direction==='expense' && <FinanceProofPanel endpoint={endpoint+'/'+entry.id+'/proof'} />}
           <div className="agenda-actions">{entry.allowedActions.map((action) => (
             <button type="button" key={action} disabled={busy} onClick={() => setReview({ entry, action })}>{actions[action]}</button>
           ))}</div>

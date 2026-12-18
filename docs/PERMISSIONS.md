@@ -84,3 +84,7 @@ Pimpinan dan PA dengan mandat workspace aktif dapat membaca LPJ event selesai. P
 Mandat workspace pimpinan dan PA yang aktif membaca, membuat, dan mengedit dokumen serta template internal. Dokumen dan template rahasia hanya dapat diakses menggunakan mandat pimpinan. Template rahasia hanya boleh disalin menjadi dokumen rahasia. Pimpinan memfinalisasi dokumen. Pembaca yang berwenang dapat mengekspor versi final dan permintaan ekspor tercatat di audit. Kebijakan scope yang sama berlaku pada daftar, riwayat versi, mutasi dan PDF.
 
 Snapshot realisasi LPJ tersedia hanya untuk mandat pimpinan workspace yang masih efektif. Mandat PA dapat membaca narasi LPJ sesuai izin sebelumnya dan tidak mendapat nominal buku kas. Hak ini berlaku juga pada PDF final, dengan audit per unduhan.
+
+## Bukti transaksi privat
+
+Pimpinan dan bendahara aktif dapat membaca bukti pengeluaran di workspace sesuai buku kas. Hanya identitas pengaju yang dapat menyimpan bukti baru pada pengeluaran berstatus tertunda atau disetujui. Bukti yang telah disimpan tidak diganti, dan unduhan diperiksa ulang, termasuk ketika akses dicabut.

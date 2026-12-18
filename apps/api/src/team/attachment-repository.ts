@@ -1,7 +1,8 @@
-import { teamAttachmentMaxBytes, teamAttachmentMaxFiles } from '@ayn/contracts'
+import { teamAttachmentMaxFiles } from '@ayn/contracts'
 import type { TeamAttachmentCreate, TeamAttachmentsPage } from '@ayn/contracts'
 import type { D1Database } from '@cloudflare/workers-types'
 import type { AttachmentBucket } from '../env'
+import { attachmentDigest } from '../private-file'
 import { teamPermissions } from './scope'
 
 const visibleTask = `
@@ -14,33 +15,6 @@ const visibleTask = `
 `
 type Row = Omit<TeamAttachmentsPage['entries'][number], 'createdAt'> & { created_at: number }
 type DownloadRow = { object_key: string; name: string; size: number; digest: string }
-
-async function digest(bytes: ArrayBuffer) {
-  const hash = await crypto.subtle.digest('SHA-256', bytes)
-  return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('')
-}
-
-export function validAttachment(input: TeamAttachmentCreate, bytes: ArrayBuffer) {
-  if (!bytes.byteLength || bytes.byteLength > teamAttachmentMaxBytes) return false
-  const data = new Uint8Array(bytes)
-  const starts = (...signature: number[]) => signature.every((byte, index) => data[index] === byte)
-  const name = input.name.toLowerCase()
-  switch (input.contentType) {
-    case 'application/pdf': return name.endsWith('.pdf') && starts(37, 80, 68, 70, 45)
-    case 'image/png': return name.endsWith('.png') && starts(137, 80, 78, 71, 13, 10, 26, 10)
-    case 'image/jpeg': return /\.jpe?g$/.test(name) && starts(255, 216, 255)
-    case 'text/plain':
-      if (!name.endsWith('.txt')) return false
-      try {
-        const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-        for (let index = 0; index < text.length; index++) {
-          const code = text.charCodeAt(index)
-          if ((code < 32 && code !== 9 && code !== 10 && code !== 13) || code === 127) return false
-        }
-        return true
-      } catch { return false }
-  }
-}
 
 export function attachmentRepository(db: D1Database, actor: readonly [string, string, string, string], bucket?: AttachmentBucket) {
   const query = (sql: string) => db.prepare(teamPermissions + visibleTask + sql)
@@ -74,7 +48,7 @@ export function attachmentRepository(db: D1Database, actor: readonly [string, st
       if (!allowed) return 'not_found'
       if (allowed.assignment_generation !== input.assignmentGeneration) return 'conflict'
       if (!bucket) return 'unavailable'
-      const hash = await digest(bytes)
+      const hash = await attachmentDigest(bytes)
       const args = [...actor, taskId, input.id, input.assignmentGeneration, input.name, input.contentType, bytes.byteLength, hash] as const
       const replay = () => query(`
         SELECT 1 FROM visible_task AS t JOIN team_task_attachments AS a ON a.task_id = t.id
@@ -128,7 +102,7 @@ export function attachmentRepository(db: D1Database, actor: readonly [string, st
       const object = await bucket.get(row.object_key)
       if (!object || object.size !== row.size) return { status: 'unavailable' } as const
       const bytes = await object.arrayBuffer()
-      if (bytes.byteLength !== row.size || await digest(bytes) !== row.digest) return { status: 'unavailable' } as const
+      if (bytes.byteLength !== row.size || await attachmentDigest(bytes) !== row.digest) return { status: 'unavailable' } as const
       // Authorization at the point of disclosure, with atomic audit. No bytes are returned if access changed.
       const audit = await query(`
         INSERT INTO team_task_attachment_audit(attachment_id, task_id, actor_mandate_id, assignment_generation, action, occurred_at)

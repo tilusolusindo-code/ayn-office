@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { SESSION_PATH, budgetPage, financeEvents, financePage, financePath } from '../../packages/contracts/src/index'
+import { SESSION_PATH, budgetPage, financeEvents, financePage, financePath, financeProofView } from '../../packages/contracts/src/index'
 import { startAccessHarness } from '../support/access'
 
 it('memisahkan buku kas dan menegakkan persetujuan serta rekonsiliasi lintas identitas', async () => {
@@ -11,8 +11,8 @@ it('memisahkan buku kas dan menegakkan persetujuan serta rekonsiliasi lintas ide
     const headers = new Headers({ Origin: requestOrigin })
     if (actor) headers.set('Cf-Access-Jwt-Assertion',actor.jwt)
     if (actor?.cookie) headers.set('Cookie',actor.cookie)
-    if (body) headers.set('Content-Type','application/json')
-    return harness.app.request(origin + path,{headers,method,body:body ? JSON.stringify(body) : undefined},harness.bindings)
+    if (body && !(body instanceof FormData)) headers.set('Content-Type','application/json')
+    return harness.app.request(origin + path,{headers,method,body:body instanceof FormData ? body : body ? JSON.stringify(body) : undefined},harness.bindings)
   }
   async function login(subject: string) {
     const jwt = await harness.assertion(subject)
@@ -54,6 +54,45 @@ it('memisahkan buku kas dan menegakkan persetujuan serta rekonsiliasi lintas ide
     expect(financeEvents.parse(await (await request(financePath('cash')+'/events',cashier)).json()).entries).toEqual([{id:event,name:'Kegiatan sintetis'}])
     const submissions = await Promise.all([make(payload),make(payload)])
     expect(submissions.map(({status})=>status).sort()).toEqual([200,201])
+    const proof = (id:string) => entries(id)+'/'+payload.id+'/proof'
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a/1EAAAAASUVORK5CYII=','base64')
+    const proofForm = (content:Uint8Array<ArrayBuffer> = new Uint8Array(png)) => {
+      const form = new FormData()
+      form.set('file',new File([content],'bukti-sintetis.png',{type:'image/png'}))
+      return form
+    }
+    expect(financeProofView.parse(await (await request(proof('root'),owner)).json())).toEqual({
+      file:null,canUpload:true,canDownload:false,
+    })
+    expect((await request(proof('cash'),cashier,'POST',proofForm())).status).toBe(409)
+    expect((await request(proof('other'),outsider,'POST',proofForm())).status).toBe(404)
+    expect((await request(proof('root'),owner,'POST',proofForm(),'https://wrong.example.invalid')).status).toBe(403)
+    expect((await request(proof('root'),owner,'POST',proofForm(new TextEncoder().encode('file palsu')))).status).toBe(400)
+    const uploads = await Promise.all([request(proof('root'),owner,'POST',proofForm()),request(proof('root'),owner,'POST',proofForm())])
+    expect(uploads.map(({status})=>status).sort()).toEqual([201,204])
+    const altered = new Uint8Array(png)
+    altered[altered.length-1] = 1
+    expect((await request(proof('root'),owner,'POST',proofForm(altered))).status).toBe(409)
+    expect((await request(proof('other')+'/download',outsider)).status).toBe(404)
+    expect((await request(proof('pa'),pa)).status).toBe(404)
+    const metadata = await (await request(proof('cash'),cashier)).json()
+    expect(metadata).toEqual({file:{name:'bukti-sintetis.png',contentType:'image/png',size:png.length},canUpload:false,canDownload:true})
+    const proofFile = await request(proof('cash')+'/download',cashier)
+    expect(proofFile.status).toBe(200)
+    expect(proofFile.headers.get('content-type')).toBe('application/octet-stream')
+    expect(proofFile.headers.get('cache-control')).toBe('no-store')
+    expect(Buffer.from(await proofFile.arrayBuffer())).toEqual(png)
+    const production = await harness.app.request(origin+proof('cash')+'/download',{
+      headers:{'Cf-Access-Jwt-Assertion':cashier.jwt,Cookie:cashier.cookie!},
+    },{...harness.bindings,APP_MODE:'production'})
+    expect(production.status).toBe(503)
+
+    const key = await db.prepare('SELECT storage_key FROM finance_proofs WHERE entry_id=?').bind(payload.id).first<string>('storage_key')
+    expect(key).toBeTruthy()
+    await harness.bindings.TASK_ATTACHMENTS.put(key!,altered)
+    expect((await request(proof('cash')+'/download',cashier)).status).toBe(503)
+    await harness.bindings.TASK_ATTACHMENTS.put(key!,new Uint8Array(png))
+    expect(await db.prepare('SELECT count(*) AS n FROM finance_proof_reads WHERE entry_id=?').bind(payload.id).first('n')).toBe(1)
     expect((await make({...payload,memo:'Payload berbeda'})).status).toBe(409)
     expect((await decide(entries('root'),owner,'approve',1)).status).toBe(409)
     expect((await decide(entries('own-treasurer'),owner,'approve',1)).status).toBe(409)
@@ -110,6 +149,7 @@ it('memisahkan buku kas dan menegakkan persetujuan serta rekonsiliasi lintas ide
     expect((await db.prepare('SELECT actor_mandate_id,row_count FROM finance_export_audit ORDER BY row_count').all()).results)
       .toEqual([{actor_mandate_id:'root',row_count:0},{actor_mandate_id:'cash',row_count:1}])
     await db.prepare("UPDATE mandates SET revoked_at=unixepoch() WHERE id='cash'").run()
+    expect((await request(proof('cash')+'/download',cashier)).status).toBe(404)
     expect((await request(entries('cash'),cashier)).status).toBe(404)
     expect((await request(exportUrl('cash'),cashier,'POST',period)).status).toBe(404)
   } finally { await harness.runtime.dispose() }

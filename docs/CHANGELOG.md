@@ -1,5 +1,9 @@
 # Changelog
 
+## V0.5 · Bukti transaksi privat
+
+- Pengaju menyimpan bukti pengeluaran pada penyimpanan privat. Pimpinan dan bendahara yang berwenang dapat mengunduh setelah file diperiksa integritasnya. Referensi rekonsiliasi tetap dapat dipakai.
+
 ## V0.5 · PDF LPJ PORA
 
 - LPJ final dapat diunduh sebagai PDF. Pimpinan menerima snapshot keuangan jika tersedia, sedangkan PDF PA memuat narasi. File dibuat sesuai permintaan dan unduhan diaudit.

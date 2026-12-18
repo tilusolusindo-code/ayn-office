@@ -5,7 +5,7 @@ import { createMiddleware } from 'hono/factory'
 import { accessAuth, sameOrigin } from '../access/auth'
 import type { AccessEnv, AccessVerifier } from '../access/auth'
 import { createAccessVerifier } from '../access/identity'
-import { validAttachment } from './attachment-repository'
+import { validAttachment } from '../private-file'
 import { teamRepository } from './repository'
 
 type TeamEnv = AccessEnv & { Variables: { team: ReturnType<typeof teamRepository> } }

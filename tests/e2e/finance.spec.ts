@@ -21,8 +21,9 @@ test('pengaju dan pemeriksa mencatat serta merekonsiliasi kas sintetis', async (
         const incoming = route.request()
         const headers = new Headers(await incoming.allHeaders())
         headers.set('Cf-Access-Jwt-Assertion',jwt)
-        const response = await harness.app.request(incoming.url(),{method:incoming.method(),headers,body:incoming.postData()},harness.bindings)
-        await route.fulfill({ status:response.status,headers:Object.fromEntries(response.headers),body:await response.text() })
+        const payload = incoming.postDataBuffer()
+        const response = await harness.app.request(incoming.url(),{method:incoming.method(),headers,body:payload?new Uint8Array(payload):undefined},harness.bindings)
+        await route.fulfill({ status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer()) })
       })
       await target.goto(baseURL!)
       await target.getByRole('button',{name:'Masuk',exact:true}).click()
@@ -39,8 +40,21 @@ test('pengaju dan pemeriksa mencatat serta merekonsiliasi kas sintetis', async (
     await expect(ownRow).toContainText('Menunggu persetujuan')
     await expect(ownRow.getByRole('button',{name:'Setujui',exact:true})).toHaveCount(0)
 
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a/1EAAAAASUVORK5CYII=','base64')
+    await ownRow.getByRole('button',{name:'Buka bukti transaksi'}).click()
+    await ownRow.getByLabel('File bukti',{exact:false}).setInputFiles({name:'bukti-sintetis.png',mimeType:'image/png',buffer:png})
+    await ownRow.getByRole('button',{name:'Unggah bukti transaksi'}).click()
+    await expect(ownRow.getByText('Bukti transaksi tersimpan.')).toBeVisible()
+
     const review = await open(reviewer,'finance-reviewer')
     const row = review.getByRole('listitem').filter({hasText:'Penerimaan sintetis'})
+    await row.getByRole('button',{name:'Buka bukti transaksi'}).click()
+    const [receipt] = await Promise.all([
+      reviewer.waitForEvent('download',{timeout:10000}),
+      row.getByRole('button',{name:'Unduh bukti-sintetis.png'}).click(),
+    ])
+    expect(receipt.suggestedFilename()).toBe('bukti-sintetis.png')
+    expect(await readFile(await receipt.path())).toEqual(png)
     await row.getByRole('button',{name:'Setujui',exact:true}).click()
     await row.getByRole('button',{name:'Simpan setujui'}).click()
     await expect(row).toContainText('Disetujui')

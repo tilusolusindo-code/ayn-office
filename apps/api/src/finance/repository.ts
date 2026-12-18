@@ -2,7 +2,7 @@ import type { BudgetCreate, BudgetDecision, BudgetPage, CashExport, FinanceCreat
 import type { D1Database } from '@cloudflare/workers-types'
 import type { AccessIdentity } from '../access/identity'
 
-const scope = `
+export const financeActorScope = `
   WITH actor AS (
     SELECT m.id, m.workspace_id, i.subject
     FROM sessions AS s JOIN identities AS i ON i.subject = s.subject
@@ -17,7 +17,7 @@ type Row = Omit<FinancePage['entries'][number], 'allowedActions'> & { own: numbe
 
 export function financeRepository(db: D1Database, identity: AccessIdentity, sessionHash: string, mandateId: string) {
   const actor = [sessionHash, identity.subject, identity.email, mandateId] as const
-  const query = (sql: string) => db.prepare(scope + sql)
+  const query = (sql: string) => db.prepare(financeActorScope + sql)
   const book = `SELECT a.* FROM actor AS a WHERE ?5 IS NULL OR EXISTS (
     SELECT 1 FROM pora_events AS e WHERE e.workspace_id = a.workspace_id AND e.id = ?5
   )`

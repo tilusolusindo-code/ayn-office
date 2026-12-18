@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { teamAttachmentMaxBytes, teamAttachmentName, teamAttachmentTypes } from './team'
 
 export const financePath = (mandate: string) => '/api/v1/finance/' + encodeURIComponent(mandate)
 export const financeId = z.uuid()
@@ -61,3 +62,13 @@ export type BudgetPage = z.infer<typeof budgetPage>
 export const cashExport = z.strictObject({ eventId: financeId.nullable(), start: z.iso.date(), end: z.iso.date() })
   .refine(({start,end})=>start<=end)
 export type CashExport = z.infer<typeof cashExport>
+
+export const financeProofMaxBytes = teamAttachmentMaxBytes
+export const financeProof = z.strictObject({name:teamAttachmentName,contentType:teamAttachmentTypes.exclude(['text/plain'])})
+export const financeProofView = z.object({
+  file:financeProof.extend({size:z.number().int().min(1).max(financeProofMaxBytes)}).nullable(),
+  canUpload:z.boolean(),
+  canDownload:z.boolean(),
+})
+export type FinanceProof = z.infer<typeof financeProof>
+export type FinanceProofView = z.infer<typeof financeProofView>

@@ -41,6 +41,8 @@ V0.5 · dokumen privat berversi, PDF final, dan realisasi anggaran LPJ di atas f
 
 - Pengesahan LPJ PORA mencatat anggaran disetujui, arus kas tercatat, dan pengeluaran direkonsiliasi dari buku event yang sama, atomik di D1. Snapshot hanya dibaca pimpinan. Transaksi yang dilanjutkan setelah pengesahan tetap berada di Finance dan tidak mengubah snapshot. LPJ final dari sebelum migrasi tidak menerima angka historis buatan.
 
+- Pengaju pengeluaran bisa menyimpan satu bukti PDF/JPEG/PNG maksimal 5 MiB pada pengeluaran tertunda atau disetujui. Pimpinan dan bendahara workspace yang aktif bisa membaca bukti. File disimpan melalui binding R2 privat yang sudah ada, dicek SHA-256 saat unduh, dan dicatat di D1. Upload ulang identik tidak menduplikasi bukti. Unggah dan unduh byte masih terbatas pada mode pengembangan.
+
 ## File, migrasi, dan verifikasi
 
 - Modul `apps/api/src/finance`, panel Finance, kontrak Finance, serta migrasi `0024_finance_cash_ledger.sql` dan `0025_finance_budget_lines.sql`.
@@ -57,11 +59,13 @@ V0.5 · dokumen privat berversi, PDF final, dan realisasi anggaran LPJ di atas f
 
 - PDF LPJ: `0032_pora_report_exports.sql`; Vitest 68/68, Playwright PORA 2/2, typecheck, lint dan build lulus. D1 lokal 32 migrasi dengan integritas bersih dan tanpa pelanggaran foreign key.
 
-Staging Cloudflare/Access nyata masih tertunda. Data kas, anggaran dan bukti uji sintetis. Rekonsiliasi saat ini menyimpan referensi manual. Unggah bukti, reimbursement, ekspor RAB, RAB program/divisi dan buku pribadi/merchandise/bantuan masih tertunda. GIS memakai katalog lokal, dengan pemetaan agenda di luar PORA serta subdivisi masih tertunda.
+- Bukti transaksi: `0033_finance_proofs.sql`; D1 lokal 33 migrasi, integritas bersih dan nol pelanggaran foreign key. Vitest 68/68, Playwright Finance 2/2, typecheck, lint dan build lulus.
+
+Staging Cloudflare/Access nyata masih tertunda. Data kas, anggaran dan bukti uji sintetis. Rekonsiliasi tetap menerima referensi manual. Bukti file opsional tersedia untuk pengeluaran di simulator. Reimbursement, ekspor RAB, RAB program/divisi dan buku pribadi/merchandise/bantuan masih tertunda. GIS memakai katalog lokal, dengan pemetaan agenda di luar PORA serta subdivisi masih tertunda.
 
 ## Commit dan backup
 
-Pusat Dokumen di `c4ae555` terverifikasi di GitHub. Checkpoint akhir cakupan lokal V0.4 adalah `3bf5be3`, terverifikasi di GitHub. Register surat di `7693f08` terverifikasi di GitHub. LPJ di `76cec5c` terverifikasi di GitHub. Ekspor buku kas di `5ed45c8` terverifikasi di GitHub. Jalankan `git log -1 --oneline` untuk SHA checkpoint realisasi LPJ.
+PDF LPJ di `735aaa8` dan Pusat Dokumen di `c4ae555` terverifikasi di GitHub. Checkpoint akhir cakupan lokal V0.4 adalah `3bf5be3`, terverifikasi di GitHub. Register surat di `7693f08` terverifikasi di GitHub. LPJ di `76cec5c` terverifikasi di GitHub. Ekspor buku kas di `5ed45c8` terverifikasi di GitHub. Jalankan `git log -1 --oneline` untuk SHA checkpoint realisasi LPJ.
 
 Pada sesi sebelumnya, backup lokal checkpoint `48d2f21` dicatat tersedia di direktori sibling `../ayn-office-backup/`. `ayn-office-source.zip` memuat snapshot source. `ayn-office-full.bundle` memuat branch `main` beserta riwayatnya dan dapat dipulihkan dengan `git clone ../ayn-office-backup/ayn-office-full.bundle`. `SHA256SUMS` memuat checksum kedua arsip.
 
@@ -71,5 +75,5 @@ Pemilik membuat repository privat [tilusolusindo-code/ayn-office](https://github
 
 ## Pekerjaan berikutnya
 
-1. Lanjutkan V0.5 dengan lampiran privat, pelengkapan LPJ dan cakupan keuangan yang tercatat di atas. Template saat ini menyalin teks secara utuh. PDF memakai karakter Latin/WinAnsi, dan bentuk dinamis serta jenis file lain masih tertunda.
+1. Lanjutkan V0.5 dengan lampiran privat untuk dokumen dan LPJ PORA serta cakupan keuangan yang tercatat di atas. Template saat ini menyalin teks secara utuh. PDF memakai karakter Latin/WinAnsi, dan bentuk dinamis serta jenis file lain masih tertunda.
 2. Sebelum penggunaan data nyata atau staging/production, periksa izin serta kebijakan dan biaya penyimpanan, akses dan retensi.

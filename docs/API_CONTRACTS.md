@@ -225,3 +225,8 @@ Pengesahan LPJ baru mengisi `finance` untuk pembaca dengan mandat pimpinan aktif
 - `GET /api/v1/secretariat/:mandateId/documents?kind=document|template` memberi daftar metadata dan cursor. `POST` membuat dokumen/template dengan UUID atau menyalin versi template tertentu dengan `source.id` dan `source.version`. Pembuatan ulang identik oleh mandat yang sama idempoten.
 - `GET /documents/:id` pada base yang sama memberi versi terbaru. Parameter `version` memilih riwayat tertentu. `GET /documents/:id/history` memakai cursor numerik `before`. `PATCH /documents/:id` menyimpan revisi dengan versi yang diharapkan.
 - `POST /documents/:id/finalize` dan `POST /documents/:id/pdf` menerima `version`. PDF hanya dibuat untuk versi final, memakai karakter yang didukung font Helvetica/WinAnsi, dan menghasilkan 422 untuk karakter yang tidak didukung. Semua respons privat memakai `no-store`.
+
+## Bukti transaksi privat V0.5
+
+- `GET /api/v1/finance/:mandateId/entries/:id/proof` memberi metadata satu bukti pengeluaran dan kemampuan unggah/unduh tanpa key R2. `POST` menerima satu bagian multipart `file`, PDF/JPEG/PNG hingga 5 MiB. Pengaju aktif dapat mengunggah sebelum rekonsiliasi. Pengulangan identik setelah penyimpanan mendapat 204, penggantian file mendapat 409.
+- `GET /api/v1/finance/:mandateId/entries/:id/proof/download` mengirim lampiran privat dengan `no-store` setelah memeriksa integritas dan mencatat akses di D1. Mode produksi tidak membuka akses byte melalui binding pengembangan. Jika penyimpanan tidak tersedia, unduhan mengembalikan 503 untuk bukti yang berhak diakses.
