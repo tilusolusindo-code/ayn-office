@@ -38,7 +38,8 @@ export const delegatedInvitationList = z.object({
     role: delegatedRole,
     eventName: z.string().nullable(),
     divisionName: z.string().nullable(),
-    status: z.enum(['active', 'accepted', 'revoked', 'expired']),
+    status: z.enum(['active', 'accepted', 'revoked', 'expired', 'invalidated']),
+    replacesMandateId: delegationId.nullable(),
     issuedAt: expiry,
     expiresAt: expiry,
     membershipExpiresAt: expiry,
@@ -70,9 +71,15 @@ export const delegatedMandateRenewal = z.strictObject({
   expiresAt: expiry,
 })
 
+export const delegatedMandateHandover = z.strictObject({
+  email: delegatedInvitationCreate.shape.email,
+  expectedExpiresAt: expiry,
+})
+
 export type DelegatedInvitationCreate = z.infer<typeof delegatedInvitationCreate>
 export type DelegatedInvitationsQuery = z.infer<typeof delegatedInvitationsQuery>
 export type DelegatedInvitationList = z.infer<typeof delegatedInvitationList>
 export type DelegationScopes = z.infer<typeof delegationScopes>
 export type DelegatedMandateList = z.infer<typeof delegatedMandateList>
 export type DelegatedMandateRenewal = z.infer<typeof delegatedMandateRenewal>
+export type DelegatedMandateHandover = z.infer<typeof delegatedMandateHandover>

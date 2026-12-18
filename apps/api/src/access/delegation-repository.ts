@@ -1,5 +1,5 @@
 import type { D1Database } from '@cloudflare/workers-types'
-import type { DelegatedInvitationCreate, DelegatedInvitationList, DelegatedInvitationsQuery, DelegatedMandateList, DelegatedMandateRenewal, DelegationScopes } from '@ayn/contracts'
+import type { DelegatedInvitationCreate, DelegatedInvitationList, DelegatedInvitationsQuery, DelegatedMandateHandover, DelegatedMandateList, DelegatedMandateRenewal, DelegationScopes } from '@ayn/contracts'
 import type { AccessIdentity } from './identity'
 import { hashToken, opaqueToken } from './repository'
 
@@ -28,7 +28,17 @@ interface InvitationRow {
   issued_at: number
   expires_at: number
   membership_expires_at: number
+  replaces_mandate_id: string | null
 }
+
+interface IssuedRow {
+  expires_at: number
+  membership_expires_at: number
+}
+
+const issuedInvitation = (id: string, token: string, result: IssuedRow) => ({
+  id, token, expiresAt: utc(result.expires_at), membershipExpiresAt: utc(result.membership_expires_at),
+})
 
 export function delegationRepository(db: D1Database, identity: AccessIdentity, idHash: string, mandateId: string) {
   const actor = [idHash, identity.subject, identity.email, mandateId] as const
@@ -76,12 +86,15 @@ export function delegationRepository(db: D1Database, identity: AccessIdentity, i
       const [permission, invitations] = await db.batch([
         query('SELECT 1 FROM parent').bind(...actor),
         query(`
-          SELECT i.id, i.email, i.role, i.issued_at, i.expires_at, i.membership_expires_at,
+          SELECT i.id, i.email, i.role, i.issued_at, i.expires_at, i.membership_expires_at, i.replaces_mandate_id,
             e.name AS event_name, d.name AS division_name,
             CASE
               WHEN i.accepted_at IS NOT NULL THEN 'accepted'
               WHEN i.revoked_at IS NOT NULL THEN 'revoked'
               WHEN i.expires_at <= unixepoch() THEN 'expired'
+              WHEN i.replaces_mandate_id IS NOT NULL AND NOT EXISTS (
+                SELECT 1 FROM eligible_mandate_handovers AS h WHERE h.invitation_id = i.id
+              ) THEN 'invalidated'
               ELSE 'active'
             END AS status
           FROM parent p JOIN invitations i ON i.parent_id = p.id
@@ -95,6 +108,7 @@ export function delegationRepository(db: D1Database, identity: AccessIdentity, i
       const rows = invitations.results as unknown as InvitationRow[]
       const entries = rows.slice(0, limit).map((row) => ({
         id: row.id, email: row.email, role: row.role, status: row.status,
+        replacesMandateId: row.replaces_mandate_id,
         eventName: row.event_name, divisionName: row.division_name,
         issuedAt: utc(row.issued_at), expiresAt: utc(row.expires_at), membershipExpiresAt: utc(row.membership_expires_at),
       }))
@@ -137,10 +151,8 @@ export function delegationRepository(db: D1Database, identity: AccessIdentity, i
         )
         RETURNING expires_at, membership_expires_at
       `).bind(...actor, id, tokenHash, input.role, input.scopeId, expiry, input.email)
-        .first<{ expires_at: number; membership_expires_at: number }>()
-      return issued ? {
-        id, token, expiresAt: utc(issued.expires_at), membershipExpiresAt: utc(issued.membership_expires_at),
-      } : null
+        .first<IssuedRow>()
+      return issued ? issuedInvitation(id, token, issued) : null
     },
 
     async revoke(invitationId: string) {
@@ -190,6 +202,37 @@ export function delegationRepository(db: D1Database, identity: AccessIdentity, i
         WHERE id = (${activeChild})
         RETURNING id
       `).bind(...actor, childId).first())
+    },
+
+    async issueHandover(childId: string, input: DelegatedMandateHandover) {
+      const id = crypto.randomUUID()
+      const token = opaqueToken()
+      const tokenHash = await hashToken(token)
+      const expected = Date.parse(input.expectedExpiresAt) / 1000
+      const issued = await query(`
+        INSERT INTO invitations(
+          id, token_hash, email, workspace_id, event_id, division_id, role, parent_id,
+          issued_at, expires_at, membership_expires_at, replaces_mandate_id
+        )
+        SELECT ?6, ?7, ?8, old.workspace_id, old.event_id, old.division_id, old.role, old.parent_id,
+          unixepoch(), MIN(unixepoch() + 86400, old.expires_at), old.expires_at, old.id
+        FROM active_mandates AS old JOIN identities AS holder ON holder.subject = old.subject
+        WHERE old.id = (${activeChild}) AND old.expires_at = ?9 AND ?8 <> holder.email AND ?8 <> ?3
+          AND NOT EXISTS (
+            SELECT 1 FROM identities AS recipient JOIN active_mandates AS current ON current.subject = recipient.subject
+            WHERE recipient.email = ?8 AND current.workspace_id = old.workspace_id
+              AND current.event_id IS old.event_id AND current.division_id IS old.division_id AND current.role = old.role
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM invitations AS i JOIN eligible_mandate_handovers AS h ON h.invitation_id = i.id
+            WHERE i.replaces_mandate_id = old.id AND i.membership_expires_at = old.expires_at
+              AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > unixepoch()
+          )
+        RETURNING expires_at, membership_expires_at
+      `).bind(...actor, childId, id, tokenHash, input.email, expected).first<IssuedRow>()
+      if (issued) return { outcome: 'issued', invitation: issuedInvitation(id, token, issued) } as const
+      const allowed = await query(activeChild).bind(...actor, childId).first()
+      return { outcome: allowed ? 'conflict' : 'not_found' } as const
     },
   }
 }

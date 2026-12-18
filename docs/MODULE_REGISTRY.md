@@ -16,7 +16,7 @@ Registry akan menjadi sumber metadata modul. Enablement server dan izin per peng
 
 Executive menyediakan briefing. Team Office, IAM dan engine persetujuan menerbitkan kejadian domain. Modul sumber memiliki otorisasi untuk target deep link. System Management memiliki preferensi, subscription per perangkat, pengiriman, audit dan pencabutan subscription. [Rincian integrasi](PWA_NOTIFICATIONS_CALENDAR.md)
 
-Fondasi System Management mencakup identitas, penerimaan undangan, sesi dan evaluasi cakupan dengan D1. V0.3 menambah panel Undangan Tim untuk penerbitan, riwayat, dan penarikan undangan berdasarkan mandat aktif serta pengelolaan masa berlaku dan pencabutan mandat turunan langsung. Pergantian jabatan dan serah terima mengikuti checkpoint V0.3 berikutnya.
+Fondasi System Management mencakup identitas, penerimaan undangan, sesi dan evaluasi cakupan dengan D1. V0.3 menambah panel Undangan Tim untuk penerbitan, riwayat, dan penarikan undangan berdasarkan mandat aktif serta perpanjangan, pencabutan, dan serah terima mandat turunan langsung. Notifikasi perubahan akses mengikuti checkpoint V0.3 berikutnya.
 
 Executive dan Personal Assistant berstatus fondasi untuk agenda bersama, agenda pribadi pimpinan, tampilan harian/mingguan/bulanan dan audit jadwal. Status wajib Google Calendar tetap dijadwalkan pada V0.2 setelah fondasi agenda.
 

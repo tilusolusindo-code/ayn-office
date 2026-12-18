@@ -317,3 +317,67 @@ it('memperpanjang hanya mandat langsung yang aktif dan mencabut satu cabang deng
     { action: 'mandate.revoked', actor_subject: 'lifecycle-pa', previous_expires_at: newExpiry, new_expires_at: null },
   ])
 })
+
+it('menyerahkan satu jabatan secara atomik dengan lingkup, masa berlaku, dan tim aktif yang sama', async () => {
+  const root = await grant('handover-owner', 'owner', { duration: 7200 })
+  const assistant = await grant('handover-pa', 'assistant', { parent: root.id, duration: 6500 })
+  const incumbent = await grant('handover-current', 'event_lead', { parent: assistant.id, event: 'event-a', duration: 5300 })
+  const independent = await grant('handover-current', 'event_lead', { parent: assistant.id, event: 'event-b', duration: 5100 })
+  const division = await grant('handover-division', 'division_lead', { parent: incumbent.id, event: 'event-a', division: 'div-a', duration: 3800 })
+  const member = await grant('handover-member', 'member', { parent: division.id, event: 'event-a', division: 'div-a' })
+  const pending = await invite('handover-pending', 'division_lead', {
+    parent: incumbent.id, event: 'event-a', division: 'div-b', duration: 3600,
+  })
+  const actor = { jwt: assistant.jwt, cookie: await login(assistant.jwt) }
+  const formerActor = { jwt: incumbent.jwt, cookie: await login(incumbent.jwt) }
+  const assignee = { jwt: member.jwt, cookie: await login(member.jwt) }
+  const path = delegationPath(assistant.id)
+  const incumbentPath = path + '/mandates/' + incumbent.id
+  const handoverPath = incumbentPath + '/handover'
+  const previousExpiry = (await database.prepare('SELECT expires_at FROM mandates WHERE id = ?')
+    .bind(incumbent.id).first<number>('expires_at'))!
+  const iso = (seconds: number) => new Date(seconds * 1000).toISOString()
+  const body = { email: email('handover-next'), expectedExpiresAt: iso(previousExpiry) }
+  const issue = async (target: string, options = actor, data = body) =>
+    request(target, { ...options, method: 'POST', body: data })
+  expect((await issue(handoverPath, formerActor)).status).toBe(404)
+  expect((await issue(path + '/mandates/' + division.id + '/handover')).status).toBe(404)
+  expect((await issue(handoverPath, actor, { ...body, email: email('handover-current') })).status).toBe(409)
+
+  const initial = await issue(handoverPath)
+  expect(initial.status, await initial.clone().text()).toBe(201)
+  const stale = delegatedInvitationIssued.parse(await initial.json())
+  const renewed = previousExpiry + 120
+  expect((await request(incumbentPath, {
+    ...actor, method: 'PATCH', body: { expectedExpiresAt: iso(previousExpiry), expiresAt: iso(renewed) },
+  })).status).toBe(204)
+  const recipient = await assertion('handover-next')
+  expect((await accept(recipient, stale.token)).status).toBe(403)
+
+  const offered = await Promise.all([1, 2].map(() => issue(handoverPath, actor, { ...body, expectedExpiresAt: iso(renewed) })))
+  expect(offered.map(({ status }) => status).sort()).toEqual([201, 409])
+  const issued = delegatedInvitationIssued.parse(await offered.find(({ status }) => status === 201)!.json())
+  expect(issued.membershipExpiresAt).toBe(iso(renewed))
+  expect((await accept(await assertion('incorrect-handover-email'), issued.token)).status).toBe(403)
+  expect((await request(scopePath('event-a'), formerActor)).status).toBe(204)
+  expect((await request(scopePath('event-a', 'div-a'), assignee)).status).toBe(204)
+  const accepted = await Promise.all([accept(recipient, issued.token), accept(recipient, issued.token)])
+  expect(accepted.map(({ status }) => status).sort()).toEqual([204, 403])
+
+  const receiver = { jwt: recipient, cookie: await login(recipient) }
+  expect((await request(scopePath('event-a'), receiver)).status).toBe(204)
+  expect((await request(scopePath('event-b'), receiver)).status).toBe(404)
+  expect((await request(scopePath('event-a'), formerActor)).status).toBe(404)
+  expect((await request(scopePath('event-b'), formerActor)).status).toBe(204)
+  expect((await request(scopePath('event-a', 'div-a'), assignee)).status).toBe(204)
+  expect((await accept(await assertion('handover-pending'), pending.token)).status).toBe(403)
+  expect(await database.prepare('SELECT parent_id FROM mandates WHERE id = ?').bind(division.id).first('parent_id')).toBe(issued.id)
+  expect(await database.prepare('SELECT parent_id FROM mandates WHERE id = ?').bind(independent.id).first('parent_id')).toBe(assistant.id)
+  expect(await database.prepare('SELECT previous_mandate_id FROM access_audit WHERE target_id = ? AND action = ?')
+    .bind(issued.id, 'mandate.handover.accepted').first('previous_mandate_id')).toBe(incumbent.id)
+  const history = await request(path + '/invitations', actor)
+  expect(delegatedInvitationList.parse(await history.json()).entries).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: stale.id, status: 'invalidated', replacesMandateId: incumbent.id }),
+    expect.objectContaining({ id: issued.id, status: 'accepted', replacesMandateId: incumbent.id }),
+  ]))
+})

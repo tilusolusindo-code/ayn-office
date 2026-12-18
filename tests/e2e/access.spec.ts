@@ -67,6 +67,7 @@ test('mengelola undangan tim dan akses penerima di perangkat lain', async ({ pag
   const { hashToken, opaqueToken } = await import('../../apps/api/src/access/repository')
   const harness = await startAccessHarness()
   const recipientContext = await browser.newContext()
+  const successorContext = await browser.newContext()
   try {
     const token = opaqueToken()
     await harness.database.batch([
@@ -76,11 +77,12 @@ test('mengelola undangan tim dan akses penerima di perangkat lain', async ({ pag
         VALUES ('team-owner', ?, ?, 'team-office', 'owner', unixepoch(), unixepoch() + 120, unixepoch() + 7200)
       `).bind(await hashToken(token), testEmail('team-owner')),
     ])
-    const [ownerJwt, recipientJwt] = await Promise.all([
-      harness.assertion('team-owner'), harness.assertion('team-recipient'),
+    const [ownerJwt, recipientJwt, successorJwt] = await Promise.all([
+      harness.assertion('team-owner'), harness.assertion('team-recipient'), harness.assertion('team-successor'),
     ])
     const recipientPage = await recipientContext.newPage()
-    for (const [target, assertion] of [[page, ownerJwt], [recipientPage, recipientJwt]] as const) {
+    const successorPage = await successorContext.newPage()
+    for (const [target, assertion] of [[page, ownerJwt], [recipientPage, recipientJwt], [successorPage, successorJwt]] as const) {
       await target.route(/\/api\/v1\/(auth\/.*|access\/delegation\/.*)/, async (route) => {
         const incoming = route.request()
         const headers = new Headers(await incoming.allHeaders())
@@ -146,13 +148,31 @@ test('mengelola undangan tim dan akses penerima di perangkat lain', async ({ pag
     const renewedExpiry = await member.locator('time').getAttribute('datetime')
     expect(await harness.database.prepare("SELECT expires_at FROM mandates WHERE subject = 'team-recipient'")
       .first('expires_at')).toBe(Date.parse(renewedExpiry!) / 1000)
-    await member.getByRole('button', { name: 'Cabut mandat', exact: true }).click()
-    await member.getByRole('button', { name: 'Ya, cabut mandat' }).click()
-    await expect(page.getByText('Mandat dicabut.', { exact: true })).toBeVisible()
-    await expect(member).toHaveCount(0)
+    await member.getByRole('button', { name: 'Serah terima jabatan', exact: true }).click()
+    await member.getByLabel('Email penerus').fill(testEmail('team-successor'))
+    await member.getByRole('button', { name: 'Buat tautan serah terima' }).click()
+    const handover = page.getByLabel('Tautan serah terima', { exact: true })
+    await expect(handover).toHaveValue(/#undangan=[a-f0-9]{64}$/)
+    await recipientPage.reload()
+    await expect(recipientPage.getByText('Kantor Tim Uji · Asisten atau tim inti')).toBeVisible()
+    await successorPage.goto(await handover.inputValue())
+    await successorPage.getByRole('button', { name: 'Terima undangan' }).click()
+    await expect(successorPage.getByText('Kantor Tim Uji · Asisten atau tim inti')).toBeVisible()
     await recipientPage.reload()
     await expect(recipientPage.getByRole('button', { name: 'Masuk', exact: true })).toBeVisible()
+
+    await page.getByRole('button', { name: 'Muat ulang mandat' }).click()
+    const successor = page.getByRole('region', { name: 'Mandat anggota aktif' }).getByRole('listitem')
+      .filter({ hasText: testEmail('team-successor') })
+    await expect(successor.locator('time')).toHaveAttribute('datetime', renewedExpiry!)
+    await successor.getByRole('button', { name: 'Cabut mandat', exact: true }).click()
+    await successor.getByRole('button', { name: 'Ya, cabut mandat' }).click()
+    await expect(page.getByText('Mandat dicabut.', { exact: true })).toBeVisible()
+    await expect(member).toHaveCount(0)
+    await successorPage.reload()
+    await expect(successorPage.getByRole('button', { name: 'Masuk', exact: true })).toBeVisible()
   } finally {
+    await successorContext.close()
     await recipientContext.close()
     await harness.runtime.dispose()
   }

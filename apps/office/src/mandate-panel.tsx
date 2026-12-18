@@ -1,4 +1,4 @@
-import { delegatedMandateList, delegationPath } from '@ayn/contracts'
+import { delegatedInvitationIssued, delegatedMandateHandover, delegatedMandateList, delegationPath } from '@ayn/contracts'
 import type { DelegatedMandateList } from '@ayn/contracts'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -6,10 +6,12 @@ import { roleNames } from './access-labels'
 import type { AccessMandate } from './access-labels'
 
 type Member = DelegatedMandateList['entries'][number]
-type Change = { member: Member; action: 'renew' | 'revoke' }
+type Change = { member: Member; action: 'renew' | 'revoke' | 'handover' }
 const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
 
-export function MandatePanel({ mandate }: { mandate: AccessMandate }) {
+type MandatePanelProps = { mandate: AccessMandate; onHandover: () => void }
+
+export function MandatePanel({ mandate, onHandover }: MandatePanelProps) {
   const [open, setOpen] = useState(false)
   return (
     <section className="mandate-panel" aria-labelledby="mandate-title">
@@ -19,12 +21,12 @@ export function MandatePanel({ mandate }: { mandate: AccessMandate }) {
           {open ? 'Tutup daftar mandat' : 'Kelola mandat aktif'}
         </button>
       </div>
-      {open && <MandateList mandate={mandate} />}
+      {open && <MandateList mandate={mandate} onHandover={onHandover} />}
     </section>
   )
 }
 
-function MandateList({ mandate }: { mandate: AccessMandate }) {
+function MandateList({ mandate, onHandover }: MandatePanelProps) {
   const [page, setPage] = useState<DelegatedMandateList>()
   const [after, setAfter] = useState<string>()
   const [attempt, setAttempt] = useState(0)
@@ -32,6 +34,7 @@ function MandateList({ mandate }: { mandate: AccessMandate }) {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
+  const [handoverLink, setHandoverLink] = useState<string>()
   const path = delegationPath(mandate.id) + '/mandates'
 
   useEffect(() => {
@@ -63,9 +66,44 @@ function MandateList({ mandate }: { mandate: AccessMandate }) {
     setAttempt((current) => current + 1)
   }
 
+  async function issueHandover(form: HTMLFormElement, member: Member) {
+    const input = delegatedMandateHandover.safeParse({
+      email: new FormData(form).get('email'), expectedExpiresAt: member.expiresAt,
+    })
+    if (!input.success) {
+      setMessage('Periksa alamat email penerus.')
+      return
+    }
+    setSaving(true)
+    setMessage('')
+    try {
+      const response = await fetch(path + '/' + encodeURIComponent(member.id) + '/handover', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input.data),
+      })
+      if (response.status !== 201) {
+        setMessage(response.status === 409
+          ? 'Serah terima belum dapat dibuat. Periksa penerus, undangan tertunda, dan masa mandat.'
+          : 'Periksa sesi dan status mandat sebelum membuat serah terima.')
+        return
+      }
+      const { token } = delegatedInvitationIssued.parse(await response.json())
+      const url = new URL(window.location.pathname, window.location.origin)
+      url.hash = new URLSearchParams({ undangan: token }).toString()
+      setHandoverLink(url.href)
+      setChange(undefined)
+      setMessage('Tautan serah terima dibuat. Mandat lama berlaku sampai penerus menerima undangan.')
+      onHandover()
+    } catch {
+      setMessage('Pembuatan serah terima belum dapat dikonfirmasi. Periksa riwayat undangan.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   async function apply(event: FormEvent<HTMLFormElement>, selected: Change) {
     event.preventDefault()
     if (saving || loading) return
+    if (selected.action === 'handover') return issueHandover(event.currentTarget, selected.member)
     let request: RequestInit = { method: 'DELETE' }
     let newExpiry: string | undefined
     if (selected.action === 'renew') {
@@ -115,6 +153,23 @@ function MandateList({ mandate }: { mandate: AccessMandate }) {
       <p>Kelola mandat yang langsung berada di bawah mandat Anda.</p>
       {loading && <p role="status">Memuat mandat…</p>}
       {message && <p role="status">{message}</p>}
+      {handoverLink && (
+        <div className="agenda-editor">
+          <label>Tautan serah terima<input readOnly value={handoverLink} onFocus={(event) => event.currentTarget.select()} /></label>
+          <p>Bagikan tautan hanya kepada penerus. Tautan dapat ditarik melalui riwayat undangan.</p>
+          <div className="agenda-actions">
+            <button type="button" onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(handoverLink)
+                setMessage('Tautan serah terima disalin.')
+              } catch {
+                setMessage('Salin tautan secara manual dari kolom serah terima.')
+              }
+            }}>Salin tautan serah terima</button>
+            <button type="button" onClick={() => setHandoverLink(undefined)}>Sembunyikan tautan serah terima</button>
+          </div>
+        </div>
+      )}
       <div className="agenda-actions">
         <button type="button" disabled={loading || saving} onClick={() => load()}>Muat ulang mandat</button>
         {page?.next && <button type="button" disabled={loading || saving} onClick={() => load(page.next ?? undefined)}>Halaman berikutnya</button>}
@@ -135,10 +190,15 @@ function MandateList({ mandate }: { mandate: AccessMandate }) {
                       <label>Akhir mandat baru (waktu perangkat)<input name="expiresAt" type="datetime-local" required /></label>
                       <p>Batas mandat Anda {dateTime.format(new Date(mandate.expiresAt))}.</p>
                     </>
+                  ) : change.action === 'handover' ? (
+                    <>
+                      <label>Email penerus<input required name="email" type="email" maxLength={254} autoComplete="off" /></label>
+                      <p>Saat penerus menerima undangan, akses jabatan lama berakhir dan mandat turunan aktif beralih ke penerus dengan tanggal akhir masing-masing.</p>
+                    </>
                   ) : <p>Pencabutan mengakhiri akses dari mandat ini dan seluruh mandat turunannya. Riwayat tetap tersimpan.</p>}
                   <div className="agenda-actions">
                     <button className="agenda-primary" type="submit" disabled={saving}>
-                      {change.action === 'renew' ? 'Simpan perpanjangan' : 'Ya, cabut mandat'}
+                      {change.action === 'renew' ? 'Simpan perpanjangan' : change.action === 'handover' ? 'Buat tautan serah terima' : 'Ya, cabut mandat'}
                     </button>
                     <button type="button" disabled={saving} onClick={() => setChange(undefined)}>Batal</button>
                   </div>
@@ -146,6 +206,7 @@ function MandateList({ mandate }: { mandate: AccessMandate }) {
               ) : (
                 <div className="agenda-actions">
                   <button type="button" disabled={saving} onClick={() => setChange({ member, action: 'renew' })}>Perpanjang mandat</button>
+                  <button type="button" disabled={saving} onClick={() => setChange({ member, action: 'handover' })}>Serah terima jabatan</button>
                   <button type="button" disabled={saving} onClick={() => setChange({ member, action: 'revoke' })}>Cabut mandat</button>
                 </div>
               )}

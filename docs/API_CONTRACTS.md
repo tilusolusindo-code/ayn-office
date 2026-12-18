@@ -28,8 +28,11 @@ Mutasi membutuhkan header `Origin` yang sama dengan origin aplikasi. Identitas b
 | `GET /api/v1/access/delegation/:mandateId/mandates?after=…` | Mengembalikan hingga 20 mandat turunan langsung yang aktif. Gunakan `next` sebagai `after` untuk mengambil halaman berikutnya. |
 | `PATCH /api/v1/access/delegation/:mandateId/mandates/:childId` | Memperpanjang mandat aktif dengan `expectedExpiresAt` dan `expiresAt` dalam UTC. Respons 204 menandai perubahan tersimpan. Tanggal awal yang berubah, pengurangan masa berlaku, atau tanggal yang melebihi mandat induk menghasilkan 409. |
 | `DELETE /api/v1/access/delegation/:mandateId/mandates/:childId` | Mencabut mandat aktif dengan respons 204. Mandat di luar cakupan, kedaluwarsa, atau sudah dicabut menghasilkan 404. |
+| `POST /api/v1/access/delegation/:mandateId/mandates/:childId/handover` | Menerima `email` penerus dan `expectedExpiresAt` mandat. Mengembalikan 201 dengan tautan satu kali untuk jabatan, cakupan dan akhir mandat yang sama. Perubahan mandat, penerus yang sudah memegang jabatan yang sama, atau serah terima sejenis yang masih aktif menghasilkan 409. |
 
 Identity atau sesi yang tidak valid pada endpoint yang memerlukannya menghasilkan 401. Pengguna Access yang belum mempunyai mandat menerima 403 saat membuka sesi. Respons memiliki header `Cache-Control: no-store`.
+
+Penerus memakai endpoint penerimaan undangan yang sama. Riwayat serah terima menyertakan `replacesMandateId`. Status `invalidated` berarti mandat atau kondisi penerus berubah sebelum penukaran.
 
 ## Agenda Executive dan Personal Assistant
 

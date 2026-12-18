@@ -1,5 +1,10 @@
 # Changelog
 
+## V0.3 · Serah terima jabatan
+
+- Pemberi mandat aktif dapat mengundang penerus untuk jabatan turunan langsung melalui tautan yang terikat pada email. Mandat lama berakhir saat penerus menerima undangan.
+- Serah terima mempertahankan cakupan, masa berlaku, serta mandat turunan aktif dan mencatat hubungan mandat lama dan baru dalam audit.
+
 ## V0.3 · Perpanjangan dan pencabutan mandat
 
 - Pemberi mandat dapat meninjau mandat turunan langsung yang aktif, memperpanjangnya dalam batas tanggal induk, atau mencabutnya dengan konfirmasi.

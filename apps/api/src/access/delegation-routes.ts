@@ -1,4 +1,4 @@
-import { API_V1, delegatedInvitationCreate, delegatedInvitationsQuery, delegatedMandateRenewal, delegationId, delegationScopesQuery } from '@ayn/contracts'
+import { API_V1, delegatedInvitationCreate, delegatedInvitationsQuery, delegatedMandateHandover, delegatedMandateRenewal, delegationId, delegationScopesQuery } from '@ayn/contracts'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
@@ -92,6 +92,18 @@ export function delegationRoutes(verify: AccessVerifier = createAccessVerifier()
     return await context.var.delegation.revokeMandate(child.data)
       ? context.body(null, 204)
       : context.json({ error: { code: 'not_found' } }, 404)
+  })
+
+  router.post(`${base}/mandates/:childId/handover`, authorize, limit, async (context) => {
+    if (context.req.header('Content-Type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') {
+      return context.json({ error: { code: 'invalid_request' } }, 415)
+    }
+    const child = delegationId.safeParse(context.req.param('childId'))
+    const input = delegatedMandateHandover.safeParse(await context.req.json().catch(() => null))
+    if (!child.success || !input.success) return context.json({ error: { code: 'invalid_request' } }, 400)
+    const result = await context.var.delegation.issueHandover(child.data, input.data)
+    if (result.outcome === 'issued') return context.json(result.invitation, 201)
+    return context.json({ error: { code: result.outcome } }, result.outcome === 'conflict' ? 409 : 404)
   })
 
   return router

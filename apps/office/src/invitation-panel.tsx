@@ -9,12 +9,16 @@ import type { AccessMandate } from './access-labels'
 import { MandatePanel } from './mandate-panel'
 
 const delegateRoles = new Set(['owner', 'assistant', 'event_lead', 'division_lead'])
-const statusNames = { active: 'Menunggu penerima', accepted: 'Diterima', revoked: 'Ditarik', expired: 'Kedaluwarsa' }
+const statusNames = {
+  active: 'Menunggu penerima', accepted: 'Diterima', revoked: 'Ditarik', expired: 'Kedaluwarsa',
+  invalidated: 'Mandat berubah, tautan tidak berlaku',
+}
 const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
 
 export function InvitationPanel({ mandates }: { mandates: AccessMandate[] }) {
   const [open, setOpen] = useState(false)
   const [mandateId, setMandateId] = useState('')
+  const [handoverRevision, setHandoverRevision] = useState(0)
   const candidates = mandates.filter(({ role }) => delegateRoles.has(role))
   const mandate = candidates.find(({ id }) => id === mandateId) ?? candidates[0]
 
@@ -37,15 +41,15 @@ export function InvitationPanel({ mandates }: { mandates: AccessMandate[] }) {
               </select>
             </label>
           )}
-          <MandateInvitations key={'invitations:' + mandate.id} mandate={mandate} />
-          <MandatePanel key={'mandates:' + mandate.id} mandate={mandate} />
+          <MandateInvitations key={'invitations:' + mandate.id} mandate={mandate} handoverRevision={handoverRevision} />
+          <MandatePanel key={'mandates:' + mandate.id} mandate={mandate} onHandover={() => setHandoverRevision((value) => value + 1)} />
         </div>
       )}
     </section>
   )
 }
 
-function MandateInvitations({ mandate }: { mandate: AccessMandate }) {
+function MandateInvitations({ mandate, handoverRevision }: { mandate: AccessMandate; handoverRevision: number }) {
   const [scopes, setScopes] = useState<DelegationScopes>()
   const [list, setList] = useState<DelegatedInvitationList>()
   const [role, setRole] = useState('')
@@ -84,7 +88,7 @@ function MandateInvitations({ mandate }: { mandate: AccessMandate }) {
       }
     })()
     return () => controller.abort()
-  }, [attempt, base])
+  }, [attempt, base, handoverRevision])
 
   function refresh() {
     setLoading(true)
@@ -252,6 +256,7 @@ function MandateInvitations({ mandate }: { mandate: AccessMandate }) {
                 <div>
                   <h4>{entry.email}</h4>
                   <p>{[roleNames[entry.role], entry.eventName, entry.divisionName].filter(Boolean).join(' · ')}</p>
+                  {entry.replacesMandateId && <p>Serah terima jabatan</p>}
                   <p>{statusNames[entry.status]} · Akhir akses {dateTime.format(new Date(entry.membershipExpiresAt))}</p>
                 </div>
                 {entry.status === 'active' && (
