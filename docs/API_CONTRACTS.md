@@ -199,3 +199,9 @@ Daftar memakai prefix PORA, maksimal 20 entri per halaman, dan `next` diteruskan
 Prefix `/api/v1/finance/:mandateId` berlaku bagi pimpinan dan bendahara workspace. `GET /events` memuat pilihan event. `GET /entries` dan `GET /budgets` memakai `eventId` opsional, cursor `after`, serta hasil maksimal 20 baris. Buku tanpa `eventId` adalah buku organisasi. Saldo menghitung transaksi disetujui/direkonsiliasi, dan realisasi RAB menghitung pengeluaran pada buku yang sama.
 
 `POST /entries` menerima `id`, `eventId`, `direction`, `amountIdr`, `occurredOn`, dan `memo`. `POST /budgets` menerima `id`, `eventId`, `label`, `quantity`, dan `unitPriceIdr`. Jumlah dan total memakai rupiah bulat. `PATCH /entries/:id` dan `PATCH /budgets/:id` menerima `action`, `version`, dan `note`. Aksi `approve` dan `reject` berlaku untuk pengajuan tertunda. Aksi `reconcile` berlaku pada transaksi disetujui dengan referensi bukti manual. Penolakan juga memerlukan catatan. Setiap keputusan memerlukan identitas berbeda dari pengaju. Konflik isi, versi atau aksi menghasilkan 409. Cakupan luar workspace menghasilkan 404.
+
+## Sekretariat V0.5
+
+- `GET /api/v1/secretariat/:mandateId/letters` membaca register berpaginasi. `POST` mencatat satu surat dengan UUID dan referensi unik per arah di workspace.
+- `GET /api/v1/secretariat/:mandateId/assignees` memberi pimpinan opsi PA aktif berpaginasi.
+- `POST /api/v1/secretariat/:mandateId/letters/:id/assign` dan `POST /api/v1/secretariat/:mandateId/letters/:id/archive` memakai versi terakhir. Disposisi membutuhkan mandat PA tujuan dan instruksi. Surat arsip bersifat read-only.

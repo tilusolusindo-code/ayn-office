@@ -70,3 +70,7 @@ Panel Kepanitiaan memakai rantai undangan IAM: PA mengundang ketua pelaksana, ke
 ## Keuangan
 
 Buku kas dan RAB organisasi/event hanya tersedia untuk pimpinan atau bendahara dengan mandat workspace aktif. Saldo dan realisasi dihitung per buku. Transaksi event final tetap tersedia untuk penyelesaian administrasi keuangan oleh kedua peran tersebut. Keputusan transaksi dan RAB serta pencatatan rekonsiliasi memerlukan subject berbeda dari pengaju, termasuk saat pengaju memiliki lebih dari satu mandat.
+
+## Sekretariat
+
+Pimpinan dan PA dengan mandat workspace aktif dapat membaca dan mencatat surat administratif di workspace. Pimpinan dapat mendisposisikan surat masuk kepada PA aktif dan mengarsipkan surat. PA dapat mengarsipkan surat keluar dan surat masuk yang terdisposisi ke mandat PA pilihannya. Akses lintas workspace ditolak.

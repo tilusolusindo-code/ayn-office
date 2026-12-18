@@ -2,7 +2,7 @@
 
 ## Milestone aktif
 
-V0.5 · buku kas dan RAB organisasi/event. Enam rincian V0.4 pada blueprint repo terverifikasi lokal di `3bf5be3`.
+V0.5 · buku kas, RAB organisasi/event, dan register surat. Enam rincian V0.4 pada blueprint repo terverifikasi lokal di `3bf5be3`.
 
 ## Pekerjaan tersimpan
 
@@ -33,11 +33,13 @@ V0.5 · buku kas dan RAB organisasi/event. Enam rincian V0.4 pada blueprint repo
 - Buku kas dan RAB organisasi/event memakai nominal integer, persetujuan berbeda subject, audit dan pemisahan workspace. Transaksi dapat direkonsiliasi dengan referensi manual. Ringkasan RAB menampilkan anggaran yang disetujui, pengeluaran yang disetujui, dan sisa per buku.
 - Aturan Git mengabaikan file environment, kredensial OAuth, VAPID private key, token, kunci privat, dan database lokal.
 
+- Register surat masuk/keluar, disposisi pimpinan ke mandat PA aktif, riwayat surat yang tetap terbaca setelah arsip, dan audit D1 tersedia. Surat disimpan sebagai teks administratif. Pengiriman eksternal, dokumen rahasia dan lampiran masih tertunda.
+
 ## File, migrasi, dan verifikasi
 
 - Modul `apps/api/src/finance`, panel Finance, kontrak Finance, serta migrasi `0024_finance_cash_ledger.sql` dan `0025_finance_budget_lines.sql`.
 - V0.4 di `3bf5be3`: 65 Vitest, 28 Playwright, 23 migrasi lokal dan integritas SQLite lulus. Build MapLibre memakai chunk terpisah yang dimuat saat peta dibuka.
-- V0.5: typecheck, lint, dan build lulus. Regresi Vitest 65/66 dengan satu ekspektasi status registry lama. Setelah koreksi, tes registry dan finance lulus 10/10 pada rerun terarah. Dua skenario Playwright finance lulus pada Chromium desktop dan emulasi mobile. D1 lokal mencapai 25 migrasi, `integrity_check=ok`, dan nol pelanggaran foreign key.
+- V0.5: buku kas dan RAB tersimpan di `d98327a`. Modul `apps/api/src/secretariat`, panel dan kontrak sekretariat, serta migrasi `0026_secretariat_correspondence.sql` menambah register surat dan disposisi. Typecheck, lint dan build lulus. Vitest 67/67, Playwright Finance 2/2 dan Sekretariat 2/2 pada desktop dan emulasi mobile. D1 lokal mencapai 26 migrasi dengan pemeriksaan integritas dan foreign key yang bersih.
 
 Staging Cloudflare/Access nyata masih tertunda. Data kas, anggaran dan bukti uji sintetis. Rekonsiliasi saat ini menyimpan referensi manual. Unggah bukti, reimbursement, export, RAB program/divisi dan buku pribadi/merchandise/bantuan masih tertunda. GIS memakai katalog lokal, dengan pemetaan agenda di luar PORA serta subdivisi masih tertunda.
 
@@ -53,5 +55,5 @@ Pemilik membuat repository privat [tilusolusindo-code/ayn-office](https://github
 
 ## Pekerjaan berikutnya
 
-1. Lanjutkan V0.5 dengan sekretariat, dokumen privat dan LPJ, serta lengkapi cakupan keuangan yang tercatat di atas.
+1. Lanjutkan V0.5 dengan dokumen privat, versi dan template, serta LPJ, serta lengkapi cakupan keuangan yang tercatat di atas.
 2. Sebelum penggunaan data nyata atau staging/production, periksa izin serta kebijakan dan biaya penyimpanan, akses dan retensi.

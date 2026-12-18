@@ -1,0 +1,141 @@
+import { letterAssign, letterAssignees, letterCreate, lettersPage, secretariatPath } from '@ayn/contracts'
+import type { LettersPage } from '@ayn/contracts'
+import { useState } from 'react'
+import type { FormEvent } from 'react'
+import { mandateLabel } from './access-labels'
+import type { AccessMandate } from './access-labels'
+import { useOfficePage } from './office-page'
+
+type Letter = LettersPage['entries'][number]
+const labels = {registered:'Tercatat',assigned:'Didisposisikan',archived:'Diarsipkan'}
+
+export function SecretariatPanel({ mandates }: { mandates: AccessMandate[] }) {
+  const [open,setOpen] = useState(false)
+  const [selected,setSelected] = useState('')
+  const available = mandates.filter(({role})=>role==='owner'||role==='assistant')
+  const mandate = available.find(({id})=>id===selected) ?? available[0]
+  if (!mandate) return null
+  return <section className="agenda-panel" aria-labelledby="secretariat-title">
+    <div className="agenda-heading">
+      <h2 id="secretariat-title">Sekretariat</h2>
+      <button type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?'Tutup register surat':'Buka register surat'}</button>
+    </div>
+    {open && <div className="mt-4">
+      {available.length>1 && <label>Mandat sekretariat<select value={mandate.id} onChange={(event)=>setSelected(event.target.value)}>
+        {available.map((item)=><option key={item.id} value={item.id}>{mandateLabel(item)}</option>)}
+      </select></label>}
+      <Register key={mandate.id} endpoint={secretariatPath(mandate.id)} />
+    </div>}
+  </section>
+}
+
+function Register({ endpoint }: { endpoint:string }) {
+  const [after,setAfter] = useState<string>()
+  const [draft,setDraft] = useState(()=>crypto.randomUUID())
+  const [busy,setBusy] = useState(false)
+  const [failure,setFailure] = useState('')
+  const [change,setChange] = useState<{letter:Letter;action:'assign'|'archive'}>()
+  const path = endpoint + '/letters'
+  const {page,error,loading,refresh} = useOfficePage(path + (after?'?' + new URLSearchParams({after}):''),lettersPage)
+  function move(cursor?:string) { setAfter(cursor);setChange(undefined);refresh() }
+  async function save(target:string,body:object) {
+    if (busy) return false
+    setBusy(true)
+    setFailure('')
+    try {
+      const response = await fetch(target,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+      if (response.ok) return true
+      setFailure('Surat belum diperbarui. Periksa nomor, akses, dan status terkini.')
+      if (response.status===409 && change) { setChange(undefined);refresh() }
+    } catch { setFailure('Hasil penyimpanan belum dapat dikonfirmasi. Periksa register.') }
+    finally { setBusy(false) }
+    return false
+  }
+
+  async function register(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const input = letterCreate.safeParse({id:draft,...Object.fromEntries(new FormData(form))})
+    if (!input.success) { setFailure('Periksa nomor, tanggal dan rincian surat.');return }
+    if (await save(path,input.data)) {
+      form.reset()
+      setDraft(crypto.randomUUID())
+      move()
+    }
+  }
+
+  async function archive(event:FormEvent<HTMLFormElement>,letter:Letter) {
+    event.preventDefault()
+    if (await save(path + '/' + letter.id + '/archive',{version:letter.version})) move(after)
+  }
+
+  return <>
+    <button type="button" disabled={busy||loading} onClick={()=>move()}>Perbarui register</button>
+    {(failure||error) && <p role="alert">{failure||error}</p>}
+    {loading && <p role="status">Memuat register surat…</p>}
+    {page && !loading && <>
+      <form className="agenda-editor" onSubmit={register}>
+        <h3>Catat surat</h3>
+        <fieldset className="agenda-fields" disabled={busy}>
+          <label>Arah surat<select name="direction"><option value="incoming">Surat masuk</option><option value="outgoing">Surat keluar</option></select></label>
+          <label>Nomor surat<input name="reference" required maxLength={100} /></label>
+          <label>Tanggal surat<input name="letterDate" type="date" required /></label>
+          <label>Instansi pengirim atau tujuan<input name="counterparty" required maxLength={160} /></label>
+          <label className="agenda-span">Perihal surat<input name="subject" required maxLength={160} /></label>
+          <label className="agenda-span">Ringkasan surat<textarea name="summary" maxLength={2000} rows={2} /></label>
+        </fieldset>
+        <button type="submit" className="agenda-primary" disabled={busy}>Simpan surat</button>
+      </form>
+      {page.entries.length===0 && <p>Belum ada surat pada register.</p>}
+      <ul className="agenda-list">{page.entries.map((letter)=><li className="agenda-item" key={letter.id}><div className="w-full">
+        <h4 className="font-semibold">{letter.subject}</h4>
+        <p>{letter.direction==='incoming'?'Surat masuk':'Surat keluar'} · {letter.reference} · {letter.letterDate} · {labels[letter.status]}</p>
+        <p>{letter.counterparty}</p>
+        {letter.summary && <p className="agenda-notes">{letter.summary}</p>}
+        {letter.assigneeEmail && <p>Disposisi untuk {letter.assigneeEmail} · {letter.instruction}</p>}
+        <div className="agenda-actions">
+          {letter.canAssign && <button type="button" disabled={busy} onClick={()=>setChange({letter,action:'assign'})}>Disposisikan surat</button>}
+          {letter.canArchive && <button type="button" disabled={busy} onClick={()=>setChange({letter,action:'archive'})}>Arsipkan surat</button>}
+        </div>
+        {change?.letter.id===letter.id && (change.action==='assign'
+          ? <AssignmentForm endpoint={endpoint} version={letter.version} busy={busy} onCancel={()=>setChange(undefined)}
+            onSave={async (body)=>{if(await save(path+'/'+letter.id+'/assign',body)) move(after)}} />
+          : <form className="agenda-editor" onSubmit={(event)=>void archive(event,letter)}>
+            <p>Arsip tetap dapat dibaca di register.</p>
+            <div className="agenda-actions">
+              <button type="submit" disabled={busy}>Ya, arsipkan surat</button>
+              <button type="button" disabled={busy} onClick={()=>setChange(undefined)}>Batal</button>
+            </div>
+          </form>)}
+      </div></li>)}</ul>
+      {page.next && <button type="button" disabled={busy} onClick={()=>move(page.next!)}>Surat berikutnya</button>}
+    </>}
+  </>
+}
+
+function AssignmentForm({endpoint,version,busy,onSave,onCancel}: {
+  endpoint:string;version:number;busy:boolean;onSave:(body:ReturnType<typeof letterAssign.parse>)=>Promise<void>;onCancel:()=>void
+}) {
+  const [after,setAfter] = useState<string>()
+  const {page,loading,error,refresh} = useOfficePage(endpoint + '/assignees' + (after?'?' + new URLSearchParams({after}):''),letterAssignees)
+  function submit(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const input = letterAssign.safeParse({version,...Object.fromEntries(new FormData(event.currentTarget))})
+    if (input.success) void onSave(input.data)
+  }
+  return <form className="agenda-editor" onSubmit={submit}>
+    {loading && <p role="status">Memuat pilihan PA…</p>}
+    {error && <p role="alert">{error}</p>}
+    <fieldset className="agenda-fields" disabled={busy||loading}>
+      <label>PA penerima<select name="assigneeId" required defaultValue=""><option value="" disabled>Pilih PA</option>
+        {page?.entries.map((item)=><option key={item.id} value={item.id}>{item.email}</option>)}
+      </select></label>
+      <label>Instruksi disposisi<input name="instruction" required maxLength={1000} /></label>
+    </fieldset>
+    <div className="agenda-actions">
+      {page?.next && <button type="button" disabled={busy||loading} onClick={()=>{setAfter(page.next!);refresh()}}>PA berikutnya</button>}
+      <button type="submit" className="agenda-primary" disabled={busy||loading||!page?.entries.length}>Simpan disposisi</button>
+      <button type="button" disabled={busy} onClick={onCancel}>Batal</button>
+    </div>
+  </form>
+}

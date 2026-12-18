@@ -8,6 +8,7 @@ import { AccessNotifications } from './access-notifications'
 import { TeamPanel } from './team-panel'
 import { PoraPanel } from './pora-panel'
 import { FinancePanel } from './finance-panel'
+import { SecretariatPanel } from './secretariat-panel'
 import { ApprovalPanel } from './approval-panel'
 
 export function AccessPanel() {
@@ -130,6 +131,7 @@ export function AccessPanel() {
           <ApprovalPanel key={'approvals:' + session.email} mandates={session.mandates} />
           <PoraPanel key={'pora:' + session.email} mandates={session.mandates} />
           <FinancePanel key={'finance:' + session.email} mandates={session.mandates} />
+          <SecretariatPanel key={'secretariat:' + session.email} mandates={session.mandates} />
           <AgendaPanel session={session} />
         </>
       )}

@@ -1,5 +1,10 @@
 # Changelog
 
+## V0.5 · Register surat dan disposisi
+
+- Pimpinan dan PA dapat mencatat surat masuk/keluar. Pimpinan mendisposisikan surat masuk kepada PA aktif. Arsip mempertahankan instruksi terakhir dan audit.
+- Vitest 67/67, Playwright sekretariat 2/2, typecheck, lint, build dan 26 migrasi D1 lokal lulus.
+
 ## V0.5 · Buku kas dan RAB organisasi/event
 
 - Pimpinan dan bendahara dapat mengajukan transaksi, memutuskan pengajuan orang lain, mencatat referensi rekonsiliasi dan membaca saldo per buku kas. RAB memakai kuantitas dan rupiah bulat serta menampilkan anggaran disetujui, realisasi pengeluaran dan sisa per buku.
