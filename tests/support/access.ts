@@ -13,6 +13,7 @@ export async function startAccessHarness(googleFetch?: typeof fetch, migrationLi
     modules: true,
     script: 'export default { fetch() { return new Response(null, { status: 404 }) } }',
     d1Databases: ['DB'],
+    r2Buckets: ['TASK_ATTACHMENTS'],
     cf: false,
   }))
 
@@ -31,7 +32,7 @@ export async function startAccessHarness(googleFetch?: typeof fetch, migrationLi
       runtime,
       database,
       app,
-      bindings: { APP_MODE: 'development', ACCESS_TEAM_DOMAIN: team, ACCESS_AUDIENCE: testAudience, DB: database },
+      bindings: { APP_MODE: 'development', ACCESS_TEAM_DOMAIN: team, ACCESS_AUDIENCE: testAudience, DB: database, TASK_ATTACHMENTS: await runtime.getR2Bucket('TASK_ATTACHMENTS') },
       assertion(subject: string, audience = testAudience, expiration = '5m') {
         return new SignJWT({ email: testEmail(subject) }).setProtectedHeader({ alg: 'RS256', kid: 'test' })
           .setSubject(subject).setIssuer(`https://${team}`).setAudience(audience).setIssuedAt().setExpirationTime(expiration)

@@ -42,3 +42,8 @@ Rujukan [Scope Google Calendar](https://developers.google.com/workspace/calendar
 Migrasi `0005_agenda_google_sync.sql` perlu diterapkan sebelum mengaktifkan Worker dengan Cron `*/10 * * * *`. Setiap invokasi menjadwalkan maksimal empat item. Worker tidak menghubungi Google tanpa konfigurasi yang valid, agenda yang sudah diberi persetujuan, grant aktif dan mandat workspace yang masih berlaku. Uji akun Google nyata pada staging sebelum mengandalkan Cron atau Google Meet secara operasional.
 
 Terapkan migrasi `0006` dan `0007` sebelum memakai import bertahap dan penghematan kuota. Tidak ada jadwal latar belakang untuk penarikan Google. Jeda yang diminta Google disimpan per grant dan menghambat pull serta pengiriman. Aplikasi memilih jeda antara satu menit dan satu hari sesuai `Retry-After` bila tersedia. [Panduan incremental sync Google](https://developers.google.com/workspace/calendar/api/guides/sync)
+
+
+### Penyimpanan lampiran tugas
+
+Binding `TASK_ATTACHMENTS` menunjuk nama simulator lokal `ayn-office-task-attachments-local` dengan `dev.remote=false`. Nama ini bukan bucket nyata. Dilarang menjalankan provisioning atau deployment dengan konfigurasi lokal. Worker membatasi upload/download byte ke mode development; produksi harus mendapat persetujuan terpisah, bucket nonpublik khusus AYN Office, evaluasi kuota dan biaya, kebijakan retensi, scanner malware, pembatasan laju dan rekonsiliasi R2-D1. Tidak berbagi infrastruktur dengan Rekhastha atau website publik.

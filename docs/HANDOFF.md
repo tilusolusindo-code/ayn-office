@@ -2,7 +2,7 @@
 
 ## Milestone aktif
 
-V0.3 · pengalihan penugasan Team Office (implementasi dan regresi lokal selesai; regresi browser tertunda). V0.1 dan checkpoint V0.2 tersedia dalam riwayat branch `main`.
+V0.3 · lampiran privat Team Office (cakupan fitur lokal milestone selesai; regresi browser dan staging tertunda). V0.1 dan checkpoint V0.2 tersedia dalam riwayat branch `main`.
 
 ## Pekerjaan tersimpan
 
@@ -21,36 +21,36 @@ V0.3 · pengalihan penugasan Team Office (implementasi dan regresi lokal selesai
 - Cron mengisi pengingat 24 jam dan keterlambatan untuk tugas terbuka, maksimal 50 masing-masing per eksekusi, idempoten per tugas/mandat. Pengingat tidak tampil lagi setelah pengajuan/persetujuan atau ketika mandat terkait berakhir. Detail tugas hanya terlihat setelah pemeriksaan hak akses terkini.
 - Checklist tugas: pengelola langsung dapat menambah dan menghapus maksimal 20 item aktif saat tugas terbuka. Penerima mencentang atau membuka kembali item saat tugas dikerjakan. Progres n/m tersedia di kedua sisi, dan pengajuan ditolak server bila ada item belum selesai. Semua perubahan memakai version tugas yang sama, dicatat atomik di audit checklist, dan tidak menerbitkan notifikasi status baru. Item terhapus tetap tersimpan sebagai riwayat. Pengelola masih dapat membaca riwayat pada tugas anggota yang aksesnya dicabut, tetapi tidak dapat mengubahnya.
 - Persetujuan administratif mandiri: pengaju aktif mengirim judul/rincian ke atasan langsung asli yang ditentukan server; tidak dapat memilih reviewer, menyetujui sendiri, atau mengajukan dari mandat pimpinan tanpa atasan. Pemeriksa menyetujui/menolak (alasan wajib untuk tolak), pengaju dapat menarik pengajuan yang tertunda. Keputusan final, dilindungi versi dan audit atomik. Kotak masuk terpadu menghasilkan notifikasi pengajuan, penarikan, persetujuan dan penolakan. Hubungan mandat diperiksa ulang; pengajuan tidak dialihkan saat serah terima, pengaju aktif masih dapat menarik permintaan lama dan membuat yang baru. Tidak ada eksekusi pembayaran, publikasi atau operasi modul lain.
-- Komentar tugas tersedia sebagai thread append-only per tugas, dimuat saat dibuka dan dipaginasi 20 komentar. Penerima dan pengelola langsung membaca sesuai hak tugas; append baru hanya saat penugasan efektif dan tugas belum selesai. Server menetapkan pengarang dari mandat. UUID dan payload identik aman diulang, audit serta notifikasi untuk peserta lain atomik, tanpa menaikkan version tugas atau mengirim teks komentar di notifikasi. Riwayat dapat dibaca pengelola penerus yang berwenang atas tugas, tetapi notifikasi lama tidak dialihkan; pihak yang dicabut tidak memiliki akses. Belum ada edit/hapus/lampiran.
-- Pengalihan tugas: pengelola langsung aktif dapat memindahkan tugas belum selesai ke anggota langsung yang berbeda identitas, jabatan dan workspace/event/divisi persis sama dengan mandat aktif. Tugas yang tertahan karena anggota kedaluwarsa/dicabut dapat dipulihkan oleh pengelola yang masih berwenang. Pilihan calon dipaginasi, tenggat baru wajib berada dalam masa mandat, alasan wajib, dan pengalihan meminta konfirmasi eksplisit. ID, checklist/progres dan riwayat komentar tetap melekat pada tugas; status kembali ditugaskan, akses lama ditutup. Version/generasi naik satu; audit dan notifikasi penerima baru atomik, reminder deduplikasi per generasi dan komentar basi ditolak. Alasan tersimpan dalam audit internal, tidak masuk inbox. Tidak ada notifikasi detail bagi penerima lama.
+- Komentar tugas tersedia sebagai thread append-only per tugas, dimuat saat dibuka dan dipaginasi 20 komentar. Penerima dan pengelola langsung membaca sesuai hak tugas; append baru hanya saat penugasan efektif dan tugas belum selesai. Server menetapkan pengarang dari mandat. UUID dan payload identik aman diulang, audit serta notifikasi untuk peserta lain atomik, tanpa menaikkan version tugas atau mengirim teks komentar di notifikasi. Riwayat dapat dibaca pengelola penerus yang berwenang atas tugas, tetapi notifikasi lama tidak dialihkan; pihak yang dicabut tidak memiliki akses. Belum ada edit/hapus komentar; lampiran tersedia terpisah pada tugas.
+- Pengalihan tugas: pengelola langsung aktif dapat memindahkan tugas belum selesai ke anggota langsung yang berbeda identitas, jabatan dan workspace/event/divisi persis sama dengan mandat aktif. Tugas yang tertahan karena anggota kedaluwarsa/dicabut dapat dipulihkan oleh pengelola yang masih berwenang. Pilihan calon dipaginasi, tenggat baru wajib berada dalam masa mandat, alasan wajib, dan pengalihan meminta konfirmasi eksplisit. ID, checklist/progres, riwayat komentar dan lampiran tetap melekat pada tugas; status kembali ditugaskan, akses lama ditutup. Version/generasi naik satu; audit dan notifikasi penerima baru atomik, reminder deduplikasi per generasi dan komentar basi ditolak. Alasan tersimpan dalam audit internal, tidak masuk inbox. Tidak ada notifikasi detail bagi penerima lama.
+- Lampiran privat per tugas memakai R2 simulator Cloudflare dan metadata D1. Penerima serta pengelola langsung aktif dapat unggah maksimal 10 file (5 MiB/file; PDF, PNG, JPEG, TXT dengan ekstensi dan signature/UTF-8 yang sesuai) pada tugas belum selesai. Unduhan paksa sebagai attachment memeriksa mandat, generasi terkini, ukuran dan SHA-256 sebelum audit dan pengembalian byte; tidak ada URL publik atau key storage pada API. UUID/payload identik idempoten, audit upload atomik dengan metadata, audit unduh mencatat generasi saat diakses. Riwayat ikut pengalihan (konfirmasi UI); penerima lama kehilangan hak akses server. Tugas selesai atau penerima dicabut hanya dapat dibaca sesuai hak historis. Lampiran append-only dan tidak memicu notifikasi; tidak ada scanner malware, penghapusan atau rekonsiliasi orphan otomatis. Binding dinonaktifkan untuk byte upload/download pada APP_MODE production.
 - Aturan Git mengabaikan file environment, kredensial OAuth, VAPID private key, token, kunci privat, dan database lokal.
 
 ## File yang berubah pada checkpoint ini
 
-- `database/migrations/0018_team_task_transfers.sql`, repository pengalihan, routes dan komposisi Team Office.
-- Kontrak Team Office dan notifikasi, UI pengalihan dan konfirmasi, penguncian generasi komentar, reminder Cron.
-- Skenario integrasi pengalihan dan upgrade D1, browser dan smoke HTTP, dokumentasi API, basis data, izin, registry, notifikasi, testing, changelog dan handoff.
+- `0019_team_task_attachments.sql`, repository lampiran, routes, kontrak dan komposisi Team Office.
+- UI panel lampiran, konfirmasi pengalihan, binding R2 lokal, simulator D1/R2 untuk tes, skenario integrasi dan smoke/browser.
+- Dokumentasi API, basis data, izin, keamanan, deployment, registry, testing, changelog dan handoff.
 
 ## Migrasi terakhir
 
-`0018_team_task_transfers.sql` diterapkan via `cf` lokal. Database memiliki 18 migrasi, `integrity_check=ok` dan 0 pelanggaran foreign key. Tes upgrade memakai skema 17 migrasi dengan data sintetis lama dan memeriksa preservasi ID, read state notifikasi/komentar dan integritas. Migrasi merekonstruksi tabel notifikasi tugas; uji waktu/kuota data staging sebelum production. Tidak ada migrasi staging/production, provisioning atau layanan eksternal. Tab klien lama perlu reload karena POST komentar kini memerlukan generasi penugasan.
+`0019_team_task_attachments.sql` diterapkan via `cf` lokal sebagai migrasi tambahan, tanpa merekonstruksi tabel lama. 19 migrasi, `integrity_check=ok`, 0 pelanggaran foreign key. Tidak ada migrasi staging/production, bucket nyata, provisioning atau layanan eksternal.
 
 ## Hasil pengujian
 
 | Pemeriksaan | Hasil |
 | --- | --- |
-| `pnpm install --frozen-lockfile` | Lulus; lockfile tetap. |
 | `pnpm typecheck`, `pnpm lint`, `pnpm build` | Lulus. |
-| `pnpm test` | 55 lulus pada 9 file. |
-| `pnpm exec vitest run tests/unit/team-transfer.integration.test.ts` | 4 lulus; cakupan, deadline, sumber kedaluwarsa, konkurensi, generasi notifikasi, riwayat komentar/checklist, serta upgrade dari 17 migrasi. |
-| `pnpm db:migrate:local` | Migrasi ke-18 lulus; integritas dan foreign key diperiksa. |
-| `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium pnpm test:e2e --workers=1` | Inspector dinonaktifkan sementara karena enumerasi network interface yang diketahui. Empat tes HTTP lulus; 22 tes browser gagal meluncurkan binary Chromium yang tidak tersedia. Konfigurasi dikembalikan. Regresi UI desktop/mobile termasuk alur pengalihan masih tertunda. |
+| `pnpm test` | 58 lulus pada 10 file. |
+| `pnpm exec vitest run tests/unit/team-attachments.integration.test.ts` | 3 lulus; batas/tipe/integritas, mandat dan generasi, audit, retry serentak, transfer/pencabutan saat I/O, storage gagal, isolasi dan produksi dinonaktifkan. |
+| `pnpm db:migrate:local` | Migrasi 19 lulus; integritas dan foreign key diperiksa. |
+| `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium pnpm test:e2e --workers=1 --grep 'rute privat\|rute lampiran\|pengelola mengalihkan'` | 4 HTTP lulus; dua skenario browser (desktop/mobile) gagal meluncurkan Chromium yang tidak tersedia. Inspector dinonaktifkan sementara dan konfigurasi dipulihkan. Regresi browser lengkap tertunda. |
 
-Staging Cloudflare dan Cloudflare Access nyata belum diverifikasi. Engine persetujuan administratif lokal; adapter program, keuangan, sekretariat dan CMS menunggu modul sumber dan kebijakan domain. Lampiran tugas masih tertunda. Web Push, VAPID, preferensi kategori dan jam tenang mengikuti V0.7. Tidak ada layanan berbayar, provisioning, deployment atau pengiriman eksternal.
+Staging Cloudflare dan Cloudflare Access nyata belum diverifikasi. Lampiran adalah simulasi dengan data sintetis; sebelum memungkinkan data nyata, tetapkan kebijakan retensi/penghapusan, validasi malware, batas laju, kuota, dan rekonsiliasi R2-D1. Engine persetujuan administratif lokal; adapter program, keuangan, sekretariat dan CMS menunggu modul sumber dan kebijakan domain. Web Push, VAPID, preferensi kategori dan jam tenang mengikuti V0.7. Tidak ada layanan berbayar, provisioning, deployment atau pengiriman eksternal.
 
 ## Commit dan backup
 
-Checkpoint komentar tugas `12605c7` terverifikasi di `main` (51 tes lokal, 17 migrasi), dengan tree lokal sama seperti tree GitHub sebelum pengembangan pengalihan. Clone HTTPS di sesi sebelumnya terkendala sertifikat; checkpoint pengalihan memakai commit induk asli melalui konektor GitHub. Periksa HEAD `main` sebagai sumber kebenaran. Checkpoint V0.2 adalah `84b7a3e`.
+Checkpoint pengalihan tugas `8601a6c` terverifikasi di `main` (55 tes lokal, 18 migrasi), dengan tree lokal sama seperti tree GitHub sebelum pengembangan lampiran. Clone HTTPS di sesi sebelumnya terkendala sertifikat; checkpoint lampiran memakai commit induk asli melalui konektor GitHub. Periksa HEAD `main` sebagai sumber kebenaran. Checkpoint V0.2 adalah `84b7a3e`.
 
 Pada sesi sebelumnya, backup lokal checkpoint `48d2f21` dicatat tersedia di direktori sibling `../ayn-office-backup/`. `ayn-office-source.zip` memuat snapshot source. `ayn-office-full.bundle` memuat branch `main` beserta riwayatnya dan dapat dipulihkan dengan `git clone ../ayn-office-backup/ayn-office-full.bundle`. `SHA256SUMS` memuat checksum kedua arsip.
 
@@ -60,6 +60,6 @@ Pemilik membuat repository privat [tilusolusindo-code/ayn-office](https://github
 
 ## Pekerjaan berikutnya
 
-1. Jalankan regresi Playwright pada lingkungan Chromium yang berfungsi. Periksa checklist, komentar, pengalihan, persetujuan dan kotak masuk terpadu pada desktop dan mobile.
-2. Lanjutkan satu submilestone V0.3 berikutnya: lampiran tugas privat berbasis mandat. Gunakan penyimpanan lokal/simulator Cloudflare dengan batas ukuran/jenis file, metadata, audit upload dan download terotorisasi. Jangan membuat bucket nyata atau mengaktifkan layanan berbayar tanpa persetujuan. Pertahankan pemisahan persetujuan administratif dan generasi penugasan. Jangan mengulang checkpoint ini.
-3. Setelah V0.3 ditutup, lanjutkan V0.4 program, event dan struktur kepanitiaan administratif. Pertahankan batas otorisasi dan data sintetis.
+1. Jalankan regresi Playwright pada lingkungan Chromium yang berfungsi. Periksa checklist, komentar, pengalihan, lampiran, persetujuan dan kotak masuk terpadu pada desktop dan mobile. Ketidaktersediaan browser tidak dianggap lulus.
+2. Mulai satu submilestone V0.4: fondasi program PORA dan event administratif (model, hubungan workspace dan cakupan mandat, kontrak API, otorisasi server, UI minimal dan pengujian sintetis). Gunakan struktur akses event yang sudah ada; jangan membuat ulang IAM atau membuka akses lintas workspace. Kepanitiaan dan GIS mengikuti submilestone terpisah.
+3. Sebelum penggunaan data nyata atau staging/production, minta izin serta periksa kebijakan/biaya penyimpanan, akses dan retensi. Tidak ada deployment otomatis.

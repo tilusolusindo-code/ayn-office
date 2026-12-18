@@ -1,6 +1,13 @@
 import type { D1Database } from '@cloudflare/workers-types'
 import { officeDefaults } from '../../../configs/defaults'
 
+// Narrow R2 surface shared by the Worker and Cloudflare simulator.
+export interface AttachmentBucket {
+  put(key: string, bytes: ArrayBuffer): Promise<unknown>
+  get(key: string): Promise<{ size: number; arrayBuffer(): Promise<ArrayBuffer> } | null>
+  delete(key: string): Promise<unknown>
+}
+
 export interface WorkerBindings {
   APP_NAME?: string
   APP_MODE?: string
@@ -11,6 +18,7 @@ export interface WorkerBindings {
   GOOGLE_CLIENT_SECRET?: string
   GOOGLE_REDIRECT_URI?: string
   GOOGLE_TOKEN_KEY?: string
+  TASK_ATTACHMENTS?: AttachmentBucket
   DB?: D1Database
 }
 

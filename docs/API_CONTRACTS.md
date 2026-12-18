@@ -67,7 +67,7 @@ Cakupan di luar mandat menghasilkan 404. Versi yang berubah, perubahan yang tida
 | `GET /tasks/:id/comments` | Mengembalikan `{canComment,assignmentGeneration,entries,next}` dengan maksimal 20 komentar terbaru, memakai `beforeAt=next.at&beforeId=next.id` untuk komentar sebelumnya. |
 | `POST /tasks/:id/comments` | Body `{id,body,assignmentGeneration}` (UUID klien, teks 1–2000 karakter setelah trim dan generasi dari daftar komentar/tugas saat ini). Respons 201 untuk append baru dan 200 untuk replay identik pada tugas, pengirim dan ID yang sama. |
 
-Entri berisi ID, teks, `authorMandateId`, `authorEmail`, `authorRole`, `createdAt` dan generasi pengarang. Generasi aktif wajib dikirim pada append untuk mencegah draft lama terkirim ke penerima baru; perubahan generasi menghasilkan 409 pada actor yang masih memiliki akses. Server mengambil identitas pengirim dari mandat aktif. Komentar bersifat append-only (belum ada edit/hapus/lampiran); teks dirender sebagai plain text. Hanya penerima dan pengelola langsung yang memiliki izin tugas dapat membaca, dan hanya selama kedua mandat masih aktif serta tugas belum selesai dapat menulis. Pengelola yang berwenang tetap dapat membaca riwayat tugas anggota yang aksesnya berakhir. Komentar tidak menaikkan versi tugas, dan persetujuan akhir mengunci append baru. ID/payload berbeda atau tugas yang tidak lagi dapat dikomentari menghasilkan 409; tugas di luar akses menghasilkan 404.
+Entri berisi ID, teks, `authorMandateId`, `authorEmail`, `authorRole`, `createdAt` dan generasi pengarang. Generasi aktif wajib dikirim pada append untuk mencegah draft lama terkirim ke penerima baru; perubahan generasi menghasilkan 409 pada actor yang masih memiliki akses. Server mengambil identitas pengirim dari mandat aktif. Komentar bersifat append-only (belum ada edit/hapus komentar; lampiran terpisah pada tugas); teks dirender sebagai plain text. Hanya penerima dan pengelola langsung yang memiliki izin tugas dapat membaca, dan hanya selama kedua mandat masih aktif serta tugas belum selesai dapat menulis. Pengelola yang berwenang tetap dapat membaca riwayat tugas anggota yang aksesnya berakhir. Komentar tidak menaikkan versi tugas, dan persetujuan akhir mengunci append baru. ID/payload berbeda atau tugas yang tidak lagi dapat dikomentari menghasilkan 409; tugas di luar akses menghasilkan 404.
 
 ### Pengalihan tugas
 
@@ -149,3 +149,16 @@ Salinan menampilkan status Google `imported` dan belum dapat diterbitkan kembali
 `GET /changes` juga mengembalikan `reviews` berisi maksimal 20 usulan yang sudah ditarik untuk koneksi pemilik sesi. Setiap usulan menyertakan `agendaId`, revisi Google, versi AYN terkini, snapshot AYN dan snapshot Google. Snapshot Google bernilai `null` untuk pembatalan.
 
 `POST /changes/reconcile` menerima `{agendaId, revision, localVersion, choice}`. Pilihan `google` menerapkan perubahan atau pembatalan pada AYN. Pilihan `local` menyimpan keputusan tanpa mengubah kalender Google. Respons 200 menandakan keputusan tercatat. Respons 409 mencakup usulan atau versi lokal yang sudah berubah, keputusan yang telah dipakai, koneksi lain dan sinkronisasi yang sedang memegang lease. Kedua pilihan memakai snapshot lokal dari pull sebelumnya tanpa request Google tambahan.
+
+
+### Lampiran privat Team Office (lokal)
+
+Prefix `/api/v1/team/:mandateId/tasks/:id`.
+
+| Endpoint | Hasil |
+| --- | --- |
+| `GET /attachments` | `{canUpload,assignmentGeneration,entries}`, maksimal 10 metadata: ID, nama, MIME, ukuran, email pengunggah, waktu, generasi asal. Tidak ada key R2/hash. |
+| `POST /attachments` | Same-origin multipart dengan tiga field persis: `id` UUID, `assignmentGeneration` integer positif, `file`. 201 baru, 200 retry identik di generasi sama, 400/413/415 file/request tidak valid, 409 konflik generasi/kuota/status/ID, 404 di luar izin, 503 penyimpanan tidak tersedia. |
+| `GET /attachments/:attachmentId/download?generation=n` | Otorisasi ulang, audit generasi terkini, byte sebagai `application/octet-stream`, Content-Disposition attachment UTF-8, no-store/nosniff; 404/409/503 tanpa byte jika gagal. |
+
+Allowlist PDF/PNG/JPEG/TXT; ekstensi dan magic bytes atau UTF-8 divalidasi, 1 byte–5 MiB, maksimal 10 file/tugas. Validasi bukan scanner malware; file tidak ditampilkan inline. Metadata dan audit append-only. Pengalihan mempertahankan file, bukan hak akses penerima lama. Tidak mengubah versi tugas atau notifikasi.

@@ -98,3 +98,29 @@ export const teamTransferInput = z.strictObject({
 export const teamTransferOptions = teamMembersPage.extend({ version })
 export type TeamTransferInput = z.infer<typeof teamTransferInput>
 export type TeamTransferOptions = z.infer<typeof teamTransferOptions>
+
+export const teamAttachmentMaxBytes = 5 * 1024 * 1024
+export const teamAttachmentMaxFiles = 10
+export const teamAttachmentId = z.uuid()
+export const teamAttachmentName = z.string().trim().min(1).max(120).refine((name) =>
+  !name.includes('/') && !name.includes('\\') && name !== '.' && name !== '..' &&
+  !Array.from(name).some((character) => {
+    const code = character.charCodeAt(0)
+    return code < 32 || code === 127 || (code >= 0x202a && code <= 0x202e) || (code >= 0x2066 && code <= 0x2069)
+  }))
+export const teamAttachmentTypes = z.enum(['application/pdf', 'image/png', 'image/jpeg', 'text/plain'])
+export const teamAttachmentCreate = z.strictObject({
+  id: teamAttachmentId, assignmentGeneration, name: teamAttachmentName, contentType: teamAttachmentTypes,
+})
+export const teamAttachmentDownloadQuery = z.strictObject({
+  generation: z.string().regex(/^[1-9][0-9]*$/).transform(Number).pipe(assignmentGeneration),
+})
+export const teamAttachmentsPage = z.object({
+  canUpload: z.boolean(), assignmentGeneration,
+  entries: z.array(teamAttachmentCreate.extend({
+    size: z.number().int().min(1).max(teamAttachmentMaxBytes),
+    authorEmail: z.email(), createdAt: instant,
+  })).max(teamAttachmentMaxFiles),
+})
+export type TeamAttachmentCreate = z.infer<typeof teamAttachmentCreate>
+export type TeamAttachmentsPage = z.infer<typeof teamAttachmentsPage>

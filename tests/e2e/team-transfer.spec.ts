@@ -34,10 +34,11 @@ test('pengelola mengalihkan tugas dan penerima lama kehilangan akses', async ({ 
         const incoming = route.request()
         const headers = new Headers(await incoming.allHeaders())
         headers.set('Cf-Access-Jwt-Assertion',jwt)
+        const payload = incoming.postDataBuffer()
         const response = await harness.app.request(incoming.url(),{
-          method:incoming.method(),headers,body:incoming.postData(),
+          method:incoming.method(),headers,body:payload ? Uint8Array.from(payload) : undefined,
         },harness.bindings)
-        await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()})
+        await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())})
       })
       await target.goto('/')
       await target.getByRole('button',{name:'Masuk',exact:true}).click()
@@ -47,6 +48,13 @@ test('pengelola mengalihkan tugas dan penerima lama kehilangan akses', async ({ 
     const oldTask = former.getByRole('listitem').filter({hasText:'Tugas pengalihan sintetis'})
     await expect(oldTask).toBeVisible()
     await expect(next.getByText('Belum ada tugas pada mandat ini.')).toBeVisible()
+    await oldTask.getByRole('button',{name:'Buka lampiran'}).click()
+    await oldTask.getByLabel('File lampiran').setInputFiles({
+      name:'bukti.txt',mimeType:'text/plain',buffer:Buffer.from('Bukti sintetis'),
+    })
+    await oldTask.getByRole('button',{name:'Unggah lampiran'}).click()
+    await expect(oldTask.getByText('Lampiran tersimpan.')).toBeVisible()
+    await expect(oldTask.getByRole('link',{name:'bukti.txt'})).toBeVisible()
     await reviewerTask.getByRole('button',{name:'Alihkan tugas',exact:true}).click()
     await reviewerTask.getByLabel('Penerima baru').selectOption('e2e-transfer-next')
     await reviewerTask.getByLabel('Alasan pengalihan').fill('Pemerataan beban kerja sintetis')
@@ -59,6 +67,9 @@ test('pengelola mengalihkan tugas dan penerima lama kehilangan akses', async ({ 
     await expect(oldTask).toHaveCount(0)
     await next.getByRole('button',{name:'Perbarui tugas'}).click()
     await expect(next.getByRole('listitem').filter({hasText:'Tugas pengalihan sintetis'})).toContainText('Ditugaskan')
+    const nextTask = next.getByRole('listitem').filter({hasText:'Tugas pengalihan sintetis'})
+    await nextTask.getByRole('button',{name:'Buka lampiran'}).click()
+    await expect(nextTask.getByRole('link',{name:'bukti.txt'})).toHaveAttribute('href', /generation=2$/)
     await next.getByRole('button',{name:'Lihat notifikasi'}).click()
     const notification = next.getByRole('region',{name:'Notifikasi akses, tugas dan persetujuan'})
       .getByRole('listitem').filter({hasText:'Tugas dialihkan kepada Anda'})

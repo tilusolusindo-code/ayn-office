@@ -1,5 +1,10 @@
 # Changelog
 
+## V0.3 · Lampiran privat Team Office
+
+- Metadata D1, blob R2 simulator, panel upload dan unduh paksa berdasarkan mandat dan generasi. Batas 10 file/tugas, 5 MiB/file, PDF/PNG/JPEG/TXT; SHA-256, audit upload dan download, retry identik dan kuota atomik.
+- Riwayat file mengikuti pengalihan eksplisit; old recipient kehilangan akses server. Tugas selesai read-only. Production byte access tidak diaktifkan; tidak ada bucket nyata atau deployment.
+
 ## V0.3 · Pengalihan penugasan Team Office
 
 - Pengelola langsung dapat mengalihkan tugas belum selesai ke anggota aktif berbeda identitas dengan jabatan dan cakupan yang persis sama, menggunakan tenggat serta alasan baru. Riwayat checklist/komentar dipertahankan; status kembali ditugaskan dan akses penerima lama ditutup.

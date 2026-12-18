@@ -12,6 +12,8 @@ export default defineConfig({
     previewUrls: false,
     env: {
       APP_MODE: bindings.text('development'),
+      // Local simulator only; do not provision or deploy this bucket without approval.
+      TASK_ATTACHMENTS: bindings.r2({ name: 'ayn-office-task-attachments-local', dev: { remote: false } }),
       DB: bindings.d1({ id: localDatabaseId }),
     },
     assets: { runWorkerFirst: ['/api', '/api/*'] },

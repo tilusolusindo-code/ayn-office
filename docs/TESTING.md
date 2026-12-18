@@ -35,3 +35,6 @@ Tes komentar menggunakan JWT sintetis, Hono dan D1 workerd untuk pemeriksaan ori
 
 
 Tes pengalihan memeriksa calon mandat dengan role/scope identik, CSRF, deadline termasuk mandat kedaluwarsa, konflik versi, perlombaan pengalihan/penyelesaian, preservasi checklist dan komentar, draft komentar basi, akses penerima lama, pengalihan balik, audit lintas versi dan reminder per generasi. Tes upgrade membangun D1 dengan 17 migrasi dan baris notifikasi/komentar lama, menerapkan migrasi 18, memeriksa ID, read state, visibility, deduplikasi dan foreign key. Playwright menambah skenario pengalihan tiga peserta dan smoke HTTP pada endpoint pilihan pengalihan.
+
+
+Tes lampiran menggunakan D1 dan R2 Miniflare dengan payload sintetis. Memeriksa tipe, signature, ukuran, kuota atomik, retry identik serentak, audit saat unduh, cross-workspace/cross-task, CSRF, riwayat selesai, pengalihan, pencabutan selama storage I/O, integritas byte, serta fail-closed tanpa bucket dan dalam production. Skenario Playwright pengalihan ditambah upload dan akses metadata generasi baru; smoke HTTP memeriksa rute daftar/download tanpa sesi. Browser tetap perlu diuji pada Chromium yang tersedia.

@@ -5,6 +5,7 @@ import type { FormEvent } from 'react'
 import { mandateLabel, roleNames } from './access-labels'
 import type { AccessMandate } from './access-labels'
 import { TaskChecklist } from './team-checklist'
+import { TaskAttachments } from './team-attachments'
 import { TaskComments } from './team-comments'
 import { TaskTransfer } from './team-transfer'
 import type { ChecklistMutation } from './team-checklist'
@@ -260,6 +261,8 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
                   <TaskChecklist task={task} busy={busy} mutate={(mutation) => void updateChecklist(task, mutation)} />
                   <TaskComments key={task.assignmentGeneration} taskPath={base + '/tasks/' + task.id} taskTitle={task.title}
                     assignmentGeneration={task.assignmentGeneration} />
+                  <TaskAttachments key={'attachments-' + task.assignmentGeneration} taskPath={base + '/tasks/' + task.id}
+                    taskTitle={task.title} assignmentGeneration={task.assignmentGeneration} />
                   {task.canTransfer && <TaskTransfer task={task} taskPath={base + '/tasks/' + task.id} busy={busy}
                     onResult={(saved) => {
                       setMessage(saved ? 'Tugas dialihkan.' : '')

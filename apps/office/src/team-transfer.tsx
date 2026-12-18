@@ -131,7 +131,7 @@ function TransferForm({ task, taskPath, busy, onResult }: {
             <span className="flex items-start gap-2">
               <input className="!w-5 !min-h-5" type="checkbox" checked={confirmed} disabled={busy || saving || loading}
                 onChange={(event) => setConfirmed(event.target.checked)} required />
-              <span>Saya memahami checklist dan riwayat komentar ikut dialihkan, status kembali Ditugaskan, serta penerima lama kehilangan akses.</span>
+              <span>Saya memahami checklist, riwayat komentar dan lampiran ikut dialihkan, status kembali Ditugaskan, serta penerima lama kehilangan akses.</span>
             </span>
           </label>
           <button type="submit" className="agenda-primary mt-3" disabled={busy || loading || saving || !selected || !confirmed}>Konfirmasi pengalihan</button>
