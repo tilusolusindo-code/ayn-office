@@ -1,5 +1,9 @@
 # Changelog
 
+## Migrasi PostgreSQL dan Storage · checkpoint 2
+
+- Pilot mutasi IAM menambahkan undangan workspace, serah terima, pencabutan dan notifikasi akses dengan audit atomik. Latihan impor memverifikasi sembilan tabel. Worker masih memakai D1/R2.
+
 ## Migrasi PostgreSQL dan Storage · checkpoint 1
 
 - Audit D1/R2, backup sumber dan D1, skema awal IAM PostgreSQL, latihan impor IAM, repository sesi pilot dan adapter Storage privat opt-in. Validasi cloud menunggu proyek AYN Office tersendiri. Runtime masih memakai D1/R2 secara bawaan.

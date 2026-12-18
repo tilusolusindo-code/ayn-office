@@ -93,8 +93,12 @@ Baseline `11c8bca`. Backup di `../ayn-office-backup/pre-postgres-11c8bca/` beris
 
 Cloudflare pribadi terverifikasi. Koneksi Supabase berlabel Akun aditya hanya menampilkan Rekhastha dan tidak menyediakan email profil untuk verifikasi independen. Belum ada proyek AYN Office yang bisa dipakai. Belum ada staging Cloudflare Access atau perubahan resource provider.
 
+## Checkpoint 2 · Mutasi IAM PostgreSQL
+
+Port lokal mencakup penerbitan undangan workspace, pencabutan undangan, penerimaan sekali pakai, perpanjangan, serah terima, pencabutan mandat, dan inbox akses. Latihan impor membandingkan sembilan tabel. Typecheck, lint, build, Vitest 74/74, dan Playwright 32/32 di desktop/emulasi ponsel lulus. Koneksi Supabase pribadi kembali diperiksa dan belum menampilkan proyek khusus AYN Office.
+
 ## Pekerjaan berikutnya
 
-1. Port mutasi IAM termasuk undangan, serah terima, pencabutan dan notifikasi, lalu modul lain dengan tes paritas dan integritas.
+1. Port scope PORA, undangan event/divisi dan penutupan event, lalu modul lain dengan uji paritas dan integritas. Uji transaksi pada dua koneksi PostgreSQL independen sebelum mengganti runtime.
 2. Setelah proyek AYN Office pribadi terverifikasi, uji koneksi Workers ke Supabase dan salin data sintetis serta lampiran. Uji keamanan, kuota dan rollback sebelum staging terbuka kepada penguji.
 3. Lanjutkan V0.6 dari draf/persetujuan CMS dan snapshot publik terisolasi, kemudian gift card sintetis dan perdagangan demo.

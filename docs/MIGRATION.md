@@ -32,3 +32,11 @@ Baseline memiliki 37 migrasi D1, 24 file API yang memakai tipe D1 dan 71 deklara
 2. Tuntaskan port mutasi IAM dan audit, lalu agenda, tim, PORA, keuangan, dokumen dan LPJ. Uji persaingan transaksi dengan dua koneksi PostgreSQL independen, termasuk rollback sebelum audit. Buat role server khusus dan batasi koneksi gateway publik.
 3. Uji Supavisor mode transaksi dari Worker dengan koneksi TLS dan prepared statement sisi driver nonaktif. Ukur p95 dan jumlah koneksi dengan data sintetis, baca `EXPLAIN ANALYZE` untuk query dan pagination. Evaluasi Hyperdrive jika kuota gratisnya terverifikasi dan pengukuran mendukung.
 4. Bandingkan data, saldo, lampiran dan audit versus D1/R2, lalu uji rollback. Staging sintetis memerlukan Access privat, identitas penguji, Worker terpisah dan pemeriksaan paket/kuota. Pertahankan D1/R2 selama kedua jalur belum setara. Setelah latihan migrasi, lanjutkan V0.6 CMS dan snapshot publik, gift card dan perdagangan demo.
+
+### Checkpoint kedua · Mutasi IAM dan notifikasi akses
+
+`0003_iam_lifecycle.sql` menambahkan mutasi atomik dengan trigger PostgreSQL untuk penyiapan identitas, klaim undangan, transfer anak mandat, audit dan notifikasi. Repository pilot menerima serta mencabut undangan, menerbitkan undangan workspace, serta memperpanjang, mengalihkan dan mencabut mandat. Repository notifikasi IAM menyediakan daftar berpaginasi dan penanda baca dengan pengecekan sesi, pemilik, dan scope. Undangan event/divisi yang baru serta integrasi penutupan event tetap menunggu port PORA. Notifikasi tugas dan persetujuan belum terhubung.
+
+Mutasi IAM pilot memperoleh kunci baris workspace, lalu mengevaluasi ulang hak pada statement berikutnya. Driver harus menahan satu koneksi selama transaksi `READ COMMITTED`. Uji lokal mencakup permintaan ganda, rollback jika penulisan audit gagal, transfer anak mandat, pencabutan akses efektif dan penolakan lintas scope. Uji dengan dua koneksi PostgreSQL independen, port penutupan event dan pemeriksaan hak runtime tetap syarat cutover. PostgreSQL pilot belum dipilih oleh Worker.
+
+Latihan impor kini membandingkan sembilan tabel IAM. Trigger lifecycle dipasang setelah histori audit termuat. Impor notifikasi historis menggunakan ID dan isi yang sudah ada agar audit lama tidak menerbitkan notifikasi ganda.

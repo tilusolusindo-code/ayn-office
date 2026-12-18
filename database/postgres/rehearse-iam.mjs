@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises'
 import { DatabaseSync } from 'node:sqlite'
 import { PGlite } from '@electric-sql/pglite'
 
-const tables = ['workspaces','access_events','access_divisions','identities','mandates','invitations','sessions','access_audit']
+const tables = ['workspaces','access_events','access_divisions','identities','mandates','invitations','sessions','access_audit','access_notifications']
 const quote = (value) => '"' + value.replaceAll('"','""') + '"'
 const filename = process.argv[2]
 if (!filename || process.argv.length !== 3) throw new Error('Usage: node database/postgres/rehearse-iam.mjs <sqlite-backup>')
@@ -21,6 +21,11 @@ try {
     await txn.exec('SET CONSTRAINTS ALL DEFERRED')
     const results = {}
     for (const name of tables) {
+      // Install lifecycle triggers only after the historical audit is loaded.
+      if (name === 'access_notifications') {
+        const lifecycle = await readFile(new URL('./0003_iam_lifecycle.sql',import.meta.url),'utf8')
+        await txn.exec(lifecycle.trim().slice('BEGIN;'.length,-'COMMIT;'.length))
+      }
       const table = quote(name)
       const columns = source.prepare('PRAGMA table_info('+table+')').all().map(({name:column})=>quote(column))
       if (!columns.length) throw new Error('Missing source table '+name)
