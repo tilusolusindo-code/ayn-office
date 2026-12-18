@@ -1,4 +1,4 @@
-import { budgetCreate, budgetDecision, budgetExport, budgetQuery, cashExport, delegationId, financeDecision, financeId, financeProof, financeProofMaxBytes, financeQuery, financeScopeOptionsQuery, ledgerEntryCreate, reimbursementCreate } from '@ayn/contracts'
+import { budgetCreate, budgetDecision, budgetExport, budgetQuery, cashExport, delegationId, financeDecision, financeId, financeProof, financeProofMaxBytes, financeQuery, financeScopeOptionsQuery, ledgerEntryCreate, ledgerQuery, reimbursementCreate } from '@ayn/contracts'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
@@ -106,9 +106,9 @@ export function financeRoutes(verify: AccessVerifier = createAccessVerifier()) {
     return page ? context.json(page) : context.json(missing, 404)
   })
   router.get(base + '/entries', authorize, async (context) => {
-    const input = financeQuery.safeParse(context.req.query())
+    const input = ledgerQuery.safeParse(context.req.query())
     if (!input.success) return context.json(invalid, 400)
-    const page = await context.var.finance.list(input.data.eventId,input.data.after)
+    const page = await context.var.finance.list(input.data.eventId,input.data.after,input.data.book)
     return page ? context.json(page) : context.json(missing, 404)
   })
   router.post(base + '/entries/export', authorize, limit, jsonOnly, async (context) => {

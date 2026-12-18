@@ -244,3 +244,7 @@ Pengesahan LPJ baru mengisi `finance` untuk pembaca dengan mandat pimpinan aktif
 
 - Tambahkan `/attachments?version=<nomor>` pada URL dokumen atau LPJ. `GET` memberi daftar metadata tanpa key R2. `POST` menerima multipart `file` dan UUID stabil `id` untuk pengulangan identik. File PDF/PNG/JPEG/TXT maksimal 5 MiB dan maksimal delapan per arsip.
 - `/attachments/:attachmentId/download?version=<nomor>` memberi lampiran privat dengan `no-store`. Izin diperiksa ulang setelah SHA-256 cocok. Versi hanya dapat membaca lampiran dari versi tersebut dan versi sebelumnya. LPJ memakai versi aktif. File hanya tersedia pada penyimpanan pengembangan.
+
+## Pemisahan buku kas V0.5
+
+Daftar transaksi, pembuatan transaksi, dan ekspor buku kas menerima `book` dengan nilai `organization` (default), `personal`, `merchandise`, atau `aid`. Hanya organisasi menerima event atau divisi. Jurnal pribadi langsung tercatat bagi subjek pimpinan yang membuatnya. Merchandise dan dana bantuan mengikuti persetujuan serta rekonsiliasi buku kas bersama. Ekspor menyimpan jenis buku pada audit.

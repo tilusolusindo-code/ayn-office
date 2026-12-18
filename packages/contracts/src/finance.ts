@@ -4,6 +4,8 @@ import { teamAttachmentMaxBytes, teamAttachmentName, teamAttachmentTypes } from 
 
 export const financePath = (mandate: string) => '/api/v1/finance/' + encodeURIComponent(mandate)
 export const financeId = z.uuid()
+export const financeBook = z.enum(['organization','personal','merchandise','aid'])
+export type FinanceBook = z.infer<typeof financeBook>
 const direction = z.enum(['income', 'expense'])
 const status = z.enum(['pending', 'approved', 'rejected', 'reconciled'])
 const decision = z.enum(['approve', 'reject', 'reconcile'])
@@ -13,6 +15,7 @@ export const financeCreate = z.strictObject({
   id: financeId,
   eventId: financeId.nullable(),
   direction,
+  book:financeBook.optional(),
   divisionId:delegationId.nullable().optional(),
   amountIdr: z.number().int().positive().max(1_000_000_000_000),
   occurredOn: z.iso.date(),
@@ -20,12 +23,16 @@ export const financeCreate = z.strictObject({
 })
 
 const validDivision = ({eventId,direction,divisionId}:z.infer<typeof financeCreate>)=>!divisionId||Boolean(eventId&&direction==='expense')
-export const ledgerEntryCreate = financeCreate.refine(validDivision)
+function validLedgerBook({eventId,book}:{eventId?:string|null;book?:FinanceBook}) {
+  return !eventId || !book || book==='organization'
+}
+export const ledgerEntryCreate = financeCreate.refine(validDivision).refine(validLedgerBook)
 
 export const financeDecision = z.strictObject({ action: decision, version, note: z.string().trim().max(1000), paidOn:z.iso.date().optional() })
   .refine(({ action, note, paidOn }) => (action === 'approve' || note.length > 0) && (action==='reconcile'||!paidOn))
 
 export const financeQuery = z.strictObject({ eventId: financeId.optional(), after: financeId.optional() })
+export const ledgerQuery = financeQuery.extend({book:financeBook.optional()}).refine(validLedgerBook)
 
 export const financePage = z.object({
   entries: z.array(financeCreate.extend({ status, version, note: z.string(), kind:z.enum(['general','reimbursement']), paidOn:z.iso.date().nullable(), allowedActions: z.array(decision) })).max(20),
@@ -77,8 +84,8 @@ export type BudgetCreate = z.infer<typeof budgetCreate>
 export type BudgetDecision = z.infer<typeof budgetDecision>
 export type BudgetPage = z.infer<typeof budgetPage>
 
-export const cashExport = z.strictObject({ eventId: financeId.nullable(), start: z.iso.date(), end: z.iso.date() })
-  .refine(({start,end})=>start<=end)
+export const cashExport = z.strictObject({ eventId: financeId.nullable(), book:financeBook.optional(), start: z.iso.date(), end: z.iso.date() })
+  .refine(({start,end})=>start<=end).refine(validLedgerBook)
 export type CashExport = z.infer<typeof cashExport>
 
 export const financeProofMaxBytes = teamAttachmentMaxBytes
@@ -91,7 +98,7 @@ export const financeProofView = z.object({
 export type FinanceProof = z.infer<typeof financeProof>
 export type FinanceProofView = z.infer<typeof financeProofView>
 
-export const reimbursementCreate = financeCreate.omit({direction:true,divisionId:true})
+export const reimbursementCreate = financeCreate.omit({direction:true,divisionId:true,book:true})
 export const reimbursementPage = z.object({
   entries:z.array(reimbursementCreate.extend({eventName:z.string().nullable(),status,note:z.string(),paidOn:z.iso.date().nullable()})).max(20),
   next:financeId.nullable(),

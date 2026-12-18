@@ -1,5 +1,9 @@
 # Changelog
 
+## V0.5 · Pemisahan buku kas
+
+- Buku organisasi/event, jurnal pribadi pimpinan, merchandise, dan dana bantuan memiliki saldo serta ekspor yang terpisah. Bukti pribadi hanya tersedia bagi subjek pimpinan yang mencatat.
+
 ## V0.5 · Lampiran dokumen dan LPJ
 
 - Dokumen dan LPJ menyimpan file pendukung privat sesuai versi. Setelah finalisasi, file tetap dapat dibaca oleh mandat yang berwenang. Unggahan baru terkunci dan unduhan diaudit.

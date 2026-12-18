@@ -8,10 +8,11 @@ const scopedEntry = `
   , visible_entry AS (
     SELECT f.workspace_id,f.id,a.id AS mandate_id,
       a.subject=submitter.subject AS own,
-      (a.subject=submitter.subject AND f.status IN ('pending','approved')) AS can_upload
+      (a.subject=submitter.subject AND (f.status IN ('pending','approved') OR f.book_kind='personal')) AS can_upload
     FROM actor a JOIN finance_entries f ON f.workspace_id=a.workspace_id
     JOIN mandates submitter ON submitter.id=f.submitted_by
     WHERE f.id=?5 AND f.direction='expense'
+      AND (f.book_kind<>'personal' OR (a.role='owner' AND f.personal_subject=a.subject))
       AND (a.role<>'assistant' OR (f.kind='reimbursement' AND a.subject=submitter.subject))
   )
 `

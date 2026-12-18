@@ -30,12 +30,13 @@ it('memisahkan buku kas dan menegakkan persetujuan serta rekonsiliasi lintas ide
     await db.batch([
       db.prepare("INSERT INTO workspaces VALUES ('ledger','Ledger sintetis'),('outside','Workspace lain')"),
       db.prepare(`INSERT INTO identities VALUES ('root','root@example.invalid',unixepoch()),('cash','cash@example.invalid',unixepoch()),
-        ('pa','pa@example.invalid',unixepoch()),('other','other@example.invalid',unixepoch())`),
+        ('pa','pa@example.invalid',unixepoch()),('other','other@example.invalid',unixepoch()),('co-owner','co-owner@example.invalid',unixepoch())`),
       db.prepare(`INSERT INTO mandates(id,subject,workspace_id,role,parent_id,starts_at,expires_at) VALUES
         ('root','root','ledger','owner',NULL,unixepoch(),unixepoch()+7200),('cash','cash','ledger','treasurer','root',unixepoch(),unixepoch()+3600),
         ('own-treasurer','root','ledger','treasurer','root',unixepoch(),unixepoch()+3600),
         ('pa','pa','ledger','assistant','root',unixepoch(),unixepoch()+3600),
-        ('other','other','outside','owner',NULL,unixepoch(),unixepoch()+7200)`),
+        ('other','other','outside','owner',NULL,unixepoch(),unixepoch()+7200),
+        ('co-owner','co-owner','ledger','owner',NULL,unixepoch(),unixepoch()+7200)`),
       db.prepare(`INSERT INTO pora_programs(workspace_id,id,name,description,created_by_mandate_id,updated_by_mandate_id,created_at,updated_at) VALUES
         ('ledger',?,'Program','','root','root',unixepoch(),unixepoch()),('outside',?,'Program luar','','other','other',unixepoch(),unixepoch())`).bind(program,outsideProgram),
       db.prepare(`INSERT INTO pora_events(workspace_id,id,program_id,name,description,venue,starts_at_ms,ends_at_ms,
@@ -212,6 +213,39 @@ it('memisahkan buku kas dan menegakkan persetujuan serta rekonsiliasi lintas ide
     expect(await paidCsv.text()).toContain('2025-03-06,expense,125000')
     const incurredCsv = await request(exportUrl('root'),owner,'POST',{eventId:null,start:'2025-03-04',end:'2025-03-04'})
     expect(await incurredCsv.text()).not.toContain(claim.id)
+    const clerk = await login('co-owner')
+    const privateEntry={id:crypto.randomUUID(),eventId:null,book:'personal',direction:'expense',amountIdr:73000,
+      occurredOn:'2025-03-11',memo:'Catatan pribadi sintetis'}
+    expect((await make(privateEntry,cashier,entries('cash'))).status).toBe(404)
+    expect((await make({...privateEntry,eventId:event})).status).toBe(400)
+    expect((await make(privateEntry)).status).toBe(201)
+    expect((await make(privateEntry)).status).toBe(200)
+    const bookPath=(id:string,kind:string)=>entries(id)+'?book='+kind
+    expect((await request(bookPath('cash','personal'),cashier)).status).toBe(404)
+    expect(await (await request(bookPath('co-owner','personal'),clerk)).json()).toMatchObject({entries:[],expense:'0'})
+    expect(await (await request(bookPath('root','personal'),owner)).json()).toMatchObject({
+      entries:[{id:privateEntry.id,book:'personal',status:'reconciled',allowedActions:[]}],expense:'73000',
+    })
+    const privateProof=(id:string)=>entries(id)+'/'+privateEntry.id+'/proof'
+    expect((await request(privateProof('root'),owner,'POST',proofForm())).status).toBe(201)
+    expect((await request(privateProof('co-owner')+'/download',clerk)).status).toBe(404)
+    expect((await request(privateProof('cash')+'/download',cashier)).status).toBe(404)
+    const query={eventId:null,book:'personal',start:'2025-03-11',end:'2025-03-11'}
+    expect((await request(exportUrl('cash'),cashier,'POST',query)).status).toBe(404)
+    expect(await (await request(exportUrl('co-owner'),clerk,'POST',query)).text()).not.toContain(privateEntry.id)
+    expect(await (await request(exportUrl('root'),owner,'POST',query)).text()).toContain(privateEntry.id)
+
+    for(const book of ['merchandise','aid']) {
+      const entry={...privateEntry,id:crypto.randomUUID(),book,memo:'Dana sintetis '+book}
+      expect((await make(entry)).status).toBe(201)
+      expect((await request(entries('root')+'/'+entry.id,owner,'PATCH',approval)).status).toBe(409)
+      expect((await request(entries('cash')+'/'+entry.id,cashier,'PATCH',approval)).status).toBe(204)
+      expect(await (await request(bookPath('cash',book),cashier)).json()).toMatchObject({entries:[{id:entry.id,book}],expense:'73000'})
+      expect(await (await request(exportUrl('root'),owner,'POST',{...query,book})).text()).toContain(entry.memo)
+    }
+    expect((await read('root',owner)).expense).toBe('125000')
+    expect((await budgetRead('')).actualExpense).toBe('125000')
+    expect(await (await request(exportUrl('root'),owner,'POST',{...query,book:'organization'})).text()).not.toContain(privateEntry.id)
     await db.prepare("UPDATE mandates SET revoked_at=unixepoch() WHERE id='cash'").run()
     expect((await request(proof('cash')+'/download',cashier)).status).toBe(404)
     expect((await request(entries('cash'),cashier)).status).toBe(404)

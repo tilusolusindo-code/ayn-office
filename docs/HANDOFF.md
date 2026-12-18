@@ -2,7 +2,7 @@
 
 ## Milestone aktif
 
-V0.5 · dokumen privat berversi, PDF final, dan realisasi anggaran LPJ di atas fondasi keuangan serta sekretariat. Enam rincian V0.4 pada blueprint repo terverifikasi lokal di `3bf5be3`.
+V0.6 berikutnya · cakupan fitur V0.5 selesai secara lokal. Staging Cloudflare belum dijalankan.
 
 ## Pekerjaan tersimpan
 
@@ -47,6 +47,8 @@ V0.5 · dokumen privat berversi, PDF final, dan realisasi anggaran LPJ di atas f
 
 - Lampiran arsip privat mendukung PDF, PNG, JPEG dan TXT hingga 5 MiB, maksimal delapan per dokumen atau LPJ. File versi draf tetap terlihat pada versi berikutnya. Dokumen final dan LPJ disahkan menolak unggahan baru. Unduhan memeriksa SHA-256, hak akses saat ini, dan menyimpan audit. Biner masih memakai binding R2 simulator pada mode pengembangan.
 
+- Buku kas mempunyai kategori organisasi/event, pribadi, merchandise dan dana bantuan. Buku pribadi berupa jurnal manual untuk subjek pimpinan yang mencatat. Saldo, ekspor dan bukti pribadi mengikuti subjek tersebut. Buku merchandise dan bantuan masih administratif dan mengikuti persetujuan dari subjek lain.
+
 ## File, migrasi, dan verifikasi
 
 - Modul `apps/api/src/finance`, panel Finance, kontrak Finance, serta migrasi `0024_finance_cash_ledger.sql` dan `0025_finance_budget_lines.sql`.
@@ -71,11 +73,13 @@ V0.5 · dokumen privat berversi, PDF final, dan realisasi anggaran LPJ di atas f
 
 - Lampiran dokumen/LPJ: `0036_archive_attachments.sql`. D1 lokal 36 migrasi, integritas bersih. Vitest terarah 9/9, Playwright PORA/Sekretariat 4/4, typecheck, lint dan build lulus.
 
-Staging Cloudflare/Access nyata masih tertunda. Data kas, anggaran dan bukti uji sintetis. Rekonsiliasi tetap menerima referensi manual. Bukti file opsional tersedia untuk pengeluaran di simulator. Buku pribadi/merchandise/bantuan masih tertunda. GIS memakai katalog lokal, dengan pemetaan agenda di luar PORA serta subdivisi masih tertunda.
+- Verifikasi penutup V0.5: `0037_finance_separate_books.sql`. Regresi Vitest 68/68 dan Playwright 32/32 (Chromium desktop/emulasi ponsel), typecheck, lint dan build lulus. 37 migrasi D1 lokal, pemeriksaan integritas SQLite bersih, nol pelanggaran foreign key.
+
+Staging Cloudflare/Access nyata masih tertunda. Data kas, anggaran dan bukti uji sintetis. Rekonsiliasi tetap menerima referensi manual. Bukti file opsional tersedia untuk pengeluaran di simulator. Buku pribadi, merchandise dan bantuan memiliki saldo, ekspor dan audit terpisah. GIS memakai katalog lokal, dengan pemetaan agenda di luar PORA serta subdivisi masih tertunda.
 
 ## Commit dan backup
 
-RAB program/divisi di `6adcd84`, penggantian biaya di `dcdac19`, PDF LPJ di `735aaa8` dan Pusat Dokumen di `c4ae555` terverifikasi di GitHub. Checkpoint akhir cakupan lokal V0.4 adalah `3bf5be3`, terverifikasi di GitHub. Register surat di `7693f08` terverifikasi di GitHub. LPJ di `76cec5c` terverifikasi di GitHub. Ekspor buku kas di `5ed45c8` terverifikasi di GitHub. Jalankan `git log -1 --oneline` untuk SHA checkpoint realisasi LPJ.
+Lampiran arsip di `a0c0706`, RAB program/divisi di `6adcd84`, penggantian biaya di `dcdac19`, PDF LPJ di `735aaa8` dan Pusat Dokumen di `c4ae555` terverifikasi di GitHub. Checkpoint akhir cakupan lokal V0.4 adalah `3bf5be3`, terverifikasi di GitHub. Register surat di `7693f08` terverifikasi di GitHub. LPJ di `76cec5c` terverifikasi di GitHub. Ekspor buku kas di `5ed45c8` terverifikasi di GitHub. Jalankan `git log -1 --oneline` untuk SHA checkpoint realisasi LPJ.
 
 Pada sesi sebelumnya, backup lokal checkpoint `48d2f21` dicatat tersedia di direktori sibling `../ayn-office-backup/`. `ayn-office-source.zip` memuat snapshot source. `ayn-office-full.bundle` memuat branch `main` beserta riwayatnya dan dapat dipulihkan dengan `git clone ../ayn-office-backup/ayn-office-full.bundle`. `SHA256SUMS` memuat checksum kedua arsip.
 
@@ -85,5 +89,5 @@ Pemilik membuat repository privat [tilusolusindo-code/ayn-office](https://github
 
 ## Pekerjaan berikutnya
 
-1. Selesaikan pemisahan buku pribadi, penjualan dan dana bantuan. Template saat ini menyalin teks secara utuh. PDF memakai karakter Latin/WinAnsi, dan bentuk dinamis serta jenis file lain masih tertunda.
+1. Mulai V0.6 dari draf dan persetujuan CMS, lalu snapshot terpublikasi untuk Worker public-web dengan scope terpisah. Lanjutkan gift card sintetis dan perdagangan demo setelah alur publikasi teruji. Template saat ini menyalin teks secara utuh. PDF memakai karakter Latin/WinAnsi, dan bentuk dinamis serta jenis file lain masih tertunda.
 2. Sebelum penggunaan data nyata atau staging/production, periksa izin serta kebijakan dan biaya penyimpanan, akses dan retensi.

@@ -96,3 +96,7 @@ Pimpinan, PA, dan bendahara dengan mandat workspace aktif dapat mengajukan dan m
 ## Lampiran dokumen dan LPJ
 
 Hak baca mengikuti dokumen atau LPJ yang menaungi file. Penulis PA aktif dapat melampirkan berkas ke draf LPJ miliknya. Pimpinan dan PA yang berwenang dapat melampirkan file pada draf dokumen terakhir sesuai tingkat kerahasiaan. Finalisasi menutup unggah baru. File tidak disajikan langsung dari R2.
+
+## Pemisahan buku kas
+
+Buku merchandise dan dana bantuan hanya dapat dipakai oleh pimpinan atau bendahara dengan mandat aktif dan keputusan berdasarkan identitas berbeda. Buku pribadi berupa jurnal manual yang hanya dapat dibuat, dibaca, diekspor, dan dilampiri bukti oleh subjek pimpinan pemilik jurnal. Pimpinan lain dalam workspace yang sama dan bendahara tidak memperoleh akses ke catatan pribadi tersebut.

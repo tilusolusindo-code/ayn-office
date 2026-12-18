@@ -1,6 +1,6 @@
 import { FinanceProofPanel } from './finance-proof'
-import { budgetCreate, budgetDecision, budgetPage, cashExport, financeDecision, financeEvents, financePage, financePath, financeScopeOptions, ledgerEntryCreate } from '@ayn/contracts'
-import type { BudgetPage, BudgetScope, FinancePage } from '@ayn/contracts'
+import { budgetCreate, budgetDecision, budgetPage, cashExport, financeBook, financeDecision, financeEvents, financePage, financePath, financeScopeOptions, ledgerEntryCreate } from '@ayn/contracts'
+import type { BudgetPage, BudgetScope, FinanceBook, FinancePage } from '@ayn/contracts'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { mandateLabel } from './access-labels'
@@ -10,6 +10,7 @@ import { useOfficePage } from './office-page'
 const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 })
 const statuses = { pending: 'Menunggu persetujuan', approved: 'Disetujui', rejected: 'Ditolak', reconciled: 'Direkonsiliasi' }
 const actions = { approve: 'Setujui', reject: 'Tolak', reconcile: 'Cocokkan bukti' }
+const bookLabels:Record<FinanceBook,string> = {organization:'Organisasi dan event',personal:'Pribadi',merchandise:'Merchandise',aid:'Dana bantuan'}
 type Entry = FinancePage['entries'][number]
 
 export function FinancePanel({ mandates }: { mandates: AccessMandate[] }) {
@@ -27,17 +28,27 @@ export function FinancePanel({ mandates }: { mandates: AccessMandate[] }) {
       {allowed.length > 1 && <label>Mandat keuangan<select value={active.id} onChange={(event) => setSelected(event.target.value)}>
         {allowed.map((item) => <option key={item.id} value={item.id}>{mandateLabel(item)}</option>)}
       </select></label>}
-      <FinanceBooks key={active.id} endpoint={financePath(active.id)} />
+      <FinanceBooks key={active.id} endpoint={financePath(active.id)} canUsePersonal={active.role==='owner'} />
     </div>}
   </section>
 }
 
-function FinanceBooks({ endpoint }: { endpoint: string }) {
+function FinanceBooks({endpoint,canUsePersonal}:{endpoint:string;canUsePersonal:boolean}) {
+  const [book,setBook] = useState<FinanceBook>('organization')
   const [selected, setSelected] = useState('')
   const [budgetOpen, setBudgetOpen] = useState(false)
   const [after, setAfter] = useState<string>()
   const { page, loading, error, refresh } = useOfficePage(endpoint + '/events' + (after ? '?' + new URLSearchParams({ after }) : ''), financeEvents)
+  const organization = book==='organization'
   return <>
+    <label>Jenis buku kas<select value={book} onChange={(event)=>{
+      const next=financeBook.safeParse(event.target.value)
+      if (next.success) {setBook(next.data);setSelected('');setBudgetOpen(false)}
+    }}>
+      {financeBook.options.filter((option)=>option!=='personal'||canUsePersonal).map((option)=>
+        <option key={option} value={option}>{bookLabels[option]}</option>)}
+    </select></label>
+    {organization && <>
     <label>Buku kas<select value={selected} onChange={(event) => setSelected(event.target.value)}>
       <option value="">Organisasi</option>
       {page?.entries.map((entry) => <option value={entry.id} key={entry.id}>{entry.name}</option>)}
@@ -45,14 +56,15 @@ function FinanceBooks({ endpoint }: { endpoint: string }) {
     {error && <p role="alert">{error} <button type="button" onClick={refresh}>Muat ulang event</button></p>}
     {page?.next && <button type="button" disabled={loading} onClick={() => { setSelected(''); setAfter(page.next!); refresh() }}>Event berikutnya</button>}
     {after && <button type="button" disabled={loading} onClick={() => { setSelected(''); setAfter(undefined); refresh() }}>Event halaman awal</button>}
-    <CashBook key={selected} base={endpoint} eventId={selected || null} />
-    <section className="mandate-panel" aria-label="Rencana anggaran biaya">
+    </>}
+    <CashBook key={book+':'+selected} base={endpoint} eventId={selected||null} book={book} />
+    {organization && <section className="mandate-panel" aria-label="Rencana anggaran biaya">
       <div className="agenda-heading">
         <h3>Rencana anggaran biaya</h3>
         <button type="button" aria-expanded={budgetOpen} onClick={() => setBudgetOpen(!budgetOpen)}>{budgetOpen ? 'Tutup RAB' : 'Buka RAB'}</button>
       </div>
       {budgetOpen && <BudgetWorkspace key={selected} base={endpoint} eventId={selected||null} />}
-    </section>
+    </section>}
   </>
 }
 
@@ -201,7 +213,7 @@ function BudgetBook({ endpoint,scope }: { endpoint:string;scope:BudgetScope }) {
   </>
 }
 
-function CashBook({ base,eventId }: {base:string;eventId:string|null}) {
+function CashBook({base,eventId,book}:{base:string;eventId:string|null;book:FinanceBook}) {
   const endpoint = base+'/entries'
   const [divisionId,setDivisionId] = useState('')
   const [direction,setDirection] = useState<'income'|'expense'>('income')
@@ -211,7 +223,7 @@ function CashBook({ base,eventId }: {base:string;eventId:string|null}) {
   const [message, setMessage] = useState('')
   const [failure, setFailure] = useState('')
   const [review, setReview] = useState<{ entry: Entry; action: Entry['allowedActions'][number] }>()
-  const params = new URLSearchParams()
+  const params = new URLSearchParams({book})
   if (eventId) params.set('eventId',eventId)
   if (after) params.set('after',after)
   const { page, loading, error, refresh } = useOfficePage(endpoint + '?' + params, financePage)
@@ -235,7 +247,7 @@ function CashBook({ base,eventId }: {base:string;eventId:string|null}) {
     event.preventDefault()
     const form = event.currentTarget
     const fields = new FormData(form)
-    const input = ledgerEntryCreate.safeParse({ id:draft,eventId,direction,divisionId:direction==='expense'?divisionId||null:null,
+    const input = ledgerEntryCreate.safeParse({ id:draft,eventId,book,direction,divisionId:direction==='expense'?divisionId||null:null,
       amountIdr: Number(fields.get('amount')), occurredOn: fields.get('occurredOn'), memo: fields.get('memo') })
     if (!input.success) { setFailure('Isi nilai rupiah bulat positif, tanggal, dan keterangan.'); return }
     if (await save(endpoint,'POST',input.data)) {
@@ -244,7 +256,7 @@ function CashBook({ base,eventId }: {base:string;eventId:string|null}) {
       setDivisionId('')
       setDraft(crypto.randomUUID())
       setAfter(undefined)
-      setMessage('Transaksi diajukan.')
+      setMessage(book==='personal'?'Catatan pribadi tersimpan.':'Transaksi diajukan.')
       refresh()
     }
   }
@@ -274,9 +286,9 @@ function CashBook({ base,eventId }: {base:string;eventId:string|null}) {
     {page && !loading && <>
       <p className="agenda-caption">Pemasukan {rupiah.format(BigInt(page.income))} · Pengeluaran {rupiah.format(BigInt(page.expense))}
         {' · '}Saldo {rupiah.format(BigInt(page.income) - BigInt(page.expense))}</p>
-      <CashExportForm endpoint={endpoint + '/export'} eventId={eventId} />
+      <CashExportForm endpoint={endpoint + '/export'} eventId={eventId} book={book} />
       <form className="agenda-editor" onSubmit={submit}>
-        <h4>Ajukan transaksi</h4>
+        <h4>{book==='personal'?'Catat transaksi pribadi':'Ajukan transaksi'}</h4>
         <fieldset className="agenda-fields" disabled={busy}>
           <label>Jenis transaksi<select value={direction} onChange={(event)=>{setDirection(event.target.value==='expense'?'expense':'income');setDivisionId('')}}><option value="income">Pemasukan</option><option value="expense">Pengeluaran</option></select></label>
           {eventId && direction==='expense' && <ScopePicker base={base} eventId={eventId} selected={divisionId}
@@ -285,13 +297,13 @@ function CashBook({ base,eventId }: {base:string;eventId:string|null}) {
           <label>Tanggal transaksi<input name="occurredOn" type="date" required /></label>
           <label>Keterangan transaksi<input name="memo" required maxLength={200} /></label>
         </fieldset>
-        <button type="submit" className="agenda-primary" disabled={busy}>Ajukan transaksi</button>
+        <button type="submit" className="agenda-primary" disabled={busy}>{book==='personal'?'Simpan catatan pribadi':'Ajukan transaksi'}</button>
       </form>
       {page.entries.length === 0 && <p>Belum ada transaksi pada buku kas ini.</p>}
       <ul className="agenda-list">
         {page.entries.map((entry) => <li className="agenda-item" key={entry.id}><div className="w-full">
           <h4 className="font-semibold">{entry.memo}</h4>
-          <p>{entry.occurredOn} · {entry.direction === 'income' ? 'Pemasukan' : 'Pengeluaran'} · {rupiah.format(entry.amountIdr)} · {statuses[entry.status]}</p>
+          <p>{entry.occurredOn} · {entry.direction === 'income' ? 'Pemasukan' : 'Pengeluaran'} · {rupiah.format(entry.amountIdr)} · {entry.book==='personal'?'Tercatat':statuses[entry.status]}</p>
           {entry.kind==='reimbursement' && <p>Penggantian biaya{entry.paidOn?' · Dibayar '+entry.paidOn:entry.status==='approved'?' · Menunggu pembayaran':''}</p>}
           {entry.note && <p>{entry.note}</p>}
           {entry.direction==='expense' && <FinanceProofPanel endpoint={endpoint+'/'+entry.id+'/proof'} />}
@@ -317,7 +329,7 @@ function CashBook({ base,eventId }: {base:string;eventId:string|null}) {
   </div>
 }
 
-function CashExportForm({ endpoint, eventId }: { endpoint: string; eventId: string | null }) {
+function CashExportForm({endpoint,eventId,book}:{endpoint:string;eventId:string|null;book:FinanceBook}) {
   const [open,setOpen] = useState(false)
   const [busy,setBusy] = useState(false)
   const [failure,setFailure] = useState('')
@@ -326,7 +338,7 @@ function CashExportForm({ endpoint, eventId }: { endpoint: string; eventId: stri
     event.preventDefault()
     setFailure('')
     const data = new FormData(event.currentTarget)
-    const input = cashExport.safeParse({ eventId,start:data.get('start'),end:data.get('end') })
+    const input = cashExport.safeParse({ eventId,book,start:data.get('start'),end:data.get('end') })
     if (!input.success) { setFailure('Periksa rentang tanggal ekspor.'); return }
     setBusy(true)
     try {
