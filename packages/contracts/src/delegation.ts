@@ -1,0 +1,59 @@
+import { z } from 'zod'
+
+export const delegationId = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/)
+const delegatedRole = z.enum(['assistant', 'administrator', 'treasurer', 'event_lead', 'division_lead', 'member'])
+const scope = z.enum(['workspace', 'event', 'division', 'inherit'])
+const expiry = z.iso.datetime({ precision: 3 }).refine((value) => {
+  const instant = Date.parse(value)
+  return Number.isFinite(instant) && new Date(instant).toISOString() === value
+})
+
+export const delegationPath = (mandate: string) => `/api/v1/access/delegation/${encodeURIComponent(mandate)}`
+
+export const delegationScopesQuery = z.strictObject({ after: delegationId.optional() })
+
+export const delegationScopes = z.object({
+  roles: z.array(z.object({ role: delegatedRole, scope })),
+  options: z.array(z.object({ id: delegationId, name: z.string() })),
+  next: delegationId.nullable(),
+})
+
+export const delegatedInvitationCreate = z.strictObject({
+  email: z.string().trim().max(254).toLowerCase().pipe(z.email()),
+  role: delegatedRole,
+  scopeId: delegationId.nullable(),
+  membershipExpiresAt: expiry,
+})
+
+export const invitationCursor = z.object({ at: expiry, id: delegationId })
+export const delegatedInvitationsQuery = z.strictObject({
+  beforeAt: expiry.optional(),
+  beforeId: delegationId.optional(),
+}).refine((input) => (input.beforeAt === undefined) === (input.beforeId === undefined))
+
+export const delegatedInvitationList = z.object({
+  entries: z.array(z.object({
+    id: delegationId,
+    email: z.email(),
+    role: delegatedRole,
+    eventName: z.string().nullable(),
+    divisionName: z.string().nullable(),
+    status: z.enum(['active', 'accepted', 'revoked', 'expired']),
+    issuedAt: expiry,
+    expiresAt: expiry,
+    membershipExpiresAt: expiry,
+  })),
+  next: invitationCursor.nullable(),
+})
+
+export const delegatedInvitationIssued = z.object({
+  id: delegationId,
+  token: z.string().regex(/^[a-f0-9]{64}$/),
+  expiresAt: expiry,
+  membershipExpiresAt: expiry,
+})
+
+export type DelegatedInvitationCreate = z.infer<typeof delegatedInvitationCreate>
+export type DelegatedInvitationsQuery = z.infer<typeof delegatedInvitationsQuery>
+export type DelegatedInvitationList = z.infer<typeof delegatedInvitationList>
+export type DelegationScopes = z.infer<typeof delegationScopes>

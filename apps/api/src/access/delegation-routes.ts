@@ -1,0 +1,71 @@
+import { API_V1, delegatedInvitationCreate, delegatedInvitationsQuery, delegationId, delegationScopesQuery } from '@ayn/contracts'
+import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
+import { createMiddleware } from 'hono/factory'
+import { accessAuth, sameOrigin } from './auth'
+import type { AccessEnv, AccessVerifier } from './auth'
+import { createAccessVerifier } from './identity'
+import { delegationRepository } from './delegation-repository'
+
+type DelegationEnv = AccessEnv & { Variables: { delegation: ReturnType<typeof delegationRepository> } }
+const base = `${API_V1}/access/delegation/:mandateId`
+
+export function delegationRoutes(verify: AccessVerifier = createAccessVerifier()) {
+  const router = new Hono<DelegationEnv>()
+  const { session } = accessAuth(verify)
+
+  const authorize = createMiddleware<DelegationEnv>(async (context, next) => {
+    if (context.req.method !== 'GET' && !sameOrigin(context)) {
+      return context.json({ error: { code: 'forbidden' } }, 403)
+    }
+    const access = await session(context)
+    if (!access) return context.json({ error: { code: 'unauthorized' } }, 401)
+    const mandate = delegationId.safeParse(context.req.param('mandateId'))
+    if (!mandate.success) return context.json({ error: { code: 'invalid_request' } }, 400)
+    context.set('delegation', delegationRepository(access.db, access.identity, access.idHash, mandate.data))
+    await next()
+  })
+
+  const limit = bodyLimit({
+    maxSize: 2048,
+    onError: (context) => context.json({ error: { code: 'invalid_request' } }, 413),
+  })
+
+  router.get(`${base}/scopes`, authorize, async (context) => {
+    const page = delegationScopesQuery.safeParse(context.req.query())
+    if (!page.success) return context.json({ error: { code: 'invalid_request' } }, 400)
+    const scopes = await context.var.delegation.scopes(page.data.after)
+    return scopes ? context.json(scopes) : context.json({ error: { code: 'not_found' } }, 404)
+  })
+
+  router.get(`${base}/invitations`, authorize, async (context) => {
+    const page = delegatedInvitationsQuery.safeParse(context.req.query())
+    if (!page.success) return context.json({ error: { code: 'invalid_request' } }, 400)
+    const invites = await context.var.delegation.list(page.data)
+    return invites ? context.json(invites) : context.json({ error: { code: 'not_found' } }, 404)
+  })
+
+  router.post(`${base}/invitations`, authorize, limit, async (context) => {
+    if (context.req.header('Content-Type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') {
+      return context.json({ error: { code: 'invalid_request' } }, 415)
+    }
+    const input = delegatedInvitationCreate.safeParse(await context.req.json().catch(() => null))
+    if (!input.success) return context.json({ error: { code: 'invalid_request' } }, 400)
+    const repository = context.var.delegation
+    const invitation = await repository.issue(input.data)
+    if (invitation) return context.json(invitation, 201)
+    return await repository.canDelegate()
+      ? context.json({ error: { code: 'conflict' } }, 409)
+      : context.json({ error: { code: 'not_found' } }, 404)
+  })
+
+  router.delete(`${base}/invitations/:invitationId`, authorize, async (context) => {
+    const invitation = delegationId.safeParse(context.req.param('invitationId'))
+    if (!invitation.success) return context.json({ error: { code: 'invalid_request' } }, 400)
+    return await context.var.delegation.revoke(invitation.data)
+      ? context.body(null, 204)
+      : context.json({ error: { code: 'not_found' } }, 404)
+  })
+
+  return router
+}

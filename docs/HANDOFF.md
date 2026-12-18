@@ -2,47 +2,47 @@
 
 ## Milestone aktif
 
-V0.2 · rekonsiliasi agenda Google dan AYN dengan keputusan eksplisit. Versi lokal dan perubahan Google kini dapat dibandingkan pada panel impor untuk agenda tertaut maupun salinan. Tahap lokal berikutnya dapat beralih ke V0.3, dengan verifikasi staging V0.2 tetap terbuka.
+V0.3 · undangan berjenjang. Implementasi dijeda pada checkpoint backend untuk mengamankan source ke GitHub. V0.1 dan checkpoint V0.2 tetap tersedia dalam riwayat branch `main`.
 
-## Pekerjaan selesai
+## Pekerjaan tersimpan
 
-- Pull Google yang sudah ada sekarang membuat usulan perubahan judul, waktu dan pembatalan untuk agenda tertaut serta agenda yang disalin, tanpa panggilan per event. Pratinjau tetap dilindungi pemilik koneksi, workspace, generasi akun dan epoch cursor.
-- Versi AYN serta revisi Google diperiksa saat keputusan. Peninjauan yang sudah basi, sesi di luar cakupan dan keputusan replay ditolak. Tampilan dan penerapan memakai D1 lokal.
-- **Terapkan versi Google** mencatat audit dan memperbarui agenda AYN. Catatan serta lokasi lokal tetap tersimpan. Versi event tertaut ditandai sudah diterima sehingga Cron tidak memantulkan perubahan itu kembali ke Google. Perubahan AYN berikutnya tetap dilindungi fingerprint dan ETag.
-- **Pertahankan AYN** mencatat keputusan tanpa menulis ke kalender Google. Event tertaut yang belum selaras tetap dijeda. Usulan yang berubah menjadi privat atau usang akibat reset 410 segera tidak ditampilkan.
-- Impor bertahap, cooldown kuota, reuse token per batch, sinkronisasi keluar, Google Meet, briefing dan PWA tetap diuji.
+- V0.1 mencakup fondasi workspace, Worker, D1, autentikasi, otorisasi, dan PWA. Lihat [changelog](CHANGELOG.md) untuk perubahan per checkpoint.
+- V0.2 tersimpan di `84b7a3e`. Agenda Executive dan PA, Web Push, briefing, Google OAuth, sinkronisasi agenda dan Meet, serta rekonsiliasi perubahan Google sudah tersedia sesuai cakupan yang tercatat di changelog.
+- V0.3 menyimpan kontrak dan endpoint backend untuk daftar, penerbitan, dan penarikan undangan. Checkpoint ini mencakup aturan delegasi berdasarkan mandat aktif, batas waktu akses turunan, serta audit undangan.
+- Aturan Git mengabaikan file environment, kredensial OAuth, VAPID private key, token, kunci privat, dan database lokal.
 
 ## File yang berubah
 
-- `apps/api/src/google/` dan `apps/api/src/sync/` menangani pemetaan, staging dan keputusan, fingerprint, serta perlindungan pengiriman.
-- `apps/office/src/google-import.tsx`, status agenda Google, dan kontrak `packages/contracts/src/google-calendar.ts`.
-- `database/migrations/0008_google_agenda_reconciliation.sql`, tes integrasi rekonsiliasi dan alur browser, README dan dokumen terkait.
+- `apps/api/src/access/delegation-repository.ts`, `apps/api/src/access/delegation-routes.ts`, dan `apps/api/src/index.ts`.
+- `packages/contracts/src/delegation.ts` dan `packages/contracts/src/index.ts`.
+- `database/migrations/0009_delegated_invitations.sql`.
+- `.gitignore` dan `docs/HANDOFF.md`.
 
 ## Migrasi terakhir
 
-`0008_google_agenda_reconciliation.sql` terpasang di D1 lokal setelah `0007_google_skip_local_only_updates.sql`. Migrasi menambah usulan berbasis epoch, audit keputusan, fingerprint yang diterima serta penanda jeda. Pemeriksaan integritas SQLite menghasilkan `ok` tanpa pelanggaran foreign key.
+Migrasi dalam source adalah `0009_delegated_invitations.sql`. Lingkungan D1 sementara untuk tes integrasi menerapkan migrasi ini. D1 lokal persisten terakhir tercatat pada `0008_google_agenda_reconciliation.sql`, dengan pemeriksaan integritas SQLite `ok` dan tanpa pelanggaran foreign key di checkpoint V0.2.
 
 ## Hasil pengujian
 
 | Pemeriksaan | Hasil |
 | --- | --- |
-| `pnpm db:migrate:local` | Migrasi rekonsiliasi terpasang. |
-| `pnpm typecheck`, `pnpm lint`, `pnpm build` | Lulus. |
-| `pnpm test` | 37 lulus, termasuk benturan versi, pembatalan salinan, replay, epoch 410, serta keberlanjutan pengiriman setelah versi Google diterima. |
-| `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium pnpm test:e2e` | 20 lulus pada Chromium desktop dan emulasi Pixel 7 dengan Worker, D1 lokal, dan Google sintetis. |
+| `pnpm typecheck`, `pnpm lint`, `pnpm build` | Lulus pada checkpoint V0.3. |
+| `pnpm exec vitest run tests/unit/access.integration.test.ts` | 3 lulus pada checkpoint V0.3. Miniflare membutuhkan akses loopback untuk tes D1 lokal. |
+| Regresi V0.2 pada `84b7a3e` | 37 Vitest dan 20 Playwright lulus dengan Worker, D1 lokal, dan Google sintetis. |
 
-## Commit
+UI dan tes khusus alur undangan berjenjang V0.3 masih tertunda. Staging Cloudflare dan koneksi Google nyata masih memerlukan verifikasi.
 
-`8880ba5` menyimpan checkpoint impor dan kuota. Gunakan `git log -1 --oneline` untuk commit rekonsiliasi.
+## Commit dan backup
 
-## Batasan dan blocker
+Branch aktif `main`. Jalankan `git log -1 --oneline` untuk mendapatkan SHA checkpoint ini. Commit implementasi sebelumnya adalah `84b7a3e`.
 
-- Koneksi Google nyata dan staging Cloudflare belum terkonfigurasi. Pengujian menggunakan akun sintetis dan D1 lokal. Tidak ada provisioning atau aktivasi layanan berbayar.
-- Perubahan masuk ditemukan melalui pull manual. Pilihan mempertahankan AYN tidak menimpa versi Google, dan kasus agenda seharian/berulang belum tersedia.
-- GitHub pernah menolak repository privat dengan HTTP 403. Perubahan tersimpan di Git lokal. Miniflare dapat memakai nilai `Request.cf` bawaan ketika metadata jaringan tidak tersedia.
+Backup lokal tersedia di direktori sibling `../ayn-office-backup/`. `ayn-office-source.zip` memuat snapshot source. `ayn-office-full.bundle` memuat branch `main` beserta riwayatnya dan dapat dipulihkan dengan `git clone ../ayn-office-backup/ayn-office-full.bundle`. `SHA256SUMS` memuat checksum kedua arsip.
+
+## Blocker GitHub
+
+Kredensial integrasi sebelumnya menerima HTTP 403 `Resource not accessible by integration` saat membuat repository. Pemeriksaan ulang mengonfirmasi akun `tilusolusindo-code`. Instalasi Codex Connector melaporkan akses ke semua repository akun, tetapi pencarian `tilusolusindo-code/ayn-office` melalui kredensial yang tersedia belum menemukan repository. Pada checkpoint ini `origin` belum disetel dan push belum terverifikasi.
 
 ## Pekerjaan berikutnya
 
-1. V0.3 melanjutkan UI undangan berjenjang, perpanjangan, pencabutan mandat dan kejadian domain notifikasi. Backend otorisasi tetap memeriksa workspace, scope dan masa berlaku.
-2. Saat staging privat serta kredensial resmi tersedia, verifikasi Access, OAuth, Calendar, Meet, Cron, dan respons rate limit dengan akun sintetis.
-3. Bila alur kalender memerlukannya, tambah persetujuan khusus dengan ETag untuk mengirim versi AYN saat konflik, serta dukungan event seharian/berulang dan penarikan otomatis dengan kuota terbatas.
+1. Setelah pemilik membuat repository privat kosong `tilusolusindo-code/ayn-office` dan konektor dapat mengaksesnya, verifikasi visibilitas, tambahkan `origin`, push `main` tanpa force, lalu cocokkan SHA lokal dengan `refs/heads/main` di GitHub.
+2. Setelah push terverifikasi, lanjutkan V0.3 dengan UI dan tes undangan berjenjang, kemudian perpanjangan, pencabutan mandat, dan notifikasi akses.

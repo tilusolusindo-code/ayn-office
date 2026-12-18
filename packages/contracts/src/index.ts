@@ -43,3 +43,5 @@ export const sessionResponse = z.object({
 export * from './agenda'
 
 export * from './google-calendar'
+
+export * from './delegation'
