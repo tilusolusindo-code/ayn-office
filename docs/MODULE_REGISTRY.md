@@ -12,13 +12,15 @@ Registry akan menjadi sumber metadata modul. Enablement server dan izin per peng
 | --- | --- | --- | --- |
 | `installable-pwa` | System Management | V0.1 fondasi dan V0.8 penyempurnaan | Manifest, ikon, service worker dan UI pemasangan tersedia lokal |
 | `google-calendar` | Personal Assistant | V0.2 setelah IAM dan agenda | Dijadwalkan |
-| `web-push` | System Management | V0.3 sumber kejadian dan V0.7 pengiriman | Sumber perubahan akses dan kotak masuk tersedia lokal. Pengiriman Web Push dijadwalkan. |
+| `web-push` | System Management | V0.3 sumber kejadian dan V0.7 pengiriman | Sumber kejadian akses, tugas, dan persetujuan administratif serta kotak masuk tersedia lokal. Pengiriman Web Push dijadwalkan. |
 
 Executive menyediakan briefing. Team Office, IAM dan engine persetujuan menerbitkan kejadian domain. Modul sumber memiliki otorisasi untuk target deep link. System Management memiliki preferensi, subscription per perangkat, pengiriman, audit dan pencabutan subscription. [Rincian integrasi](PWA_NOTIFICATIONS_CALENDAR.md)
 
 Fondasi System Management mencakup identitas, penerimaan undangan, sesi dan evaluasi cakupan dengan D1. V0.3 menambah panel Undangan Tim untuk penerbitan, riwayat, dan penarikan undangan berdasarkan mandat aktif serta perpanjangan, pencabutan, dan serah terima mandat turunan langsung. Kotak masuk menampilkan perubahan akses dengan status baca lintas perangkat dan pemeriksaan mandat di server.
 
 Team Office menampilkan direktori turunan langsung dan penugasan berdasarkan mandat aktif, dengan tenggat, pemeriksaan hasil, dan audit versi. Notifikasi tugas dan pengingat tenggat tersedia di kotak masuk yang sama dengan notifikasi akses. Checklist per tugas dengan kemajuan, audit versi dan validasi pengajuan tersedia lokal. Komentar, lampiran, serta pengalihan tugas masih tertunda.
+
+Persetujuan administratif tersedia sebagai modul mandiri lokal: satu tingkat atasan langsung, keputusan final, audit, notifikasi, dan pemisahan mandat. Integrasi approval dengan program, keuangan, sekretariat serta CMS menunggu modul sumber dan izin masing-masing; keputusan umum tidak mengeksekusi tindakan domain.
 
 Executive dan Personal Assistant berstatus fondasi untuk agenda bersama, agenda pribadi pimpinan, tampilan harian/mingguan/bulanan dan audit jadwal. Status wajib Google Calendar tetap dijadwalkan pada V0.2 setelah fondasi agenda.
 

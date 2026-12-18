@@ -1,5 +1,10 @@
 # Changelog
 
+## V0.3 · Persetujuan administratif
+
+- Pengguna berwenang dapat mengajukan permintaan kepada atasan langsung yang ditetapkan server. Pemeriksa menyetujui/menolak, pengaju menarik permintaan tertunda. Keputusan memakai versi dan bersifat final; penolakan wajib alasan.
+- Audit atomik D1 menghasilkan empat kejadian notifikasi, dengan pasangan mandat asli diperiksa pada pembacaan dan perubahan. Serah terima/pencabutan tidak memindahkan pengajuan. Belum ada efek keuangan, publikasi atau tindakan lintas modul.
+
 ## V0.3 · Checklist tugas Team Office
 
 - Pengelola langsung mengatur hingga 20 item aktif, penerima mencentang atau membuka kembali item saat mengerjakan tugas, dan progres terlihat pada kedua sisi.

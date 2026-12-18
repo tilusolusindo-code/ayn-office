@@ -34,14 +34,14 @@ Identity atau sesi yang tidak valid pada endpoint yang memerlukannya menghasilka
 
 Penerus memakai endpoint penerimaan undangan yang sama. Riwayat serah terima menyertakan `replacesMandateId`. Status `invalidated` berarti mandat atau kondisi penerus berubah sebelum penukaran.
 
-## Notifikasi akses dan tugas
+## Notifikasi akses, tugas dan persetujuan
 
 | Permintaan | Perilaku |
 | --- | --- |
 | `GET /api/v1/access/notifications` | Mengembalikan hingga 20 notifikasi pengguna aktif dengan status baca. Gunakan `next.at` dan `next.id` sebagai `beforeAt` dan `beforeId`. Sesi yang tidak aktif menghasilkan 401. |
 | `PATCH /api/v1/access/notifications/:id/read` | Menandai notifikasi dibaca dan mengembalikan waktu `readAt` dari D1. Pengulangan memakai waktu baca pertama. Notifikasi yang tidak terlihat oleh pengguna menghasilkan 404. |
 
-Respons memuat ID buram, jenis, waktu kejadian, waktu baca, dan label cakupan jika akses terkait masih aktif. Pemberitahuan pencabutan memiliki `scope: null` dan hanya terlihat oleh penerima yang masih memiliki mandat aktif di workspace yang sama. Notifikasi tugas menggunakan ID buram berawalan `t`, jenis `task_assigned`, `task_started`, `task_submitted`, `task_returned`, `task_completed`, `task_due_soon`, atau `task_overdue`, serta objek `task: { title, dueAt }`. Status baca dan cursor memakai endpoint yang sama. Judul dan tenggat hanya dibaca dari tugas yang masih dapat diakses.
+Respons memuat ID buram, jenis, waktu kejadian, waktu baca, dan label cakupan jika akses terkait masih aktif. Pemberitahuan pencabutan memiliki `scope: null` dan hanya terlihat oleh penerima yang masih memiliki mandat aktif di workspace yang sama. Notifikasi tugas menggunakan ID buram berawalan `t`, jenis `task_assigned`, `task_started`, `task_submitted`, `task_returned`, `task_completed`, `task_due_soon`, atau `task_overdue`, serta objek `task: { title, dueAt }`. Status baca dan cursor memakai endpoint yang sama. Judul dan tenggat hanya dibaca dari tugas yang masih dapat diakses. Notifikasi persetujuan berawalan `a`, dengan jenis `approval_requested`, `approval_approved`, `approval_rejected`, atau `approval_withdrawn`, dan objek `approval: { title }`. Akses memerlukan pasangan mandat awal yang masih aktif dan hubungan induk langsung yang masih berlaku; daftar dan status baca memakai endpoint/cursor yang sama.
 
 ## Team Office
 
@@ -59,6 +59,20 @@ Gunakan `/api/v1/team/:mandateId` dengan JWT Access dan sesi aplikasi. Setiap op
 Checklist ditampilkan dalam urutan penambahan dengan bentuk `{id,label,completed}`. Pengelola langsung dapat menambah dan menghapus item pada tugas terbuka; penerima dapat mencentang/membuka kembali item saat tugas sedang dikerjakan. Semua item aktif harus selesai sebelum pengajuan; berlaku pula jika UI dilewati. Tugas tanpa checklist tetap dapat diajukan. Menghapus item menyembunyikannya dari daftar tanpa menghapus riwayat. Setiap perubahan memakai dan menaikkan versi tugas yang sama; setelah konflik atau respons hilang, baca ulang daftar sebelum mengulang.
 
 Cakupan di luar mandat menghasilkan 404. Versi yang berubah, perubahan yang tidak diizinkan, item pada tugas terlihat yang sudah hilang/dihapus, checklist belum lengkap atau melebihi batas, serta tenggat di luar masa mandat penerima menghasilkan 409.
+
+## Persetujuan administratif
+
+Prefix `/api/v1/approvals/:mandateId` memakai JWT Access, sesi dan mandat yang dipilih. Pengaju mengirim permintaan administratif umum kepada atasan langsung yang dipilih server, bukan kepada ID pemeriksa dari klien. Persetujuan hanya merekam keputusan; tidak mencairkan dana, menerbitkan konten atau menjalankan operasi domain lain.
+
+| Permintaan | Perilaku |
+| --- | --- |
+| `GET` prefix | Mengembalikan `{canSubmit,entries,next}`, maksimal 20 record termasuk pengajuan sendiri serta pengajuan masuk dari mandat langsung yang masih aktif. Untuk halaman berikutnya gunakan `beforeAt=next.at&beforeId=next.id`. |
+| `POST` prefix | Menerima `{id,title,description}` (UUID klien, judul 1–160 karakter, rincian 1–2000). Server mematok mandat pengaju dan pemeriksa; respons 201 dengan ID, atau 200 untuk payload identik yang sudah tersimpan. |
+| `PATCH /:id` | Menerima `{version,action,note}`; tindakan `approve`, `reject`, atau `withdraw`. Catatan maksimal 1000 karakter dan alasan wajib untuk penolakan. Respons 204 mencatat keputusan. |
+
+Entri memuat `source: administrative`, ID mandat pengaju, email pengaju/pemeriksa, status `pending/approved/rejected/withdrawn`, catatan keputusan, waktu pembuatan/pembaruan, versi, `reviewAvailable` dan `allowedActions`. Pengajuan final tidak dapat diubah atau dibuka ulang; buat pengajuan baru bila perlu. Pengaju dengan mandat yang masih aktif tetap dapat membaca dan menarik pengajuan tertunda ketika pemeriksa sudah tidak berlaku, lalu membuat pengajuan baru untuk pemeriksa terkini. Pemeriksa lama maupun penerus tidak menerima akses ke permintaan lama setelah perubahan hubungan mandat.
+
+Sesi/JWT yang tidak valid menghasilkan 401; mandat/record di luar akses menghasilkan 404; versi basi, tindakan tidak sah, ID yang digunakan ulang dengan payload berbeda, serta pengajuan tanpa atasan aktif berbeda identitas menghasilkan 409. Mutasi tanpa origin yang cocok menghasilkan 403.
 
 ## Agenda Executive dan Personal Assistant
 

@@ -49,3 +49,5 @@ export * from './delegation'
 export * from './access-notifications'
 
 export * from './team'
+
+export * from './approvals'

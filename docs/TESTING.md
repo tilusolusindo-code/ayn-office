@@ -26,3 +26,6 @@ Tes rekonsiliasi menguji edit pada kedua sisi, penolakan versi AYN yang sudah ba
 
 
 Tes checklist Team Office memakai D1 workerd dan identitas sintetis untuk validasi origin, batas cakupan termasuk dua mandat pengguna yang sama, peran, batas 20 item, penambahan paralel, versi basi, centang dengan pengajuan bersamaan, audit satu versi per perubahan, pembacaan lintas sesi, dan pencabutan. Skenario browser Team Office di desktop/mobile menambah item, memeriksa bahwa pengajuan belum tersedia, mencentang item dan mengajukan persetujuan.
+
+
+Tes persetujuan administratif menjalankan Hono, JWT dan D1 sintetis. Skenario memeriksa origin, penentuan reviewer server, penolakan persetujuan diri dan lintas mandat/workspace, replay pembuatan, keputusan paralel, terminal lock, alasan penolakan, pagination timestamp sama, audit/kejadian atomik, status baca lintas sesi, serah terima, pencabutan dan kedaluwarsa. Skenario Playwright Team Office memperluas alur ke pengajuan, notifikasi reviewer, persetujuan dan notifikasi pengaju pada desktop/mobile.

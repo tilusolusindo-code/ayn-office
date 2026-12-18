@@ -31,6 +31,12 @@ Pemberi tugas memilih anggota aktif dan tenggat dalam masa mandat penerima. Pene
 
 Pengelola langsung dari mandat penerima yang masih aktif dapat menambah/menghapus item checklist selama tugas berstatus ditugaskan atau dikerjakan. Hanya penerima dengan mandat penugasan asli yang aktif dapat mencentang dan membuka kembali item saat tugas dikerjakan. Pengajuan mensyaratkan semua item yang belum dihapus selesai. Semua mutasi memeriksa sesi, rantai mandat, versi tugas dan status dalam statement D1; setelah pencabutan hanya pengelola yang masih berwenang dapat membaca checklist historis, tanpa mengubahnya.
 
+## Persetujuan administratif
+
+Pengaju dengan mandat aktif non-pimpinan dan atasan langsung aktif berbeda subject dapat mengirim pengajuan administratif umum. Server mematok mandat pengaju serta pemeriksa asli. Hanya pengaju dapat menarik permintaan tertunda; hanya pemeriksa langsung asli yang masih aktif dengan hubungan asli yang sah dapat menyetujui/menolak. Keputusan final tidak dapat diubah. Isi hanya terlihat oleh pengaju dengan mandat asal aktif dan pemeriksa dengan hubungan asli yang masih berlaku. Pengaju aktif dapat menarik permintaan yang tidak lagi memiliki pemeriksa sah setelah serah terima; pengajuan tidak dialihkan otomatis kepada penerus. Pencabutan/akhir mandat pengaju menghapus akses pemeriksa; mandat independen tidak memberikan akses. Notifikasi selalu memeriksa kedua mandat dan hubungan terkini, termasuk saat menandai dibaca.
+
+Persetujuan administratif tidak memberikan kewenangan melakukan pembayaran, menerbitkan konten, mengubah agenda atau mengakses modul lain. Adapter dan izin khusus modul wajib dibuat sebelum keputusan dapat memicu operasi domain.
+
 ## Agenda
 
 Mandat workspace aktif berperan `owner` atau `assistant` memberi izin membaca, membuat, mengubah dan membatalkan agenda bersama di workspace tersebut. Mandat event/divisi, bendahara dan administrator tidak memberi izin agenda.

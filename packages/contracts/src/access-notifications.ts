@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 export const ACCESS_NOTIFICATIONS_PATH = '/api/v1/access/notifications'
-export const accessNotificationId = z.string().regex(/^t?[0-9a-f]{32}$/)
+export const accessNotificationId = z.string().regex(/^[ta]?[0-9a-f]{32}$/)
 const instant = z.iso.datetime({ precision: 3 })
 
 export const accessNotificationsQuery = z.strictObject({
@@ -14,13 +14,15 @@ export const accessNotificationsPage = z.object({
     id: accessNotificationId,
     kind: z.enum(['granted', 'renewed', 'handover', 'revoked',
       'task_assigned', 'task_started', 'task_submitted', 'task_returned', 'task_completed',
-      'task_due_soon', 'task_overdue']),
+      'task_due_soon', 'task_overdue',
+      'approval_requested', 'approval_approved', 'approval_rejected', 'approval_withdrawn']),
     scope: z.object({
       workspaceName: z.string(),
       eventName: z.string().nullable(),
       divisionName: z.string().nullable(),
     }).nullable(),
     task: z.object({ title: z.string(), dueAt: instant }).optional(),
+    approval: z.object({ title: z.string() }).optional(),
     createdAt: instant,
     readAt: instant.nullable(),
   })),

@@ -35,6 +35,7 @@ interface NoticeRow {
   division_name: string | null
   task_title: string | null
   task_due_at: number | null
+  approval_title: string | null
 }
 
 export function notificationRepository(db: D1Database, identity: AccessIdentity, sessionHash: string) {
@@ -48,15 +49,22 @@ export function notificationRepository(db: D1Database, identity: AccessIdentity,
         query(`
           , inbox AS (
           SELECT n.id, n.kind, n.created_at, n.read_at, w.name AS workspace_name,
-            e.name AS event_name, d.name AS division_name, NULL AS task_title, NULL AS task_due_at
+            e.name AS event_name, d.name AS division_name, NULL AS task_title, NULL AS task_due_at, NULL AS approval_title
           FROM access_notifications AS n JOIN mandates AS m ON m.id = n.mandate_id
           LEFT JOIN workspaces AS w ON n.kind <> 'revoked' AND w.id = m.workspace_id
           LEFT JOIN access_events AS e ON w.id = e.workspace_id AND e.id = m.event_id
           LEFT JOIN access_divisions AS d ON w.id = d.workspace_id AND d.event_id = m.event_id AND d.id = m.division_id
           WHERE ${visible}
           UNION ALL
-          SELECT n.id, n.kind, n.created_at, n.read_at, w.name, e.name, d.name, n.task_title, n.task_due_at
+          SELECT n.id, n.kind, n.created_at, n.read_at, w.name, e.name, d.name, n.task_title, n.task_due_at, NULL
           FROM visible_team_task_notifications AS n
+          JOIN workspaces AS w ON w.id = n.workspace_id
+          LEFT JOIN access_events AS e ON w.id = e.workspace_id AND e.id = n.event_id
+          LEFT JOIN access_divisions AS d ON w.id = d.workspace_id AND d.event_id = n.event_id AND d.id = n.division_id
+          WHERE n.recipient_subject = (SELECT subject FROM viewer)
+          UNION ALL
+          SELECT n.id, n.kind, n.created_at, n.read_at, w.name, e.name, d.name, NULL, NULL, n.approval_title
+          FROM visible_approval_notifications AS n
           JOIN workspaces AS w ON w.id = n.workspace_id
           LEFT JOIN access_events AS e ON w.id = e.workspace_id AND e.id = n.event_id
           LEFT JOIN access_divisions AS d ON w.id = d.workspace_id AND d.event_id = n.event_id AND d.id = n.division_id
@@ -74,6 +82,7 @@ export function notificationRepository(db: D1Database, identity: AccessIdentity,
         readAt: row.read_at === null ? null : utc(row.read_at),
         ...(row.task_title !== null && row.task_due_at !== null
           ? { task: { title: row.task_title, dueAt: utc(row.task_due_at) } } : {}),
+        ...(row.approval_title !== null ? { approval: { title: row.approval_title } } : {}),
         scope: row.workspace_name === null ? null : {
           workspaceName: row.workspace_name, eventName: row.event_name, divisionName: row.division_name,
         },
@@ -83,7 +92,14 @@ export function notificationRepository(db: D1Database, identity: AccessIdentity,
     },
 
     async markRead(id: string) {
-      const row = await query(id.startsWith('t') ? `
+      const row = await query(id.startsWith('a') && id.length === 33 ? `
+        UPDATE approval_notifications SET read_at = COALESCE(read_at, unixepoch())
+        WHERE id = (
+          SELECT id FROM visible_approval_notifications
+          WHERE id = ?4 AND recipient_subject = (SELECT subject FROM viewer)
+        )
+        RETURNING read_at
+      ` : id.startsWith('t') ? `
         UPDATE team_task_notifications SET read_at = COALESCE(read_at, unixepoch())
         WHERE id = (
           SELECT id FROM visible_team_task_notifications

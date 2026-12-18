@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { runScheduledTeamReminders } from '../../apps/api/src/team/reminders'
 import { hashToken, opaqueToken } from '../../apps/api/src/access/repository'
-import { ACCEPT_INVITATION_PATH, ACCESS_NOTIFICATIONS_PATH, SESSION_PATH, accessNotificationRead, accessNotificationsPage, delegatedInvitationIssued, delegatedInvitationList, delegatedMandateList, delegationPath, delegationScopes, sessionResponse, teamMembersPage, teamPath, teamTasksPage } from '../../packages/contracts/src/index'
+import { ACCEPT_INVITATION_PATH, ACCESS_NOTIFICATIONS_PATH, SESSION_PATH, approvalPath, approvalsPage, accessNotificationRead, accessNotificationsPage, delegatedInvitationIssued, delegatedInvitationList, delegatedMandateList, delegationPath, delegationScopes, sessionResponse, teamMembersPage, teamPath, teamTasksPage } from '../../packages/contracts/src/index'
 import type { AccessRole } from '../../packages/contracts/src/index'
 
 import { startAccessHarness, testAudience as audience, testEmail as email } from '../support/access'
@@ -698,4 +698,168 @@ describe('Team Office', () => {
     expect((await add(owner.id, manager, { id: crypto.randomUUID(), label: 'Akses dicabut', version: task.version })).status).toBe(409)
   })
 
+})
+
+
+describe('Persetujuan administratif', () => {
+  const credentials = async (grant: { jwt: string }) => ({ jwt: grant.jwt, cookie: await login(grant.jwt) })
+  const draft = (title = 'Pengajuan sintetik') => ({ id: crypto.randomUUID(), title, description: 'Rincian administrasi untuk pengujian' })
+  const create = (mandate: string, actor: Awaited<ReturnType<typeof credentials>>, body = draft(), requestOrigin = origin) =>
+    request(approvalPath(mandate), { ...actor, method: 'POST', body, requestOrigin })
+  const decide = (mandate: string, actor: Awaited<ReturnType<typeof credentials>>, id: string, action: string, version = 1, note = '') =>
+    request(approvalPath(mandate) + '/' + id, { ...actor, method: 'PATCH', body: { action, version, note } })
+  const page = async (mandate: string, actor: Awaited<ReturnType<typeof credentials>>, query = '') => {
+    const response = await request(approvalPath(mandate) + query, actor)
+    expect(response.status, await response.clone().text()).toBe(200)
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
+    return approvalsPage.parse(await response.json())
+  }
+  const notices = async (actor: Awaited<ReturnType<typeof credentials>>) =>
+    accessNotificationsPage.parse(await (await request(ACCESS_NOTIFICATIONS_PATH, actor)).json()).entries.filter((entry) => entry.approval)
+
+  it('menetapkan atasan langsung, menjaga keputusan atomik, dan menerbitkan notifikasi sekali', async () => {
+    const root = await grant('approval-owner', 'owner', { duration: 7200 })
+    const assistant = await grant('approval-pa', 'assistant', { parent: root.id, duration: 6000 })
+    const bob = await grant('approval-bob', 'assistant', { parent: root.id, duration: 6000 })
+    const other = await grant('approval-other', 'owner', { workspace: 'other', duration: 7200 })
+    const independent = await grant('approval-pa', 'assistant', { workspace: 'other', parent: other.id, duration: 6000 })
+    const manager = await credentials(root)
+    const staff = await credentials(assistant)
+    const peer = await credentials(bob)
+    const outsider = await credentials(other)
+    const input = draft('Permintaan jadwal rapat sintetis')
+
+    expect((await request(approvalPath(assistant.id))).status).toBe(401)
+    expect((await request(approvalPath(assistant.id), peer)).status).toBe(404)
+    expect((await page(root.id, manager)).canSubmit).toBe(false)
+    expect((await create(root.id, manager, input)).status).toBe(409)
+    expect((await create(assistant.id, staff, input, 'https://elsewhere.example.invalid')).status).toBe(403)
+    expect((await create(assistant.id, staff, { ...input, description: ' ' })).status).toBe(400)
+    expect((await request(approvalPath(assistant.id), { ...staff, method: 'POST', body: { ...input, reviewerMandateId: bob.id } })).status).toBe(400)
+    const created = await Promise.all([create(assistant.id, staff, input), create(assistant.id, staff, input)])
+    expect(created.map(({ status }) => status).sort()).toEqual([200, 201])
+    expect((await create(assistant.id, staff, { ...input, title: 'Berbeda' })).status).toBe(409)
+    expect((await page(assistant.id, staff))).toMatchObject({ canSubmit: true, entries: [{
+      id: input.id, requesterMandateId: assistant.id, reviewerEmail: email('approval-owner'),
+      status: 'pending', version: 1, allowedActions: ['withdraw'], reviewAvailable: true,
+    }] })
+    expect((await page(root.id, manager)).entries).toEqual([expect.objectContaining({ id: input.id, allowedActions: ['approve', 'reject'] })])
+    expect((await page(independent.id, staff)).entries).toEqual([])
+    expect((await page(other.id, outsider)).entries).toEqual([])
+    expect((await decide(independent.id, staff, input.id, 'withdraw')).status).toBe(404)
+    expect((await decide(bob.id, peer, input.id, 'approve')).status).toBe(404)
+    expect((await decide(assistant.id, staff, input.id, 'approve')).status).toBe(409)
+    expect((await decide(root.id, manager, input.id, 'withdraw')).status).toBe(409)
+    expect((await decide(root.id, manager, input.id, 'reject', 1, ' ')).status).toBe(400)
+    const initialNotice = (await notices(manager))[0]!
+    expect(initialNotice).toMatchObject({ kind: 'approval_requested', approval: { title: input.title }, readAt: null })
+    expect(await notices(staff)).toEqual([])
+    const readPath = ACCESS_NOTIFICATIONS_PATH + '/' + initialNotice.id + '/read'
+    expect((await request(readPath, { ...staff, method: 'PATCH' })).status).toBe(404)
+    expect((await request(readPath, { ...manager, method: 'PATCH' })).status).toBe(200)
+    expect((await notices(await credentials(root)))[0]?.readAt).not.toBeNull()
+
+    const racing = await Promise.all([decide(root.id, manager, input.id, 'approve', 1, 'Sesuai'),
+      decide(assistant.id, staff, input.id, 'withdraw', 1, 'Ditarik')])
+    expect(racing.map(({ status }) => status).sort()).toEqual([204, 409])
+    const entry = (await page(assistant.id, staff)).entries[0]!
+    expect(['approved', 'withdrawn']).toContain(entry.status)
+    expect(entry).toMatchObject({ version: 2, allowedActions: [] })
+    expect((await decide(root.id, manager, input.id, 'reject', 2, 'Terlambat')).status).toBe(409)
+    expect((await create(assistant.id, staff, input)).status).toBe(200)
+
+    const accepted = draft('Dokumen disetujui')
+    const rejected = draft('Dokumen ditolak')
+    const withdrawn = draft('Dokumen ditarik')
+    for (const input of [accepted, rejected, withdrawn]) expect((await create(assistant.id, staff, input)).status).toBe(201)
+    expect((await decide(root.id, manager, accepted.id, 'approve', 1, 'Sesuai')).status).toBe(204)
+    expect((await decide(root.id, manager, rejected.id, 'reject', 1, 'Perlu revisi')).status).toBe(204)
+    expect((await decide(assistant.id, staff, withdrawn.id, 'withdraw')).status).toBe(204)
+    expect((await page(assistant.id, staff)).entries).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: accepted.id, status: 'approved', decisionNote: 'Sesuai' }),
+      expect.objectContaining({ id: rejected.id, status: 'rejected', decisionNote: 'Perlu revisi' }),
+      expect.objectContaining({ id: withdrawn.id, status: 'withdrawn' }),
+    ]))
+    const audit = await database.prepare('SELECT version, actor_mandate_id, previous_status, status FROM approval_audit WHERE request_id = ? ORDER BY version').bind(rejected.id).all()
+    expect(audit.results).toEqual([
+      { version: 1, actor_mandate_id: assistant.id, previous_status: null, status: 'pending' },
+      { version: 2, actor_mandate_id: root.id, previous_status: 'pending', status: 'rejected' },
+    ])
+    for (const item of [input, accepted, rejected, withdrawn]) {
+      expect(await database.prepare('SELECT count(*) FROM approval_notifications WHERE request_id = ?').bind(item.id).first('count(*)')).toBe(2)
+    }
+    expect((await notices(staff)).map(({ kind }) => kind)).toEqual(expect.arrayContaining(['approval_approved', 'approval_rejected']))
+    expect((await notices(manager)).map(({ kind }) => kind)).toContain('approval_withdrawn')
+    expect(await notices(outsider)).toEqual([])
+  })
+
+  it('tidak mengalihkan pengajuan atau notifikasi saat serah terima dan pencabutan', async () => {
+    const root = await grant('approval-handover-root', 'owner', { duration: 7200 })
+    const assistant = await grant('approval-handover-pa', 'assistant', { parent: root.id, duration: 6000 })
+    const lead = await grant('approval-handover-lead', 'event_lead', { parent: assistant.id, event: 'event-a', duration: 5500 })
+    const manager = await credentials(root)
+    const oldReviewer = await credentials(assistant)
+    const requester = await credentials(lead)
+    const input = draft('Pengajuan sebelum serah terima')
+    expect((await create(lead.id, requester, input)).status).toBe(201)
+    expect((await page(root.id, manager)).entries).toEqual([])
+    expect((await page(assistant.id, oldReviewer)).entries).toHaveLength(1)
+    const notification = (await notices(oldReviewer))[0]!
+    const expiry = (await database.prepare('SELECT expires_at FROM mandates WHERE id = ?').bind(assistant.id).first<number>('expires_at'))!
+    const transfer = await request(delegationPath(root.id) + '/mandates/' + assistant.id + '/handover', {
+      ...manager, method: 'POST', body: { email: email('approval-handover-next'), expectedExpiresAt: new Date(expiry * 1000).toISOString() },
+    })
+    expect(transfer.status).toBe(201)
+    const issued = delegatedInvitationIssued.parse(await transfer.json())
+    const nextJwt = await assertion('approval-handover-next')
+    expect((await accept(nextJwt, issued.token)).status).toBe(204)
+    const successor = await credentials({ jwt: nextJwt })
+    expect((await request(approvalPath(assistant.id), oldReviewer)).status).toBe(404)
+    expect((await request(ACCESS_NOTIFICATIONS_PATH + '/' + notification.id + '/read', { ...oldReviewer, method: 'PATCH' })).status).toBe(404)
+    expect((await page(issued.id, successor)).entries).toEqual([])
+    expect(await notices(successor)).toEqual([])
+    expect((await decide(issued.id, successor, input.id, 'approve')).status).toBe(404)
+    expect((await page(lead.id, requester)).entries).toEqual([expect.objectContaining({
+      id: input.id, reviewAvailable: false, allowedActions: ['withdraw'], status: 'pending',
+    })])
+    expect((await decide(lead.id, requester, input.id, 'withdraw')).status).toBe(204)
+    const resubmission = draft('Pengajuan baru setelah serah terima')
+    expect((await create(lead.id, requester, resubmission)).status).toBe(201)
+    expect((await page(issued.id, successor)).entries).toEqual([expect.objectContaining({ id: resubmission.id, allowedActions: ['approve', 'reject'] })])
+    const newNotification = (await notices(successor))[0]!
+    expect((await request(delegationPath(issued.id) + '/mandates/' + lead.id, { ...successor, method: 'DELETE' })).status).toBe(204)
+    expect((await page(issued.id, successor)).entries).toEqual([])
+    expect(await notices(successor)).toEqual([])
+    expect((await decide(issued.id, successor, resubmission.id, 'approve')).status).toBe(404)
+    expect((await request(ACCESS_NOTIFICATIONS_PATH + '/' + newNotification.id + '/read', { ...successor, method: 'PATCH' })).status).toBe(404)
+    expect((await request(approvalPath(lead.id), requester)).status).toBe(404)
+    expect(await database.prepare('SELECT status FROM approval_requests WHERE id = ?').bind(resubmission.id).first('status')).toBe('pending')
+  })
+
+  it('memblokir persetujuan diri dan memaginasi pengajuan dengan cursor stabil', async () => {
+    const root = await grant('approval-page-owner', 'owner', { duration: 7200 })
+    const self = await grant('approval-page-owner', 'assistant', { parent: root.id, duration: 6000 })
+    const assistant = await grant('approval-page-pa', 'assistant', { parent: root.id, duration: 6000 })
+    const manager = await credentials(root)
+    const staff = await credentials(assistant)
+    expect((await page(self.id, manager)).canSubmit).toBe(false)
+    expect((await create(self.id, manager)).status).toBe(409)
+    const inputs = Array.from({ length: 22 }, (_, i) => draft('Pengajuan ' + i))
+    for (const input of inputs) expect((await create(assistant.id, staff, input)).status).toBe(201)
+    // Force a shared timestamp to exercise the ID tie-breaker.
+    await database.prepare('UPDATE approval_requests SET created_at = unixepoch() WHERE requester_mandate_id = ?').bind(assistant.id).run()
+    const firstPage = await page(root.id, manager)
+    expect(firstPage.entries).toHaveLength(20)
+    expect(firstPage.next).not.toBeNull()
+    const next = firstPage.next!
+    const secondPage = await page(root.id, manager, '?' + new URLSearchParams({ beforeAt: next.at, beforeId: next.id }))
+    expect(secondPage.entries).toHaveLength(2)
+    expect(secondPage.next).toBeNull()
+    expect([...firstPage.entries, ...secondPage.entries].map(({ id }) => id).sort()).toEqual(inputs.map(({ id }) => id).sort())
+    expect((await request(approvalPath(root.id) + '?beforeAt=' + next.at, manager)).status).toBe(400)
+    await database.prepare('UPDATE mandates SET starts_at = unixepoch() - 60, expires_at = unixepoch() - 1 WHERE id = ?').bind(assistant.id).run()
+    expect((await page(root.id, manager)).entries).toEqual([])
+    expect(await notices(manager)).toEqual([])
+    expect((await decide(root.id, manager, inputs[0]!.id, 'approve')).status).toBe(404)
+  })
 })
