@@ -11,8 +11,8 @@ it('mencatat, mendisposisikan dan mengarsipkan surat dalam workspace yang sama',
     const headers = new Headers({Origin:requestOrigin})
     if(actor) headers.set('Cf-Access-Jwt-Assertion',actor.jwt)
     if(actor?.cookie) headers.set('Cookie',actor.cookie)
-    if(body) headers.set('Content-Type','application/json')
-    return harness.app.request(origin+path,{headers,method,body:body?JSON.stringify(body):undefined},harness.bindings)
+    if(body && !(body instanceof FormData)) headers.set('Content-Type','application/json')
+    return harness.app.request(origin+path,{headers,method,body:body instanceof FormData?body:body?JSON.stringify(body):undefined},harness.bindings)
   }
   async function login(subject:string) {
     const jwt = await harness.assertion(subject)
@@ -85,6 +85,25 @@ it('mencatat, mendisposisikan dan mengarsipkan surat dalam workspace yang sama',
     expect((await request(docs('other'),outsider,'POST',copied)).status).toBe(404)
     expect((await request(docs('assistant'),pa,'POST',copied)).status).toBe(201)
     expect((await request(docs('assistant'),pa,'POST',copied)).status).toBe(200)
+    const fileId = crypto.randomUUID()
+    const evidence = (id=fileId,content='Lampiran sintetis privat')=>{
+      const form=new FormData()
+      form.set('id',id)
+      form.set('file',new File([content],'lampiran.txt',{type:'text/plain'}))
+      return form
+    }
+    const attachment = (mandate:string,doc:string,version:number,suffix='')=>
+      docs(mandate)+'/'+doc+'/attachments'+suffix+'?version='+version
+    const privateDoc={...privateTemplate,id:crypto.randomUUID(),kind:'document'}
+    expect((await request(docs('chief'),chief,'POST',privateDoc)).status).toBe(201)
+    expect((await request(attachment('chief',privateDoc.id,1),chief,'POST',evidence())).status).toBe(201)
+    expect((await request(attachment('assistant',privateDoc.id,1),pa)).status).toBe(404)
+    expect((await request(attachment('assistant',privateDoc.id,1,'/'+fileId+'/download'),pa)).status).toBe(404)
+    expect((await request(attachment('other',copied.id,1),outsider,'POST',evidence())).status).toBe(404)
+    const uploads=await Promise.all([request(attachment('assistant',copied.id,1),pa,'POST',evidence()),
+      request(attachment('assistant',copied.id,1),pa,'POST',evidence())])
+    expect(uploads.map(({status})=>status).sort()).toEqual([201,204])
+    expect((await request(attachment('assistant',copied.id,1),pa,'POST',evidence(fileId,'Isi berbeda'))).status).toBe(409)
     const edit = {version:1,title:'Template revisi',content:'Isi baru'}
     const revisions = await Promise.all([request(docs('assistant')+'/'+template.id,pa,'PATCH',edit),
       request(docs('assistant')+'/'+template.id,pa,'PATCH',edit)])
@@ -92,6 +111,15 @@ it('mencatat, mendisposisikan dan mengarsipkan surat dalam workspace yang sama',
     expect((await request(docs('assistant')+'/'+copied.id+'/finalize',pa,'POST',{version:1})).status).toBe(409)
     expect((await request(docs('chief')+'/'+copied.id+'/finalize',chief,'POST',{version:1})).status).toBe(204)
     expect((await request(docs('chief')+'/'+copied.id,chief,'PATCH',{...edit,version:2})).status).toBe(409)
+    expect((await request(attachment('chief',copied.id,2),chief,'POST',evidence(crypto.randomUUID()))).status).toBe(409)
+    expect(await (await request(attachment('chief',copied.id,2),chief)).json()).toMatchObject({
+      entries:[{id:fileId,version:1}],canUpload:false,canDownload:true,
+    })
+    const downloaded=await request(attachment('chief',copied.id,2,'/'+fileId+'/download'),chief)
+    expect(downloaded.status).toBe(200)
+    expect(downloaded.headers.get('Cache-Control')).toBe('no-store')
+    expect(await downloaded.text()).toBe('Lampiran sintetis privat')
+    expect(await db.prepare("SELECT COUNT(*) AS n FROM archive_attachment_reads WHERE target_id=? AND actor_mandate_id='chief'").bind(copied.id).first('n')).toBe(1)
     const final = documentDetail.parse(await (await request(docs('chief')+'/'+copied.id,chief)).json())
     expect(final).toMatchObject({status:'final',content:'Isi asal — rapat koordinasi',source:copied.source,canEdit:false,canFinalize:false})
     const old = documentDetail.parse(await (await request(docs('assistant')+'/'+template.id+'?version=1',pa)).json())

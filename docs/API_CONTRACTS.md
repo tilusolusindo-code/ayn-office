@@ -239,3 +239,8 @@ Pengesahan LPJ baru mengisi `finance` untuk pembaca dengan mandat pimpinan aktif
 ## Lingkup RAB V0.5
 
 `GET /api/v1/finance/:mandateId/budget-scopes` memberi pilihan program. Dengan `eventId`, respons berisi opsi divisi event. `GET /budgets`, `POST /budgets` dan `POST /budgets/export` menggunakan lingkup opsional `programId`, `eventId`, dan `divisionId`. Program dan event saling eksklusif. Divisi selalu milik event terpilih. Ekspor CSV privat diaudit dan dibatasi 1.000 baris. `POST /entries` menerima `divisionId` hanya pada pengeluaran event.
+
+## Lampiran dokumen dan LPJ V0.5
+
+- Tambahkan `/attachments?version=<nomor>` pada URL dokumen atau LPJ. `GET` memberi daftar metadata tanpa key R2. `POST` menerima multipart `file` dan UUID stabil `id` untuk pengulangan identik. File PDF/PNG/JPEG/TXT maksimal 5 MiB dan maksimal delapan per arsip.
+- `/attachments/:attachmentId/download?version=<nomor>` memberi lampiran privat dengan `no-store`. Izin diperiksa ulang setelah SHA-256 cocok. Versi hanya dapat membaca lampiran dari versi tersebut dan versi sebelumnya. LPJ memakai versi aktif. File hanya tersedia pada penyimpanan pengembangan.

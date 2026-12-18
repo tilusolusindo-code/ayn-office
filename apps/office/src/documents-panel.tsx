@@ -1,3 +1,4 @@
+import { ArchiveAttachments } from './archive-attachments'
 import { documentCreate, documentDetail, documentHistory, documentList, documentUpdate } from '@ayn/contracts'
 import type { DocumentDetail, DocumentList } from '@ayn/contracts'
 import { useState } from 'react'
@@ -192,6 +193,7 @@ function DocumentViewer({ endpoint,version,onSelect,onClose,onSaved }: {
         </fieldset>
         <button type="submit" disabled={busy}>Simpan versi baru</button>
       </form> : <p className="whitespace-pre-wrap break-words">{page.content}</p>}
+      {page.kind==='document' && <ArchiveAttachments endpoint={endpoint} version={page.version} />}
       {page.status==='final' && <button type="button" disabled={busy} onClick={()=>void downloadPdf(page)}>Unduh PDF</button>}
       {page.canFinalize && version===undefined && (confirm?<form onSubmit={(event)=>void change(event,true)}>
         <p>Versi yang terakhir tersimpan akan dikunci sebagai dokumen final.</p>

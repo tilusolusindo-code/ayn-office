@@ -8,6 +8,7 @@ import { notificationRoutes } from './access/notification-routes'
 import { teamRoutes } from './team/routes'
 import { poraRoutes } from './pora/routes'
 import { financeRoutes } from './finance/routes'
+import { archiveRoutes } from './archive-routes'
 import { secretariatRoutes } from './secretariat/routes'
 import { approvalRoutes } from './approvals/routes'
 import { runScheduledTeamReminders } from './team/reminders'
@@ -49,6 +50,7 @@ export function createApp(verifyAccess?: ReturnType<typeof createAccessVerifier>
   app.route('/', poraRoutes(verifyAccess))
   app.route('/', financeRoutes(verifyAccess))
   app.route('/', secretariatRoutes(verifyAccess))
+  app.route('/', archiveRoutes(verifyAccess))
   app.route('/', agendaRoutes(verifyAccess))
   app.route('/', googleRoutes(verifyAccess, googleFetch))
   app.route('/', agendaSyncRoutes(verifyAccess, googleFetch))

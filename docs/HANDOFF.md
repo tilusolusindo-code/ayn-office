@@ -35,7 +35,7 @@ V0.5 · dokumen privat berversi, PDF final, dan realisasi anggaran LPJ di atas f
 
 - Register surat masuk/keluar, disposisi pimpinan ke mandat PA aktif, riwayat surat yang tetap terbaca setelah arsip, dan audit D1 tersedia. Surat disimpan sebagai teks administratif. Pengiriman eksternal, dokumen rahasia dan lampiran masih tertunda.
 
-- LPJ naratif untuk event berstatus selesai mencatat hasil, evaluasi dan tindak lanjut. PA aktif menyusun draf dan dapat mengambil alih draf dari mandat PA yang tidak efektif. Pimpinan dengan identitas berbeda mengesahkan satu kali. D1 mengaudit versi, dan ringkasan program menghitung LPJ final. Lampiran LPJ PORA masih tertunda. PDF LPJ yang disahkan dapat diunduh langsung oleh pimpinan dan PA. Hanya PDF yang diunduh dengan mandat pimpinan membawa snapshot keuangan; setiap unduhan lolos pemeriksaan ulang dan dicatat di D1.
+- LPJ naratif untuk event berstatus selesai mencatat hasil, evaluasi dan tindak lanjut. PA aktif menyusun draf dan dapat mengambil alih draf dari mandat PA yang tidak efektif. Pimpinan dengan identitas berbeda mengesahkan satu kali. D1 mengaudit versi, dan ringkasan program menghitung LPJ final. Lampiran LPJ PORA memakai arsip privat yang sama dengan pusat dokumen. PDF LPJ yang disahkan dapat diunduh langsung oleh pimpinan dan PA. Hanya PDF yang diunduh dengan mandat pimpinan membawa snapshot keuangan; setiap unduhan lolos pemeriksaan ulang dan dicatat di D1.
 
 - Pusat Dokumen Sekretariat menyimpan dokumen teks dan template dengan versi append-only di D1. Pimpinan dapat membuat dokumen atau template rahasia dan memfinalisasi dokumen. PA bekerja pada arsip internal workspace. Dokumen dari template menyimpan salinan isi beserta versi sumber. PDF final dibuat sesuai permintaan, diperiksa izin kembali sebelum dikirim, dan dicatat di audit.
 
@@ -44,6 +44,8 @@ V0.5 · dokumen privat berversi, PDF final, dan realisasi anggaran LPJ di atas f
 - Pengaju pengeluaran bisa menyimpan satu bukti PDF/JPEG/PNG maksimal 5 MiB pada pengeluaran tertunda atau disetujui. Pimpinan dan bendahara workspace yang aktif bisa membaca bukti. File disimpan melalui binding R2 privat yang sudah ada, dicek SHA-256 saat unduh, dan dicatat di D1. Upload ulang identik tidak menduplikasi bukti. Unggah dan unduh byte masih terbatas pada mode pengembangan.
 
 - Penggantian biaya organisasi/event menggunakan satu pencatatan pengeluaran. Pimpinan, PA dan bendahara bisa mengajukan dan mengikuti status sendiri serta menyimpan bukti bila simulator file tersedia. Pemeriksa dengan identitas berbeda menyetujui dan mencatat pembayaran manual. Realisasi dan ekspor kas membaca klaim hanya setelah pembayaran, sesuai tanggal bayar.
+
+- Lampiran arsip privat mendukung PDF, PNG, JPEG dan TXT hingga 5 MiB, maksimal delapan per dokumen atau LPJ. File versi draf tetap terlihat pada versi berikutnya. Dokumen final dan LPJ disahkan menolak unggahan baru. Unduhan memeriksa SHA-256, hak akses saat ini, dan menyimpan audit. Biner masih memakai binding R2 simulator pada mode pengembangan.
 
 ## File, migrasi, dan verifikasi
 
@@ -67,11 +69,13 @@ V0.5 · dokumen privat berversi, PDF final, dan realisasi anggaran LPJ di atas f
 
 - RAB program/divisi dan ekspor: `0035_finance_budget_scopes.sql`. Program menampilkan anggaran program dan realisasi dari event terkait. Event mencakup baris divisi, dan anggaran divisi dibandingkan hanya dengan pengeluaran yang ditandai untuk divisi tersebut. CSV mengikuti cakupan yang dipilih dan diaudit. Vitest 68/68, Playwright Finance 2/2, typecheck, lint dan build lulus. D1 lokal 35 migrasi dengan integritas bersih.
 
+- Lampiran dokumen/LPJ: `0036_archive_attachments.sql`. D1 lokal 36 migrasi, integritas bersih. Vitest terarah 9/9, Playwright PORA/Sekretariat 4/4, typecheck, lint dan build lulus.
+
 Staging Cloudflare/Access nyata masih tertunda. Data kas, anggaran dan bukti uji sintetis. Rekonsiliasi tetap menerima referensi manual. Bukti file opsional tersedia untuk pengeluaran di simulator. Buku pribadi/merchandise/bantuan masih tertunda. GIS memakai katalog lokal, dengan pemetaan agenda di luar PORA serta subdivisi masih tertunda.
 
 ## Commit dan backup
 
-PDF LPJ di `735aaa8` dan Pusat Dokumen di `c4ae555` terverifikasi di GitHub. Checkpoint akhir cakupan lokal V0.4 adalah `3bf5be3`, terverifikasi di GitHub. Register surat di `7693f08` terverifikasi di GitHub. LPJ di `76cec5c` terverifikasi di GitHub. Ekspor buku kas di `5ed45c8` terverifikasi di GitHub. Jalankan `git log -1 --oneline` untuk SHA checkpoint realisasi LPJ.
+RAB program/divisi di `6adcd84`, penggantian biaya di `dcdac19`, PDF LPJ di `735aaa8` dan Pusat Dokumen di `c4ae555` terverifikasi di GitHub. Checkpoint akhir cakupan lokal V0.4 adalah `3bf5be3`, terverifikasi di GitHub. Register surat di `7693f08` terverifikasi di GitHub. LPJ di `76cec5c` terverifikasi di GitHub. Ekspor buku kas di `5ed45c8` terverifikasi di GitHub. Jalankan `git log -1 --oneline` untuk SHA checkpoint realisasi LPJ.
 
 Pada sesi sebelumnya, backup lokal checkpoint `48d2f21` dicatat tersedia di direktori sibling `../ayn-office-backup/`. `ayn-office-source.zip` memuat snapshot source. `ayn-office-full.bundle` memuat branch `main` beserta riwayatnya dan dapat dipulihkan dengan `git clone ../ayn-office-backup/ayn-office-full.bundle`. `SHA256SUMS` memuat checksum kedua arsip.
 
@@ -81,5 +85,5 @@ Pemilik membuat repository privat [tilusolusindo-code/ayn-office](https://github
 
 ## Pekerjaan berikutnya
 
-1. Lanjutkan V0.5 dengan lampiran privat untuk dokumen dan LPJ PORA serta cakupan keuangan yang tercatat di atas. Template saat ini menyalin teks secara utuh. PDF memakai karakter Latin/WinAnsi, dan bentuk dinamis serta jenis file lain masih tertunda.
+1. Selesaikan pemisahan buku pribadi, penjualan dan dana bantuan. Template saat ini menyalin teks secara utuh. PDF memakai karakter Latin/WinAnsi, dan bentuk dinamis serta jenis file lain masih tertunda.
 2. Sebelum penggunaan data nyata atau staging/production, periksa izin serta kebijakan dan biaya penyimpanan, akses dan retensi.

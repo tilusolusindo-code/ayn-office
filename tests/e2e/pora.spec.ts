@@ -19,7 +19,8 @@ test('pimpinan dan PA mengelola kepanitiaan serta mengesahkan LPJ', async ({ pag
         const incoming = route.request()
         const headers = new Headers(await incoming.allHeaders())
         headers.set('Cf-Access-Jwt-Assertion',jwt)
-        const response = await harness.app.request(incoming.url(), { method:incoming.method(),headers,body:incoming.postData() },harness.bindings)
+        const sent = incoming.postDataBuffer()
+        const response = await harness.app.request(incoming.url(), { method:incoming.method(),headers,body:sent?new Uint8Array(sent):undefined },harness.bindings)
         await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())})
       })
     }
@@ -126,6 +127,13 @@ test('pimpinan dan PA mengelola kepanitiaan serta mengesahkan LPJ', async ({ pag
       await assistant.getByLabel('Evaluasi kegiatan').fill('Evaluasi LPJ sintetis')
       await assistant.getByRole('button',{name:'Simpan draf LPJ'}).click()
       await expect(assistant.getByText('Draf LPJ tersimpan.')).toBeVisible()
+      const assistantReport = assistant.getByRole('region',{name:'Laporan pertanggungjawaban'})
+      await assistantReport.getByRole('button',{name:'Buka lampiran arsip'}).click()
+      await assistantReport.getByLabel(/File lampiran arsip/).setInputFiles({
+        name:'kegiatan.txt',mimeType:'text/plain',buffer:Buffer.from('Bukti kegiatan sintetis'),
+      })
+      await assistantReport.getByRole('button',{name:'Unggah lampiran arsip'}).click()
+      await expect(assistantReport.getByRole('button',{name:'Unduh kegiatan.txt'})).toBeVisible()
       await page.getByRole('button',{name:'Buka LPJ'}).click()
       await expect(page.getByText('Hasil LPJ sintetis')).toBeVisible()
       await harness.database.batch([
@@ -147,6 +155,9 @@ test('pimpinan dan PA mengelola kepanitiaan serta mengesahkan LPJ', async ({ pag
       await expect(assistant.getByText('Disahkan · Versi 2')).toBeVisible()
       await expect(assistant.getByRole('region',{name:'Realisasi keuangan saat pengesahan'})).toHaveCount(0)
 
+      await page.getByRole('button',{name:'Buka lampiran arsip'}).click()
+      const [attachment] = await Promise.all([page.waitForEvent('download',{timeout:12000}),page.getByRole('button',{name:'Unduh kegiatan.txt'}).click()])
+      expect(await readFile(await attachment.path(),'utf8')).toBe('Bukti kegiatan sintetis')
       const [download] = await Promise.all([
         page.waitForEvent('download',{timeout:12000}),
         page.getByRole('button',{name:'Unduh PDF LPJ'}).click(),

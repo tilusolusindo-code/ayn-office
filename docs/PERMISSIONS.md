@@ -92,3 +92,7 @@ Pimpinan dan bendahara aktif dapat membaca bukti pengeluaran di workspace sesuai
 ## Penggantian biaya
 
 Pimpinan, PA, dan bendahara dengan mandat workspace aktif dapat mengajukan dan membaca klaim pribadi. PA tidak dapat melihat buku kas dan hanya dapat mengakses bukti untuk klaim miliknya. Pimpinan dan bendahara dapat memutuskan serta mencatat pembayaran pada klaim yang diajukan identitas lain. Tidak ada pengiriman uang melalui aplikasi.
+
+## Lampiran dokumen dan LPJ
+
+Hak baca mengikuti dokumen atau LPJ yang menaungi file. Penulis PA aktif dapat melampirkan berkas ke draf LPJ miliknya. Pimpinan dan PA yang berwenang dapat melampirkan file pada draf dokumen terakhir sesuai tingkat kerahasiaan. Finalisasi menutup unggah baru. File tidak disajikan langsung dari R2.

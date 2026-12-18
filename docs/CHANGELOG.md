@@ -1,5 +1,9 @@
 # Changelog
 
+## V0.5 · Lampiran dokumen dan LPJ
+
+- Dokumen dan LPJ menyimpan file pendukung privat sesuai versi. Setelah finalisasi, file tetap dapat dibaca oleh mandat yang berwenang. Unggahan baru terkunci dan unduhan diaudit.
+
 ## V0.5 · RAB program dan divisi
 
 - RAB dapat disusun dan ditinjau untuk organisasi, program, event, atau divisi. Pengeluaran event dapat ditandai untuk divisi. CSV mengikuti lingkup yang dipilih dan tercatat di audit.

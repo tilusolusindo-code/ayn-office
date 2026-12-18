@@ -1,3 +1,4 @@
+import { ArchiveAttachments } from './archive-attachments'
 import { poraReportDraft, poraReportView } from '@ayn/contracts'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
@@ -90,6 +91,7 @@ export function PoraReport({ endpoint }: { endpoint: string }) {
           <dt>Sisa anggaran</dt><dd>{rupiah.format(BigInt(page.finance.approvedBudget)-BigInt(page.finance.acceptedExpense))}</dd>
         </dl>
       </section>}
+      {report && <ArchiveAttachments endpoint={endpoint} version={report.version} />}
       {report?.status==='final' && <button type="button" disabled={busy} onClick={()=>void download(report.version)}>Unduh PDF LPJ</button>}
       {page.canApprove && report && (confirm
         ? <div className="agenda-actions">

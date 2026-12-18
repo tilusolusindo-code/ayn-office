@@ -16,8 +16,8 @@ async function request(path: string, actor?: Actor, method = 'GET', body?: objec
     headers.set('Cf-Access-Jwt-Assertion', actor.jwt)
     headers.set('Cookie', actor.cookie)
   }
-  if (body) headers.set('Content-Type', 'application/json')
-  return harness.app.request(origin + path, { method, headers, body: body ? JSON.stringify(body) : undefined }, harness.bindings)
+  if (body && !(body instanceof FormData)) headers.set('Content-Type', 'application/json')
+  return harness.app.request(origin + path, { method, headers, body:body instanceof FormData?body:body?JSON.stringify(body):undefined }, harness.bindings)
 }
 
 async function grant(subject: string, role: AccessRole, params: {
@@ -484,6 +484,17 @@ it('menyimpan LPJ event selesai, memisahkan pengesah dan memperbarui ringkasan p
   const pdf = (actor:Actor,version:number)=>request(report(actor)+'/pdf',actor,'POST',{version})
   expect((await pdf(owner,2)).status).toBe(409)
 
+  const fileId=crypto.randomUUID()
+  const file=(id=fileId)=>{
+    const data=new FormData()
+    data.set('id',id)
+    data.set('file',new File(['Berkas kegiatan sintetis'],'kegiatan.txt',{type:'text/plain'}))
+    return data
+  }
+  const attachments=(actor:Actor,version:number,suffix='')=>report(actor)+'/attachments'+suffix+'?version='+version
+  expect((await request(attachments(pa,2),pa,'POST',file())).status).toBe(404)
+  expect((await request(attachments(owner,2),owner,'POST',file())).status).toBe(409)
+  expect((await request(attachments(secondPa,2),secondPa,'POST',file())).status).toBe(201)
   expect((await request(report(owner)+'/approve',owner,'POST',{version:2})).status).toBe(204)
   expect((await request(report(secondPa),secondPa,'PUT',{...draft,version:3})).status).toBe(409)
   expect(await (await request(report(owner),owner)).json()).toMatchObject({
@@ -495,6 +506,11 @@ it('menyimpan LPJ event selesai, memisahkan pengesah dan memperbarui ringkasan p
   expect((await pdf(other,3)).status).toBe(404)
   expect((await pdf(pa,3)).status).toBe(404)
   expect((await pdf(owner,2)).status).toBe(409)
+  expect((await request(attachments(secondPa,3),secondPa,'POST',file(crypto.randomUUID()))).status).toBe(409)
+  expect((await request(attachments(other,3),other)).status).toBe(404)
+  expect((await request(attachments(owner,2),owner)).status).toBe(404)
+  expect(await (await request(attachments(owner,3),owner)).json()).toMatchObject({canUpload:false,entries:[{id:fileId,version:2}]})
+  expect(await (await request(attachments(owner,3,'/'+fileId+'/download'),owner)).text()).toBe('Berkas kegiatan sintetis')
   const [financialPdf,narrativePdf] = await Promise.all([pdf(owner,3),pdf(secondPa,3)])
   async function pageOperators(response:Response) {
     expect(response.status).toBe(200)
