@@ -1,22 +1,13 @@
 import { ACCEPT_INVITATION_PATH, SESSION_PATH, invitationClaim, sessionResponse } from '@ayn/contracts'
 import { useEffect, useState } from 'react'
 import { AgendaPanel } from './agenda-panel'
-
-type Session = ReturnType<typeof sessionResponse.parse>
-
-const roleNames = {
-  owner: 'Pimpinan',
-  assistant: 'Asisten atau tim inti',
-  event_lead: 'Ketua pelaksana',
-  division_lead: 'Ketua divisi',
-  member: 'Anggota',
-  treasurer: 'Bendahara',
-  administrator: 'Administrator',
-}
+import { mandateLabel } from './access-labels'
+import type { AccessSession } from './access-labels'
+import { InvitationPanel } from './invitation-panel'
 
 export function AccessPanel() {
   const [invitation, setInvitation] = useState<string>()
-  const [session, setSession] = useState<Session>()
+  const [session, setSession] = useState<AccessSession>()
   const [busy, setBusy] = useState(true)
   const [message, setMessage] = useState('')
 
@@ -111,8 +102,7 @@ export function AccessPanel() {
             <ul>
               {session.mandates.map((mandate) => (
                 <li key={mandate.id}>
-                  {[mandate.workspaceName, mandate.eventName, mandate.divisionName].filter(Boolean).join(' / ')}
-                  {' · '}{roleNames[mandate.role]}
+                  {mandateLabel(mandate)}
                 </li>
               ))}
             </ul>
@@ -127,7 +117,12 @@ export function AccessPanel() {
         )}
         {session && <button disabled={busy} type="button" onClick={signOut}>Akhiri sesi aplikasi</button>}
       </section>
-      {session && <AgendaPanel session={session} />}
+      {session && (
+        <>
+          <InvitationPanel key={session.email} mandates={session.mandates} />
+          <AgendaPanel session={session} />
+        </>
+      )}
     </>
   )
 }

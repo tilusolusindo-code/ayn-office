@@ -1,5 +1,10 @@
 # Changelog
 
+## V0.3 · Undangan berjenjang
+
+- Panel Undangan Tim memilih cakupan dari mandat yang berlaku, membuat tautan sekali pakai, menampilkan status, dan menarik undangan yang belum dipakai.
+- D1 menyimpan hash tautan dan audit penerbitan, penerimaan, serta penarikan. UI menampilkan tautan sesaat setelah penerbitan untuk dibagikan langsung kepada penerima.
+
 ## V0.1 · Checkpoint pertama
 
 - Monorepo pnpm dan konfigurasi Cloudflare CLI untuk Worker dengan Static Assets.

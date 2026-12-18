@@ -1,0 +1,275 @@
+import {
+  delegatedInvitationCreate, delegatedInvitationIssued, delegatedInvitationList, delegationPath, delegationScopes,
+} from '@ayn/contracts'
+import type { DelegatedInvitationCreate, DelegatedInvitationList, DelegationScopes } from '@ayn/contracts'
+import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import { mandateLabel, roleNames } from './access-labels'
+import type { AccessMandate } from './access-labels'
+
+const delegateRoles = new Set(['owner', 'assistant', 'event_lead', 'division_lead'])
+const statusNames = { active: 'Menunggu penerima', accepted: 'Diterima', revoked: 'Ditarik', expired: 'Kedaluwarsa' }
+const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
+
+export function InvitationPanel({ mandates }: { mandates: AccessMandate[] }) {
+  const [open, setOpen] = useState(false)
+  const [mandateId, setMandateId] = useState('')
+  const candidates = mandates.filter(({ role }) => delegateRoles.has(role))
+  const mandate = candidates.find(({ id }) => id === mandateId) ?? candidates[0]
+
+  if (!mandate) return null
+
+  return (
+    <section className="agenda-panel invitations" aria-labelledby="invitation-title">
+      <div className="agenda-heading">
+        <h2 id="invitation-title">Undangan tim</h2>
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? 'Tutup panel undangan' : 'Kelola undangan'}
+        </button>
+      </div>
+      {open && (
+        <div className="invitation-content">
+          {candidates.length > 1 && (
+            <label>Mandat pemberi undangan
+              <select value={mandate.id} onChange={(event) => setMandateId(event.target.value)}>
+                {candidates.map((item) => <option key={item.id} value={item.id}>{mandateLabel(item)}</option>)}
+              </select>
+            </label>
+          )}
+          <MandateInvitations key={mandate.id} mandate={mandate} />
+        </div>
+      )}
+    </section>
+  )
+}
+
+function MandateInvitations({ mandate }: { mandate: AccessMandate }) {
+  const [scopes, setScopes] = useState<DelegationScopes>()
+  const [list, setList] = useState<DelegatedInvitationList>()
+  const [role, setRole] = useState('')
+  const [issued, setIssued] = useState<{ id: string; url: string; expiresAt: string }>()
+  const [confirming, setConfirming] = useState<string>()
+  const [loading, setLoading] = useState(true)
+  const [mutating, setMutating] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const [message, setMessage] = useState('')
+  const base = delegationPath(mandate.id)
+  const selected = scopes?.roles.find((option) => option.role === role) ?? scopes?.roles[0]
+  const scopeRequired = selected?.scope === 'event' || selected?.scope === 'division'
+  const busy = loading || mutating
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const options = { cache: 'no-store', signal: controller.signal } as const
+    void (async () => {
+      try {
+        const [scopeResponse, listResponse] = await Promise.all([
+          fetch(base + '/scopes', options),
+          fetch(base + '/invitations', options),
+        ])
+        if ([scopeResponse, listResponse].some(({ status }) => status === 401 || status === 404)) setIssued(undefined)
+        if (!scopeResponse.ok || !listResponse.ok) throw new Error('Undangan tidak tersedia')
+        const [available, history] = await Promise.all([scopeResponse.json(), listResponse.json()])
+        setScopes(delegationScopes.parse(available))
+        setList(delegatedInvitationList.parse(history))
+      } catch {
+        if (controller.signal.aborted) return
+        setScopes(undefined)
+        setList(undefined)
+        setMessage('Undangan tidak dapat dimuat. Periksa sesi dan mandat, lalu coba lagi.')
+      } finally {
+        if (!controller.signal.aborted) setLoading(false)
+      }
+    })()
+    return () => controller.abort()
+  }, [attempt, base])
+
+  function refresh() {
+    setLoading(true)
+    setAttempt((value) => value + 1)
+  }
+
+  async function loadPage(kind: 'scopes' | 'invitations') {
+    setMutating(true)
+    setMessage('')
+    try {
+      if (kind === 'scopes' && scopes?.next) {
+        const response = await fetch(base + '/scopes?' + new URLSearchParams({ after: scopes.next }), { cache: 'no-store' })
+        if (!response.ok) throw new Error('Cannot load scopes')
+        const page = delegationScopes.parse(await response.json())
+        setScopes({ ...page, options: [...scopes.options, ...page.options] })
+      }
+      if (kind === 'invitations' && list?.next) {
+        const query = new URLSearchParams({ beforeAt: list.next.at, beforeId: list.next.id })
+        const response = await fetch(base + '/invitations?' + query, { cache: 'no-store' })
+        if (!response.ok) throw new Error('Cannot load invitations')
+        const page = delegatedInvitationList.parse(await response.json())
+        setList({ ...page, entries: [...list.entries, ...page.entries] })
+      }
+    } catch {
+      setMessage('Halaman berikutnya belum dapat dimuat. Coba lagi.')
+    } finally {
+      setMutating(false)
+    }
+  }
+
+  async function issue(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy || !selected) return
+    const form = event.currentTarget
+    const fields = new FormData(form)
+    const expiresAt = new Date(String(fields.get('membershipExpiresAt')))
+    const expiry = expiresAt.valueOf()
+    if (!Number.isFinite(expiry) || expiry <= Date.now() || expiry > Date.parse(mandate.expiresAt)) {
+      setMessage('Pilih akhir akses di masa depan dalam batas mandat Anda.')
+      return
+    }
+
+    const input = delegatedInvitationCreate.safeParse({
+      email: fields.get('email'),
+      role: selected.role,
+      scopeId: scopeRequired ? fields.get('scope') : null,
+      membershipExpiresAt: expiresAt.toISOString(),
+    } satisfies Record<keyof DelegatedInvitationCreate, unknown>)
+    if (!input.success) {
+      setMessage('Periksa email, jabatan, cakupan dan waktu akhir akses.')
+      return
+    }
+
+    setMutating(true)
+    setMessage('')
+    try {
+      const response = await fetch(base + '/invitations', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input.data),
+      })
+      if (!response.ok) {
+        setMessage(response.status === 409
+          ? 'Undangan sejenis masih aktif atau cakupan dan masa akses sudah berubah.'
+          : 'Undangan belum dapat dibuat. Periksa sesi dan mandat Anda.')
+        return
+      }
+      const result = delegatedInvitationIssued.parse(await response.json())
+      const url = new URL(window.location.pathname, window.location.origin)
+      url.hash = new URLSearchParams({ undangan: result.token }).toString()
+      setIssued({ id: result.id, url: url.href, expiresAt: result.expiresAt })
+      form.reset()
+      refresh()
+    } catch {
+      setMessage('Pembuatan undangan belum dapat dikonfirmasi. Periksa riwayat sebelum mencoba lagi.')
+    } finally {
+      setMutating(false)
+    }
+  }
+
+  async function revoke(id: string) {
+    if (busy) return
+    setMutating(true)
+    setMessage('')
+    try {
+      const response = await fetch(base + '/invitations/' + encodeURIComponent(id), { method: 'DELETE' })
+      if (!response.ok) {
+        setMessage('Undangan tidak dapat ditarik. Periksa status terbaru dan mandat Anda.')
+        refresh()
+        return
+      }
+      if (issued?.id === id) setIssued(undefined)
+      setMessage('Undangan ditarik.')
+      refresh()
+    } catch {
+      setMessage('Penarikan undangan belum dapat dikonfirmasi. Periksa riwayat.')
+    } finally {
+      setConfirming(undefined)
+      setMutating(false)
+    }
+  }
+
+  async function copyLink(url: string) {
+    try {
+      await navigator.clipboard.writeText(url)
+      setMessage('Tautan undangan disalin.')
+    } catch {
+      setMessage('Salin secara manual dari kolom tautan undangan.')
+    }
+  }
+
+  return (
+    <>
+      <p className="agenda-caption">{mandateLabel(mandate)}</p>
+      {message && <p className="agenda-caption" role="status">{message}</p>}
+      {loading && <p className="agenda-caption" role="status">Memuat undangan…</p>}
+      {!loading && !scopes && <button type="button" onClick={refresh}>Coba muat ulang</button>}
+      {selected && (
+        <form className="agenda-editor" onSubmit={issue}>
+          <h3>Buat undangan</h3>
+          <div className="agenda-fields">
+            <label>Email penerima<input required name="email" type="email" maxLength={254} autoComplete="off" /></label>
+            <label>Jabatan penerima
+              <select value={selected.role} onChange={(event) => setRole(event.target.value)}>
+                {scopes?.roles.map((entry) => <option key={entry.role} value={entry.role}>{roleNames[entry.role]}</option>)}
+              </select>
+            </label>
+            {scopeRequired && (
+              <label>{selected.scope === 'event' ? 'Event penugasan' : 'Divisi penugasan'}
+                <select key={selected.scope} name="scope" defaultValue="" required>
+                  <option value="" disabled>{scopes?.options.length ? 'Pilih cakupan' : 'Belum ada cakupan tersedia'}</option>
+                  {scopes?.options.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
+                </select>
+              </label>
+            )}
+            <label>Akhir akses (waktu perangkat)
+              <input required name="membershipExpiresAt" type="datetime-local" aria-describedby="invitation-expiry" />
+            </label>
+          </div>
+          <p id="invitation-expiry">Batas mandat Anda {dateTime.format(new Date(mandate.expiresAt))}. Tautan berlaku paling lama 24 jam.</p>
+          <div className="agenda-actions">
+            <button type="submit" className="agenda-primary" disabled={busy || (scopeRequired && !scopes?.options.length)}>Buat tautan undangan</button>
+            {scopeRequired && scopes?.next && <button type="button" onClick={() => void loadPage('scopes')} disabled={busy}>Muat cakupan lain</button>}
+          </div>
+        </form>
+      )}
+      {issued && (
+        <div className="agenda-editor">
+          <label>Tautan undangan<input readOnly value={issued.url} onFocus={(event) => event.currentTarget.select()} /></label>
+          <p>Bagikan langsung kepada penerima. Tautan berlaku sampai {dateTime.format(new Date(issued.expiresAt))} dan hanya tampil di panel ini setelah dibuat.</p>
+          <div className="agenda-actions">
+            <button type="button" onClick={() => void copyLink(issued.url)}>Salin tautan</button>
+            <button type="button" onClick={() => setIssued(undefined)}>Sembunyikan tautan</button>
+          </div>
+        </div>
+      )}
+      {list && (
+        <section className="agenda-list" aria-labelledby="invitation-history">
+          <div className="agenda-heading">
+            <h3 id="invitation-history">Riwayat undangan</h3>
+            <button type="button" disabled={busy} onClick={() => { setMessage(''); refresh() }}>Perbarui riwayat</button>
+          </div>
+          {!list.entries.length && <p>Belum ada undangan dari mandat ini.</p>}
+          <ul>
+            {list.entries.map((entry) => (
+              <li className="agenda-item" key={entry.id}>
+                <div>
+                  <h4>{entry.email}</h4>
+                  <p>{[roleNames[entry.role], entry.eventName, entry.divisionName].filter(Boolean).join(' · ')}</p>
+                  <p>{statusNames[entry.status]} · Akhir akses {dateTime.format(new Date(entry.membershipExpiresAt))}</p>
+                </div>
+                {entry.status === 'active' && (
+                  <div className="agenda-actions">
+                    {confirming === entry.id ? (
+                      <>
+                        <button type="button" disabled={busy} onClick={() => void revoke(entry.id)}>Ya, tarik undangan</button>
+                        <button type="button" disabled={busy} onClick={() => setConfirming(undefined)}>Batal</button>
+                      </>
+                    ) : (
+                      <button type="button" disabled={busy} onClick={() => setConfirming(entry.id)}>Tarik undangan</button>
+                    )}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+          {list.next && <button type="button" disabled={busy} onClick={() => void loadPage('invitations')}>Muat riwayat lainnya</button>}
+        </section>
+      )}
+    </>
+  )
+}

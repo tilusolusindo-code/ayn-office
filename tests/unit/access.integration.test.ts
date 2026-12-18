@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { hashToken, opaqueToken } from '../../apps/api/src/access/repository'
-import { ACCEPT_INVITATION_PATH, SESSION_PATH, sessionResponse } from '../../packages/contracts/src/index'
+import { ACCEPT_INVITATION_PATH, SESSION_PATH, delegatedInvitationIssued, delegatedInvitationList, delegationPath, delegationScopes, sessionResponse } from '../../packages/contracts/src/index'
 import type { AccessRole } from '../../packages/contracts/src/index'
 
 import { startAccessHarness, testAudience as audience, testEmail as email } from '../support/access'
@@ -17,6 +17,7 @@ function request(path: string, options: {
   jwt?: string
   cookie?: string
   token?: string
+  body?: object
   requestOrigin?: string
 } = {}) {
   const headers = new Headers({
@@ -24,10 +25,11 @@ function request(path: string, options: {
   })
   if (options.jwt) headers.set('Cf-Access-Jwt-Assertion', options.jwt)
   if (options.cookie) headers.set('Cookie', options.cookie)
-  if (options.token) headers.set('Content-Type', 'application/json')
+  const body = options.token ? { token: options.token } : options.body
+  if (body) headers.set('Content-Type', 'application/json')
   return harness.app.request(origin + path, {
     method: options.method,
-    body: options.token ? JSON.stringify({ token: options.token }) : undefined,
+    body: body ? JSON.stringify(body) : undefined,
     headers,
   }, harness.bindings)
 }
@@ -156,5 +158,98 @@ describe('IAM dengan Hono, JWT RS256 dan D1 lokal', () => {
     expect((await request(scopePath('event-b', 'div-a'), requester)).status).toBe(404)
     expect((await request(SESSION_PATH, requester)).status).toBe(401)
     expect(await database.prepare("SELECT count(*) FROM mandates WHERE subject = 'member'").first<number>('count(*)')).toBe(2)
+  })
+})
+
+describe('API undangan berjenjang', () => {
+  const expiresIn = (seconds: number) => new Date(Date.now() + seconds * 1000).toISOString()
+  const invitations = (id: string) => delegationPath(id) + '/invitations'
+
+  it('menerbitkan, menukarkan, dan mencatat riwayat undangan sepanjang rantai mandat', async () => {
+    const root = await grant('api-root', 'owner', { duration: 7200 })
+    const issue = async (
+      parent: { id: string; jwt: string }, subject: string, role: AccessRole, scopeId: string | null, duration: number,
+    ) => {
+      const cookie = await login(parent.jwt)
+      const path = invitations(parent.id)
+      const body = { email: email(subject), role, scopeId, membershipExpiresAt: expiresIn(duration) }
+      const created = await request(path, { method: 'POST', jwt: parent.jwt, cookie, body })
+      expect(created.status, await created.clone().text()).toBe(201)
+      expect(created.headers.get('Cache-Control')).toBe('no-store')
+      const issued = delegatedInvitationIssued.parse(await created.json())
+      expect((await request(path, { method: 'POST', jwt: parent.jwt, cookie, body })).status).toBe(409)
+      const jwt = await assertion(subject)
+      expect((await accept(await assertion('different-email'), issued.token)).status).toBe(403)
+      expect((await accept(jwt, issued.token)).status).toBe(204)
+      expect((await accept(jwt, issued.token)).status).toBe(403)
+      const history = await request(path, { jwt: parent.jwt, cookie })
+      const json = await history.text()
+      expect(json).not.toContain(issued.token)
+      expect(delegatedInvitationList.parse(JSON.parse(json)).entries).toEqual(expect.arrayContaining([
+        expect.objectContaining({ id: issued.id, status: 'accepted', email: email(subject) }),
+      ]))
+      expect(await database.prepare('SELECT token_hash FROM invitations WHERE id = ?').bind(issued.id)
+        .first('token_hash')).toBe(await hashToken(issued.token))
+      return { id: issued.id, jwt }
+    }
+    const officer = await issue(root, 'api-assistant', 'assistant', null, 6300)
+    const chair = await issue(officer, 'api-event-lead', 'event_lead', 'event-a', 5200)
+    const division = await issue(chair, 'api-division-lead', 'division_lead', 'div-a', 4100)
+    const member = await issue(division, 'api-member', 'member', null, 3000)
+    const cookie = await login(member.jwt)
+    expect((await request(scopePath('event-a', 'div-a'), { jwt: member.jwt, cookie })).status).toBe(204)
+    expect((await request(scopePath('event-b', 'div-a'), { jwt: member.jwt, cookie })).status).toBe(404)
+    expect((await request(invitations(member.id), { jwt: member.jwt, cookie })).status).toBe(404)
+  })
+
+  it('menolak akses silang, CSRF, pelampauan mandat dan penggunaan tautan yang ditarik atau kedaluwarsa', async () => {
+    const root = await grant('restrict-root', 'owner', { duration: 7200 })
+    const assistant = await grant('restrict-assistant', 'assistant', { parent: root.id, duration: 6500 })
+    const chairA = await grant('restrict-event-a', 'event_lead', { parent: assistant.id, event: 'event-a', duration: 5000 })
+    const chairB = await grant('restrict-event-b', 'event_lead', { parent: assistant.id, event: 'event-b', duration: 4000 })
+    const actor = { jwt: chairB.jwt, cookie: await login(chairB.jwt) }
+    const outsider = { jwt: chairA.jwt, cookie: await login(chairA.jwt) }
+    const path = invitations(chairB.id)
+    const create = (emailSubject: string, role: AccessRole, scopeId: string, duration: number) => ({
+      email: email(emailSubject), role, scopeId, membershipExpiresAt: expiresIn(duration),
+    })
+    const body = create('restrict-recipient', 'division_lead', 'div-a', 3000)
+    expect((await request(path)).status).toBe(401)
+    expect((await request(path, outsider)).status).toBe(404)
+    expect((await request(path, { ...outsider, method: 'POST', body })).status).toBe(404)
+    expect((await request(path, { ...actor, method: 'POST', body, requestOrigin: 'https://other.example.invalid' })).status).toBe(403)
+    const scope = await request(delegationPath(chairB.id) + '/scopes', actor)
+    expect(delegationScopes.parse(await scope.json())).toEqual({
+      roles: [{ role: 'division_lead', scope: 'division' }],
+      options: [{ id: 'div-a', name: 'Divisi A' }],
+      next: null,
+    })
+    for (const invalid of [
+      create('restrict-recipient', 'division_lead', 'div-b', 3000),
+      create('restrict-recipient', 'division_lead', 'div-a', 5000),
+      create('restrict-recipient', 'event_lead', 'div-a', 3000),
+    ]) {
+      expect((await request(path, { ...actor, method: 'POST', body: invalid })).status).toBe(409)
+    }
+    const concurrent = await Promise.all([1, 2].map(() => request(path, { ...actor, method: 'POST', body })))
+    expect(concurrent.map((response) => response.status).sort()).toEqual([201, 409])
+    const created = concurrent.find((response) => response.status === 201)!
+    const issued = delegatedInvitationIssued.parse(await created.json())
+    const foreignDelete = invitations(chairA.id) + '/' + issued.id
+    expect((await request(foreignDelete, { ...outsider, method: 'DELETE' })).status).toBe(404)
+    const target = path + '/' + issued.id
+    expect((await request(target, { ...actor, method: 'DELETE' })).status).toBe(204)
+    expect((await request(target, { ...actor, method: 'DELETE' })).status).toBe(404)
+    const recipient = await assertion('restrict-recipient')
+    expect((await accept(recipient, issued.token)).status).toBe(403)
+    const renewed = await request(path, { ...actor, method: 'POST', body })
+    const expired = delegatedInvitationIssued.parse(await renewed.json())
+    await database.prepare('UPDATE invitations SET issued_at = unixepoch() - 60, expires_at = unixepoch() - 1 WHERE id = ?')
+      .bind(expired.id).run()
+    expect((await accept(recipient, expired.token)).status).toBe(403)
+    const history = await request(path, actor)
+    expect(delegatedInvitationList.parse(await history.json()).entries.map((entry) => entry.status).sort()).toEqual(['expired', 'revoked'])
+    expect(await database.prepare('SELECT action FROM access_audit WHERE target_id = ? ORDER BY rowid').bind(issued.id)
+      .all().then((rows) => rows.results)).toEqual([{ action: 'invitation.issued' }, { action: 'invitation.revoked' }])
   })
 })

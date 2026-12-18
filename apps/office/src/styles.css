@@ -90,3 +90,9 @@
   .agenda-google input[type="checkbox"] { @apply min-h-0 w-4 accent-burgundy; }
   .agenda-google button { @apply mt-2; }
 }
+
+@layer components {
+  .invitation-content { @apply mt-4; }
+  .invitations .agenda-list h3, .invitations .agenda-item h4 { @apply font-semibold text-charcoal; }
+  .invitations .agenda-list ul { @apply mt-3; }
+}

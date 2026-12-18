@@ -61,3 +61,76 @@ test('penerima undangan membuka, memuat ulang, lalu mencabut sesi aplikasi', asy
     await harness.runtime.dispose()
   }
 })
+
+test('mengelola undangan tim, menerima di perangkat lain, dan menarik tautan aktif', async ({ page, browser }) => {
+  const { startAccessHarness, testEmail } = await import('../support/access')
+  const { hashToken, opaqueToken } = await import('../../apps/api/src/access/repository')
+  const harness = await startAccessHarness()
+  const recipientContext = await browser.newContext()
+  try {
+    const token = opaqueToken()
+    await harness.database.batch([
+      harness.database.prepare("INSERT INTO workspaces VALUES ('team-office', 'Kantor Tim Uji')"),
+      harness.database.prepare(`
+        INSERT INTO invitations(id, token_hash, email, workspace_id, role, issued_at, expires_at, membership_expires_at)
+        VALUES ('team-owner', ?, ?, 'team-office', 'owner', unixepoch(), unixepoch() + 120, unixepoch() + 7200)
+      `).bind(await hashToken(token), testEmail('team-owner')),
+    ])
+    const [ownerJwt, recipientJwt] = await Promise.all([
+      harness.assertion('team-owner'), harness.assertion('team-recipient'),
+    ])
+    const recipientPage = await recipientContext.newPage()
+    for (const [target, assertion] of [[page, ownerJwt], [recipientPage, recipientJwt]] as const) {
+      await target.route(/\/api\/v1\/(auth\/.*|access\/delegation\/.*)/, async (route) => {
+        const incoming = route.request()
+        const headers = new Headers(await incoming.allHeaders())
+        headers.set('Cf-Access-Jwt-Assertion', assertion)
+        const response = await harness.app.request(incoming.url(), {
+          method: incoming.method(), headers, body: incoming.postData(),
+        }, harness.bindings)
+        await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() })
+      })
+    }
+
+    await page.goto(`/#undangan=${token}`)
+    await page.getByRole('button', { name: 'Terima undangan' }).click()
+    await page.getByRole('button', { name: 'Kelola undangan' }).click()
+    const end = await page.evaluate(() => {
+      const future = new Date(Date.now() + 3600_000)
+      return new Date(future.valueOf() - future.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+    })
+    const issue = async (subject: string) => {
+      await page.getByLabel('Email penerima').fill(testEmail(subject))
+      await page.getByLabel('Jabatan penerima').selectOption('assistant')
+      await page.getByLabel('Akhir akses (waktu perangkat)').fill(end)
+      await page.getByRole('button', { name: 'Buat tautan undangan' }).click()
+      await expect(page.getByLabel('Tautan undangan', { exact: true })).toHaveValue(/#undangan=[a-f0-9]{64}$/)
+      return page.getByLabel('Tautan undangan', { exact: true }).inputValue()
+    }
+
+    const invite = await issue('team-recipient')
+    await recipientPage.goto(invite)
+    await recipientPage.getByRole('button', { name: 'Terima undangan' }).click()
+    await expect(recipientPage.getByText('Kantor Tim Uji · Asisten atau tim inti')).toBeVisible()
+    expect(new URL(recipientPage.url()).hash).toBe('')
+    await page.getByRole('button', { name: 'Perbarui riwayat' }).click()
+    const accepted = page.getByRole('listitem').filter({ hasText: testEmail('team-recipient') })
+    await expect(accepted).toContainText('Diterima')
+    await page.getByRole('button', { name: 'Sembunyikan tautan' }).click()
+    await expect(page.getByLabel('Tautan undangan', { exact: true })).toHaveCount(0)
+
+    await issue('team-withdrawn')
+    const pending = page.getByRole('listitem').filter({ hasText: testEmail('team-withdrawn') })
+    await pending.getByRole('button', { name: 'Tarik undangan', exact: true }).click()
+    await pending.getByRole('button', { name: 'Ya, tarik undangan' }).click()
+    await expect(pending).toContainText('Ditarik')
+    await expect(page.getByLabel('Tautan undangan', { exact: true })).toHaveCount(0)
+    await page.reload()
+    await page.getByRole('button', { name: 'Kelola undangan' }).click()
+    await expect(pending).toContainText('Ditarik')
+    await expect(page.getByLabel('Tautan undangan', { exact: true })).toHaveCount(0)
+  } finally {
+    await recipientContext.close()
+    await harness.runtime.dispose()
+  }
+})

@@ -52,7 +52,7 @@ function App() {
       </header>
       <main className="page-width">
         <section className="intro" aria-labelledby="office-title">
-          <p className="eyebrow">V0.2 · Lingkungan pengembangan</p>
+          <p className="eyebrow">V0.3 · Lingkungan pengembangan</p>
           <h1 id="office-title">{appName}</h1>
           <p>Ruang kerja privat untuk administrasi pimpinan dan tim.</p>
         </section>
