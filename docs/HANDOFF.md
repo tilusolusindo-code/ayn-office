@@ -2,7 +2,7 @@
 
 ## Milestone aktif
 
-V0.6 berikutnya · cakupan fitur V0.5 selesai secara lokal. Staging Cloudflare belum dijalankan.
+Migrasi penyimpanan · branch `migration/supabase-postgres-storage`. V0.5 selesai secara lokal. V0.6 dilanjutkan setelah checkpoint migrasi dan staging sesuai persetujuan.
 
 ## Pekerjaan tersimpan
 
@@ -87,7 +87,14 @@ Pada sesi sebelumnya, backup lokal checkpoint `48d2f21` dicatat tersedia di dire
 
 Pemilik membuat repository privat [tilusolusindo-code/ayn-office](https://github.com/tilusolusindo-code/ayn-office) setelah kredensial integrasi menerima HTTP 403 saat membuat repository. Konektor kemudian mengonfirmasi visibilitas privat dan izin push. Checkpoint `48d2f21` berhasil dipush tanpa force. SHA lokal dan `refs/heads/main` di GitHub cocok saat diverifikasi dengan `git ls-remote`.
 
+## Checkpoint migrasi penyimpanan
+
+Baseline `11c8bca`. Backup di `../ayn-office-backup/pre-postgres-11c8bca/` berisi bundle, ZIP dan D1 simulator. Semua checksum terverifikasi. Latihan impor menyandingkan delapan tabel IAM melalui PostgreSQL lokal. Kode mencakup pilot sesi SQL, adapter Storage privat dan tes akses. Typecheck, lint dan build lulus. Vitest 73/73 dengan `--maxWorkers=2 --testTimeout=15000` dan Playwright 32/32 di Chromium desktop dan emulasi ponsel. Pada batas default 5 detik, satu tes integrasi PORA sempat timeout di simulator. [Audit, runbook dan syarat cutover](MIGRATION.md) mencatat detail.
+
+Cloudflare pribadi terverifikasi. Koneksi Supabase berlabel Akun aditya hanya menampilkan Rekhastha dan tidak menyediakan email profil untuk verifikasi independen. Belum ada proyek AYN Office yang bisa dipakai. Belum ada staging Cloudflare Access atau perubahan resource provider.
+
 ## Pekerjaan berikutnya
 
-1. Mulai V0.6 dari draf dan persetujuan CMS, lalu snapshot terpublikasi untuk Worker public-web dengan scope terpisah. Lanjutkan gift card sintetis dan perdagangan demo setelah alur publikasi teruji. Template saat ini menyalin teks secara utuh. PDF memakai karakter Latin/WinAnsi, dan bentuk dinamis serta jenis file lain masih tertunda.
-2. Sebelum penggunaan data nyata atau staging/production, periksa izin serta kebijakan dan biaya penyimpanan, akses dan retensi.
+1. Port mutasi IAM termasuk undangan, serah terima, pencabutan dan notifikasi, lalu modul lain dengan tes paritas dan integritas.
+2. Setelah proyek AYN Office pribadi terverifikasi, uji koneksi Workers ke Supabase dan salin data sintetis serta lampiran. Uji keamanan, kuota dan rollback sebelum staging terbuka kepada penguji.
+3. Lanjutkan V0.6 dari draf/persetujuan CMS dan snapshot publik terisolasi, kemudian gift card sintetis dan perdagangan demo.

@@ -1,3 +1,4 @@
+import { attachmentStore } from '../attachment-store'
 import { budgetCreate, budgetDecision, budgetExport, budgetQuery, cashExport, delegationId, financeDecision, financeId, financeProof, financeProofMaxBytes, financeQuery, financeScopeOptionsQuery, ledgerEntryCreate, ledgerQuery, reimbursementCreate } from '@ayn/contracts'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
@@ -31,7 +32,7 @@ export function financeRoutes(verify: AccessVerifier = createAccessVerifier()) {
     if (!mandate.success) return context.json(invalid, 400)
     context.set('finance', financeRepository(access.db, access.identity, access.idHash, mandate.data))
     context.set('proof',financeProofRepository(access.db,[access.idHash,access.identity.subject,access.identity.email,mandate.data],
-      context.env.APP_MODE==='development'?context.env.TASK_ATTACHMENTS:undefined))
+      attachmentStore(context.env)))
 
     context.set('claims',reimbursementRepository(access.db,[access.idHash,access.identity.subject,access.identity.email,mandate.data]))
     await next()

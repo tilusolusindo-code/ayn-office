@@ -1,7 +1,7 @@
 import type { D1Database } from '@cloudflare/workers-types'
 import { officeDefaults } from '../../../configs/defaults'
 
-// Narrow R2 surface shared by the Worker and Cloudflare simulator.
+// Worker attachment storage contract.
 export interface AttachmentBucket {
   put(key: string, bytes: ArrayBuffer): Promise<unknown>
   get(key: string): Promise<{ size: number; arrayBuffer(): Promise<ArrayBuffer> } | null>
@@ -18,6 +18,9 @@ export interface WorkerBindings {
   GOOGLE_CLIENT_SECRET?: string
   GOOGLE_REDIRECT_URI?: string
   GOOGLE_TOKEN_KEY?: string
+  ATTACHMENT_PROVIDER?: string
+  SUPABASE_PROJECT_REF?: string
+  SUPABASE_STORAGE_SERVICE_ROLE_KEY?: string
   TASK_ATTACHMENTS?: AttachmentBucket
   DB?: D1Database
 }

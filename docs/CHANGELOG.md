@@ -1,5 +1,9 @@
 # Changelog
 
+## Migrasi PostgreSQL dan Storage · checkpoint 1
+
+- Audit D1/R2, backup sumber dan D1, skema awal IAM PostgreSQL, latihan impor IAM, repository sesi pilot dan adapter Storage privat opt-in. Validasi cloud menunggu proyek AYN Office tersendiri. Runtime masih memakai D1/R2 secara bawaan.
+
 ## V0.5 · Pemisahan buku kas
 
 - Buku organisasi/event, jurnal pribadi pimpinan, merchandise, dan dana bantuan memiliki saldo serta ekspor yang terpisah. Bukti pribadi hanya tersedia bagi subjek pimpinan yang mencatat.

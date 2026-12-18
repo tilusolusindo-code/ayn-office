@@ -1,3 +1,34 @@
 # Migration
 
 Checkpoint V0.1 menerapkan migrasi IAM awal secara lokal. Simpan perubahan skema bernomor berikutnya di `database/migrations` dan uji secara lokal. Pertahankan ID, format waktu, integer uang, serta kontrak HTTP ketika memindahkan penyimpanan. Jalur PostgreSQL memerlukan pemetaan skema, adapter, latihan impor, cek foreign key, hitung record, rekonsiliasi dan rollback. Latih pemulihan sebelum cutover.
+
+## Jalur PostgreSQL dan Supabase Storage
+
+Baseline GitHub `11c8bca3a5d5a02fcaa6dbf87cfe3c7df6557752` diverifikasi sebelum percobaan di branch `migration/supabase-postgres-storage`. Backup lokal berisi Git bundle, ZIP sumber dan snapshot konsisten D1 simulator dengan checksum SHA-256. Simpan snapshot database di luar Git karena dapat memuat rahasia aplikasi.
+
+### Inventaris port
+
+| Bagian | Keterikatan saat ini | Kriteria verifikasi |
+| --- | --- | --- |
+| IAM, delegasi dan notifikasi | Views mandat rekursif, undangan, serah terima, kaskade pencabutan, audit, query D1 dan batch | Subjek dan scope yang sama, masa berlaku, penolakan akses lintas workspace, penerimaan idempoten serta audit yang rollback bersama perubahan |
+| Agenda dan Google Calendar | Token terenkripsi, impor/sinkronisasi, outbox dan Cron | Round-trip timestamp, penjadwalan, retry tanpa penggandaan dan rollback |
+| Tim, PORA dan sekretariat | Version CAS, persetujuan, relasi scope dan metadata lampiran | Riwayat, audit, isolasi per scope, dan tes dua transaksi bersaing |
+| Keuangan dan LPJ | Rupiah bulat, buku terpisah, persetujuan lintas identitas, tanggal pembayaran, trigger snapshot | Jumlah record, saldo per buku, pencocokan tanggal posting, tangkapan LPJ atomik dan idempotensi berdasarkan ID |
+| Lampiran privat | Tugas, bukti pengeluaran, dokumen dan LPJ menggunakan binding R2 simulator | Nama/key tetap, ukuran dan SHA-256, audit unduhan dengan pemeriksaan izin ulang, tidak ada akses publik |
+
+Baseline memiliki 37 migrasi D1, 24 file API yang memakai tipe D1 dan 71 deklarasi view/trigger dalam riwayat migrasi, termasuk deklarasi yang kemudian diganti. Audit menemukan sintaks seperti `STRICT`, `unixepoch()`, `changes()`, `json_each()`, parameter `?N`, perbandingan `IS` dengan nilai null, dan trigger SQLite yang membuat sejumlah perubahan domain secara atomik. Port SQL dilakukan per modul dengan tes paritas. Padanan PostgreSQL untuk perbandingan null adalah `IS NOT DISTINCT FROM`. Port mutasi memakai `RETURNING`, transaksi dan trigger PostgreSQL sebagaimana dibutuhkan, dengan tipe `BIGINT` untuk rupiah dan waktu epoch. Jaga format kontrak HTTP dan konversi nilai integer sebelum mengirimkannya sebagai JSON.
+
+### Checkpoint pertama
+
+- `0001_iam_foundation.sql` membangun delapan tabel dasar IAM dalam schema privat `ayn_office`, views mandat dan undangan dengan `security_invoker`, serta RLS default deny. Aplikasi masih memakai D1. Trigger penerimaan, serah terima, pencabutan dan notifikasi belum dipindahkan.
+- `apps/api/src/access/postgres-sessions.ts` menyediakan query terparameterisasi untuk baca scope, daftar mandat, mulai dan cabut sesi menggunakan audit atomik. Repository ini berjalan dalam tes PostgreSQL. Worker belum memakai koneksi Postgres.
+- `node database/postgres/rehearse-iam.mjs <backup-sqlite>` mengimpor delapan tabel ke PostgreSQL dalam memori, membandingkan isi setiap baris dan menyelaraskan sequence audit. Latihan ini menguji data yang ada pada snapshot. Uji sintetis terpisah mencakup pohon mandat, penolakan lintas workspace, pencabutan dan kegagalan audit.
+- `0002_private_storage_bucket.sql` khusus proyek Supabase AYN Office. Bucket privat membatasi file ke 5 MiB dan menolak role klien langsung. Storage Worker diuji dengan mock HTTP, sementara skrip kebijakan diuji dengan schema Storage tiruan pada PostgreSQL lokal. Aktivasi memilih `ATTACHMENT_PROVIDER=supabase`, `SUPABASE_PROJECT_REF`, dan Worker Secret `SUPABASE_STORAGE_SERVICE_ROLE_KEY`. Gunakan hanya proyek AYN Office khusus karena service role dapat melewati RLS Storage. Aplikasi memeriksa mandat dan SHA-256 sebelum unduhan. Mode produksi mempertahankan pembatasan akses byte.
+- Selama migrasi, jenis penyimpanan dipilih secara eksplisit tanpa fallback jika operasi Supabase gagal. Ganti provider hanya pada database baru yang kosong atau setelah seluruh key referensi telah disalin dan dicocokkan dengan ukuran serta SHA-256. Inventarisasi referensi metadata sebelum pergantian R2.
+
+### Verifikasi sebelum staging atau cutover
+
+1. Verifikasi proyek Supabase berdiri sendiri pada koneksi pribadi. Koneksi yang diperiksa hanya menampilkan organisasi `copukdilatrskisezwxx` dan proyek Rekhastha. Akun Cloudflare pribadi yang diverifikasi adalah `13e2dfb297f8a9691e35439e594d731d`. Jangan jalankan migrasi atau membuat bucket pada proyek itu.
+2. Tuntaskan port mutasi IAM dan audit, lalu agenda, tim, PORA, keuangan, dokumen dan LPJ. Uji persaingan transaksi dengan dua koneksi PostgreSQL independen, termasuk rollback sebelum audit. Buat role server khusus dan batasi koneksi gateway publik.
+3. Uji Supavisor mode transaksi dari Worker dengan koneksi TLS dan prepared statement sisi driver nonaktif. Ukur p95 dan jumlah koneksi dengan data sintetis, baca `EXPLAIN ANALYZE` untuk query dan pagination. Evaluasi Hyperdrive jika kuota gratisnya terverifikasi dan pengukuran mendukung.
+4. Bandingkan data, saldo, lampiran dan audit versus D1/R2, lalu uji rollback. Staging sintetis memerlukan Access privat, identitas penguji, Worker terpisah dan pemeriksaan paket/kuota. Pertahankan D1/R2 selama kedua jalur belum setara. Setelah latihan migrasi, lanjutkan V0.6 CMS dan snapshot publik, gift card dan perdagangan demo.

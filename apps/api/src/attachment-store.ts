@@ -1,0 +1,68 @@
+import type { AttachmentBucket, WorkerBindings } from './env'
+
+const maxBytes = 5 * 1024 * 1024
+const bucket = 'ayn-office-private'
+
+function objectPath(key:string) {
+  if (!/^(?:(?:finance|archive)\/)?[a-f0-9-]{36}$/i.test(key)) throw new Error('Invalid attachment key')
+  return key.split('/').map(encodeURIComponent).join('/')
+}
+
+function supabaseAttachments(projectRef:string,secret:string,request:typeof fetch):AttachmentBucket {
+  if (!/^[a-z0-9]{20}$/.test(projectRef) || !secret.trim()) throw new Error('Invalid Supabase attachment configuration')
+  const base = 'https://' + projectRef + '.supabase.co/storage/v1/object/'
+  async function send(path:string,method:string,body?:BodyInit,extra?:HeadersInit) {
+    const headers = new Headers(extra)
+    headers.set('apikey',secret)
+    headers.set('Authorization','Bearer '+secret)
+    const response = await request(base+path,{method,headers,body,redirect:'error',signal:AbortSignal.timeout(10000)})
+    return response
+  }
+
+  return {
+    async put(key,bytes) {
+      if (!bytes.byteLength || bytes.byteLength>maxBytes) throw new Error('Invalid attachment size')
+      const response = await send(bucket+'/'+objectPath(key),'POST',bytes,
+        {'Content-Type':'application/octet-stream','x-upsert':'false'})
+      if (!response.ok) throw new Error('Supabase attachment upload failed')
+    },
+
+    async get(key) {
+      const response = await send('authenticated/'+bucket+'/'+objectPath(key),'GET')
+      if (response.status===404) return null
+      if (!response.ok || !response.body) throw new Error('Supabase attachment download failed')
+      const reader = response.body.getReader()
+      const chunks:Uint8Array[] = []
+      let size = 0
+      try {
+        for (;;) {
+          const {done,value} = await reader.read()
+          if (done) break
+          size += value.byteLength
+          if (size>maxBytes) {
+            await reader.cancel()
+            throw new Error('Invalid attachment size')
+          }
+          chunks.push(value)
+        }
+      } finally { reader.releaseLock() }
+      const bytes = new Uint8Array(size)
+      let offset = 0
+      for (const chunk of chunks) { bytes.set(chunk,offset);offset+=chunk.byteLength }
+      return {size,arrayBuffer:async()=>bytes.buffer}
+    },
+
+    async delete(key) {
+      objectPath(key)
+      const response = await send(bucket,'DELETE',JSON.stringify({prefixes:[key]}),{'Content-Type':'application/json'})
+      if (!response.ok) throw new Error('Supabase attachment cleanup failed')
+    },
+  }
+}
+
+export function attachmentStore(env:WorkerBindings,request:typeof fetch=fetch):AttachmentBucket|undefined {
+  if (env.APP_MODE!=='development') return undefined
+  if (!env.ATTACHMENT_PROVIDER || env.ATTACHMENT_PROVIDER==='r2') return env.TASK_ATTACHMENTS
+  if (env.ATTACHMENT_PROVIDER!=='supabase') throw new Error('Invalid attachment provider')
+  return supabaseAttachments(env.SUPABASE_PROJECT_REF??'',env.SUPABASE_STORAGE_SERVICE_ROLE_KEY??'',request)
+}

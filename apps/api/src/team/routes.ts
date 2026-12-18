@@ -1,3 +1,4 @@
+import { attachmentStore } from '../attachment-store'
 import { teamAttachmentCreate, teamAttachmentDownloadQuery, teamAttachmentId, teamAttachmentMaxBytes, delegationId, delegationScopesQuery, teamChecklistCreate, teamChecklistChange, teamChecklistItemId, teamCommentCreate, teamCommentsQuery, teamTaskCreate, teamTaskId, teamTasksQuery, teamTaskTransition, teamTransferInput } from '@ayn/contracts'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
@@ -24,7 +25,7 @@ export function teamRoutes(verify: AccessVerifier = createAccessVerifier()) {
     const mandate = delegationId.safeParse(context.req.param('mandateId'))
     if (!mandate.success) return context.json({ error: { code: 'invalid_request' } }, 400)
     context.set('team', teamRepository(access.db, access.identity, access.idHash, mandate.data,
-      context.env.APP_MODE === 'development' ? context.env.TASK_ATTACHMENTS : undefined))
+      attachmentStore(context.env)))
     await next()
   })
 

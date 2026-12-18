@@ -1,3 +1,4 @@
+import { attachmentStore } from './attachment-store'
 import { archiveAttachment, archiveAttachmentId, archiveAttachmentMaxBytes, archiveAttachmentQuery, delegationId } from '@ayn/contracts'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
@@ -29,7 +30,7 @@ export function archiveRoutes(verify:AccessVerifier=createAccessVerifier()) {
       const mandate = delegationId.safeParse(context.req.param('mandateId'))
       if (!mandate.success) return context.json(invalid,400)
       context.set('archive',archiveAttachmentRepository(access.db,[access.idHash,access.identity.subject,access.identity.email,mandate.data],
-        kind,context.env.APP_MODE==='development'?context.env.TASK_ATTACHMENTS:undefined))
+        kind,attachmentStore(context.env)))
       await next()
     })
 

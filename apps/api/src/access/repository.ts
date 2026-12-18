@@ -2,7 +2,7 @@ import type { D1Database } from '@cloudflare/workers-types'
 import type { AccessRole } from '@ayn/contracts'
 import type { AccessIdentity } from './identity'
 
-interface MandateRow {
+export interface MandateRow {
   id: string
   workspace_id: string
   workspace_name: string
@@ -12,6 +12,14 @@ interface MandateRow {
   division_name: string | null
   role: AccessRole
   expires_at: number
+}
+
+export function mapMandates(rows:MandateRow[]) {
+  return rows.map((row) => ({
+    id: row.id, workspaceId: row.workspace_id, workspaceName: row.workspace_name,
+    eventId: row.event_id, eventName: row.event_name, divisionId: row.division_id,
+    divisionName: row.division_name, role: row.role, expiresAt: new Date(row.expires_at * 1000).toISOString(),
+  }))
 }
 
 const encode = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
@@ -85,11 +93,7 @@ export function accessRepository(db: D1Database) {
         ORDER BY m.workspace_id, m.event_id, m.division_id, m.id
         LIMIT 100
       `).bind(idHash, identity.subject, identity.email).all<MandateRow>()
-      return results.map((row) => ({
-        id: row.id, workspaceId: row.workspace_id, workspaceName: row.workspace_name,
-        eventId: row.event_id, eventName: row.event_name, divisionId: row.division_id,
-        divisionName: row.division_name, role: row.role, expiresAt: new Date(row.expires_at * 1000).toISOString(),
-      }))
+      return mapMandates(results)
     },
 
     async canReadScope(identity: AccessIdentity, idHash: string, workspaceId: string, eventId: string | null, divisionId: string | null) {
