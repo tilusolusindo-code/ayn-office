@@ -2,7 +2,7 @@ import type { LetterAssign, LetterCreate, LettersPage } from '@ayn/contracts'
 import type { D1Database } from '@cloudflare/workers-types'
 import type { AccessIdentity } from '../access/identity'
 
-const scope = `
+export const secretariatActorScope = `
   WITH actor AS (
     SELECT m.* FROM sessions s JOIN identities i ON i.subject=s.subject
     JOIN active_mandates m ON m.subject=i.subject
@@ -18,7 +18,7 @@ type Row = Omit<LettersPage['entries'][number],'canAssign'|'canArchive'> & {canA
 
 export function secretariatRepository(db:D1Database,identity:AccessIdentity,sessionHash:string,mandate:string) {
   const actor = [sessionHash,identity.subject,identity.email,mandate] as const
-  const query = (sql:string) => db.prepare(scope + sql)
+  const query = (sql:string) => db.prepare(secretariatActorScope + sql)
   const visible = (id:string) => query('SELECT 1 FROM actor a JOIN secretariat_letters l ON l.workspace_id=a.workspace_id WHERE l.id=?5')
     .bind(...actor,id).first()
   return {

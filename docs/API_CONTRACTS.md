@@ -215,3 +215,9 @@ Prefix `/api/v1/finance/:mandateId` berlaku bagi pimpinan dan bendahara workspac
 ## Ekspor buku kas V0.5
 
 `POST /api/v1/finance/:mandateId/entries/export` menerima `eventId` (null untuk organisasi) dan interval inklusif `start`/`end` dalam format tanggal ISO. CSV hanya mencakup transaksi disetujui atau direkonsiliasi dalam buku terpilih. Respons lampiran memakai `no-store`. Lebih dari 1.000 baris memberi 422 tanpa data parsial. Mandat atau buku yang tidak dapat diakses memberi 404, dan ekspor yang disiapkan dicatat di D1.
+
+## Pusat Dokumen V0.5
+
+- `GET /api/v1/secretariat/:mandateId/documents?kind=document|template` memberi daftar metadata dan cursor. `POST` membuat dokumen/template dengan UUID atau menyalin versi template tertentu dengan `source.id` dan `source.version`. Pembuatan ulang identik oleh mandat yang sama idempoten.
+- `GET /documents/:id` pada base yang sama memberi versi terbaru. Parameter `version` memilih riwayat tertentu. `GET /documents/:id/history` memakai cursor numerik `before`. `PATCH /documents/:id` menyimpan revisi dengan versi yang diharapkan.
+- `POST /documents/:id/finalize` dan `POST /documents/:id/pdf` menerima `version`. PDF hanya dibuat untuk versi final, memakai karakter yang didukung font Helvetica/WinAnsi, dan menghasilkan 422 untuk karakter yang tidak didukung. Semua respons privat memakai `no-store`.

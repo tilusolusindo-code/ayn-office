@@ -37,6 +37,8 @@ V0.5 · buku kas dan RAB organisasi/event, register surat, LPJ naratif, serta ek
 
 - LPJ naratif untuk event berstatus selesai mencatat hasil, evaluasi dan tindak lanjut. PA aktif menyusun draf dan dapat mengambil alih draf dari mandat PA yang tidak efektif. Pimpinan dengan identitas berbeda mengesahkan satu kali. D1 mengaudit versi, dan ringkasan program menghitung LPJ final. Lampiran, PDF dan realisasi anggaran dalam LPJ masih tertunda.
 
+- Pusat Dokumen Sekretariat menyimpan dokumen teks dan template dengan versi append-only di D1. Pimpinan dapat membuat dokumen atau template rahasia dan memfinalisasi dokumen. PA bekerja pada arsip internal workspace. Dokumen dari template menyimpan salinan isi beserta versi sumber. PDF final dibuat sesuai permintaan, diperiksa izin kembali sebelum dikirim, dan dicatat di audit.
+
 ## File, migrasi, dan verifikasi
 
 - Modul `apps/api/src/finance`, panel Finance, kontrak Finance, serta migrasi `0024_finance_cash_ledger.sql` dan `0025_finance_budget_lines.sql`.
@@ -46,6 +48,8 @@ V0.5 · buku kas dan RAB organisasi/event, register surat, LPJ naratif, serta ek
 - LPJ: migrasi `0027_pora_event_reports.sql`, repository dan panel LPJ PORA. Vitest 68/68, Playwright PORA 2/2 (Chromium desktop dan emulasi ponsel), typecheck, lint dan build lulus. D1 lokal 27 migrasi, integritas bersih, nol pelanggaran foreign key.
 
 - Ekspor CSV buku kas berdasarkan tanggal inklusif memuat transaksi disetujui atau direkonsiliasi. Scope dan akses aktif diperiksa pada D1, hasil dibatasi 1.000 baris, dan ekspor dicatat atomik. Migrasi `0028_finance_exports.sql` menambah indeks dan tabel audit. D1 lokal 28 migrasi dan pemeriksaan integritas bersih. Vitest 68/68, Playwright Finance 2/2 termasuk unduh CSV, typecheck, lint dan build lulus.
+
+- Pusat Dokumen: `0029_secretariat_documents.sql` dan `0030_secretariat_document_exports.sql`. D1 lokal 30 migrasi, integritas SQLite dan foreign key bersih. Vitest 68/68, Playwright Sekretariat 2/2, typecheck, lint dan build lulus. Modul PDF hasil build menghasilkan dua halaman di Workerd lokal dan teks halaman akhir terbaca. Batas CPU pada akun Workers Free belum diuji di staging.
 
 Staging Cloudflare/Access nyata masih tertunda. Data kas, anggaran dan bukti uji sintetis. Rekonsiliasi saat ini menyimpan referensi manual. Unggah bukti, reimbursement, ekspor RAB, RAB program/divisi dan buku pribadi/merchandise/bantuan masih tertunda. GIS memakai katalog lokal, dengan pemetaan agenda di luar PORA serta subdivisi masih tertunda.
 
@@ -61,5 +65,5 @@ Pemilik membuat repository privat [tilusolusindo-code/ayn-office](https://github
 
 ## Pekerjaan berikutnya
 
-1. Lanjutkan V0.5 dengan dokumen privat, versi dan template, serta lengkapi LPJ dan cakupan keuangan yang tercatat di atas.
+1. Lanjutkan V0.5 dengan lampiran privat, pelengkapan LPJ dan cakupan keuangan yang tercatat di atas. Template saat ini menyalin teks secara utuh. PDF memakai karakter Latin/WinAnsi, dan bentuk dinamis serta jenis file lain masih tertunda.
 2. Sebelum penggunaan data nyata atau staging/production, periksa izin serta kebijakan dan biaya penyimpanan, akses dan retensi.

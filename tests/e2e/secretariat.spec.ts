@@ -1,8 +1,9 @@
 import { expect,test } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { startAccessHarness } from '../support/access'
 
-test('PA mencatat surat, menerima disposisi pimpinan, lalu mengarsipkan surat',async({page,browser,baseURL})=>{
+test('PA mengarsipkan surat dan pimpinan memfinalisasi dokumen dari template',async({page,browser,baseURL})=>{
   test.setTimeout(60_000)
   const harness = await startAccessHarness()
   const owner = await browser.newPage({viewport:page.viewportSize() ?? undefined})
@@ -21,7 +22,7 @@ test('PA mencatat surat, menerima disposisi pimpinan, lalu mengarsipkan surat',a
         const headers = new Headers(await incoming.allHeaders())
         headers.set('Cf-Access-Jwt-Assertion',jwt)
         const result = await harness.app.request(incoming.url(),{method:incoming.method(),headers,body:incoming.postData()},harness.bindings)
-        await route.fulfill({status:result.status,headers:Object.fromEntries(result.headers),body:await result.text()})
+        await route.fulfill({status:result.status,headers:Object.fromEntries(result.headers),body:Buffer.from(await result.arrayBuffer())})
       })
       await target.goto(baseURL!)
       await target.getByRole('button',{name:'Masuk',exact:true}).click()
@@ -48,6 +49,41 @@ test('PA mencatat surat, menerima disposisi pimpinan, lalu mengarsipkan surat',a
     await paLetter.getByRole('button',{name:'Ya, arsipkan surat'}).click()
     await expect(paLetter).toContainText('Diarsipkan')
     await expect(paLetter).toContainText('Siapkan agenda sintetis.')
+    await pa.getByRole('button',{name:'Buka pusat dokumen'}).click()
+    await pa.getByRole('button',{name:'Template',exact:true}).click()
+    await pa.getByRole('button',{name:'Buat template',exact:true}).click()
+    await pa.getByLabel('Judul dokumen').fill('Notulensi sintetis')
+    await pa.getByLabel('Isi dokumen').fill('Rapat koordinasi — isi awal.')
+    await pa.getByRole('button',{name:'Simpan template'}).click()
+    await expect(pa.getByRole('button',{name:'Buka Notulensi sintetis'})).toBeVisible()
+    await pa.getByRole('button',{name:'Dokumen',exact:true}).click()
+    await pa.getByRole('button',{name:'Buat dokumen',exact:true}).click()
+    await pa.getByLabel('Gunakan template').check()
+    await pa.getByLabel('Template sumber').selectOption({label:'Notulensi sintetis · Versi 1'})
+    await pa.getByRole('button',{name:'Simpan dokumen'}).click()
+    const paDoc = pa.getByRole('region',{name:'Detail dokumen'})
+    await expect(paDoc.getByLabel('Isi versi')).toHaveValue('Rapat koordinasi — isi awal.')
+    await paDoc.getByLabel('Isi versi').fill('Rapat koordinasi — revisi oleh PA.')
+    await paDoc.getByRole('button',{name:'Simpan versi baru'}).click()
+    await expect(paDoc.getByText('Versi 2 · Draf')).toBeVisible()
+    await paDoc.getByRole('button',{name:'Riwayat versi'}).click()
+    await paDoc.getByRole('button',{name:'Versi 1 · Notulensi sintetis'}).click()
+    await expect(paDoc.getByText('Rapat koordinasi — isi awal.')).toBeVisible()
+    await chief.getByRole('button',{name:'Buka pusat dokumen'}).click()
+    await chief.getByRole('button',{name:'Buka Notulensi sintetis'}).click()
+    const chiefDoc = chief.getByRole('region',{name:'Detail dokumen'})
+    await expect(chiefDoc.getByLabel('Isi versi')).toHaveValue('Rapat koordinasi — revisi oleh PA.')
+    await chiefDoc.getByRole('button',{name:'Finalisasi dokumen',exact:true}).click()
+    await chiefDoc.getByRole('button',{name:'Ya, finalisasi dokumen'}).click()
+    await expect(chiefDoc.getByText('Versi 3 · Final')).toBeVisible()
+    const downloaded = owner.waitForEvent('download',{timeout:12000})
+    const [response] = await Promise.all([owner.waitForResponse((value)=>value.url().endsWith('/pdf'),{timeout:10000}),
+      chiefDoc.getByRole('button',{name:'Unduh PDF'}).click()])
+    expect(response.status()).toBe(200)
+    const download = await downloaded
+    expect(download.suggestedFilename()).toBe('dokumen-v3.pdf')
+    expect((await readFile(await download.path())).subarray(0,8).toString()).toBe('%PDF-1.7')
+
   } finally {
     await owner.close()
     await harness.runtime.dispose()

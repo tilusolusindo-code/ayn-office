@@ -1,5 +1,5 @@
 import { expect,it } from 'vitest'
-import { SESSION_PATH, letterAssignees, lettersPage, secretariatPath } from '../../packages/contracts/src/index'
+import { SESSION_PATH, documentDetail, documentHistory, documentList, letterAssignees, lettersPage, secretariatPath } from '../../packages/contracts/src/index'
 import { startAccessHarness } from '../support/access'
 
 it('mencatat, mendisposisikan dan mengarsipkan surat dalam workspace yang sama',async()=>{
@@ -64,5 +64,56 @@ it('mencatat, mendisposisikan dan mengarsipkan surat dalam workspace yang sama',
     expect(lettersPage.parse(await (await request(path('other'),outsider)).json()).entries).toEqual([])
     expect((await db.prepare('SELECT status FROM secretariat_letter_audit WHERE letter_id=? ORDER BY version').bind(input.id).all()).results)
       .toEqual([{status:'registered'},{status:'assigned'},{status:'archived'}])
+
+    const docs = (mandate:string)=>secretariatPath(mandate)+'/documents'
+    const privateTemplate = {id:crypto.randomUUID(),kind:'template',category:'minutes',confidentiality:'confidential',
+      title:'Template rahasia sintetis',content:'Teks rahasia sintetis'}
+    const template = {...privateTemplate,id:crypto.randomUUID(),title:'Template internal',content:'Isi asal — rapat koordinasi',confidentiality:'office'}
+    expect((await request(docs('assistant'),pa,'POST',privateTemplate)).status).toBe(404)
+    expect((await request(docs('chief'),chief,'POST',privateTemplate,'https://wrong.example.invalid')).status).toBe(403)
+    expect((await request(docs('chief'),chief,'POST',privateTemplate)).status).toBe(201)
+    expect((await request(docs('assistant'),pa,'POST',template)).status).toBe(201)
+    const paList = await request(docs('assistant')+'?kind=template',pa)
+    expect(paList.headers.get('Cache-Control')).toBe('no-store')
+    expect(documentList.parse(await paList.json()).entries.map(({id})=>id)).toEqual([template.id])
+    for (const suffix of ['', '?version=1', '/history']) {
+      expect((await request(docs('assistant')+'/'+privateTemplate.id+suffix,pa)).status).toBe(404)
+      expect((await request(docs('other')+'/'+template.id+suffix,outsider)).status).toBe(404)
+    }
+    const copied = {id:crypto.randomUUID(),kind:'document',category:'minutes',confidentiality:'office',source:{id:template.id,version:1}}
+    expect((await request(docs('chief'),chief,'POST',{...copied,source:{id:privateTemplate.id,version:1}})).status).toBe(404)
+    expect((await request(docs('other'),outsider,'POST',copied)).status).toBe(404)
+    expect((await request(docs('assistant'),pa,'POST',copied)).status).toBe(201)
+    expect((await request(docs('assistant'),pa,'POST',copied)).status).toBe(200)
+    const edit = {version:1,title:'Template revisi',content:'Isi baru'}
+    const revisions = await Promise.all([request(docs('assistant')+'/'+template.id,pa,'PATCH',edit),
+      request(docs('assistant')+'/'+template.id,pa,'PATCH',edit)])
+    expect(revisions.map(({status})=>status).sort()).toEqual([204,409])
+    expect((await request(docs('assistant')+'/'+copied.id+'/finalize',pa,'POST',{version:1})).status).toBe(409)
+    expect((await request(docs('chief')+'/'+copied.id+'/finalize',chief,'POST',{version:1})).status).toBe(204)
+    expect((await request(docs('chief')+'/'+copied.id,chief,'PATCH',{...edit,version:2})).status).toBe(409)
+    const final = documentDetail.parse(await (await request(docs('chief')+'/'+copied.id,chief)).json())
+    expect(final).toMatchObject({status:'final',content:'Isi asal — rapat koordinasi',source:copied.source,canEdit:false,canFinalize:false})
+    const old = documentDetail.parse(await (await request(docs('assistant')+'/'+template.id+'?version=1',pa)).json())
+    expect(old).toMatchObject({content:'Isi asal — rapat koordinasi',canEdit:false,canFinalize:false})
+    const history = documentHistory.parse(await (await request(docs('chief')+'/'+copied.id+'/history',chief)).json())
+    expect(history.entries.map(({version,status})=>({version,status}))).toEqual([{version:2,status:'final'},{version:1,status:'draft'}])
+    expect((await db.prepare('SELECT actor_mandate_id FROM secretariat_document_versions WHERE id=? ORDER BY version').bind(copied.id).all()).results)
+      .toEqual([{actor_mandate_id:'assistant'},{actor_mandate_id:'chief'}])
+    const pdf = (mandate:string, id:string, actor:Actor, version:number) =>
+      request(docs(mandate)+'/'+id+'/pdf',actor,'POST',{version})
+    expect((await pdf('assistant',privateTemplate.id,pa,1)).status).toBe(404)
+    expect((await pdf('other',copied.id,outsider,2)).status).toBe(404)
+    expect((await pdf('chief',copied.id,chief,1)).status).toBe(409)
+    const exported = await pdf('assistant',copied.id,pa,2)
+    expect(exported.status).toBe(200)
+    expect(exported.headers.get('Content-Type')).toBe('application/pdf')
+    expect(exported.headers.get('Cache-Control')).toBe('no-store')
+    expect(new TextDecoder().decode((await exported.arrayBuffer()).slice(0,8))).toBe('%PDF-1.7')
+    expect((await db.prepare('SELECT version,actor_mandate_id FROM secretariat_document_exports WHERE document_id=?').bind(copied.id).all()).results)
+      .toEqual([{version:2,actor_mandate_id:'assistant'}])
+    await db.prepare("UPDATE mandates SET revoked_at=unixepoch() WHERE id='assistant'").run()
+    expect((await request(docs('assistant')+'/'+copied.id,pa)).status).toBe(404)
+    expect((await pdf('assistant',copied.id,pa,2)).status).toBe(404)
   } finally { await harness.runtime.dispose() }
 },20000)

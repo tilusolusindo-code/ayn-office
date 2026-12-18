@@ -78,3 +78,7 @@ Pimpinan dan PA dengan mandat workspace aktif dapat membaca dan mencatat surat a
 ## LPJ PORA
 
 Pimpinan dan PA dengan mandat workspace aktif dapat membaca LPJ event selesai. PA membuat draf dan mengedit drafnya. PA lain dapat melanjutkan draf saat mandat penulis sebelumnya sudah tidak efektif. Pimpinan mengesahkan laporan hanya jika identitasnya berbeda dari penulis. Laporan final terkunci, dan anggota dengan mandat event saja tidak memiliki akses.
+
+## Pusat Dokumen
+
+Mandat workspace pimpinan dan PA yang aktif membaca, membuat, dan mengedit dokumen serta template internal. Dokumen dan template rahasia hanya dapat diakses menggunakan mandat pimpinan. Template rahasia hanya boleh disalin menjadi dokumen rahasia. Pimpinan memfinalisasi dokumen. Pembaca yang berwenang dapat mengekspor versi final dan permintaan ekspor tercatat di audit. Kebijakan scope yang sama berlaku pada daftar, riwayat versi, mutasi dan PDF.

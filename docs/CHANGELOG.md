@@ -1,5 +1,9 @@
 # Changelog
 
+## V0.5 · Dokumen, template dan PDF privat
+
+- Dokumen teks dan template punya riwayat versi. Dokumen dari template menyimpan versi sumber dan salinan isi. Pimpinan dapat mengunci dokumen sebagai final. Ekspor PDF final memeriksa izin dan menyimpan audit.
+
 ## V0.5 · Ekspor CSV buku kas
 
 - Pimpinan dan bendahara mengunduh transaksi yang disetujui atau direkonsiliasi per buku dan rentang tanggal. Unduhan terotorisasi, diaudit dan melindungi teks dari formula spreadsheet.

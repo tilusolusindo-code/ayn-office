@@ -4,6 +4,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { mandateLabel } from './access-labels'
 import type { AccessMandate } from './access-labels'
+import { DocumentsPanel } from './documents-panel'
 import { useOfficePage } from './office-page'
 
 type Letter = LettersPage['entries'][number]
@@ -12,6 +13,7 @@ const labels = {registered:'Tercatat',assigned:'Didisposisikan',archived:'Diarsi
 export function SecretariatPanel({ mandates }: { mandates: AccessMandate[] }) {
   const [open,setOpen] = useState(false)
   const [selected,setSelected] = useState('')
+  const [documents,setDocuments] = useState(false)
   const available = mandates.filter(({role})=>role==='owner'||role==='assistant')
   const mandate = available.find(({id})=>id===selected) ?? available[0]
   if (!mandate) return null
@@ -24,7 +26,9 @@ export function SecretariatPanel({ mandates }: { mandates: AccessMandate[] }) {
       {available.length>1 && <label>Mandat sekretariat<select value={mandate.id} onChange={(event)=>setSelected(event.target.value)}>
         {available.map((item)=><option key={item.id} value={item.id}>{mandateLabel(item)}</option>)}
       </select></label>}
-      <Register key={mandate.id} endpoint={secretariatPath(mandate.id)} />
+      <button type="button" aria-expanded={documents} onClick={()=>setDocuments(!documents)}>{documents?'Tampilkan register surat':'Buka pusat dokumen'}</button>
+      {documents ? <DocumentsPanel key={mandate.id} endpoint={secretariatPath(mandate.id)+'/documents'} />
+        : <Register key={mandate.id} endpoint={secretariatPath(mandate.id)} />}
     </div>}
   </section>
 }
