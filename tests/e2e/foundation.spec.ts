@@ -30,10 +30,11 @@ test('rute privat yang belum tersedia mengembalikan JSON 404', async ({ request 
 })
 
 
-test('rute komentar dan persetujuan yang terdaftar menolak akses tanpa sesi', async ({ request }) => {
+test('rute komentar, pengalihan dan persetujuan yang terdaftar menolak akses tanpa sesi', async ({ request }) => {
   for (const path of [
     '/api/v1/team/synthetic-mandate/tasks/9aef87a5-f9ca-48f0-a5e7-029c275e23b4/comments',
     '/api/v1/approvals/synthetic-mandate',
+    '/api/v1/team/synthetic-mandate/tasks/9aef87a5-f9ca-48f0-a5e7-029c275e23b4/transfer-options',
   ]) {
     const response = await request.get(path)
     expect(response.status()).toBe(401)

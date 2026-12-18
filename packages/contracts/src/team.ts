@@ -34,6 +34,7 @@ export const teamTaskCreate = z.strictObject({
 })
 
 const version = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
+const assignmentGeneration = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
 export const teamChecklistMaxItems = 20
 export const teamChecklistItemId = z.uuid()
 export const teamChecklistCreate = z.strictObject({
@@ -56,6 +57,8 @@ export const teamTasksPage = z.object({
     checklist: z.array(teamChecklistItem).max(teamChecklistMaxItems),
     canManageChecklist: z.boolean(),
     canCheckItems: z.boolean(),
+    assignmentGeneration,
+    canTransfer: z.boolean(),
   })),
   next: cursor.nullable(),
 })
@@ -71,13 +74,13 @@ export type TeamChecklistChange = z.infer<typeof teamChecklistChange>
 
 export const teamCommentId = z.uuid()
 export const teamCommentCreate = z.strictObject({
-  id: teamCommentId, body: z.string().trim().min(1).max(2000),
+  id: teamCommentId, body: z.string().trim().min(1).max(2000), assignmentGeneration,
 })
 export const teamCommentsQuery = z.strictObject({
   beforeAt: instant.optional(), beforeId: teamCommentId.optional(),
 }).refine(({ beforeAt, beforeId }) => (beforeAt === undefined) === (beforeId === undefined))
 export const teamCommentsPage = z.object({
-  canComment: z.boolean(),
+  canComment: z.boolean(), assignmentGeneration,
   entries: z.array(teamCommentCreate.extend({
     authorMandateId: delegationId, authorEmail: z.email(), authorRole: teamRole, createdAt: instant,
   })).max(20),
@@ -87,3 +90,11 @@ export const teamCommentsPage = z.object({
 export type TeamCommentCreate = z.infer<typeof teamCommentCreate>
 export type TeamCommentsQuery = z.infer<typeof teamCommentsQuery>
 export type TeamCommentsPage = z.infer<typeof teamCommentsPage>
+
+export const teamTransferInput = z.strictObject({
+  version, newAssigneeMandateId: delegationId,
+  dueAt: instant, reason: z.string().trim().min(1).max(1000),
+})
+export const teamTransferOptions = teamMembersPage.extend({ version })
+export type TeamTransferInput = z.infer<typeof teamTransferInput>
+export type TeamTransferOptions = z.infer<typeof teamTransferOptions>

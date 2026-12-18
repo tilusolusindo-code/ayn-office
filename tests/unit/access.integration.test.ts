@@ -875,8 +875,8 @@ describe('Komentar tugas Team Office', () => {
     expect((await request(tasksPath(managerId), { ...actor, method: 'POST', body })).status).toBe(201)
     return body.id
   }
-  const draft = (body: string) => ({ id: crypto.randomUUID(), body })
-  const add = (mandate: string, taskId: string, actor: Awaited<ReturnType<typeof credentials>>, body: { id: string; body: string }, requestOrigin = origin) =>
+  const draft = (body: string) => ({ id: crypto.randomUUID(), body, assignmentGeneration: 1 })
+  const add = (mandate: string, taskId: string, actor: Awaited<ReturnType<typeof credentials>>, body: { id: string; body: string; assignmentGeneration: number }, requestOrigin = origin) =>
     request(commentsPath(mandate, taskId), { ...actor, method: 'POST', body, requestOrigin })
   const list = async (mandate: string, taskId: string, actor: Awaited<ReturnType<typeof credentials>>, query = '') => {
     const response = await request(commentsPath(mandate, taskId) + query, actor)

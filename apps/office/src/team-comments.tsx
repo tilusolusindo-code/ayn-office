@@ -6,19 +6,19 @@ import { roleNames } from './access-labels'
 
 const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
 
-export function TaskComments({ taskPath, taskTitle }: { taskPath: string; taskTitle: string }) {
+export function TaskComments({ taskPath, taskTitle, assignmentGeneration }: { taskPath: string; taskTitle: string; assignmentGeneration: number }) {
   const [open, setOpen] = useState(false)
   return (
     <section className="mt-3 border-t border-[#e4dbde] pt-3" aria-label={'Komentar ' + taskTitle}>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? 'Tutup komentar' : 'Buka komentar'}
       </button>
-      {open && <CommentThread endpoint={taskPath + '/comments'} />}
+      {open && <CommentThread endpoint={taskPath + '/comments'} assignmentGeneration={assignmentGeneration} />}
     </section>
   )
 }
 
-function CommentThread({ endpoint }: { endpoint: string }) {
+function CommentThread({ endpoint, assignmentGeneration }: { endpoint: string; assignmentGeneration: number }) {
   const [page, setPage] = useState<TeamCommentsPage>()
   const [cursor, setCursor] = useState<TeamCommentsPage['next']>(null)
   const [revision, setRevision] = useState(0)
@@ -58,8 +58,8 @@ function CommentThread({ endpoint }: { endpoint: string }) {
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (loading || saving || !page?.canComment) return
-    const parsed = teamCommentCreate.safeParse({ id: draftId, body })
+    if (loading || saving || !page?.canComment || page.assignmentGeneration !== assignmentGeneration) return
+    const parsed = teamCommentCreate.safeParse({ id: draftId, body, assignmentGeneration })
     if (!parsed.success) {
       setError('Isi komentar dengan 1–2000 karakter.')
       return
@@ -109,7 +109,9 @@ function CommentThread({ endpoint }: { endpoint: string }) {
             </ul>
           ) : <p>Belum ada komentar pada tugas ini.</p>}
           {page.next && <button type="button" disabled={saving} onClick={() => reload(page.next)}>Komentar sebelumnya</button>}
-          {page.canComment ? (
+          {page.assignmentGeneration !== assignmentGeneration ? (
+            <p role="alert">Penugasan telah berubah. Perbarui daftar tugas sebelum menulis komentar.</p>
+          ) : page.canComment ? (
             <form className="mt-3 grid gap-2" onSubmit={send}>
               <label>Tulis komentar
                 <textarea value={body} onChange={(event) => setBody(event.target.value)} rows={3} maxLength={2000} required disabled={saving} />

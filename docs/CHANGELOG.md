@@ -1,5 +1,10 @@
 # Changelog
 
+## V0.3 · Pengalihan penugasan Team Office
+
+- Pengelola langsung dapat mengalihkan tugas belum selesai ke anggota aktif berbeda identitas dengan jabatan dan cakupan yang persis sama, menggunakan tenggat serta alasan baru. Riwayat checklist/komentar dipertahankan; status kembali ditugaskan dan akses penerima lama ditutup.
+- Audit dan notifikasi penerima baru atomik; generasi penugasan mengunci komentar basi, mencegah notifikasi lama hidup kembali, dan membuat reminder idempoten dalam setiap generasi baru. Migrasi mempertahankan data notifikasi historis.
+
 ## V0.3 · Komentar tugas Team Office
 
 - Thread per tugas dengan teks append-only, pagination, identitas penulis berdasarkan mandat, dan riwayat baca setelah tugas selesai. Atasan/penerima aktif dapat berkomentar sebelum persetujuan tugas final.

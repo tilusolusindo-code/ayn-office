@@ -2,7 +2,7 @@
 
 ## Milestone aktif
 
-V0.3 · komentar tugas Team Office (implementasi dan regresi lokal selesai; regresi browser tertunda). V0.1 dan checkpoint V0.2 tersedia dalam riwayat branch `main`.
+V0.3 · pengalihan penugasan Team Office (implementasi dan regresi lokal selesai; regresi browser tertunda). V0.1 dan checkpoint V0.2 tersedia dalam riwayat branch `main`.
 
 ## Pekerjaan tersimpan
 
@@ -22,17 +22,18 @@ V0.3 · komentar tugas Team Office (implementasi dan regresi lokal selesai; regr
 - Checklist tugas: pengelola langsung dapat menambah dan menghapus maksimal 20 item aktif saat tugas terbuka. Penerima mencentang atau membuka kembali item saat tugas dikerjakan. Progres n/m tersedia di kedua sisi, dan pengajuan ditolak server bila ada item belum selesai. Semua perubahan memakai version tugas yang sama, dicatat atomik di audit checklist, dan tidak menerbitkan notifikasi status baru. Item terhapus tetap tersimpan sebagai riwayat. Pengelola masih dapat membaca riwayat pada tugas anggota yang aksesnya dicabut, tetapi tidak dapat mengubahnya.
 - Persetujuan administratif mandiri: pengaju aktif mengirim judul/rincian ke atasan langsung asli yang ditentukan server; tidak dapat memilih reviewer, menyetujui sendiri, atau mengajukan dari mandat pimpinan tanpa atasan. Pemeriksa menyetujui/menolak (alasan wajib untuk tolak), pengaju dapat menarik pengajuan yang tertunda. Keputusan final, dilindungi versi dan audit atomik. Kotak masuk terpadu menghasilkan notifikasi pengajuan, penarikan, persetujuan dan penolakan. Hubungan mandat diperiksa ulang; pengajuan tidak dialihkan saat serah terima, pengaju aktif masih dapat menarik permintaan lama dan membuat yang baru. Tidak ada eksekusi pembayaran, publikasi atau operasi modul lain.
 - Komentar tugas tersedia sebagai thread append-only per tugas, dimuat saat dibuka dan dipaginasi 20 komentar. Penerima dan pengelola langsung membaca sesuai hak tugas; append baru hanya saat penugasan efektif dan tugas belum selesai. Server menetapkan pengarang dari mandat. UUID dan payload identik aman diulang, audit serta notifikasi untuk peserta lain atomik, tanpa menaikkan version tugas atau mengirim teks komentar di notifikasi. Riwayat dapat dibaca pengelola penerus yang berwenang atas tugas, tetapi notifikasi lama tidak dialihkan; pihak yang dicabut tidak memiliki akses. Belum ada edit/hapus/lampiran.
+- Pengalihan tugas: pengelola langsung aktif dapat memindahkan tugas belum selesai ke anggota langsung yang berbeda identitas, jabatan dan workspace/event/divisi persis sama dengan mandat aktif. Tugas yang tertahan karena anggota kedaluwarsa/dicabut dapat dipulihkan oleh pengelola yang masih berwenang. Pilihan calon dipaginasi, tenggat baru wajib berada dalam masa mandat, alasan wajib, dan pengalihan meminta konfirmasi eksplisit. ID, checklist/progres dan riwayat komentar tetap melekat pada tugas; status kembali ditugaskan, akses lama ditutup. Version/generasi naik satu; audit dan notifikasi penerima baru atomik, reminder deduplikasi per generasi dan komentar basi ditolak. Alasan tersimpan dalam audit internal, tidak masuk inbox. Tidak ada notifikasi detail bagi penerima lama.
 - Aturan Git mengabaikan file environment, kredensial OAuth, VAPID private key, token, kunci privat, dan database lokal.
 
 ## File yang berubah pada checkpoint ini
 
-- `database/migrations/0017_team_task_comments.sql`, repository komentar, routes dan komposisi Team Office.
-- Kontrak Team Office dan notifikasi, UI thread komentar dan integrasi panel tugas, kotak masuk.
-- Skenario integrasi/browser dan smoke HTTP, dokumentasi API, basis data, izin, registry, notifikasi, testing, changelog dan handoff.
+- `database/migrations/0018_team_task_transfers.sql`, repository pengalihan, routes dan komposisi Team Office.
+- Kontrak Team Office dan notifikasi, UI pengalihan dan konfirmasi, penguncian generasi komentar, reminder Cron.
+- Skenario integrasi pengalihan dan upgrade D1, browser dan smoke HTTP, dokumentasi API, basis data, izin, registry, notifikasi, testing, changelog dan handoff.
 
 ## Migrasi terakhir
 
-`0017_team_task_comments.sql` diterapkan via `cf` lokal. Database memiliki 17 migrasi, `integrity_check=ok` dan 0 pelanggaran foreign key. Tidak ada migrasi staging/production, backfill atau layanan eksternal.
+`0018_team_task_transfers.sql` diterapkan via `cf` lokal. Database memiliki 18 migrasi, `integrity_check=ok` dan 0 pelanggaran foreign key. Tes upgrade memakai skema 17 migrasi dengan data sintetis lama dan memeriksa preservasi ID, read state notifikasi/komentar dan integritas. Migrasi merekonstruksi tabel notifikasi tugas; uji waktu/kuota data staging sebelum production. Tidak ada migrasi staging/production, provisioning atau layanan eksternal. Tab klien lama perlu reload karena POST komentar kini memerlukan generasi penugasan.
 
 ## Hasil pengujian
 
@@ -40,16 +41,16 @@ V0.3 · komentar tugas Team Office (implementasi dan regresi lokal selesai; regr
 | --- | --- |
 | `pnpm install --frozen-lockfile` | Lulus; lockfile tetap. |
 | `pnpm typecheck`, `pnpm lint`, `pnpm build` | Lulus. |
-| `pnpm test` | 51 lulus pada 8 file. |
-| `pnpm exec vitest run tests/unit/access.integration.test.ts` | 17 lulus; komentar meliputi isolasi, CSRF, replay, audit, notifikasi, paging, serah terima, pencabutan dan kedaluwarsa. Regresi akhir juga menguji perlombaan append dengan penyelesaian tugas. |
-| `pnpm db:migrate:local` | Migrasi ke-17 lulus; integritas dan foreign key diperiksa. |
-| `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium pnpm test:e2e --workers=1` | Inspector dinonaktifkan sementara karena enumerasi network interface yang diketahui. Empat tes HTTP lulus, termasuk penolakan tanpa sesi pada endpoint komentar/persetujuan. 20 tes browser gagal meluncurkan binary Chromium yang tidak tersedia; konfigurasi dikembalikan. Instalasi Chromium pada sesi sebelumnya ditolak HTTP 403. Regresi UI desktop/mobile masih tertunda. |
+| `pnpm test` | 55 lulus pada 9 file. |
+| `pnpm exec vitest run tests/unit/team-transfer.integration.test.ts` | 4 lulus; cakupan, deadline, sumber kedaluwarsa, konkurensi, generasi notifikasi, riwayat komentar/checklist, serta upgrade dari 17 migrasi. |
+| `pnpm db:migrate:local` | Migrasi ke-18 lulus; integritas dan foreign key diperiksa. |
+| `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium pnpm test:e2e --workers=1` | Inspector dinonaktifkan sementara karena enumerasi network interface yang diketahui. Empat tes HTTP lulus; 22 tes browser gagal meluncurkan binary Chromium yang tidak tersedia. Konfigurasi dikembalikan. Regresi UI desktop/mobile termasuk alur pengalihan masih tertunda. |
 
-Staging Cloudflare dan Cloudflare Access nyata belum diverifikasi. Engine persetujuan tersedia untuk administrasi umum; adapter ke program, keuangan, sekretariat dan CMS menunggu modul sumber serta kebijakan domain. Lampiran dan pengalihan penugasan masih tertunda. Web Push, VAPID, preferensi kategori dan jam tenang mengikuti V0.7. Tidak ada layanan berbayar, provisioning, deployment atau pengiriman eksternal.
+Staging Cloudflare dan Cloudflare Access nyata belum diverifikasi. Engine persetujuan administratif lokal; adapter program, keuangan, sekretariat dan CMS menunggu modul sumber dan kebijakan domain. Lampiran tugas masih tertunda. Web Push, VAPID, preferensi kategori dan jam tenang mengikuti V0.7. Tidak ada layanan berbayar, provisioning, deployment atau pengiriman eksternal.
 
 ## Commit dan backup
 
-Checkpoint engine persetujuan administratif `2e0d9ee` sudah diverifikasi di `main` (48 tes lokal, 16 migrasi). Tree lokal sama dengan tree GitHub sebelum pengembangan komentar. Clone HTTPS di sesi sebelumnya terkendala sertifikat; checkpoint komentar memakai commit induk asli melalui konektor GitHub. Periksa HEAD `main` sebagai sumber kebenaran. Checkpoint V0.2 adalah `84b7a3e`.
+Checkpoint komentar tugas `12605c7` terverifikasi di `main` (51 tes lokal, 17 migrasi), dengan tree lokal sama seperti tree GitHub sebelum pengembangan pengalihan. Clone HTTPS di sesi sebelumnya terkendala sertifikat; checkpoint pengalihan memakai commit induk asli melalui konektor GitHub. Periksa HEAD `main` sebagai sumber kebenaran. Checkpoint V0.2 adalah `84b7a3e`.
 
 Pada sesi sebelumnya, backup lokal checkpoint `48d2f21` dicatat tersedia di direktori sibling `../ayn-office-backup/`. `ayn-office-source.zip` memuat snapshot source. `ayn-office-full.bundle` memuat branch `main` beserta riwayatnya dan dapat dipulihkan dengan `git clone ../ayn-office-backup/ayn-office-full.bundle`. `SHA256SUMS` memuat checksum kedua arsip.
 
@@ -59,6 +60,6 @@ Pemilik membuat repository privat [tilusolusindo-code/ayn-office](https://github
 
 ## Pekerjaan berikutnya
 
-1. Jalankan regresi Playwright pada lingkungan Chromium yang berfungsi. Periksa checklist, komentar, persetujuan dan kotak masuk terpadu pada desktop dan mobile.
-2. Lanjutkan satu submilestone V0.3 berikutnya: pengalihan tugas ke mandat anggota aktif yang sah, dengan keputusan eksplisit tentang riwayat komentar/checklist dan notifikasi. Lampiran menyusul; gunakan penyimpanan lokal/simulator dan jangan provisioning berbayar. Pertahankan pemisahan persetujuan administratif. Jangan mengulang checkpoint ini.
+1. Jalankan regresi Playwright pada lingkungan Chromium yang berfungsi. Periksa checklist, komentar, pengalihan, persetujuan dan kotak masuk terpadu pada desktop dan mobile.
+2. Lanjutkan satu submilestone V0.3 berikutnya: lampiran tugas privat berbasis mandat. Gunakan penyimpanan lokal/simulator Cloudflare dengan batas ukuran/jenis file, metadata, audit upload dan download terotorisasi. Jangan membuat bucket nyata atau mengaktifkan layanan berbayar tanpa persetujuan. Pertahankan pemisahan persetujuan administratif dan generasi penugasan. Jangan mengulang checkpoint ini.
 3. Setelah V0.3 ditutup, lanjutkan V0.4 program, event dan struktur kepanitiaan administratif. Pertahankan batas otorisasi dan data sintetis.

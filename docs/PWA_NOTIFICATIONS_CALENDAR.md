@@ -49,7 +49,9 @@ Penimpaan Google dari keputusan **Pertahankan AYN**, dukungan event seharian/ber
 
 V0.3 menyimpan kejadian aktivasi, perpanjangan, serah terima, dan pencabutan akses dari audit D1 sebagai notifikasi dalam aplikasi. Status baca disimpan per penerima. Label workspace, event, dan divisi hanya muncul selama mandat terkait masih aktif. Pemberitahuan pencabutan tampil tanpa label cakupan selama pengguna masih punya akses lain di workspace yang sama.
 
-Team Office menghasilkan notifikasi penugasan dan transisi dari audit tugas. Cron lokal memeriksa tugas terbuka dan membuat pengingat mendekati tenggat (24 jam) serta terlambat, masing-masing maksimal satu per tugas dan mandat penerima. Kotak masuk menyaring pengingat ketika tugas sudah diajukan/disetujui atau akses berakhir. Pengiriman ke perangkat, subscription, preferensi kategori, jam tenang, dan payload layar kunci masuk tahap V0.7.
+Team Office menghasilkan notifikasi penugasan dan transisi dari audit tugas. Cron lokal memeriksa tugas terbuka dan membuat pengingat mendekati tenggat (24 jam) serta terlambat, masing-masing maksimal satu per generasi penugasan dan mandat penerima. Kotak masuk menyaring pengingat ketika tugas sudah diajukan/disetujui atau akses berakhir. Pengiriman ke perangkat, subscription, preferensi kategori, jam tenang, dan payload layar kunci masuk tahap V0.7.
+
+Pengalihan tugas menaikkan generasi dan membuat notifikasi `task_reassigned` kepada penerima baru saja. Pengiriman dan status baca lama tidak muncul kembali ketika tugas dialihkan balik; reminder baru dideduplikasi berdasarkan generasi.
 
 Komentar tugas menghasilkan notifikasi untuk peserta lain dari hubungan penugasan aktif, tanpa teks komentar pada inbox. Audit dan kejadian disimpan bersama komentar; pembacaan/status baca mengecek pengarang, penerima dan penugasan terkini. Notifikasi tidak ditransfer saat serah terima.
 

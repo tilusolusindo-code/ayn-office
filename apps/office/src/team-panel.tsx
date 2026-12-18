@@ -6,6 +6,7 @@ import { mandateLabel, roleNames } from './access-labels'
 import type { AccessMandate } from './access-labels'
 import { TaskChecklist } from './team-checklist'
 import { TaskComments } from './team-comments'
+import { TaskTransfer } from './team-transfer'
 import type { ChecklistMutation } from './team-checklist'
 
 type Task = TeamTasksPage['entries'][number]
@@ -253,11 +254,18 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
               <li className="agenda-item" key={task.id}>
                 <div>
                   <h4>{task.title}</h4>
-                  <p>{labels[task.status]} · {task.assigneeEmail}</p>
+                  <p>{labels[task.status]} · {task.assigneeEmail}{task.assignmentGeneration > 1 ? ` · Dialihkan ${task.assignmentGeneration - 1} kali` : ''}</p>
                   <p>Tenggat <time dateTime={task.dueAt}>{dateTime.format(new Date(task.dueAt))}</time></p>
                   {task.description && <p className="agenda-notes">{task.description}</p>}
                   <TaskChecklist task={task} busy={busy} mutate={(mutation) => void updateChecklist(task, mutation)} />
-                  <TaskComments taskPath={base + '/tasks/' + task.id} taskTitle={task.title} />
+                  <TaskComments key={task.assignmentGeneration} taskPath={base + '/tasks/' + task.id} taskTitle={task.title}
+                    assignmentGeneration={task.assignmentGeneration} />
+                  {task.canTransfer && <TaskTransfer task={task} taskPath={base + '/tasks/' + task.id} busy={busy}
+                    onResult={(saved) => {
+                      setMessage(saved ? 'Tugas dialihkan.' : '')
+                      reload(cursor)
+                      if (!saved) setError('Pengalihan atau akses telah berubah. Periksa daftar tugas terbaru.')
+                    }} /> }
                 </div>
                 <div className="agenda-actions">
                   {task.allowedStatuses.map((status) => (

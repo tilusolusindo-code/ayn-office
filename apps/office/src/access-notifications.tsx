@@ -15,6 +15,7 @@ const labels = {
   task_due_soon: 'Tenggat dalam 24 jam',
   task_overdue: 'Tugas melewati tenggat',
   task_commented: 'Komentar tugas baru',
+  task_reassigned: 'Tugas dialihkan kepada Anda',
   approval_requested: 'Pengajuan administratif baru',
   approval_approved: 'Pengajuan disetujui',
   approval_rejected: 'Pengajuan ditolak',

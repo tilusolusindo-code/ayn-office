@@ -8,7 +8,7 @@ export const testAudience = 'a'.repeat(64)
 export const testEmail = (subject: string) => `${subject}@example.invalid`
 const team = 'ayn-test.cloudflareaccess.com'
 
-export async function startAccessHarness(googleFetch?: typeof fetch) {
+export async function startAccessHarness(googleFetch?: typeof fetch, migrationLimit = Infinity) {
   const runtime = new Miniflare(convertV4MiniflareOptions({
     modules: true,
     script: 'export default { fetch() { return new Response(null, { status: 404 }) } }',
@@ -19,7 +19,7 @@ export async function startAccessHarness(googleFetch?: typeof fetch) {
   try {
     const database = await runtime.getD1Database('DB')
     const migrations = new URL('../../database/migrations/', import.meta.url)
-    const files = (await readdir(migrations)).filter((name) => name.endsWith('.sql')).sort()
+    const files = (await readdir(migrations)).filter((name) => name.endsWith('.sql')).sort().slice(0, migrationLimit)
     for (const name of files) {
       const migration = await readFile(new URL(name, migrations), 'utf8')
       await database.batch(migration.trim().split(';\n\n').map((sql) => database.prepare(sql)))

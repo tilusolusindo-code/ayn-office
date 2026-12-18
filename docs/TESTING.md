@@ -32,3 +32,6 @@ Tes persetujuan administratif menjalankan Hono, JWT dan D1 sintetis. Skenario me
 
 
 Tes komentar menggunakan JWT sintetis, Hono dan D1 workerd untuk pemeriksaan origin, identitas pengarang server, replay paralel, panjang teks, isolasi lintas mandat/workspace, audit dan notifikasi atomik, pembacaan lintas sesi, persaingan append dengan persetujuan final, pencabutan, kedaluwarsa, serah terima, dan cursor waktu sama. Playwright memperluas alur Team Office dengan komentar dua arah dan notifikasi; smoke HTTP memastikan endpoint komentar dan persetujuan yang terdaftar menolak pengguna tanpa sesi.
+
+
+Tes pengalihan memeriksa calon mandat dengan role/scope identik, CSRF, deadline termasuk mandat kedaluwarsa, konflik versi, perlombaan pengalihan/penyelesaian, preservasi checklist dan komentar, draft komentar basi, akses penerima lama, pengalihan balik, audit lintas versi dan reminder per generasi. Tes upgrade membangun D1 dengan 17 migrasi dan baris notifikasi/komentar lama, menerapkan migrasi 18, memeriksa ID, read state, visibility, deduplikasi dan foreign key. Playwright menambah skenario pengalihan tiga peserta dan smoke HTTP pada endpoint pilihan pengalihan.

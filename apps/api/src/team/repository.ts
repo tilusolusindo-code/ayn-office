@@ -3,6 +3,7 @@ import type { D1Database } from '@cloudflare/workers-types'
 import type { AccessIdentity } from '../access/identity'
 import { checklistRepository } from './checklist-repository'
 import { commentRepository } from './comment-repository'
+import { transferRepository } from './transfer-repository'
 import { teamPermissions } from './scope'
 
 const limit = 20
@@ -11,8 +12,8 @@ const utc = (seconds: number) => new Date(seconds * 1000).toISOString()
 
 type MemberRow = Omit<TeamMembersPage['entries'][number], 'expiresAt'> & { expires_at: number }
 type TaskEntry = TeamTasksPage['entries'][number]
-type TaskRow = Omit<TaskEntry, 'dueAt' | 'allowedStatuses' | 'checklist' | 'canManageChecklist' | 'canCheckItems'> & {
-  due_at: number; created_at: number; allowed: string; checklist_json: string; can_manage: number; can_check: number
+type TaskRow = Omit<TaskEntry, 'dueAt' | 'allowedStatuses' | 'checklist' | 'canManageChecklist' | 'canCheckItems' | 'canTransfer'> & {
+  due_at: number; created_at: number; allowed: string; checklist_json: string; can_manage: number; can_check: number; can_transfer: number
 }
 
 export function teamRepository(db: D1Database, identity: AccessIdentity, sessionHash: string, mandate: string) {
@@ -22,6 +23,7 @@ export function teamRepository(db: D1Database, identity: AccessIdentity, session
   return {
     ...checklistRepository(db, actor),
     ...commentRepository(db, actor),
+    ...transferRepository(db, actor),
     async members(after?: string): Promise<TeamMembersPage | null> {
       const [permission, page] = await db.batch([
         query('SELECT id FROM actor').bind(...actor),
@@ -47,7 +49,7 @@ export function teamRepository(db: D1Database, identity: AccessIdentity, session
         query('SELECT id FROM actor').bind(...actor),
         query(`
           SELECT t.id, t.assignee_mandate_id AS assigneeMandateId, i.email AS assigneeEmail,
-            t.title, t.description, t.due_at, t.status, t.version, t.created_at,
+            t.title, t.description, t.due_at, t.status, t.version, t.created_at, t.assignment_generation AS assignmentGeneration,
             (SELECT json_group_array(r.next_status) FROM team_task_transitions AS r
               WHERE r.can_review = p.can_review AND r.previous_status = t.status AND active.id IS NOT NULL
                 AND (r.next_status <> 'submitted' OR NOT EXISTS (
@@ -59,7 +61,8 @@ export function teamRepository(db: D1Database, identity: AccessIdentity, session
                 WHERE task_id = t.id AND state <> 'removed' ORDER BY created_version, id) AS item
             ) AS checklist_json,
             (p.can_review = 1 AND active.id IS NOT NULL AND t.status IN ('assigned', 'in_progress')) AS can_manage,
-            (p.can_review = 0 AND active.id IS NOT NULL AND t.status = 'in_progress') AS can_check
+            (p.can_review = 0 AND active.id IS NOT NULL AND t.status = 'in_progress') AS can_check,
+            (p.can_review = 1 AND t.status <> 'completed') AS can_transfer
           FROM permitted AS p JOIN team_tasks AS t ON t.assignee_mandate_id = p.id
           JOIN mandates AS m ON m.id = p.id JOIN identities AS i ON i.subject = m.subject
           LEFT JOIN active_mandates AS active ON active.id = p.id
@@ -75,6 +78,7 @@ export function teamRepository(db: D1Database, identity: AccessIdentity, session
         status: row.status, version: row.version, allowedStatuses: JSON.parse(row.allowed) as TaskEntry['allowedStatuses'],
         checklist: JSON.parse(row.checklist_json) as TaskEntry['checklist'],
         canManageChecklist: Boolean(row.can_manage), canCheckItems: Boolean(row.can_check),
+        assignmentGeneration: row.assignmentGeneration, canTransfer: Boolean(row.can_transfer),
       }))
       const last = rows.length > limit ? rows[limit - 1] : undefined
       return { entries, next: last ? { at: utc(last.created_at), id: last.id } : null }
