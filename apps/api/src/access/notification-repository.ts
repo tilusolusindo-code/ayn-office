@@ -33,6 +33,8 @@ interface NoticeRow {
   workspace_name: string | null
   event_name: string | null
   division_name: string | null
+  task_title: string | null
+  task_due_at: number | null
 }
 
 export function notificationRepository(db: D1Database, identity: AccessIdentity, sessionHash: string) {
@@ -44,14 +46,25 @@ export function notificationRepository(db: D1Database, identity: AccessIdentity,
       const [permission, page] = await db.batch([
         query('SELECT 1 FROM viewer').bind(...actor),
         query(`
+          , inbox AS (
           SELECT n.id, n.kind, n.created_at, n.read_at, w.name AS workspace_name,
-            e.name AS event_name, d.name AS division_name
+            e.name AS event_name, d.name AS division_name, NULL AS task_title, NULL AS task_due_at
           FROM access_notifications AS n JOIN mandates AS m ON m.id = n.mandate_id
           LEFT JOIN workspaces AS w ON n.kind <> 'revoked' AND w.id = m.workspace_id
           LEFT JOIN access_events AS e ON w.id = e.workspace_id AND e.id = m.event_id
           LEFT JOIN access_divisions AS d ON w.id = d.workspace_id AND d.event_id = m.event_id AND d.id = m.division_id
-          WHERE ${visible} AND (?4 IS NULL OR (n.created_at, n.id) < (?4, ?5))
-          ORDER BY n.created_at DESC, n.id DESC LIMIT ?6
+          WHERE ${visible}
+          UNION ALL
+          SELECT n.id, n.kind, n.created_at, n.read_at, w.name, e.name, d.name, n.task_title, n.task_due_at
+          FROM visible_team_task_notifications AS n
+          JOIN workspaces AS w ON w.id = n.workspace_id
+          LEFT JOIN access_events AS e ON w.id = e.workspace_id AND e.id = n.event_id
+          LEFT JOIN access_divisions AS d ON w.id = d.workspace_id AND d.event_id = n.event_id AND d.id = n.division_id
+          WHERE n.recipient_subject = (SELECT subject FROM viewer)
+          )
+          SELECT * FROM inbox
+          WHERE (?4 IS NULL OR (created_at, id) < (?4, ?5))
+          ORDER BY created_at DESC, id DESC LIMIT ?6
         `).bind(...actor, cursor.beforeAt ? Date.parse(cursor.beforeAt) / 1000 : null, cursor.beforeId ?? null, limit + 1),
       ])
       if (!permission?.results.length || !page) return null
@@ -59,6 +72,8 @@ export function notificationRepository(db: D1Database, identity: AccessIdentity,
       const entries = rows.slice(0, limit).map((row) => ({
         id: row.id, kind: row.kind, createdAt: utc(row.created_at),
         readAt: row.read_at === null ? null : utc(row.read_at),
+        ...(row.task_title !== null && row.task_due_at !== null
+          ? { task: { title: row.task_title, dueAt: utc(row.task_due_at) } } : {}),
         scope: row.workspace_name === null ? null : {
           workspaceName: row.workspace_name, eventName: row.event_name, divisionName: row.division_name,
         },
@@ -68,7 +83,14 @@ export function notificationRepository(db: D1Database, identity: AccessIdentity,
     },
 
     async markRead(id: string) {
-      const row = await query(`
+      const row = await query(id.startsWith('t') ? `
+        UPDATE team_task_notifications SET read_at = COALESCE(read_at, unixepoch())
+        WHERE id = (
+          SELECT id FROM visible_team_task_notifications
+          WHERE id = ?4 AND recipient_subject = (SELECT subject FROM viewer)
+        )
+        RETURNING read_at
+      ` : `
         UPDATE access_notifications SET read_at = COALESCE(read_at, unixepoch())
         WHERE id = (
           SELECT n.id FROM access_notifications AS n JOIN mandates AS m ON m.id = n.mandate_id

@@ -2,7 +2,7 @@
 
 ## Milestone aktif
 
-V0.3 · direktori dan penugasan Team Office. V0.1 dan checkpoint V0.2 tersedia dalam riwayat branch `main`.
+V0.3 · notifikasi penugasan dan pengingat tenggat Team Office. V0.1 dan checkpoint V0.2 tersedia dalam riwayat branch `main`.
 
 ## Pekerjaan tersimpan
 
@@ -17,36 +17,35 @@ V0.3 · direktori dan penugasan Team Office. V0.1 dan checkpoint V0.2 tersedia d
 - Aktivasi, perpanjangan, serah terima, dan pencabutan mandat membuat notifikasi dalam transaksi audit D1 yang sama. Kotak masuk milik penerima memakai cursor dan menyimpan status baca lintas sesi. Saat mandat berakhir, server menyaring notifikasi yang masih menampilkan detail cakupannya.
 - Direktori Team Office menampilkan anggota turunan langsung dengan email, peran, cakupan dan akhir mandat. Pemberi tugas memilih anggota dan tenggat yang berada dalam masa akses anggota.
 - Penerima dapat memulai dan mengajukan tugas. Pemberi tugas dapat mengembalikan atau menyetujui hasil. Otorisasi mengevaluasi mandat yang dipilih, termasuk untuk pengguna dengan beberapa penugasan. Tugas dan riwayat versi tersimpan di D1.
+- Kotak masuk terpadu menerima tugas baru, mulai dikerjakan, pengajuan pemeriksaan, pengembalian dan persetujuan dari audit tugas atomik. Penerima dapat menandai dibaca.
+- Cron mengisi pengingat 24 jam dan keterlambatan untuk tugas terbuka, maksimal 50 masing-masing per eksekusi, idempoten per tugas/mandat. Pengingat tidak tampil lagi setelah pengajuan/persetujuan atau ketika mandat terkait berakhir. Detail tugas hanya terlihat setelah pemeriksaan hak akses terkini.
 - Aturan Git mengabaikan file environment, kredensial OAuth, VAPID private key, token, kunci privat, dan database lokal.
 
 ## File yang berubah
 
-- `apps/api/src/team/repository.ts`, `team/routes.ts`, dan `apps/api/src/index.ts`.
-- `packages/contracts/src/team.ts`, `packages/core/src/index.ts`, `apps/office/src/team-panel.tsx`, dan `access-panel.tsx`.
-- `database/migrations/0013_team_tasks.sql`.
-- `tests/unit/access.integration.test.ts` dan `tests/e2e/access.spec.ts`.
-- `docs/API_CONTRACTS.md`, `DATABASE.md`, `PERMISSIONS.md`, `MODULE_REGISTRY.md`, `CHANGELOG.md`, dan `HANDOFF.md`.
+- `database/migrations/0014_team_task_notifications.sql`, `apps/api/src/team/reminders.ts`, `apps/api/src/access/notification-repository.ts`, `apps/api/src/index.ts`.
+- `packages/contracts/src/access-notifications.ts`, `apps/office/src/access-notifications.tsx`, tes integrasi akses dan browser, dokumen kontrak, basis data, izin, registry, notifikasi serta changelog.
 
 ## Migrasi terakhir
 
-Migrasi `0013_team_tasks.sql` menambah tabel tugas, indeks penerima, aturan status, serta audit tugas. Migrasi terpasang pada D1 lokal dan dipakai pada D1 sementara untuk pengujian. SQLite melaporkan `integrity_check=ok` dan 0 pelanggaran foreign key.
+`0014_team_task_notifications.sql` terpasang bersama 13 migrasi sebelumnya pada D1 lokal di lingkungan chat. SQLite melaporkan `integrity_check=ok` dan 0 pelanggaran foreign key. Tidak ada migrasi database staging/production. Tidak ada replay audit historis; pengingat yang masih berlaku untuk tugas lama akan dibuat oleh Cron.
 
 ## Hasil pengujian
 
 | Pemeriksaan | Hasil |
 | --- | --- |
-| `pnpm typecheck`, `pnpm lint`, `pnpm build` | Lulus pada checkpoint V0.3. |
+| `pnpm install --frozen-lockfile` | Lulus dengan lockfile asli. |
+| `pnpm typecheck`, `pnpm lint`, `pnpm build` | Lulus. |
 | `pnpm test` | 44 lulus pada 8 file. |
-| `pnpm exec vitest run tests/unit/access.integration.test.ts` | 10 lulus. Alur Team Office menguji isolasi direktori dan tugas lintas event, retry pembuatan, versi lama, pengembalian hasil, dan pencabutan akses. |
-| `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium pnpm test:e2e tests/e2e/access.spec.ts` | 6 lulus pada Chromium desktop dan emulasi Pixel 7 dengan identitas sintetis. Penerima dan pemberi tugas melihat status yang sama setelah pembaruan. |
-| `pnpm db:migrate:local` | Migrasi `0013` berhasil terpasang. |
-| Regresi V0.2 pada `84b7a3e` | 37 Vitest dan 20 Playwright lulus dengan Worker, D1 lokal, dan Google sintetis. |
+| `pnpm exec vitest run tests/unit/access.integration.test.ts` | 10 lulus; skenario Team Office mencakup notifikasi transisi, replay, pembacaan lintas sesi, isolasi, Cron paralel, tenggat, keterlambatan dan pencabutan. |
+| `pnpm db:migrate:local` | Semua 14 migrasi sukses dan integritas diperiksa. |
+| `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium pnpm test:e2e` | Tertunda: dev server awal gagal enumerasi antarmuka jaringan; inspector dinonaktifkan hanya untuk percobaan lokal dan konfigurasi dikembalikan. Dua tes HTTP lulus, 20 tes yang perlu browser gagal meluncurkan executable Chromium yang tidak terpasang. Skenario browser notifikasi telah ditambah dan perlu dijalankan kembali di lingkungan yang mendukung Chromium. |
 
-Staging Cloudflare dan Cloudflare Access nyata masih memerlukan verifikasi. Direktori menggunakan identitas dan mandat yang sudah ada. Notifikasi tugas dan tenggat, checklist, komentar, lampiran, serta pengalihan tugas ke mandat penerima lain masih tertunda. Web Push, VAPID, preferensi kategori dan jam tenang mengikuti V0.7.
+Staging Cloudflare dan Cloudflare Access nyata belum diverifikasi. Checklist, komentar, lampiran, pengalihan tugas ke mandat lain dan engine persetujuan lintas modul masih tertunda. Web Push, VAPID, preferensi kategori dan jam tenang mengikuti V0.7. Tidak ada layanan berbayar, deployment atau pengiriman eksternal.
 
 ## Commit dan backup
 
-Branch aktif `main` melacak `origin/main`. Checkpoint kotak masuk sebelumnya adalah `3b568fb`. Jalankan `git log -1 --oneline` untuk SHA checkpoint Team Office. Checkpoint V0.2 adalah `84b7a3e`.
+Checkpoint dasar untuk sesi chat adalah `e753f6b` (Team Office). Source dimaterialisasi dari snapshot GitHub melalui konektor karena clone HTTPS membutuhkan autentikasi. Periksa commit terbaru repository untuk checkpoint notifikasi ini; gunakan riwayat GitHub sebagai sumber kebenaran. Checkpoint V0.2 adalah `84b7a3e`.
 
 Backup lokal checkpoint `48d2f21` tersedia di direktori sibling `../ayn-office-backup/`. `ayn-office-source.zip` memuat snapshot source. `ayn-office-full.bundle` memuat branch `main` beserta riwayatnya dan dapat dipulihkan dengan `git clone ../ayn-office-backup/ayn-office-full.bundle`. `SHA256SUMS` memuat checksum kedua arsip.
 
@@ -56,4 +55,6 @@ Pemilik membuat repository privat [tilusolusindo-code/ayn-office](https://github
 
 ## Pekerjaan berikutnya
 
-1. Lanjutkan V0.3 dengan notifikasi penugasan dan pengingat tenggat. Gunakan audit perubahan tugas dan pemeriksaan cakupan Team Office saat menyiapkan kejadian notifikasi.
+1. Jalankan regresi Playwright pada lingkungan Chromium yang berfungsi. Periksa fitur kotak masuk terpadu pada desktop dan mobile.
+2. Lanjutkan satu submilestone V0.3 berikutnya: checklist tugas atau engine persetujuan administratif sesuai blueprint; catat progres dan jangan mengulang checkpoint ini.
+3. Setelah V0.3 ditutup, lanjutkan V0.4 program, event dan struktur kepanitiaan administratif. Pertahankan batas otorisasi dan data sintetis.

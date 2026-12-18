@@ -7,6 +7,13 @@ const labels = {
   renewed: 'Mandat diperpanjang',
   handover: 'Serah terima diterima',
   revoked: 'Salah satu penugasan berakhir',
+  task_assigned: 'Tugas baru',
+  task_started: 'Tugas mulai dikerjakan',
+  task_submitted: 'Tugas menunggu pemeriksaan',
+  task_returned: 'Tugas dikembalikan',
+  task_completed: 'Tugas disetujui',
+  task_due_soon: 'Tenggat dalam 24 jam',
+  task_overdue: 'Tugas melewati tenggat',
 }
 const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -15,7 +22,7 @@ export function AccessNotifications() {
   return (
     <section className="agenda-panel" aria-labelledby="access-notifications-title">
       <div className="agenda-heading">
-        <h2 id="access-notifications-title">Notifikasi akses</h2>
+        <h2 id="access-notifications-title">Notifikasi akses dan tugas</h2>
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? 'Tutup notifikasi' : 'Lihat notifikasi'}
         </button>
@@ -95,21 +102,22 @@ function AccessNotificationList() {
       {loading && <p className="agenda-caption" role="status">Memuat notifikasi…</p>}
       {page && !loading && (page.entries.length ? (
         <ul className="agenda-list mt-3">
-          {page.entries.map(({ id, kind, scope, createdAt, readAt }) => (
+          {page.entries.map(({ id, kind, scope, task, createdAt, readAt }) => (
             <li className="agenda-item" key={id}>
               <div>
                 <h3>{labels[kind]}</h3>
                 <p><time dateTime={createdAt}>{dateTime.format(new Date(createdAt))}</time> · {readAt ? 'Dibaca' : 'Belum dibaca'}</p>
+                {task && <p>{task.title} · Tenggat <time dateTime={task.dueAt}>{dateTime.format(new Date(task.dueAt))}</time></p>}
                 {scope && <p>{[scope.workspaceName, scope.eventName, scope.divisionName].filter(Boolean).join(' / ')}</p>}
               </div>
               <div className="agenda-actions">
-                <a className="min-h-10 content-center text-sm font-semibold text-burgundy underline" href="#access-title">Buka akses ruang kerja</a>
+                <a className="min-h-10 content-center text-sm font-semibold text-burgundy underline" href={task ? '#team-office-title' : '#access-title'}>{task ? 'Buka Team Office' : 'Buka akses ruang kerja'}</a>
                 {!readAt && <button type="button" disabled={Boolean(saving)} onClick={() => void markRead(id)}>Tandai dibaca</button>}
               </div>
             </li>
           ))}
         </ul>
-      ) : <p className="agenda-caption">Belum ada notifikasi akses.</p>)}
+      ) : <p className="agenda-caption">Belum ada notifikasi.</p>)}
     </>
   )
 }

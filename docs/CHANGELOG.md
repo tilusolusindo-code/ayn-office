@@ -1,5 +1,10 @@
 # Changelog
 
+## V0.3 · Notifikasi tugas dan tenggat
+
+- Kotak masuk terpadu menampilkan tugas baru, mulai dikerjakan, pengajuan, pengembalian, persetujuan, pengingat 24 jam dan keterlambatan. Kejadian perubahan mengikuti audit atomik; pengingat Cron dibatasi dan idempoten.
+- Detail tugas dan status baca hanya tersedia selama mandat terkait masih aktif dan hubungan penugasan tetap sah. Tidak ada pengiriman eksternal pada checkpoint ini.
+
 ## V0.3 · Direktori dan penugasan Team Office
 
 - Direktori menampilkan anggota langsung yang aktif. Penugasan tersimpan bersama tenggat, mandat penerima, status, dan audit perubahan.

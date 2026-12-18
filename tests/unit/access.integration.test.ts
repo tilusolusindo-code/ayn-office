@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { runScheduledTeamReminders } from '../../apps/api/src/team/reminders'
 import { hashToken, opaqueToken } from '../../apps/api/src/access/repository'
 import { ACCEPT_INVITATION_PATH, ACCESS_NOTIFICATIONS_PATH, SESSION_PATH, accessNotificationRead, accessNotificationsPage, delegatedInvitationIssued, delegatedInvitationList, delegatedMandateList, delegationPath, delegationScopes, sessionResponse, teamMembersPage, teamPath, teamTasksPage } from '../../packages/contracts/src/index'
 import type { AccessRole } from '../../packages/contracts/src/index'
@@ -512,6 +513,35 @@ describe('Team Office', () => {
     expect(replies.map(({ status }) => status).sort()).toEqual([200, 201])
     expect((await create(limited.tasks, manager, { ...body, title: 'Judul berbeda' })).status).toBe(409)
 
+    const notices = async (actor = staff) => accessNotificationsPage.parse(
+      await (await request(ACCESS_NOTIFICATIONS_PATH, actor)).json()
+    ).entries.filter((entry) => entry.task?.title === body.title)
+    const assigned = (await notices())[0]!
+    expect(assigned).toMatchObject({
+      kind: 'task_assigned', readAt: null, scope: { eventName: 'Kegiatan A' }, task: { title: body.title },
+    })
+    expect(await notices(otherManager)).toEqual([])
+    const readPath = ACCESS_NOTIFICATIONS_PATH + '/' + assigned.id + '/read'
+    expect((await request(readPath, { ...otherManager, method: 'PATCH' })).status).toBe(404)
+    expect((await request(readPath, { ...staff, method: 'PATCH', requestOrigin: 'https://other.example.invalid' })).status).toBe(403)
+    const firstRead = await request(readPath, { ...staff, method: 'PATCH' })
+    expect(firstRead.status).toBe(200)
+    expect(await (await request(readPath, { ...staff, method: 'PATCH' })).json()).toEqual(await firstRead.json())
+    expect((await notices({ jwt: first.jwt, cookie: await login(first.jwt) }))[0]?.readAt).not.toBeNull()
+
+    // Repeated Cron invocations (including overlapping invocations) produce one reminder.
+    await Promise.all([runScheduledTeamReminders(harness.bindings), runScheduledTeamReminders(harness.bindings)])
+    expect((await notices()).filter(({ kind }) => kind === 'task_due_soon')).toHaveLength(1)
+    expect(await notices(otherManager)).toEqual([])
+    // Advance the task clock using the synthetic fixture, leaving the active mandate unchanged.
+    await database.prepare('UPDATE team_tasks SET created_at = unixepoch() - 120, due_at = unixepoch() - 1 WHERE id = ?')
+      .bind(body.id).run()
+    await runScheduledTeamReminders(harness.bindings)
+    await runScheduledTeamReminders(harness.bindings)
+    expect((await notices()).map(({ kind }) => kind)).toEqual(expect.arrayContaining(['task_assigned', 'task_overdue']))
+    expect((await notices()).filter(({ kind }) => kind === 'task_overdue')).toHaveLength(1)
+    expect((await notices()).some(({ kind }) => kind === 'task_due_soon')).toBe(false)
+
     const tasks = async (id: string, actor = staff) => teamTasksPage.parse(await (await request(paths(id).tasks, actor)).json()).entries
     expect(await tasks(second.id)).toEqual([])
     expect(await tasks(leadB.id, otherManager)).toEqual([])
@@ -527,16 +557,26 @@ describe('Team Office', () => {
     expect((await update(first.id, staff, 1, 'in_progress')).status).toBe(204)
     expect((await update(first.id, staff, 1, 'submitted')).status).toBe(409)
     expect((await update(first.id, staff, 2, 'submitted')).status).toBe(204)
+    expect((await notices(manager)).map(({ kind }) => kind)).toEqual(expect.arrayContaining(['task_started', 'task_submitted']))
+    expect((await notices()).some(({ kind }) => kind === 'task_overdue')).toBe(false)
+    await runScheduledTeamReminders(harness.bindings)
+    expect((await notices()).some(({ kind }) => kind === 'task_overdue')).toBe(false)
     expect((await update(leadA.id, manager, 3, 'in_progress')).status).toBe(204)
     expect((await update(first.id, staff, 4, 'submitted')).status).toBe(204)
     expect((await update(leadA.id, manager, 5, 'completed')).status).toBe(204)
     expect(await tasks(first.id)).toEqual([expect.objectContaining({ status: 'completed', version: 6, allowedStatuses: [] })])
     expect(await database.prepare('SELECT count(*) FROM team_task_audit WHERE task_id = ?').bind(body.id).first('count(*)')).toBe(6)
+    expect((await notices()).map(({ kind }) => kind).sort()).toEqual(['task_assigned', 'task_completed', 'task_returned'])
+    expect((await notices(manager)).map(({ kind }) => kind).sort()).toEqual(['task_started', 'task_submitted', 'task_submitted'])
+    expect(await database.prepare('SELECT count(*) FROM team_task_notifications WHERE task_id = ?').bind(body.id).first('count(*)')).toBe(8)
 
     const branch = delegationPath(leadA.id) + '/mandates/' + first.id
     expect((await request(branch, { ...manager, method: 'DELETE' })).status).toBe(204)
     expect((await request(paths(first.id).tasks, staff)).status).toBe(404)
     expect(await tasks(second.id)).toEqual([])
+    expect(await notices()).toEqual([])
+    expect(await notices(manager)).toEqual([])
+    expect((await request(readPath, { ...staff, method: 'PATCH' })).status).toBe(404)
     expect(await tasks(leadA.id, manager)).toEqual([expect.objectContaining({ status: 'completed', allowedStatuses: [] })])
   })
 })

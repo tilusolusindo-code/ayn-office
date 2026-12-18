@@ -53,7 +53,7 @@ test('penerima undangan membaca notifikasi lalu mencabut sesi aplikasi', async (
     await page.getByRole('button', { name: 'Terima undangan' }).click()
     await expect(page.getByText('Kantor Uji · Pimpinan')).toBeVisible()
     await page.getByRole('button', { name: 'Lihat notifikasi' }).click()
-    const inbox = page.getByRole('region', { name: 'Notifikasi akses' })
+    const inbox = page.getByRole('region', { name: 'Notifikasi akses dan tugas' })
     await expect(inbox.getByText('Akses baru aktif')).toBeVisible()
     await expect(inbox.getByText('Kantor Uji', { exact: true })).toBeVisible()
     await expect(inbox.getByRole('link', { name: 'Buka akses ruang kerja' })).toHaveAttribute('href', '#access-title')
@@ -93,7 +93,7 @@ test('mengelola undangan tim dan akses penerima di perangkat lain', async ({ pag
     const recipientPage = await recipientContext.newPage()
     const successorPage = await successorContext.newPage()
     for (const [target, assertion] of [[page, ownerJwt], [recipientPage, recipientJwt], [successorPage, successorJwt]] as const) {
-      await target.route(/\/api\/v1\/(auth\/.*|access\/delegation\/.*|team\/.*)/, async (route) => {
+      await target.route(/\/api\/v1\/(auth\/.*|access\/delegation\/.*|access\/notifications(?:\/.*)?|team\/.*)/, async (route) => {
         const incoming = route.request()
         const headers = new Headers(await incoming.allHeaders())
         headers.set('Cf-Access-Jwt-Assertion', assertion)
@@ -141,6 +141,14 @@ test('mengelola undangan tim dan akses penerima di perangkat lain', async ({ pag
     await page.getByLabel('Judul tugas').fill('Siapkan ringkasan kegiatan')
     await page.getByRole('button', { name: 'Simpan tugas' }).click()
     await expect(page.getByText('Tugas tersimpan.')).toBeVisible()
+    await recipientPage.getByRole('button', { name: 'Lihat notifikasi' }).click()
+    const recipientInbox = recipientPage.getByRole('region', { name: 'Notifikasi akses dan tugas' })
+    const assignment = recipientInbox.getByRole('listitem').filter({ hasText: 'Tugas baru' })
+    await expect(assignment).toContainText('Siapkan ringkasan kegiatan')
+    await expect(assignment.getByRole('link')).toHaveAttribute('href', '#team-office-title')
+    await assignment.getByRole('button', { name: 'Tandai dibaca' }).click()
+    await expect(assignment).toContainText(' · Dibaca')
+    await recipientPage.getByRole('button', { name: 'Tutup notifikasi' }).click()
     await recipientPage.getByRole('button', { name: 'Buka Team Office' }).click()
     const recipientTask = recipientPage.getByRole('listitem').filter({ hasText: 'Siapkan ringkasan kegiatan' })
     await recipientTask.getByRole('button', { name: 'Mulai tugas' }).click()
@@ -152,6 +160,9 @@ test('mengelola undangan tim dan akses penerima di perangkat lain', async ({ pag
     await expect(reviewerTask).toContainText('Selesai')
     await recipientPage.getByRole('button', { name: 'Perbarui tugas' }).click()
     await expect(recipientTask).toContainText('Selesai')
+    await recipientPage.getByRole('button', { name: 'Lihat notifikasi' }).click()
+    await expect(recipientInbox.getByRole('listitem').filter({ hasText: 'Tugas disetujui' })).toContainText('Siapkan ringkasan kegiatan')
+    await recipientPage.getByRole('button', { name: 'Tutup notifikasi' }).click()
 
     await issue('team-withdrawn')
     const pending = page.getByRole('listitem').filter({ hasText: testEmail('team-withdrawn') })

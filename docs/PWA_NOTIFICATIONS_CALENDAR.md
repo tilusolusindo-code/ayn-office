@@ -49,7 +49,7 @@ Penimpaan Google dari keputusan **Pertahankan AYN**, dukungan event seharian/ber
 
 V0.3 menyimpan kejadian aktivasi, perpanjangan, serah terima, dan pencabutan akses dari audit D1 sebagai notifikasi dalam aplikasi. Status baca disimpan per penerima. Label workspace, event, dan divisi hanya muncul selama mandat terkait masih aktif. Pemberitahuan pencabutan tampil tanpa label cakupan selama pengguna masih punya akses lain di workspace yang sama.
 
-Pengiriman ke perangkat, subscription, preferensi kategori, jam tenang, dan payload layar kunci masuk tahap V0.7.
+Team Office menghasilkan notifikasi penugasan dan transisi dari audit tugas. Cron lokal memeriksa tugas terbuka dan membuat pengingat mendekati tenggat (24 jam) serta terlambat, masing-masing maksimal satu per tugas dan mandat penerima. Kotak masuk menyaring pengingat ketika tugas sudah diajukan/disetujui atau akses berakhir. Pengiriman ke perangkat, subscription, preferensi kategori, jam tenang, dan payload layar kunci masuk tahap V0.7.
 
 - Simpan subscription Web Push per perangkat di D1, terikat pada identitas terverifikasi. Minta izin hanya setelah aksi pengguna. Simpan kunci privat VAPID di Worker Secret dan bagikan kunci publik ke client. Validasi endpoint sebelum Worker mengirim data jaringan. Hapus subscription yang menjawab 404 atau 410. Perangkat lain dengan subscription aktif tetap dapat menerima.
 - Scheduler Cloudflare Cron menghasilkan daily briefing dan pengingat agenda sesuai zona waktu pengguna. Gunakan kejadian tersimpan untuk tugas, undangan, persetujuan dan deadline. Simpan preferensi per kategori dan jam tenang per pengguna, termasuk rentang lintas tengah malam. Tunda pengiriman hingga jam tenang berakhir hanya jika pemberitahuan masih berlaku.

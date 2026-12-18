@@ -6,6 +6,7 @@ import { accessRoutes } from './access/routes'
 import { delegationRoutes } from './access/delegation-routes'
 import { notificationRoutes } from './access/notification-routes'
 import { teamRoutes } from './team/routes'
+import { runScheduledTeamReminders } from './team/reminders'
 import { agendaRoutes } from './agenda/routes'
 import { googleRoutes } from './google/routes'
 import { agendaSyncRoutes } from './sync/routes'
@@ -58,5 +59,6 @@ export default {
   fetch: createApp().fetch,
   scheduled(_event: ScheduledController, env: WorkerBindings, context: ExecutionContext) {
     context.waitUntil(runScheduledAgendaSync(env))
+    context.waitUntil(runScheduledTeamReminders(env))
   },
 }

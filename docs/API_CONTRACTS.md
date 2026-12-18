@@ -34,14 +34,14 @@ Identity atau sesi yang tidak valid pada endpoint yang memerlukannya menghasilka
 
 Penerus memakai endpoint penerimaan undangan yang sama. Riwayat serah terima menyertakan `replacesMandateId`. Status `invalidated` berarti mandat atau kondisi penerus berubah sebelum penukaran.
 
-## Notifikasi akses
+## Notifikasi akses dan tugas
 
 | Permintaan | Perilaku |
 | --- | --- |
 | `GET /api/v1/access/notifications` | Mengembalikan hingga 20 notifikasi pengguna aktif dengan status baca. Gunakan `next.at` dan `next.id` sebagai `beforeAt` dan `beforeId`. Sesi yang tidak aktif menghasilkan 401. |
 | `PATCH /api/v1/access/notifications/:id/read` | Menandai notifikasi dibaca dan mengembalikan waktu `readAt` dari D1. Pengulangan memakai waktu baca pertama. Notifikasi yang tidak terlihat oleh pengguna menghasilkan 404. |
 
-Respons memuat ID buram, jenis, waktu kejadian, waktu baca, dan label cakupan jika akses terkait masih aktif. Pemberitahuan pencabutan memiliki `scope: null` dan hanya terlihat oleh penerima yang masih memiliki mandat aktif di workspace yang sama.
+Respons memuat ID buram, jenis, waktu kejadian, waktu baca, dan label cakupan jika akses terkait masih aktif. Pemberitahuan pencabutan memiliki `scope: null` dan hanya terlihat oleh penerima yang masih memiliki mandat aktif di workspace yang sama. Notifikasi tugas menggunakan ID buram berawalan `t`, jenis `task_assigned`, `task_started`, `task_submitted`, `task_returned`, `task_completed`, `task_due_soon`, atau `task_overdue`, serta objek `task: { title, dueAt }`. Status baca dan cursor memakai endpoint yang sama. Judul dan tenggat hanya dibaca dari tugas yang masih dapat diakses.
 
 ## Team Office
 
