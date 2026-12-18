@@ -3,6 +3,8 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useOfficePage } from './office-page'
 
+const rupiah = new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0})
+
 export function PoraReport({ endpoint }: { endpoint: string }) {
   const { page, loading, error, refresh } = useOfficePage(endpoint, poraReportView)
   const [busy,setBusy] = useState(false)
@@ -57,9 +59,19 @@ export function PoraReport({ endpoint }: { endpoint: string }) {
         <dt>Evaluasi kegiatan</dt><dd className="agenda-notes">{report.evaluation}</dd>
         {report.followUp && <><dt>Tindak lanjut</dt><dd className="agenda-notes">{report.followUp}</dd></>}
       </dl>}
+      {page.finance && <section aria-label="Realisasi keuangan saat pengesahan">
+        <h6>Realisasi keuangan saat pengesahan</h6>
+        <dl>
+          <dt>Anggaran disetujui</dt><dd>{rupiah.format(BigInt(page.finance.approvedBudget))}</dd>
+          <dt>Pemasukan tercatat</dt><dd>{rupiah.format(BigInt(page.finance.acceptedIncome))}</dd>
+          <dt>Pengeluaran tercatat</dt><dd>{rupiah.format(BigInt(page.finance.acceptedExpense))}</dd>
+          <dt>Pengeluaran direkonsiliasi</dt><dd>{rupiah.format(BigInt(page.finance.reconciledExpense))}</dd>
+          <dt>Sisa anggaran</dt><dd>{rupiah.format(BigInt(page.finance.approvedBudget)-BigInt(page.finance.acceptedExpense))}</dd>
+        </dl>
+      </section>}
       {page.canApprove && report && (confirm
         ? <div className="agenda-actions">
-          <p>LPJ yang disahkan dikunci dan dihitung dalam ringkasan program.</p>
+          <p>Pengesahan mengunci LPJ dan menyimpan angka buku kas event pada saat ini.</p>
           <button type="button" disabled={busy} onClick={()=>void send(endpoint+'/approve','POST',{version:report.version})}>Ya, sahkan LPJ</button>
           <button type="button" disabled={busy} onClick={()=>setConfirm(false)}>Batal</button>
         </div>

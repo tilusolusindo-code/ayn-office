@@ -3,6 +3,8 @@ import type { D1Database } from '@cloudflare/workers-types'
 import type { AccessIdentity } from '../access/identity'
 import { poraActorScope } from './scope'
 
+type SnapshotRow = Omit<NonNullable<PoraReportView['finance']>,'capturedAt'> & {capturedAt:number}
+
 const completedEvent = `
   FROM actor AS a JOIN pora_events AS e ON e.workspace_id = a.workspace_id
   WHERE a.can_manage = 1 AND e.id = ?5 AND e.status = 'completed'
@@ -15,19 +17,32 @@ export function poraReportRepository(db: D1Database, identity: AccessIdentity, s
 
   return {
     async get(id: string): Promise<PoraReportView | null> {
-      const row = await query(`
-        SELECT r.status, r.version, r.results, r.evaluation, r.follow_up AS followUp,
-          a.subject = author.subject AS isAuthor, a.role AS role,
-          EXISTS(SELECT 1 FROM active_mandates WHERE id=r.author_mandate_id) AS authorActive
-        FROM actor AS a JOIN pora_events AS e ON e.workspace_id = a.workspace_id
-        LEFT JOIN pora_event_reports AS r ON r.workspace_id = e.workspace_id AND r.event_id = e.id
-        LEFT JOIN mandates AS author ON author.id = r.author_mandate_id
-        WHERE a.can_manage = 1 AND e.id = ?5 AND e.status = 'completed'
-      `).bind(...actor,id).first<NonNullable<PoraReportView['report']> & { role:string; isAuthor:number | null; authorActive:number }>()
+      const [details, finance] = await db.batch([
+        query(`
+          SELECT r.status, r.version, r.results, r.evaluation, r.follow_up AS followUp,
+            a.subject = author.subject AS isAuthor, a.role AS role,
+            EXISTS(SELECT 1 FROM active_mandates WHERE id=r.author_mandate_id) AS authorActive
+          FROM actor AS a JOIN pora_events AS e ON e.workspace_id = a.workspace_id
+          LEFT JOIN pora_event_reports AS r ON r.workspace_id = e.workspace_id AND r.event_id = e.id
+          LEFT JOIN mandates AS author ON author.id = r.author_mandate_id
+          WHERE a.can_manage = 1 AND e.id = ?5 AND e.status = 'completed'
+        `).bind(...actor,id),
+        query(`
+          SELECT CAST(s.approved_budget AS TEXT) AS approvedBudget, CAST(s.accepted_income AS TEXT) AS acceptedIncome,
+            CAST(s.accepted_expense AS TEXT) AS acceptedExpense, CAST(s.reconciled_expense AS TEXT) AS reconciledExpense,
+            s.captured_at AS capturedAt
+          FROM actor a JOIN pora_report_finance_snapshots s ON s.workspace_id=a.workspace_id
+          WHERE a.can_manage=1 AND a.role='owner' AND s.event_id=?5
+        `).bind(...actor,id),
+      ])
+      type ReportRow = NonNullable<PoraReportView['report']> & {role:string;isAuthor:number|null;authorActive:number}
+      const row = details?.results[0] as ReportRow | undefined
+      const snapshot = finance?.results[0] as SnapshotRow | undefined
       if (!row) return null
       const { role, isAuthor, authorActive, ...report } = row
       return {
         report: report.status ? report : null,
+        finance: snapshot ? {...snapshot,capturedAt:new Date(snapshot.capturedAt*1000).toISOString()} : null,
         canEdit: role === 'assistant' && (!report.status || (report.status === 'draft' && (isAuthor === 1 || authorActive === 0))),
         canApprove: report.status === 'draft' && role === 'owner' && isAuthor === 0,
       }

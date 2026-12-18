@@ -127,9 +127,25 @@ test('pimpinan dan PA mengelola kepanitiaan serta mengesahkan LPJ', async ({ pag
       await expect(assistant.getByText('Draf LPJ tersimpan.')).toBeVisible()
       await page.getByRole('button',{name:'Buka LPJ'}).click()
       await expect(page.getByText('Hasil LPJ sintetis')).toBeVisible()
+      await harness.database.batch([
+        harness.database.prepare(`INSERT INTO finance_budget_lines(workspace_id,id,event_id,label,quantity,unit_price_idr,
+          submitted_by,updated_by,status,updated_at) VALUES
+          ('pora-e2e','e2e-budget',?,'RAB sintetis',1,500000,'pora-e2e-owner','pora-e2e-owner','approved',unixepoch())`).bind(id),
+        harness.database.prepare(`INSERT INTO finance_entries(workspace_id,id,event_id,direction,amount_idr,occurred_on,memo,
+          submitted_by,updated_by,status,updated_at) VALUES
+          ('pora-e2e','e2e-expense',?,'expense',300000,'2027-03-01','Biaya sintetis',
+          'pora-e2e-owner','pora-e2e-owner','reconciled',unixepoch())`).bind(id),
+      ])
       await page.getByRole('button',{name:'Sahkan LPJ',exact:true}).click()
       await page.getByRole('button',{name:'Ya, sahkan LPJ'}).click()
       await expect(page.getByText('Disahkan · Versi 2')).toBeVisible()
+      const finance = page.getByRole('region',{name:'Realisasi keuangan saat pengesahan'})
+      await expect(finance.getByText(/Rp\s*500\.000/)).toBeVisible()
+      await expect(finance.getByText(/Rp\s*200\.000/)).toBeVisible()
+      await assistant.getByRole('button',{name:'Muat ulang LPJ'}).click()
+      await expect(assistant.getByText('Disahkan · Versi 2')).toBeVisible()
+      await expect(assistant.getByRole('region',{name:'Realisasi keuangan saat pengesahan'})).toHaveCount(0)
+
       await page.getByRole('button',{name:'Perbarui program'}).click()
       await expect(program.getByText('1 LPJ disahkan',{exact:false})).toBeVisible()
 

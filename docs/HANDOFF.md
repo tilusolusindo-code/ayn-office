@@ -2,7 +2,7 @@
 
 ## Milestone aktif
 
-V0.5 · buku kas dan RAB organisasi/event, register surat, LPJ naratif, serta ekspor CSV buku kas. Enam rincian V0.4 pada blueprint repo terverifikasi lokal di `3bf5be3`.
+V0.5 · dokumen privat berversi, PDF final, dan realisasi anggaran LPJ di atas fondasi keuangan serta sekretariat. Enam rincian V0.4 pada blueprint repo terverifikasi lokal di `3bf5be3`.
 
 ## Pekerjaan tersimpan
 
@@ -35,9 +35,11 @@ V0.5 · buku kas dan RAB organisasi/event, register surat, LPJ naratif, serta ek
 
 - Register surat masuk/keluar, disposisi pimpinan ke mandat PA aktif, riwayat surat yang tetap terbaca setelah arsip, dan audit D1 tersedia. Surat disimpan sebagai teks administratif. Pengiriman eksternal, dokumen rahasia dan lampiran masih tertunda.
 
-- LPJ naratif untuk event berstatus selesai mencatat hasil, evaluasi dan tindak lanjut. PA aktif menyusun draf dan dapat mengambil alih draf dari mandat PA yang tidak efektif. Pimpinan dengan identitas berbeda mengesahkan satu kali. D1 mengaudit versi, dan ringkasan program menghitung LPJ final. Lampiran, PDF dan realisasi anggaran dalam LPJ masih tertunda.
+- LPJ naratif untuk event berstatus selesai mencatat hasil, evaluasi dan tindak lanjut. PA aktif menyusun draf dan dapat mengambil alih draf dari mandat PA yang tidak efektif. Pimpinan dengan identitas berbeda mengesahkan satu kali. D1 mengaudit versi, dan ringkasan program menghitung LPJ final. Lampiran dan PDF LPJ PORA masih tertunda.
 
 - Pusat Dokumen Sekretariat menyimpan dokumen teks dan template dengan versi append-only di D1. Pimpinan dapat membuat dokumen atau template rahasia dan memfinalisasi dokumen. PA bekerja pada arsip internal workspace. Dokumen dari template menyimpan salinan isi beserta versi sumber. PDF final dibuat sesuai permintaan, diperiksa izin kembali sebelum dikirim, dan dicatat di audit.
+
+- Pengesahan LPJ PORA mencatat anggaran disetujui, arus kas tercatat, dan pengeluaran direkonsiliasi dari buku event yang sama, atomik di D1. Snapshot hanya dibaca pimpinan. Transaksi yang dilanjutkan setelah pengesahan tetap berada di Finance dan tidak mengubah snapshot. LPJ final dari sebelum migrasi tidak menerima angka historis buatan.
 
 ## File, migrasi, dan verifikasi
 
@@ -51,11 +53,13 @@ V0.5 · buku kas dan RAB organisasi/event, register surat, LPJ naratif, serta ek
 
 - Pusat Dokumen: `0029_secretariat_documents.sql` dan `0030_secretariat_document_exports.sql`. D1 lokal 30 migrasi, integritas SQLite dan foreign key bersih. Vitest 68/68, Playwright Sekretariat 2/2, typecheck, lint dan build lulus. Modul PDF hasil build menghasilkan dua halaman di Workerd lokal dan teks halaman akhir terbaca. Batas CPU pada akun Workers Free belum diuji di staging.
 
+- Realisasi LPJ: `0031_pora_report_finance.sql`. D1 lokal 31 migrasi, integritas bersih, nol pelanggaran foreign key. Regresi Vitest 68/68, Playwright PORA 2/2, typecheck, lint dan build lulus.
+
 Staging Cloudflare/Access nyata masih tertunda. Data kas, anggaran dan bukti uji sintetis. Rekonsiliasi saat ini menyimpan referensi manual. Unggah bukti, reimbursement, ekspor RAB, RAB program/divisi dan buku pribadi/merchandise/bantuan masih tertunda. GIS memakai katalog lokal, dengan pemetaan agenda di luar PORA serta subdivisi masih tertunda.
 
 ## Commit dan backup
 
-Checkpoint akhir cakupan lokal V0.4 adalah `3bf5be3`, terverifikasi di GitHub. Register surat di `7693f08` terverifikasi di GitHub. LPJ di `76cec5c` terverifikasi di GitHub. Jalankan `git log -1 --oneline` untuk SHA checkpoint ekspor.
+Pusat Dokumen di `c4ae555` terverifikasi di GitHub. Checkpoint akhir cakupan lokal V0.4 adalah `3bf5be3`, terverifikasi di GitHub. Register surat di `7693f08` terverifikasi di GitHub. LPJ di `76cec5c` terverifikasi di GitHub. Ekspor buku kas di `5ed45c8` terverifikasi di GitHub. Jalankan `git log -1 --oneline` untuk SHA checkpoint realisasi LPJ.
 
 Pada sesi sebelumnya, backup lokal checkpoint `48d2f21` dicatat tersedia di direktori sibling `../ayn-office-backup/`. `ayn-office-source.zip` memuat snapshot source. `ayn-office-full.bundle` memuat branch `main` beserta riwayatnya dan dapat dipulihkan dengan `git clone ../ayn-office-backup/ayn-office-full.bundle`. `SHA256SUMS` memuat checksum kedua arsip.
 

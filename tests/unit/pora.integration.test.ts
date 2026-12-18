@@ -466,11 +466,30 @@ it('menyimpan LPJ event selesai, memisahkan pengesah dan memperbarui ringkasan p
   await db.prepare('UPDATE mandates SET revoked_at=unixepoch() WHERE id=?').bind(pa.id).run()
   expect((await request(report(pa),pa)).status).toBe(404)
   expect((await request(report(secondPa),secondPa,'PUT',{...draft,version:1,followUp:'Diperbarui PA penerus'})).status).toBe(204)
+  await db.batch([
+    db.prepare(`INSERT INTO finance_budget_lines(workspace_id,id,event_id,label,quantity,unit_price_idr,submitted_by,updated_by,status,updated_at)
+      VALUES ('office','lpj-budget',?,'RAB sintetis',2,500000,?,?,'approved',unixepoch()),
+        ('office','lpj-pending-budget',?,'RAB tertunda',1,5000000,?,?,'pending',unixepoch())`)
+      .bind(event.id,owner.id,owner.id,event.id,owner.id,owner.id),
+    db.prepare(`INSERT INTO finance_entries(workspace_id,id,event_id,direction,amount_idr,occurred_on,memo,submitted_by,updated_by,status,updated_at)
+      VALUES ('office','lpj-income',?,'income',200000,'2027-02-01','Pemasukan sintetis',?,?,'approved',unixepoch()),
+        ('office','lpj-expense',?,'expense',300000,'2027-02-01','Belanja sintetis',?,?,'reconciled',unixepoch()),
+        ('office','lpj-unreconciled',?,'expense',400000,'2027-02-01','Belanja sintetis 2',?,?,'approved',unixepoch()),
+        ('office','lpj-pending',?,'expense',9000000,'2027-02-01','Menunggu',?,?,'pending',unixepoch()),
+        ('office','lpj-general',NULL,'expense',100000,'2027-02-01','Di luar event',?,?,'approved',unixepoch())`)
+      .bind(event.id,owner.id,owner.id,event.id,owner.id,owner.id,event.id,owner.id,owner.id,event.id,owner.id,owner.id,owner.id,owner.id),
+  ])
+  expect(await (await request(report(owner),owner)).json()).toMatchObject({finance:null})
   expect((await request(report(owner)+'/approve',owner,'POST',{version:2})).status).toBe(204)
   expect((await request(report(secondPa),secondPa,'PUT',{...draft,version:3})).status).toBe(409)
   expect(await (await request(report(owner),owner)).json()).toMatchObject({
     report:{ status:'final', version:3, followUp:'Diperbarui PA penerus' },canEdit:false,canApprove:false,
+    finance:{approvedBudget:'1000000',acceptedIncome:'200000',acceptedExpense:'700000',reconciledExpense:'300000'},
   })
+  expect(await (await request(report(secondPa),secondPa)).json()).toMatchObject({finance:null})
+  expect((await request(report(other),other)).status).toBe(404)
+  await db.prepare("UPDATE finance_entries SET status='reconciled', version=version+1 WHERE id='lpj-unreconciled'").run()
+  expect(await (await request(report(owner),owner)).json()).toMatchObject({finance:{reconciledExpense:'300000'}})
   expect((await programPage(owner)).entries.find(({id})=>id===p.id)?.finalReports).toBe(1)
   const audit = await db.prepare('SELECT status,actor_mandate_id FROM pora_event_report_audit WHERE event_id=? ORDER BY version').bind(event.id).all()
   expect(audit.results).toEqual([

@@ -41,10 +41,16 @@ const reportFields = {
 }
 export const poraReportDraft = z.strictObject({ ...reportFields, version: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER) })
 export const poraReportApproval = z.strictObject({ version })
+const reportAmount = z.string().regex(/^\d+$/)
+const poraReportFinance = z.object({
+  approvedBudget:reportAmount, acceptedIncome:reportAmount, acceptedExpense:reportAmount, reconciledExpense:reportAmount,
+  capturedAt:z.iso.datetime(),
+})
 export const poraReportView = z.object({
   report: z.object({ ...reportFields, version, status: z.enum(['draft','final']) }).nullable(),
   canEdit: z.boolean(),
   canApprove: z.boolean(),
+  finance: poraReportFinance.nullable(),
 })
 export type PoraReportDraft = z.infer<typeof poraReportDraft>
 export type PoraReportView = z.infer<typeof poraReportView>

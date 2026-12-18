@@ -212,6 +212,8 @@ Prefix `/api/v1/finance/:mandateId` berlaku bagi pimpinan dan bendahara workspac
 - `PUT` pada path yang sama menyimpan hasil kegiatan, evaluasi, dan tindak lanjut. Gunakan versi 0 untuk draf baru dan versi terakhir untuk mengedit.
 - `POST /api/v1/pora/:mandateId/events/:id/report/approve` memakai versi terakhir untuk mengesahkan. Versi basi, laporan final, dan operasi tanpa kewenangan pada event yang terlihat memberi 409. Daftar program memuat `finalReports`.
 
+Pengesahan LPJ baru mengisi `finance` untuk pembaca dengan mandat pimpinan aktif. Objek ini memuat `approvedBudget`, `acceptedIncome`, `acceptedExpense`, `reconciledExpense` sebagai rupiah integer dalam string desimal, dan `capturedAt` dalam UTC. Pembaca PA, draf, dan LPJ yang sudah final sebelum migrasi menerima `finance: null`.
+
 ## Ekspor buku kas V0.5
 
 `POST /api/v1/finance/:mandateId/entries/export` menerima `eventId` (null untuk organisasi) dan interval inklusif `start`/`end` dalam format tanggal ISO. CSV hanya mencakup transaksi disetujui atau direkonsiliasi dalam buku terpilih. Respons lampiran memakai `no-store`. Lebih dari 1.000 baris memberi 422 tanpa data parsial. Mandat atau buku yang tidak dapat diakses memberi 404, dan ekspor yang disiapkan dicatat di D1.
