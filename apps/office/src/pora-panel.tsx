@@ -1,6 +1,6 @@
-import { poraEventCreate, poraEventsPage, poraEventUpdate, poraPath, poraProgramCreate, poraProgramsPage, poraProgramUpdate } from '@ayn/contracts'
+import { poraEventCreate, poraEventsPage, poraEventUpdate, poraLocations, poraPath, poraProgramCreate, poraProgramsPage, poraProgramUpdate } from '@ayn/contracts'
 import type { PoraEventsPage, PoraProgramsPage, PoraStatus } from '@ayn/contracts'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import type { FormEvent } from 'react'
 import { mandateLabel } from './access-labels'
 import type { AccessMandate } from './access-labels'
@@ -9,6 +9,7 @@ import { usePoraPage } from './pora-page'
 
 type Program = PoraProgramsPage['entries'][number]
 type Event = PoraEventsPage['entries'][number]
+const PoraMap = lazy(() => import('./pora-map'))
 const statuses: Record<PoraStatus, string> = { planned:'Direncanakan', active:'Berjalan', completed:'Selesai', cancelled:'Dibatalkan' }
 const isOpen = (status: PoraStatus) => status === 'planned' || status === 'active'
 const managerRoles = ['owner','assistant']
@@ -89,20 +90,27 @@ function Events({ base,program }: {base:string;program?:Program}) {
   const [after,setAfter] = useState<string>()
   const [editing,setEditing] = useState('')
   const [committee,setCommittee] = useState('')
+  const [map,setMap] = useState('')
   const params = new URLSearchParams()
   if (program) params.set('programId',program.id)
   if (after) params.set('after',after)
   const endpoint = base + '/events'
   const {page,loading,error,refresh} = usePoraPage(endpoint + '?' + params,poraEventsPage)
-  function move(cursor?: string) { setAfter(cursor); setEditing(''); setCommittee(''); refresh() }
+  function move(cursor?: string) { setAfter(cursor); setEditing(''); setCommittee(''); setMap(''); refresh() }
   return <section aria-label="Event administratif">
     <div className="agenda-heading">
       <h3 className="font-semibold">{program ? 'Event · ' + program.name : 'Event administratif'}</h3>
-      <button type="button" disabled={loading} onClick={() => move()}>Perbarui event</button>
+      <div className="agenda-actions">
+        <button type="button" disabled={loading} onClick={() => move()}>Perbarui event</button>
+        {page && <button type="button" aria-expanded={map === 'all'} onClick={() => setMap(map === 'all' ? '' : 'all')}>
+          {map === 'all' ? 'Tutup peta administratif' : 'Buka peta administratif'}
+        </button>}
+      </div>
     </div>
     {error && <p role="alert">{error}</p>}
     {loading && <p role="status">Memuat event…</p>}
     {!loading && page && <>
+      {map === 'all' && <Suspense fallback={<p role="status">Memuat peta…</p>}><PoraMap events={page.entries} /></Suspense>}
       {page.canManage && (program && isOpen(program.status) ?
         <EventEditor endpoint={endpoint} programId={program.id} onSaved={() => move()} />
         : !program && <p>Pilih program untuk membuat event.</p>)}
@@ -120,8 +128,12 @@ function Events({ base,program }: {base:string;program?:Program}) {
                 {committee === item.id ? 'Tutup kepanitiaan' : 'Lihat kepanitiaan'}
               </button>
               {page.canManage && isOpen(item.status) && isOpen(item.programStatus) && <button type="button" onClick={() => setEditing(editing === item.id ? '' : item.id)}>{editing === item.id ? 'Tutup editor' : 'Ubah event'}</button>}
+              {item.locationId && <button type="button" aria-expanded={map === item.id} onClick={() => setMap(map === item.id ? '' : item.id)}>
+                {map === item.id ? 'Tutup peta lokasi' : 'Lihat peta lokasi'}
+              </button>}
             </div>
-            {committee === item.id && <PoraCommittee endpoint={endpoint + '/' + item.id + '/committee'} />}
+            {map === item.id && <Suspense fallback={<p role="status">Memuat peta…</p>}><PoraMap events={[item]} mini /></Suspense>}
+            {committee === item.id && <PoraCommittee endpoint={endpoint + '/' + item.id + '/committee'} history={page.canManage && !isOpen(item.status)} />}
             {editing === item.id && <EventEditor key={item.version} endpoint={endpoint + '/' + item.id} programId={item.programId} item={item}
               onSaved={() => { setEditing(''); refresh() }} />}
           </div>
@@ -135,7 +147,7 @@ function Events({ base,program }: {base:string;program?:Program}) {
   </section>
 }
 
-function StatusSelect({ status }: { status:PoraStatus }) {
+function StatusSelect({ status, closesAccess = false }: { status:PoraStatus; closesAccess?:boolean }) {
   const options: PoraStatus[] = status === 'planned' ? ['planned','active','cancelled'] : ['active','completed','cancelled']
   const [choice,setChoice] = useState(status)
   return <div className="agenda-span grid gap-2">
@@ -144,7 +156,9 @@ function StatusSelect({ status }: { status:PoraStatus }) {
     </select></label>
     {!isOpen(choice) && <label className="!flex items-start gap-2">
       <input type="checkbox" required className="!w-auto !min-h-0 mt-1" />
-      <span>Saya memahami status akhir tidak dapat dibuka kembali dan tidak otomatis mencabut mandat atau undangan.</span>
+      <span>{closesAccess
+        ? 'Saya memahami status akhir menutup akses panitia dan tautan yang belum dipakai untuk event ini.'
+        : 'Saya memahami status akhir program bersifat permanen.'}</span>
     </label>}
   </div>
 }
@@ -210,7 +224,7 @@ function EventEditor({ endpoint,programId,item,onSaved }: {endpoint:string;progr
     const form = event.currentTarget
     const data = new FormData(form)
     const fields = {name:data.get('name'),description:data.get('description'),venue:data.get('venue'),
-      startsAt:utcValue(data.get('startsAt')),endsAt:utcValue(data.get('endsAt'))}
+      startsAt:utcValue(data.get('startsAt')),endsAt:utcValue(data.get('endsAt')),locationId:data.get('locationId') || null}
     const result = item ? poraEventUpdate.safeParse({...fields,version:item.version,status:data.get('status')})
       : poraEventCreate.safeParse({...fields,id,programId})
     if (!result.success) { setError('Isi nama event dan waktu selesai setelah waktu mulai.');return }
@@ -223,8 +237,12 @@ function EventEditor({ endpoint,programId,item,onSaved }: {endpoint:string;progr
       <label>Mulai (waktu perangkat)<input name="startsAt" type="datetime-local" step="0.001" required defaultValue={localValue(item?.startsAt)} /></label>
       <label>Selesai (waktu perangkat)<input name="endsAt" type="datetime-local" step="0.001" required defaultValue={localValue(item?.endsAt)} /></label>
       <label className="agenda-span">Lokasi<input name="venue" maxLength={160} defaultValue={item?.venue} /></label>
+      <label className="agenda-span">Lokasi peta sintetis<select name="locationId" defaultValue={item?.locationId ?? ''}>
+        <option value="">Tanpa lokasi peta</option>
+        {Object.entries(poraLocations).map(([id, location]) => <option value={id} key={id}>{location.name}</option>)}
+      </select></label>
       <label className="agenda-span">Rincian event<textarea name="description" rows={3} maxLength={2000} defaultValue={item?.description} /></label>
-      {item && <StatusSelect status={item.status} />}
+      {item && <StatusSelect status={item.status} closesAccess />}
     </fieldset>
     {error && <p role="alert">{error}</p>}
     <button type="submit" className="agenda-primary" disabled={busy}>Simpan event</button>

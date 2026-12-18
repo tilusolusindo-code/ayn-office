@@ -30,8 +30,17 @@ export const committeeMembersPage = z.object({
   next: delegationId.nullable(),
 })
 
+export const committeeHistoryPage = z.object({
+  entries: z.array(committeeMembersPage.shape.entries.element.extend({
+    startsAt: z.iso.datetime({ precision: 3 }),
+    revokedAt: z.iso.datetime({ precision: 3 }).nullable(),
+  })).max(20),
+  next: delegationId.nullable(),
+})
+
 export type CommitteeDivisionsPage = z.infer<typeof committeeDivisionsPage>
 export type CommitteeMembersQuery = z.infer<typeof committeeMembersQuery>
 export type CommitteeMembersPage = z.infer<typeof committeeMembersPage>
 export type CommitteeDivisionCreate = z.infer<typeof committeeDivisionCreate>
 export type CommitteeDivisionUpdate = z.infer<typeof committeeDivisionUpdate>
+export type CommitteeHistoryPage = z.infer<typeof committeeHistoryPage>

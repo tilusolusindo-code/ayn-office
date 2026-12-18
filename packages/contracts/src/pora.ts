@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { poraLocationId } from './pora-gis'
 
 export const poraPath = (mandate: string) => '/api/v1/pora/' + encodeURIComponent(mandate)
 export const poraId = z.uuid()
@@ -9,6 +10,7 @@ const instant = z.iso.datetime({ precision: 3 }).refine((value) => Number.isFini
 const programFields = { name: z.string().trim().min(1).max(160), description: z.string().trim().max(2000) }
 const eventFields = {
   ...programFields, venue: z.string().trim().max(160), startsAt: instant, endsAt: instant,
+  locationId: poraLocationId.nullable().optional(),
 }
 const validInterval = ({ startsAt, endsAt }: { startsAt: string; endsAt: string }) => Date.parse(endsAt) > Date.parse(startsAt)
 export const poraProgramCreate = z.strictObject({ id: poraId, ...programFields })

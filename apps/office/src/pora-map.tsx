@@ -1,0 +1,106 @@
+/// <reference types="vite/client" />
+import { poraLocations, poraRegions } from '@ayn/contracts'
+import type { PoraEventsPage, PoraLocationId } from '@ayn/contracts'
+import { Map, NavigationControl, setWorkerUrl } from 'maplibre-gl'
+import type { GeoJSONSource, GeoJSONSourceSpecification } from 'maplibre-gl'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-csp-worker.js?url'
+import { useEffect, useRef, useState } from 'react'
+import 'maplibre-gl/dist/maplibre-gl.css'
+
+type Event = PoraEventsPage['entries'][number]
+type Region = keyof typeof poraRegions
+type SourceData = Exclude<GeoJSONSourceSpecification['data'], string>
+
+const regions = Object.entries(poraRegions) as [Region, (typeof poraRegions)[Region]][]
+const venues = Object.entries(poraLocations) as [PoraLocationId, (typeof poraLocations)[PoraLocationId]][]
+const syntheticBounds: [[number, number], [number, number]] = [[107.49, -6.985], [107.59, -6.866]]
+
+export default function PoraMap({ events, mini = false }: { events: Event[]; mini?: boolean }) {
+  const container = useRef<HTMLDivElement>(null)
+  const mapRef = useRef<Map>(null)
+  const [mode, setMode] = useState<'loading' | 'ready' | 'fallback'>('loading')
+  const [region, setRegion] = useState<Region | ''>(() => mini && events[0]?.locationId ? poraLocations[events[0].locationId].region : '')
+  const [showRegions, setShowRegions] = useState(true)
+  const [showVenues, setShowVenues] = useState(true)
+  const visibleVenues = venues.filter(([id, item]) => (!region || item.region === region) &&
+    (!mini || events.some((event) => event.locationId === id)))
+
+  useEffect(() => {
+    if (!container.current) return
+    let map: Map | undefined
+    const empty: SourceData = { type: 'FeatureCollection', features: [] }
+    try {
+      setWorkerUrl(workerUrl)
+      map = new Map({
+        container: container.current, bounds: syntheticBounds, fitBoundsOptions: { padding: 20 },
+        attributionControl: false,
+        style: {
+          version: 8,
+          sources: { regions: { type: 'geojson', data: empty }, venues: { type: 'geojson', data: empty } },
+          layers: [
+            { id: 'background', type: 'background', paint: { 'background-color': '#f5eeeb' } },
+            { id: 'region-area', type: 'fill', source: 'regions', paint: { 'fill-color': '#b98488', 'fill-opacity': 0.3 } },
+            { id: 'region-border', type: 'line', source: 'regions', paint: { 'line-color': '#8a4c58', 'line-width': 2 } },
+            { id: 'venue-dot', type: 'circle', source: 'venues',
+              paint: { 'circle-color': '#681e33', 'circle-radius': 7, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } },
+          ],
+        },
+      })
+      mapRef.current = map
+      map.addControl(new NavigationControl({ showCompass: false }))
+      map.once('load', () => setMode('ready'))
+      map.on('error', () => setMode('fallback'))
+    } catch {
+      setMode('fallback')
+    }
+    return () => { map?.remove(); mapRef.current = null }
+  }, [])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (mode !== 'ready' || !map) return
+    const boundaryData: SourceData = {
+      type: 'FeatureCollection',
+      features: showRegions ? regions.filter(([id]) => !region || id === region).map(([id, item]) => {
+        const [[west, south], [east, north]] = item.bounds
+        return { type: 'Feature', properties: { id }, geometry: { type: 'Polygon',
+          coordinates: [[[west, south], [east, south], [east, north], [west, north], [west, south]]] } }
+      }) : [],
+    }
+    const venueData: SourceData = {
+      type: 'FeatureCollection',
+      features: showVenues ? venues.filter(([id, item]) => (!region || item.region === region) &&
+        (!mini || events.some((event) => event.locationId === id))).map(([id, item]) => ({
+        type: 'Feature', properties: { id }, geometry: { type: 'Point', coordinates: item.coordinates },
+      })) : [],
+    }
+    map.getSource<GeoJSONSource>('regions')?.setData(boundaryData)
+    map.getSource<GeoJSONSource>('venues')?.setData(venueData)
+    map.fitBounds(region ? poraRegions[region].bounds : syntheticBounds, { padding: 24, duration: 0 })
+  }, [mode, region, showRegions, showVenues, events, mini])
+
+  return <section className="mandate-panel" aria-label={mini ? 'Peta lokasi event' : 'Peta administratif sintetis'}>
+    <h4 className="font-semibold">{mini ? 'Lokasi event (sintetis)' : 'Peta administratif (sintetis)'}</h4>
+    {!mini && <div className="agenda-fields">
+      <label>Wilayah sintetis<select value={region} onChange={(event) => setRegion(event.target.value as Region | '')}>
+        <option value="">Semua wilayah</option>
+        {regions.map(([id, item]) => <option key={id} value={id}>{item.name}</option>)}
+      </select></label>
+      <div className="agenda-actions">
+        <button type="button" aria-pressed={showRegions} onClick={() => setShowRegions(!showRegions)}>Batas wilayah</button>
+        <button type="button" aria-pressed={showVenues} onClick={() => setShowVenues(!showVenues)}>Titik lokasi</button>
+      </div>
+    </div>}
+    <div ref={container} role="img" aria-label="Peta wilayah dan lokasi sintetis" data-map-state={mode}
+      className={mode === 'fallback' ? 'hidden' : 'h-64 w-full border border-[#e4dbde]'} />
+    {mode === 'loading' && <p role="status">Memuat peta…</p>}
+    {mode === 'fallback' && <p role="status">Peta interaktif tidak tersedia di perangkat ini. Gunakan daftar lokasi.</p>}
+    <ul className="agenda-list mt-3">
+      {visibleVenues.map(([id, item]) => <li key={id} className="agenda-item"><div>
+        <strong>{item.name}</strong>
+        <p>{poraRegions[item.region].name} · {item.coordinates[1]}, {item.coordinates[0]}</p>
+        {events.filter((event) => event.locationId === id).map((event) => <p key={event.id}>{event.name}</p>)}
+      </div></li>)}
+    </ul>
+  </section>
+}

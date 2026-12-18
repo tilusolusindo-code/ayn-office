@@ -1,4 +1,4 @@
-import { committeeDivisionCreate, committeeDivisionUpdate, committeeDivisionsPage, committeeMembersPage } from '@ayn/contracts'
+import { committeeDivisionCreate, committeeDivisionUpdate, committeeDivisionsPage, committeeHistoryPage, committeeMembersPage } from '@ayn/contracts'
 import type { CommitteeDivisionsPage } from '@ayn/contracts'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
@@ -9,7 +9,7 @@ import { CommitteeInvitation } from './pora-committee-invitation'
 const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
 type Division = CommitteeDivisionsPage['entries'][number]
 
-export function PoraCommittee({ endpoint }: { endpoint: string }) {
+export function PoraCommittee({ endpoint, history }: { endpoint: string; history: boolean }) {
   const [after, setAfter] = useState<string>()
   const [division, setDivision] = useState<{ id: string; name: string }>()
   const [editing, setEditing] = useState<string>()
@@ -51,8 +51,9 @@ export function PoraCommittee({ endpoint }: { endpoint: string }) {
           <div className="agenda-actions" role="group" aria-label="Filter divisi">
             {page.entries.map((item) => (
               <div key={item.id} className="flex flex-wrap gap-1">
-                <button type="button" aria-pressed={division?.id === item.id}
-                  onClick={() => setDivision(division?.id === item.id ? undefined : item)}>{item.name}</button>
+                {history ? <span className="px-2 py-2">{item.name}</span> :
+                  <button type="button" aria-pressed={division?.id === item.id}
+                    onClick={() => setDivision(division?.id === item.id ? undefined : item)}>{item.name}</button>}
                 {page.canManage && <button type="button" aria-label={'Ubah nama ' + item.name}
                   onClick={() => { setMessage(''); setEditing(item.id) }}>Ubah nama</button>}
               </div>
@@ -71,9 +72,33 @@ export function PoraCommittee({ endpoint }: { endpoint: string }) {
         <CommitteeInvitation key={page.invitationRole === 'division_lead' ? 'division:' + (division?.id ?? '') : page.invitationRole}
           endpoint={endpoint + '/invitations'} role={page.invitationRole} division={division} />
       )}
-      <CommitteeMembers key={rosterRevision + ':' + (division?.id ?? '')} endpoint={endpoint} division={division} clearDivision={() => setDivision(undefined)} />
+      {history ? <CommitteeHistory endpoint={endpoint} /> :
+        <CommitteeMembers key={rosterRevision + ':' + (division?.id ?? '')} endpoint={endpoint} division={division} clearDivision={() => setDivision(undefined)} />}
     </section>
   )
+}
+
+function CommitteeHistory({ endpoint }: { endpoint: string }) {
+  const [after, setAfter] = useState<string>()
+  const { page, loading, error, refresh } = usePoraPage(endpoint + '/history' + (after ? '?' + new URLSearchParams({ after }) : ''), committeeHistoryPage)
+  function move(next?: string) { setAfter(next); refresh() }
+  return <section className="mt-4" aria-label="Riwayat kepanitiaan">
+    <h5 className="font-semibold">Riwayat kepanitiaan</h5>
+    {loading && <p role="status">Memuat riwayat…</p>}
+    {error && <p role="alert">{error}</p>}
+    {!loading && page && (page.entries.length > 0 ? <ul className="agenda-list">
+      {page.entries.map((entry) => <li key={entry.mandateId} className="agenda-item"><div>
+        <p className="font-semibold">{entry.email}</p>
+        <p>{roleNames[entry.role]} · {entry.divisionName ?? 'Tingkat event'}</p>
+        <p>Mulai {dateTime.format(new Date(entry.startsAt))} · Akhir mandat {dateTime.format(new Date(entry.expiresAt))}</p>
+        {entry.revokedAt && <p>Ditutup {dateTime.format(new Date(entry.revokedAt))}</p>}
+      </div></li>)}
+    </ul> : <p>Belum ada riwayat kepanitiaan.</p>)}
+    <div className="agenda-actions">
+      <button type="button" disabled={loading} onClick={() => move()}>Riwayat halaman awal</button>
+      {page?.next && <button type="button" disabled={loading} onClick={() => move(page.next!)}>Riwayat berikutnya</button>}
+    </div>
+  </section>
 }
 
 function DivisionEditor({ endpoint, item, onSaved, onCancel }: {

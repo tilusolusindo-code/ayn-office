@@ -1,5 +1,10 @@
 # Changelog
 
+## V0.4 · Penutupan akses, riwayat dan peta sintetis PORA
+
+- Status event final mencabut mandat event dan tautan tertunda pada transaksi yang sama. Pimpinan dan PA dapat membaca riwayat penugasan final sesuai workspace.
+- Event dapat menyimpan lokasi katalog sintetis. Peta MapLibre lokal menampilkan batas wilayah, filter, titik lokasi dan peta mini tanpa layanan basemap eksternal.
+
 ## V0.4 · Undangan jabatan kepanitiaan
 
 - PA, ketua pelaksana dan ketua divisi dapat mengundang jabatan turunan langsung dari event PORA. Tautan dan penerimaan memakai IAM yang sama. Roster menampilkan mandat setelah penerima yang sah memakai tautan.

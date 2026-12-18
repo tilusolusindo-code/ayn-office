@@ -1,4 +1,4 @@
-import type { CommitteeDivisionCreate, CommitteeDivisionUpdate, CommitteeDivisionsPage, CommitteeMembersPage, CommitteeMembersQuery } from '@ayn/contracts'
+import type { CommitteeDivisionCreate, CommitteeDivisionUpdate, CommitteeDivisionsPage, CommitteeHistoryPage, CommitteeMembersPage, CommitteeMembersQuery } from '@ayn/contracts'
 import type { D1Database } from '@cloudflare/workers-types'
 import type { AccessIdentity } from '../access/identity'
 import { poraActorScope, poraEventScope } from './scope'
@@ -21,6 +21,7 @@ const invitationRole = `(SELECT child_role FROM access_delegation_rules AS r
 type Division = CommitteeDivisionsPage['entries'][number]
 type Member = CommitteeMembersPage['entries'][number]
 type MemberRow = Omit<Member, 'expiresAt'> & { expires_at: number }
+const utc = (seconds: number) => new Date(seconds * 1000).toISOString()
 
 export function committeeRepository(db: D1Database, identity: AccessIdentity, sessionHash: string, mandate: string) {
   const actor = [sessionHash, identity.subject, identity.email, mandate] as const
@@ -104,7 +105,27 @@ export function committeeRepository(db: D1Database, identity: AccessIdentity, se
       if (!permission?.results.length || !result) return null
       const rows = result.results as unknown as MemberRow[]
       const entries = rows.slice(0, pageSize).map(({ expires_at, ...member }) => ({
-        ...member, expiresAt: new Date(expires_at * 1000).toISOString(),
+        ...member, expiresAt: utc(expires_at),
+      }))
+      return { entries, next: rows.length > pageSize ? entries.at(-1)!.mandateId : null }
+    },
+
+    async history(event: string, after?: string): Promise<CommitteeHistoryPage | null> {
+      const [permission, result] = await db.batch([
+        query("SELECT 1 FROM committee WHERE role IN ('owner','assistant') AND is_open = 0").bind(...actor, event),
+        query(`
+          SELECT m.id AS mandateId, i.email, m.role, d.name AS divisionName, m.starts_at, m.expires_at, m.revoked_at
+          FROM committee AS c JOIN mandates AS m ON m.workspace_id = c.workspace_id AND m.event_id = c.event_id
+          JOIN identities AS i ON i.subject = m.subject
+          LEFT JOIN access_divisions AS d ON d.workspace_id = m.workspace_id AND d.event_id = m.event_id AND d.id = m.division_id
+          WHERE c.role IN ('owner','assistant') AND c.is_open = 0 AND (?6 IS NULL OR m.id > ?6)
+          ORDER BY m.id LIMIT ?7
+        `).bind(...actor, event, after ?? null, pageSize + 1),
+      ])
+      if (!permission?.results.length || !result) return null
+      const rows = result.results as unknown as (MemberRow & { starts_at: number; revoked_at: number | null })[]
+      const entries = rows.slice(0, pageSize).map(({ starts_at, expires_at, revoked_at, ...member }) => ({
+        ...member, startsAt: utc(starts_at), expiresAt: utc(expires_at), revokedAt: revoked_at === null ? null : utc(revoked_at),
       }))
       return { entries, next: rows.length > pageSize ? entries.at(-1)!.mandateId : null }
     },

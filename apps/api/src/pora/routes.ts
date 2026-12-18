@@ -81,6 +81,13 @@ export function poraRoutes(verify: AccessVerifier = createAccessVerifier()) {
     const page = await context.var.committee.members(event.data, input.data)
     return page ? context.json(page) : context.json(missing, 404)
   })
+  router.get(base + '/events/:id/committee/history', authorize, async (context) => {
+    const event = poraId.safeParse(context.req.param('id'))
+    const input = committeeDivisionsQuery.safeParse(context.req.query())
+    if (!event.success || !input.success) return context.json(invalid, 400)
+    const page = await context.var.committee.history(event.data, input.data.after)
+    return page ? context.json(page) : context.json(missing, 404)
+  })
   router.post(base + '/events/:id/committee/invitations', authorize, jsonLimit, jsonOnly, async (context) => {
     const event = poraId.safeParse(context.req.param('id'))
     const input = committeeInvitationCreate.safeParse(await context.req.json().catch(() => null))

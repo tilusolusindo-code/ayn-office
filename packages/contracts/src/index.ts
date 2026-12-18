@@ -54,3 +54,4 @@ export * from './approvals'
 
 export * from './pora'
 export * from './pora-committee'
+export * from './pora-gis'

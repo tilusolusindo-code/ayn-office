@@ -28,5 +28,5 @@ PWA installable di Android dan iPhone, Web Push dan integrasi Google Calendar wa
 2. Struktur kepanitiaan dengan tampilan divisi, jabatan, dan masa mandat efektif berdasarkan scope event — tersedia lokal.
 3. Pembuatan dan perubahan nama divisi pada scope IAM, dengan audit dan batas event terbuka — tersedia lokal.
 4. Penugasan jabatan lewat undangan IAM dari panel kepanitiaan — tersedia lokal.
-5. Siklus akses sementara, kebijakan event selesai, dan akses historis — berikutnya.
-6. GIS administratif menggunakan data sintetis dan izin cakupan; tidak memublikasikan lokasi privat.
+5. Siklus akses sementara dan penutupan event mencabut mandat serta undangan tertunda secara atomik. Riwayat event final tersedia untuk pimpinan/PA dengan mandat workspace aktif.
+6. GIS administratif memakai MapLibre dan GeoJSON sintetis, filter wilayah, layer batas/titik, lokasi event tersimpan, dan peta mini privat.

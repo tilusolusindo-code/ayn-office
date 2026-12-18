@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { readFile } from 'node:fs/promises'
-import { ACCEPT_INVITATION_PATH, SESSION_PATH, committeeDivisionsPage, committeeMembersPage, delegatedInvitationIssued, poraPath, poraProgramsPage, poraEventsPage, delegationPath, delegationScopes } from '../../packages/contracts/src/index'
+import { ACCEPT_INVITATION_PATH, SESSION_PATH, committeeDivisionsPage, committeeHistoryPage, committeeMembersPage, delegatedInvitationIssued, poraPath, poraProgramsPage, poraEventsPage, delegationPath, delegationScopes } from '../../packages/contracts/src/index'
 import type { AccessRole } from '../../packages/contracts/src/index'
 import { startAccessHarness, testEmail } from '../support/access'
 
@@ -71,7 +71,7 @@ describe('PORA Office program dan event administratif', () => {
     const owner = await grant('pora-owner','owner',{duration:7200})
     const pa = await grant('pora-pa','assistant',{parent:owner.id,duration:6000})
     const p = programInput()
-    const input = eventInput(p.id)
+    const input = {...eventInput(p.id),locationId:'balai-utara'}
     expect((await request(programs(owner))).status).toBe(401)
     expect((await request(programs(owner),owner,'POST',p,'https://elsewhere.example.invalid')).status).toBe(403)
     expect((await request(programs(owner),owner,'POST',{...p,workspaceId:'other'})).status).toBe(400)
@@ -79,6 +79,7 @@ describe('PORA Office program dan event administratif', () => {
     expect((await request(programs(owner),owner,'POST',p)).status).toBe(200)
     expect((await request(programs(owner),owner,'POST',{...p,name:'Berbeda'})).status).toBe(409)
     expect((await request(events(pa),pa,'POST',{...input,endsAt:input.startsAt})).status).toBe(400)
+    expect((await request(events(pa),pa,'POST',{...input,locationId:'unknown'})).status).toBe(400)
     expect((await request(events(pa),pa,'POST',{...input,programId:crypto.randomUUID()})).status).toBe(404)
     const concurrent = await Promise.all([request(events(pa),pa,'POST',input),request(events(pa),pa,'POST',input)])
     expect(concurrent.map(({status})=>status).sort()).toEqual([200,201])
@@ -94,6 +95,7 @@ describe('PORA Office program dan event administratif', () => {
     expect(updates.map(({status})=>status).sort()).toEqual([204,409])
     const entry = (await eventPage(owner,p.id)).entries[0]!
     expect(entry.version).toBe(2)
+    expect(entry.locationId).toBe('balai-utara')
     expect(await db.prepare('SELECT name FROM access_events WHERE workspace_id=? AND id=?').bind('office',input.id).first('name')).toBe(entry.name)
     expect((await request(events(pa)+'/'+input.id,pa,'PATCH',eventChange({...input,name:entry.name},2,'completed'))).status).toBe(204)
     expect((await request(events(pa)+'/'+input.id,pa,'PATCH',eventChange(input,3,'active'))).status).toBe(409)
@@ -169,17 +171,24 @@ describe('PORA Office program dan event administratif', () => {
     ])
     expect(committeeMembersPage.parse(await (await roster(division,event.id,'?divisionId=second')).json()).entries).toEqual([])
     expect(committeeMembersPage.parse(await (await roster(other)).json()).entries).toEqual([])
-    expect((await request(events(owner)+'/'+event.id,owner,'PATCH',eventChange(event,1,'cancelled'))).status).toBe(204)
-    expect((await roster(member)).status).toBe(200)
     await db.prepare('UPDATE mandates SET starts_at=unixepoch()-60, expires_at=unixepoch()-1 WHERE id=?').bind(member.id).run()
     expect((await roster(member)).status).toBe(404)
     expect(committeeMembersPage.parse(await (await roster(division)).json()).entries.map(({role})=>role)).toEqual(['division_lead'])
+    const history = (actor:Actor) => request(committee(actor,event.id)+'/history',actor)
+    expect((await history(owner)).status).toBe(404)
+    expect((await request(events(owner)+'/'+event.id,owner,'PATCH',eventChange(event,1,'cancelled'))).status).toBe(204)
+    const auditHistory = committeeHistoryPage.parse(await (await history(owner)).json()).entries
+    expect(auditHistory).toHaveLength(3)
+    expect(auditHistory.find(({mandateId})=>mandateId===member.id)?.revokedAt).toBeNull()
+    expect(auditHistory.find(({mandateId})=>mandateId===lead.id)?.revokedAt).toBeTruthy()
+    expect((await history(other)).status).toBe(404)
+    expect((await history(division)).status).toBe(404)
+    expect(await db.prepare("SELECT actor_subject FROM access_audit WHERE target_id=? AND action='mandate.revoked'").bind(lead.id).first('actor_subject')).toBe('pora-scope-owner')
     expect((await request(events(owner),member)).status).toBe(404)
     for (const prohibited of [treasurer,admin]) {
       expect((await request(events(prohibited),prohibited)).status).toBe(404)
       expect((await request(programs(prohibited),prohibited,'POST',programInput())).status).toBe(404)
     }
-    await db.prepare('UPDATE mandates SET revoked_at=unixepoch() WHERE id=?').bind(lead.id).run()
     expect((await request(events(member),member)).status).toBe(404)
     expect((await roster(division)).status).toBe(404)
     expect((await divisions(lead)).status).toBe(404)
@@ -325,8 +334,8 @@ it('mengelola divisi IAM dalam event terbuka dengan audit, versi dan isolasi cak
     {version:2,actor_mandate_id:renames[0]?.status===204?pa.id:lead.id,previous_name:input.name,name:entry.name},
   ])
   expect((await request(events(owner)+'/'+event.id,owner,'PATCH',eventChange(event,1,'cancelled'))).status).toBe(204)
-  expect(committeeDivisionsPage.parse(await (await request(path(lead),lead)).json()).canManage).toBe(false)
-  expect((await request(target(lead),lead,'PATCH',{version:2,name:'Ditolak'})).status).toBe(409)
+  expect(committeeDivisionsPage.parse(await (await request(path(pa),pa)).json()).canManage).toBe(false)
+  expect((await request(target(lead),lead,'PATCH',{version:2,name:'Ditolak'})).status).toBe(404)
   expect((await request(path(pa),pa,'POST',{...input,id:crypto.randomUUID()})).status).toBe(409)
   expect((await db.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
 },15000)
@@ -393,9 +402,39 @@ it('menerbitkan undangan kepanitiaan berjenjang dengan cakupan event yang dipato
   expect(pendingResponse.status).toBe(201)
   const pending = delegatedInvitationIssued.parse(await pendingResponse.json())
   expect((await request(events(owner)+'/'+event.id,owner,'PATCH',eventChange(event,1,'cancelled'))).status).toBe(204)
-  expect((await request(path(chief),chief,'POST',data('invite-pora-final',2400))).status).toBe(409)
+  expect((await request(path(chief),chief,'POST',data('invite-pora-final',2400))).status).toBe(404)
   expect((await request(delegationPath(pa.id)+'/invitations',pa,'POST',{
     email:testEmail('invite-pora-final'),role:'event_lead',scopeId:event.id,membershipExpiresAt:initial.membershipExpiresAt,
   })).status).toBe(409)
-  expect((await accept('invite-pora-pending',pending.token)).status).toBe(204)
+  expect((await accept('invite-pora-pending',pending.token)).status).toBe(403)
+  expect(await db.prepare("SELECT actor_subject FROM access_audit WHERE target_id=? AND action='invitation.revoked'").bind(pending.id).first('actor_subject')).toBe('invite-pora-owner')
+},15000)
+
+it('upgrade mencabut akses event final lama tanpa mengubah event lain atau baris histori', async () => {
+  const upgrade = await startAccessHarness(undefined,21)
+  try {
+    const old = upgrade.database
+    await old.batch([
+      old.prepare("INSERT INTO workspaces VALUES ('upgrade-pora','Workspace sintetis')"),
+      old.prepare("INSERT INTO identities VALUES ('old-root','old-root@example.invalid',unixepoch()),('old-assistant','old-assistant@example.invalid',unixepoch()),('old-chair','old-chair@example.invalid',unixepoch())"),
+      old.prepare(`INSERT INTO mandates(id,subject,workspace_id,role,parent_id,starts_at,expires_at) VALUES
+        ('old-root','old-root','upgrade-pora','owner',NULL,unixepoch()-60,unixepoch()+7200),
+        ('old-assistant','old-assistant','upgrade-pora','assistant','old-root',unixepoch()-60,unixepoch()+6000)`),
+      old.prepare(`INSERT INTO pora_programs(workspace_id,id,name,description,created_by_mandate_id,updated_by_mandate_id,created_at,updated_at)
+        VALUES ('upgrade-pora','program','Program lama','','old-root','old-root',unixepoch(),unixepoch())`),
+      old.prepare(`INSERT INTO pora_events(workspace_id,id,program_id,name,description,venue,starts_at_ms,ends_at_ms,status,
+        created_by_mandate_id,updated_by_mandate_id,created_at,updated_at) VALUES
+        ('upgrade-pora','closed','program','Event lama','','',1,2,'completed','old-root','old-root',unixepoch(),unixepoch()),
+        ('upgrade-pora','open','program','Event aktif','','',1,2,'active','old-root','old-root',unixepoch(),unixepoch())`),
+      old.prepare(`INSERT INTO mandates(id,subject,workspace_id,role,event_id,parent_id,starts_at,expires_at) VALUES
+        ('mine-closed','old-chair','upgrade-pora','event_lead','closed','old-assistant',unixepoch()-60,unixepoch()+5000),
+        ('mine-open','old-chair','upgrade-pora','event_lead','open','old-assistant',unixepoch()-60,unixepoch()+5000)`),
+    ])
+    const migration = await readFile(new URL('../../database/migrations/0022_pora_event_access_closure.sql',import.meta.url),'utf8')
+    await old.batch(migration.trim().split(';\n\n').map((sql)=>old.prepare(sql)))
+    expect((await old.prepare("SELECT id FROM active_mandates WHERE subject='old-chair'").all()).results).toEqual([{id:'mine-open'}])
+    expect(await old.prepare("SELECT count(*) AS n FROM mandates WHERE subject='old-chair'").first('n')).toBe(2)
+    expect(await old.prepare("SELECT actor_mandate_id FROM pora_event_access_closures WHERE event_id='closed'").first('actor_mandate_id')).toBe('old-root')
+    expect((await old.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
+  } finally { await upgrade.runtime.dispose() }
 },15000)

@@ -2,7 +2,7 @@
 
 ## Milestone aktif
 
-V0.4 · penugasan jabatan melalui undangan kepanitiaan PORA Office. V0.1 dan checkpoint V0.2 tersedia dalam riwayat branch `main`.
+V0.4 · penutupan akses kepanitiaan, riwayat, dan GIS sintetis. V0.1 dan checkpoint V0.2 tersedia dalam riwayat branch `main`.
 
 ## Pekerjaan tersimpan
 
@@ -28,32 +28,32 @@ V0.4 · penugasan jabatan melalui undangan kepanitiaan PORA Office. V0.1 dan che
 - Panel Kepanitiaan menampilkan divisi dan penugasan efektif dengan jabatan, email akun dan akhir mandat. Owner/assistant serta ketua pelaksana melihat seluruh roster dalam event yang diizinkan. Ketua divisi melihat divisinya. Anggota hanya melihat penugasan dari mandat pilihannya. Cursor divisi dan roster terpisah, dan filter divisi mempersempit hasil. Struktur mencerminkan IAM yang sama mulai dari grant, perpanjangan, sampai berakhirnya akses.
 - Owner/assistant dan ketua pelaksana dapat membuat serta mengganti nama divisi pada event/program terbuka. Mutasi memakai `access_divisions` yang sama, dengan versi optimistik dan audit atomik. Nama baru tampil di daftar panitia dan opsi undangan. ID scope dan hubungan mandat tetap sama.
 - Panel Kepanitiaan menerbitkan undangan PA → ketua pelaksana → ketua divisi → anggota. Jabatan dan event diperiksa server dan memakai token, audit, penerimaan serta mandat IAM yang ada. Penugasan baru terlihat pada roster setelah penerima memakai tautan. Undangan Tim tetap menjadi tempat melihat dan menarik tautan.
-- Event/program final menghentikan penerbitan undangan penugasan baru pada PORA dan delegasi umum. Tautan lama tetap mengikuti aturan IAM saat ditukar. Kebijakan serah terima dan pencabutan mandat setelah event final menunggu checkpoint siklus akses.
+- Finalisasi event menutup mandat event dan tautan tertunda secara atomik. Pimpinan/PA dengan mandat workspace aktif dapat melihat riwayat event final. Mandat independen di event lain tetap berlaku. Migrasi merekonsiliasi event final yang ada.
+- MapLibre dimuat saat panel dibuka. Katalog, GeoJSON dan worker peta dibundel lokal. Event menyimpan ID lokasi sintetis dan UI menampilkan filter wilayah, layer batas/titik serta peta mini. Data event mengikuti cakupan PORA.
 - Aturan Git mengabaikan file environment, kredensial OAuth, VAPID private key, token, kunci privat, dan database lokal.
 
 ## File yang berubah pada checkpoint ini
 
-- `apps/api/src/pora/committee-repository.ts`, `routes.ts`, dan `apps/api/src/access/delegation-repository.ts`.
-- Kontrak dan panel `pora-committee`, formulir `pora-committee-invitation.tsx`, tes integrasi/browser PORA, dan dokumentasi terkait.
+- Modul PORA, kontrak `pora-committee` dan `pora-gis`, UI riwayat/peta, migrasi 0022–0023 dan tes integrasi/browser PORA.
 
 ## Migrasi terakhir
 
-Migrasi terakhir tetap `0021_pora_division_audit.sql`. Penugasan memakai tabel dan trigger undangan/mandat yang sudah ada.
+Migrasi `0022_pora_event_access_closure.sql` dan `0023_pora_synthetic_locations.sql` menambah audit penutupan event, pencabutan atomik pada IAM, dan ID lokasi sintetis opsional. D1 lokal mencapai 23 migrasi dengan `integrity_check=ok` dan nol pelanggaran foreign key.
 
 ## Hasil pengujian
 
 | Pemeriksaan | Hasil |
 | --- | --- |
 | `pnpm typecheck`, `pnpm lint`, `pnpm build` | Lulus. |
-| `pnpm test` | 64 lulus pada 11 file. |
-| `pnpm exec vitest run tests/unit/pora.integration.test.ts` | 6 lulus, termasuk rantai undangan, scope divisi, penukaran sekali pakai, audit dan finalisasi event. |
-| `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium pnpm test:e2e --workers=1 tests/e2e/pora.spec.ts tests/e2e/foundation.spec.ts` | 10 lulus di desktop dan emulasi mobile. Alur mencakup PA, penerima undangan terpisah, serta roster setelah penerimaan. |
+| `pnpm test` | 65 lulus pada 11 file, termasuk upgrade akses event final dan cakupan riwayat. |
+| `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium pnpm test:e2e --workers=1` | 28 lulus pada Chromium desktop dan emulasi Pixel 7. |
+| `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium pnpm test:e2e --workers=1 tests/e2e/pora.spec.ts` | 2 lulus, termasuk kesiapan MapLibre serta penutupan akses dan pembacaan riwayat melalui browser. |
 
-Staging Cloudflare/Access nyata, subdivisi, dan akses historis bagi mandat yang berakhir masih tertunda. Roster event final tetap dapat dibaca dengan mandat aktif. Lokasi event masih berupa teks sampai checkpoint GIS. Lampiran V0.3 memakai simulator; Web Push mengikuti V0.7.
+Staging Cloudflare/Access nyata masih tertunda. Struktur PORA memakai divisi tingkat event. GIS memakai katalog sintetis lokal, dan pemetaan agenda di luar PORA masih tertunda. Bundel MapLibre dimuat terpisah saat peta dibuka dan menghasilkan peringatan ukuran chunk dari Vite. Lampiran V0.3 memakai simulator; Web Push mengikuti V0.7.
 
 ## Commit dan backup
 
-Checkpoint pengelolaan divisi V0.4 adalah `2af88cb`. Branch lokal dicocokkan dengan `origin/main` sebelum checkpoint undangan. Jalankan `git log -1 --oneline` untuk SHA checkpoint ini. Checkpoint V0.2 adalah `84b7a3e`.
+Checkpoint undangan kepanitiaan V0.4 adalah `22a660c`. Branch lokal dicocokkan dengan `origin/main` sebelum perubahan akses dan GIS. Jalankan `git log -1 --oneline` untuk SHA terbaru. Checkpoint V0.2 adalah `84b7a3e`.
 
 Pada sesi sebelumnya, backup lokal checkpoint `48d2f21` dicatat tersedia di direktori sibling `../ayn-office-backup/`. `ayn-office-source.zip` memuat snapshot source. `ayn-office-full.bundle` memuat branch `main` beserta riwayatnya dan dapat dipulihkan dengan `git clone ../ayn-office-backup/ayn-office-full.bundle`. `SHA256SUMS` memuat checksum kedua arsip.
 
@@ -63,6 +63,5 @@ Pemilik membuat repository privat [tilusolusindo-code/ayn-office](https://github
 
 ## Pekerjaan berikutnya
 
-1. Tetapkan siklus akses sementara dan historis kepanitiaan, termasuk aturan tautan dan mandat saat event final.
-2. Lanjutkan GIS administratif dengan data sintetis.
-3. Sebelum penggunaan data nyata atau staging/production, periksa izin serta kebijakan dan biaya penyimpanan, akses dan retensi.
+1. V0.5 dimulai dari buku kas dan persetujuan transaksi, dilanjutkan RAB, sekretariat, dokumen dan LPJ.
+2. Sebelum penggunaan data nyata atau staging/production, periksa izin serta kebijakan dan biaya penyimpanan, akses dan retensi.

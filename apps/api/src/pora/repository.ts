@@ -6,7 +6,7 @@ import { poraActorScope, poraEventScope } from './scope'
 const limit = 20
 type ProgramEntry = PoraProgramsPage['entries'][number]
 type EventEntry = PoraEventsPage['entries'][number]
-type EventRow = Omit<EventEntry, 'startsAt' | 'endsAt'> & { starts_at_ms: number; ends_at_ms: number }
+type EventRow = Omit<EventEntry, 'startsAt' | 'endsAt' | 'locationId'> & { starts_at_ms: number; ends_at_ms: number; synthetic_location_id: EventEntry['locationId'] }
 const transition = (table: 'pora_programs' | 'pora_events', status: string) => `
   ${table}.status IN ('planned','active')
   AND (${status} = ${table}.status OR ${status} = 'cancelled'
@@ -49,7 +49,7 @@ export function poraRepository(db: D1Database, identity: AccessIdentity, session
         query('SELECT can_manage FROM actor').bind(...actor),
         query(`
           SELECT e.id, e.program_id AS programId, p.name AS programName, p.status AS programStatus, e.name, e.description, e.venue,
-            e.starts_at_ms, e.ends_at_ms, e.status, e.version
+            e.starts_at_ms, e.ends_at_ms, e.status, e.version, e.synthetic_location_id
           FROM actor AS a JOIN pora_events AS e ON ${poraEventScope}
           JOIN pora_programs AS p ON p.workspace_id = e.workspace_id AND p.id = e.program_id
           WHERE (?5 IS NULL OR e.id > ?5) AND (?6 IS NULL OR e.program_id = ?6)
@@ -58,8 +58,9 @@ export function poraRepository(db: D1Database, identity: AccessIdentity, session
       ])
       if (!permission?.results.length || !page) return null
       const rows = page.results as unknown as EventRow[]
-      const entries = rows.slice(0, limit).map(({ starts_at_ms, ends_at_ms, ...entry }) => ({
+      const entries = rows.slice(0, limit).map(({ starts_at_ms, ends_at_ms, synthetic_location_id, ...entry }) => ({
         ...entry, startsAt: new Date(starts_at_ms).toISOString(), endsAt: new Date(ends_at_ms).toISOString(),
+        ...(synthetic_location_id ? { locationId: synthetic_location_id } : {}),
       }))
       return { canManage: Boolean((permission.results[0] as { can_manage: number }).can_manage),
         entries, next: rows.length > limit ? entries.at(-1)!.id : null }
@@ -96,11 +97,11 @@ export function poraRepository(db: D1Database, identity: AccessIdentity, session
     },
 
     async createEvent(input: PoraEventCreate) {
-      const args = [...actor,input.id,input.programId,input.name,input.description,input.venue,Date.parse(input.startsAt),Date.parse(input.endsAt)] as const
+      const args = [...actor,input.id,input.programId,input.name,input.description,input.venue,Date.parse(input.startsAt),Date.parse(input.endsAt),input.locationId ?? null] as const
       const result = await query(`
         INSERT INTO pora_events(workspace_id,id,program_id,name,description,venue,starts_at_ms,ends_at_ms,
-          created_by_mandate_id,updated_by_mandate_id,created_at,updated_at)
-        SELECT a.workspace_id,?5,p.id,?7,?8,?9,?10,?11,a.id,a.id,unixepoch(),unixepoch()
+          created_by_mandate_id,updated_by_mandate_id,created_at,updated_at,synthetic_location_id)
+        SELECT a.workspace_id,?5,p.id,?7,?8,?9,?10,?11,a.id,a.id,unixepoch(),unixepoch(),?12
         FROM actor AS a JOIN pora_programs AS p ON p.workspace_id = a.workspace_id AND p.id = ?6
         WHERE a.can_manage = 1 AND p.status IN ('planned','active')
           AND NOT EXISTS (SELECT 1 FROM access_events AS e WHERE e.workspace_id = a.workspace_id AND e.id = ?5)
@@ -111,6 +112,7 @@ export function poraRepository(db: D1Database, identity: AccessIdentity, session
         SELECT 1 FROM actor AS a JOIN pora_events AS e ON e.workspace_id = a.workspace_id
         WHERE a.can_manage = 1 AND e.id = ?5 AND e.program_id = ?6 AND e.name = ?7 AND e.description = ?8 AND e.venue = ?9
           AND e.starts_at_ms = ?10 AND e.ends_at_ms = ?11 AND e.created_by_mandate_id = a.id AND e.version = 1
+          AND e.synthetic_location_id IS ?12
       `).bind(...args).first()
       return replay ? 'replayed' : await programVisible(input.programId) ? 'conflict' : 'not_found'
     },
@@ -118,13 +120,15 @@ export function poraRepository(db: D1Database, identity: AccessIdentity, session
     async updateEvent(id: string, input: PoraEventUpdate) {
       const result = await query(`
         UPDATE pora_events SET name = ?7, description = ?8, venue = ?9, starts_at_ms = ?10, ends_at_ms = ?11,
-          status = ?12, version = version + 1, updated_by_mandate_id = ?4, updated_at = unixepoch()
+          status = ?12, version = version + 1, updated_by_mandate_id = ?4, updated_at = unixepoch(),
+          synthetic_location_id = CASE WHEN ?13 = 1 THEN ?14 ELSE synthetic_location_id END
         WHERE id = ?5 AND version = ?6 AND ${transition('pora_events','?12')}
           AND EXISTS (SELECT 1 FROM actor AS a WHERE a.can_manage = 1 AND a.workspace_id = pora_events.workspace_id)
           AND EXISTS (SELECT 1 FROM pora_programs AS p WHERE p.workspace_id = pora_events.workspace_id
             AND p.id = pora_events.program_id AND p.status IN ('planned','active'))
         RETURNING id
-      `).bind(...actor,id,input.version,input.name,input.description,input.venue,Date.parse(input.startsAt),Date.parse(input.endsAt),input.status).first()
+      `).bind(...actor,id,input.version,input.name,input.description,input.venue,Date.parse(input.startsAt),Date.parse(input.endsAt),input.status,
+        Number(input.locationId !== undefined),input.locationId ?? null).first()
       return result ? 'updated' : await eventVisibleForManager(id) ? 'conflict' : 'not_found'
     },
   }
