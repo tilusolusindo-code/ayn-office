@@ -2,7 +2,7 @@
 
 ## Milestone aktif
 
-V0.3 · undangan berjenjang. Implementasi dijeda pada checkpoint backend untuk mengamankan source ke GitHub. V0.1 dan checkpoint V0.2 tetap tersedia dalam riwayat branch `main`.
+V0.3 · checkpoint backend undangan berjenjang sudah tersimpan di GitHub. V0.1 dan checkpoint V0.2 tersedia dalam riwayat branch `main`.
 
 ## Pekerjaan tersimpan
 
@@ -34,15 +34,14 @@ UI dan tes khusus alur undangan berjenjang V0.3 masih tertunda. Staging Cloudfla
 
 ## Commit dan backup
 
-Branch aktif `main`. Jalankan `git log -1 --oneline` untuk mendapatkan SHA checkpoint ini. Commit implementasi sebelumnya adalah `84b7a3e`.
+Branch aktif `main` melacak `origin/main`. Checkpoint implementasi V0.3 adalah `48d2f21954345b5a5374e11a72bed1ff6e2d9e1f`. Checkpoint V0.2 adalah `84b7a3e`.
 
-Backup lokal tersedia di direktori sibling `../ayn-office-backup/`. `ayn-office-source.zip` memuat snapshot source. `ayn-office-full.bundle` memuat branch `main` beserta riwayatnya dan dapat dipulihkan dengan `git clone ../ayn-office-backup/ayn-office-full.bundle`. `SHA256SUMS` memuat checksum kedua arsip.
+Backup lokal checkpoint `48d2f21` tersedia di direktori sibling `../ayn-office-backup/`. `ayn-office-source.zip` memuat snapshot source. `ayn-office-full.bundle` memuat branch `main` beserta riwayatnya dan dapat dipulihkan dengan `git clone ../ayn-office-backup/ayn-office-full.bundle`. `SHA256SUMS` memuat checksum kedua arsip.
 
-## Blocker GitHub
+## GitHub
 
-Kredensial integrasi sebelumnya menerima HTTP 403 `Resource not accessible by integration` saat membuat repository. Pemeriksaan ulang mengonfirmasi akun `tilusolusindo-code`. Instalasi Codex Connector melaporkan akses ke semua repository akun, tetapi pencarian `tilusolusindo-code/ayn-office` melalui kredensial yang tersedia belum menemukan repository. Pada checkpoint ini `origin` belum disetel dan push belum terverifikasi.
+Pemilik membuat repository privat [tilusolusindo-code/ayn-office](https://github.com/tilusolusindo-code/ayn-office) setelah kredensial integrasi menerima HTTP 403 saat membuat repository. Konektor kemudian mengonfirmasi visibilitas privat dan izin push. Checkpoint `48d2f21` berhasil dipush tanpa force. SHA lokal dan `refs/heads/main` di GitHub cocok saat diverifikasi dengan `git ls-remote`.
 
 ## Pekerjaan berikutnya
 
-1. Setelah pemilik membuat repository privat kosong `tilusolusindo-code/ayn-office` dan konektor dapat mengaksesnya, verifikasi visibilitas, tambahkan `origin`, push `main` tanpa force, lalu cocokkan SHA lokal dengan `refs/heads/main` di GitHub.
-2. Setelah push terverifikasi, lanjutkan V0.3 dengan UI dan tes undangan berjenjang, kemudian perpanjangan, pencabutan mandat, dan notifikasi akses.
+1. Lanjutkan V0.3 dengan UI dan tes undangan berjenjang, kemudian perpanjangan, pencabutan mandat, dan notifikasi akses.
