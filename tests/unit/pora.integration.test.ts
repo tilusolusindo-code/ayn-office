@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { readFile } from 'node:fs/promises'
-import { SESSION_PATH, committeeDivisionsPage, committeeMembersPage, poraPath, poraProgramsPage, poraEventsPage, delegationPath, delegationScopes } from '../../packages/contracts/src/index'
+import { ACCEPT_INVITATION_PATH, SESSION_PATH, committeeDivisionsPage, committeeMembersPage, delegatedInvitationIssued, poraPath, poraProgramsPage, poraEventsPage, delegationPath, delegationScopes } from '../../packages/contracts/src/index'
 import type { AccessRole } from '../../packages/contracts/src/index'
 import { startAccessHarness, testEmail } from '../support/access'
 
@@ -161,7 +161,7 @@ describe('PORA Office program dan event administratif', () => {
     expect(committeeDivisionsPage.parse(await (await divisions(lead)).json()).entries.map(({id})=>id)).toEqual(['div','second'])
     expect(committeeDivisionsPage.parse(await (await divisions(other)).json()).entries).toEqual([{id:'div',name:'Divisi workspace lain',version:1}])
     expect(committeeDivisionsPage.parse(await (await divisions(independent,sibling.id)).json()).entries).toEqual([{id:'div',name:'Divisi event lain',version:1}])
-    expect(committeeDivisionsPage.parse(await (await divisions(division)).json())).toEqual({canManage:false,entries:[{id:'div',name:'Divisi sintetis',version:1}],next:null})
+    expect(committeeDivisionsPage.parse(await (await divisions(division)).json())).toEqual({canManage:false,invitationRole:'member',entries:[{id:'div',name:'Divisi sintetis',version:1}],next:null})
     expect(committeeMembersPage.parse(await (await roster(owner)).json()).entries.map(({role})=>role).sort()).toEqual(['division_lead','event_lead','member'])
     expect(committeeMembersPage.parse(await (await roster(division)).json()).entries.map(({role})=>role).sort()).toEqual(['division_lead','member'])
     expect(committeeMembersPage.parse(await (await roster(member)).json()).entries).toEqual([
@@ -231,7 +231,7 @@ describe('PORA Office program dan event administratif', () => {
     const divisionPage = committeeDivisionsPage.parse(await (await request(divisionPath,manager)).json())
     const divisionEnd = committeeDivisionsPage.parse(await (await request(divisionPath+'?after='+divisionPage.next,manager)).json())
     expect(divisionPage.entries).toHaveLength(20)
-    expect(divisionEnd).toEqual({canManage:true,entries:[{id:'roster-20',name:'roster-20',version:1}],next:null})
+    expect(divisionEnd).toEqual({canManage:true,invitationRole:null,entries:[{id:'roster-20',name:'roster-20',version:1}],next:null})
     const memberPage = committeeMembersPage.parse(await (await request(membersPath,manager)).json())
     const memberEnd = committeeMembersPage.parse(await (await request(membersPath+'?after='+memberPage.next,manager)).json())
     expect(memberPage.entries).toHaveLength(20)
@@ -329,4 +329,73 @@ it('mengelola divisi IAM dalam event terbuka dengan audit, versi dan isolasi cak
   expect((await request(target(lead),lead,'PATCH',{version:2,name:'Ditolak'})).status).toBe(409)
   expect((await request(path(pa),pa,'POST',{...input,id:crypto.randomUUID()})).status).toBe(409)
   expect((await db.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
+},15000)
+
+it('menerbitkan undangan kepanitiaan berjenjang dengan cakupan event yang dipatok server', async () => {
+  const owner = await grant('invite-pora-owner','owner',{duration:7200})
+  const pa = await grant('invite-pora-pa','assistant',{parent:owner.id,duration:6000})
+  const p = programInput('Program undangan sintetis')
+  expect((await request(programs(owner),owner,'POST',p)).status).toBe(201)
+  const event = eventInput(p.id)
+  const sibling = eventInput(p.id)
+  for (const row of [event,sibling]) expect((await request(events(pa),pa,'POST',row)).status).toBe(201)
+  const path = (actor: Actor, id = event.id) => committee(actor,id)+'/invitations'
+  const data = (subject: string, seconds: number, divisionId: string | null = null) => ({
+    email:testEmail(subject),membershipExpiresAt:new Date(Date.now()+seconds*1000).toISOString(),divisionId,
+  })
+  const initial = data('invite-pora-lead',5000)
+  expect((await request(path(pa),undefined,'POST',initial)).status).toBe(401)
+  expect((await request(path(owner),owner,'POST',initial)).status).toBe(404)
+  expect((await request(path(pa),pa,'POST',initial,'https://elsewhere.example.invalid')).status).toBe(403)
+  expect((await request(path(pa),pa,'POST',{...initial,role:'owner'})).status).toBe(400)
+  expect((await request(path(pa),pa,'POST',data('invite-pora-late',6100))).status).toBe(409)
+
+  const accept = async (subject: string, token: string) => {
+    const actor = {id:'pending',jwt:await harness.assertion(subject),cookie:''}
+    return request(ACCEPT_INVITATION_PATH,actor,'POST',{token})
+  }
+  async function enroll(subject: string, invitation: ReturnType<typeof delegatedInvitationIssued.parse>): Promise<Actor> {
+    expect((await accept(subject,invitation.token)).status).toBe(204)
+    expect((await accept(subject,invitation.token)).status).toBe(403)
+    const actor = {id:invitation.id,jwt:await harness.assertion(subject),cookie:''}
+    const login = await request(SESSION_PATH,actor,'POST')
+    expect(login.status).toBe(204)
+    return {...actor,cookie:login.headers.get('set-cookie')!.split(';')[0]!}
+  }
+
+  const offered = await Promise.all([request(path(pa),pa,'POST',initial),request(path(pa),pa,'POST',initial)])
+  expect(offered.map(({status})=>status).sort()).toEqual([201,409])
+  const chairInvite = delegatedInvitationIssued.parse(await offered.find(({status})=>status===201)!.json())
+  expect((await accept('invite-pora-wrong',chairInvite.token)).status).toBe(403)
+  const chair = await enroll('invite-pora-lead',chairInvite)
+  const divisionId = crypto.randomUUID()
+  await db.batch([
+    db.prepare("INSERT INTO access_divisions VALUES ('office',?,?,'Divisi Utama')").bind(event.id,divisionId),
+    db.prepare("INSERT INTO access_divisions VALUES ('office',?,'sibling-only','Divisi Tetangga')").bind(sibling.id),
+  ])
+  const chiefInput = data('invite-pora-chief',4000,divisionId)
+  expect((await request(path(chair,sibling.id),chair,'POST',chiefInput)).status).toBe(404)
+  expect((await request(path(chair),chair,'POST',{...chiefInput,divisionId:'sibling-only'})).status).toBe(409)
+  const chiefResponse = await request(path(chair),chair,'POST',chiefInput)
+  expect(chiefResponse.status).toBe(201)
+  const chief = await enroll('invite-pora-chief',delegatedInvitationIssued.parse(await chiefResponse.json()))
+  const memberInput = data('invite-pora-member',3000)
+  expect((await request(path(chief),chief,'POST',{...memberInput,divisionId})).status).toBe(400)
+  const memberResponse = await request(path(chief),chief,'POST',memberInput)
+  expect(memberResponse.status).toBe(201)
+  const member = await enroll('invite-pora-member',delegatedInvitationIssued.parse(await memberResponse.json()))
+  expect((await request(path(member),member,'POST',memberInput)).status).toBe(404)
+  expect(committeeMembersPage.parse(await (await request(committee(pa,event.id)+'/members',pa)).json()).entries)
+    .toEqual(expect.arrayContaining([expect.objectContaining({mandateId:member.id,role:'member',divisionName:'Divisi Utama'})]))
+  expect(await db.prepare("SELECT count(*) AS n FROM access_audit WHERE target_id=? AND action='invitation.issued'").bind(member.id).first('n')).toBe(1)
+
+  const pendingResponse = await request(path(chief),chief,'POST',data('invite-pora-pending',2400))
+  expect(pendingResponse.status).toBe(201)
+  const pending = delegatedInvitationIssued.parse(await pendingResponse.json())
+  expect((await request(events(owner)+'/'+event.id,owner,'PATCH',eventChange(event,1,'cancelled'))).status).toBe(204)
+  expect((await request(path(chief),chief,'POST',data('invite-pora-final',2400))).status).toBe(409)
+  expect((await request(delegationPath(pa.id)+'/invitations',pa,'POST',{
+    email:testEmail('invite-pora-final'),role:'event_lead',scopeId:event.id,membershipExpiresAt:initial.membershipExpiresAt,
+  })).status).toBe(409)
+  expect((await accept('invite-pora-pending',pending.token)).status).toBe(204)
 },15000)

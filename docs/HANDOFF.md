@@ -2,7 +2,7 @@
 
 ## Milestone aktif
 
-V0.4 · pengelolaan divisi kepanitiaan melalui PORA Office. V0.1 dan checkpoint V0.2 tersedia dalam riwayat branch `main`.
+V0.4 · penugasan jabatan melalui undangan kepanitiaan PORA Office. V0.1 dan checkpoint V0.2 tersedia dalam riwayat branch `main`.
 
 ## Pekerjaan tersimpan
 
@@ -27,32 +27,33 @@ V0.4 · pengelolaan divisi kepanitiaan melalui PORA Office. V0.1 dan checkpoint 
 - V0.4 menambah daftar program dan event administratif per workspace dengan pagination 20, UI PORA Office, nama/rincian program, nama/rincian event, lokasi teks, mulai/selesai UTC dari waktu perangkat, serta status direncanakan/berjalan/selesai/dibatalkan. Mandat owner/assistant workspace mengelola; event_lead/division_lead/member hanya melihat event mandat mereka dan label/status program terkait, tanpa rincian/daftar program. Bendahara/administrator ditolak. Program tidak bisa ditutup selama ada event terbuka; status akhir read-only, konfirmasi eksplisit di UI. Audit versi/status atomik; retry create identik hanya untuk versi awal dan aktor asal, perubahan memakai versi. Event baru mencatat scope IAM dengan ID dan nama sama melalui trigger D1; rename menyelaraskan nama scope. Scope lama tidak diadopsi, program event tidak bisa dipindahkan, dan status administratif tidak otomatis mencabut mandat/undangan atau menjalankan approval, agenda/sinkronisasi, notifikasi, publikasi/keuangan.
 - Panel Kepanitiaan menampilkan divisi dan penugasan efektif dengan jabatan, email akun dan akhir mandat. Owner/assistant serta ketua pelaksana melihat seluruh roster dalam event yang diizinkan. Ketua divisi melihat divisinya. Anggota hanya melihat penugasan dari mandat pilihannya. Cursor divisi dan roster terpisah, dan filter divisi mempersempit hasil. Struktur mencerminkan IAM yang sama mulai dari grant, perpanjangan, sampai berakhirnya akses.
 - Owner/assistant dan ketua pelaksana dapat membuat serta mengganti nama divisi pada event/program terbuka. Mutasi memakai `access_divisions` yang sama, dengan versi optimistik dan audit atomik. Nama baru tampil di daftar panitia dan opsi undangan. ID scope dan hubungan mandat tetap sama.
+- Panel Kepanitiaan menerbitkan undangan PA → ketua pelaksana → ketua divisi → anggota. Jabatan dan event diperiksa server dan memakai token, audit, penerimaan serta mandat IAM yang ada. Penugasan baru terlihat pada roster setelah penerima memakai tautan. Undangan Tim tetap menjadi tempat melihat dan menarik tautan.
+- Event/program final menghentikan penerbitan undangan penugasan baru pada PORA dan delegasi umum. Tautan lama tetap mengikuti aturan IAM saat ditukar. Kebijakan serah terima dan pencabutan mandat setelah event final menunggu checkpoint siklus akses.
 - Aturan Git mengabaikan file environment, kredensial OAuth, VAPID private key, token, kunci privat, dan database lokal.
 
 ## File yang berubah pada checkpoint ini
 
-- `apps/api/src/pora/committee-repository.ts`, `routes.ts`, dan `database/migrations/0021_pora_division_audit.sql`.
-- `packages/contracts/src/pora-committee.ts`, `apps/office/src/pora-committee.tsx`, tes integrasi dan browser PORA, serta dokumentasi terkait.
+- `apps/api/src/pora/committee-repository.ts`, `routes.ts`, dan `apps/api/src/access/delegation-repository.ts`.
+- Kontrak dan panel `pora-committee`, formulir `pora-committee-invitation.tsx`, tes integrasi/browser PORA, dan dokumentasi terkait.
 
 ## Migrasi terakhir
 
-Migrasi `0021_pora_division_audit.sql` menambah ledger versi dan dua trigger yang membuat atau mengganti nama scope divisi IAM. Divisi lama berada pada versi awal 1 dan baru mendapat baris audit saat namanya diubah. Simulator lokal memiliki 21 migrasi dengan `integrity_check=ok` dan nol pelanggaran foreign key.
+Migrasi terakhir tetap `0021_pora_division_audit.sql`. Penugasan memakai tabel dan trigger undangan/mandat yang sudah ada.
 
 ## Hasil pengujian
 
 | Pemeriksaan | Hasil |
 | --- | --- |
 | `pnpm typecheck`, `pnpm lint`, `pnpm build` | Lulus. |
-| `pnpm exec vitest run tests/unit/pora.integration.test.ts` | 5 lulus, termasuk tambah/ubah nama divisi, konflik versi serentak, pembatasan lintas cakupan, audit dan event final. |
-| `pnpm test` | 63 lulus pada 11 file. |
-| `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium pnpm test:e2e --workers=1 tests/e2e/pora.spec.ts tests/e2e/foundation.spec.ts` | 10 lulus di desktop dan emulasi mobile, termasuk penyimpanan serta perubahan nama pada roster. |
-| `pnpm db:migrate:local` | Migrasi `0021` terpasang. |
+| `pnpm test` | 64 lulus pada 11 file. |
+| `pnpm exec vitest run tests/unit/pora.integration.test.ts` | 6 lulus, termasuk rantai undangan, scope divisi, penukaran sekali pakai, audit dan finalisasi event. |
+| `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium pnpm test:e2e --workers=1 tests/e2e/pora.spec.ts tests/e2e/foundation.spec.ts` | 10 lulus di desktop dan emulasi mobile. Alur mencakup PA, penerima undangan terpisah, serta roster setelah penerimaan. |
 
-Staging Cloudflare/Access nyata, penugasan jabatan dari panel, subdivisi, dan akses historis bagi mandat yang berakhir masih tertunda. Roster event final tetap dapat dibaca dengan mandat aktif. Lokasi event masih berupa teks sampai checkpoint GIS. Lampiran V0.3 memakai simulator; Web Push mengikuti V0.7.
+Staging Cloudflare/Access nyata, subdivisi, dan akses historis bagi mandat yang berakhir masih tertunda. Roster event final tetap dapat dibaca dengan mandat aktif. Lokasi event masih berupa teks sampai checkpoint GIS. Lampiran V0.3 memakai simulator; Web Push mengikuti V0.7.
 
 ## Commit dan backup
 
-Checkpoint pembacaan struktur V0.4 adalah `593d6f0`. Branch lokal dicocokkan dengan `origin/main` sebelum checkpoint pengelolaan divisi. Jalankan `git log -1 --oneline` untuk SHA checkpoint ini. Checkpoint V0.2 adalah `84b7a3e`.
+Checkpoint pengelolaan divisi V0.4 adalah `2af88cb`. Branch lokal dicocokkan dengan `origin/main` sebelum checkpoint undangan. Jalankan `git log -1 --oneline` untuk SHA checkpoint ini. Checkpoint V0.2 adalah `84b7a3e`.
 
 Pada sesi sebelumnya, backup lokal checkpoint `48d2f21` dicatat tersedia di direktori sibling `../ayn-office-backup/`. `ayn-office-source.zip` memuat snapshot source. `ayn-office-full.bundle` memuat branch `main` beserta riwayatnya dan dapat dipulihkan dengan `git clone ../ayn-office-backup/ayn-office-full.bundle`. `SHA256SUMS` memuat checksum kedua arsip.
 
@@ -62,6 +63,6 @@ Pemilik membuat repository privat [tilusolusindo-code/ayn-office](https://github
 
 ## Pekerjaan berikutnya
 
-1. Hubungkan penugasan jabatan dan undangan kepanitiaan ke mandat yang sudah ada.
-2. Tetapkan akses sementara dan historis, lalu lanjutkan GIS administratif dengan data sintetis.
+1. Tetapkan siklus akses sementara dan historis kepanitiaan, termasuk aturan tautan dan mandat saat event final.
+2. Lanjutkan GIS administratif dengan data sintetis.
 3. Sebelum penggunaan data nyata atau staging/production, periksa izin serta kebijakan dan biaya penyimpanan, akses dan retensi.

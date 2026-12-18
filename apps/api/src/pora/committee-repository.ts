@@ -15,6 +15,8 @@ const committeeScope = poraActorScope + `, committee AS (
 const divisionJoin = 'd.workspace_id = c.workspace_id AND d.event_id = c.event_id'
 const divisionVersion = `COALESCE((SELECT MAX(h.version) FROM pora_division_audit AS h
   WHERE h.workspace_id = d.workspace_id AND h.event_id = d.event_id AND h.division_id = d.id), 1)`
+const invitationRole = `(SELECT child_role FROM access_delegation_rules AS r
+  WHERE r.parent_role = committee.role AND r.scope_kind <> 'workspace')`
 
 type Division = CommitteeDivisionsPage['entries'][number]
 type Member = CommitteeMembersPage['entries'][number]
@@ -27,9 +29,15 @@ export function committeeRepository(db: D1Database, identity: AccessIdentity, se
   const manageEvent = (event: string) => query('SELECT 1 FROM committee WHERE can_manage = 1').bind(...actor, event).first()
 
   return {
+    async invitationRole(event: string) {
+      const row = await query('SELECT ' + invitationRole + ' AS role FROM committee').bind(...actor, event)
+        .first<{ role: CommitteeDivisionsPage['invitationRole'] }>()
+      return row?.role ?? null
+    },
+
     async divisions(event: string, after?: string): Promise<CommitteeDivisionsPage | null> {
       const [permission, result] = await db.batch([
-        query('SELECT can_manage AND is_open AS can_edit FROM committee').bind(...actor, event),
+        query('SELECT can_manage AND is_open AS can_edit, CASE WHEN is_open = 1 THEN ' + invitationRole + ' END AS invite_role FROM committee').bind(...actor, event),
         query(`
           SELECT d.id, d.name, ${divisionVersion} AS version FROM committee AS c
           JOIN access_divisions AS d ON ${divisionJoin}
@@ -40,8 +48,9 @@ export function committeeRepository(db: D1Database, identity: AccessIdentity, se
       if (!permission?.results.length || !result) return null
       const rows = result.results as unknown as Division[]
       const entries = rows.slice(0, pageSize)
-      const capabilities = permission.results[0] as { can_edit: number }
-      return { canManage: Boolean(capabilities.can_edit), entries, next: rows.length > pageSize ? entries.at(-1)!.id : null }
+      const capabilities = permission.results[0] as { can_edit: number; invite_role: CommitteeDivisionsPage['invitationRole'] }
+      return { canManage: Boolean(capabilities.can_edit), invitationRole: capabilities.invite_role,
+        entries, next: rows.length > pageSize ? entries.at(-1)!.id : null }
     },
 
     async createDivision(event: string, input: CommitteeDivisionCreate) {

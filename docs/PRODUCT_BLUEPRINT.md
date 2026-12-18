@@ -27,5 +27,6 @@ PWA installable di Android dan iPhone, Web Push dan integrasi Google Calendar wa
 1. Fondasi program/event administratif pada workspace dan IAM yang ada — tersedia lokal. Lifecycle direncanakan, berjalan, selesai/dibatalkan (final); lokasi berupa teks. Program/event tidak memicu tindakan lintas modul otomatis.
 2. Struktur kepanitiaan dengan tampilan divisi, jabatan, dan masa mandat efektif berdasarkan scope event — tersedia lokal.
 3. Pembuatan dan perubahan nama divisi pada scope IAM, dengan audit dan batas event terbuka — tersedia lokal.
-4. Penugasan jabatan, integrasi undangan dan mandat, serta akses sementara dan historis — berikutnya.
-5. GIS administratif menggunakan data sintetis dan izin cakupan; tidak memublikasikan lokasi privat.
+4. Penugasan jabatan lewat undangan IAM dari panel kepanitiaan — tersedia lokal.
+5. Siklus akses sementara, kebijakan event selesai, dan akses historis — berikutnya.
+6. GIS administratif menggunakan data sintetis dan izin cakupan; tidak memublikasikan lokasi privat.

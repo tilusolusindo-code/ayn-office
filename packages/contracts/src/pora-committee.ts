@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { delegationId } from './delegation'
+import { delegatedInvitationCreate, delegationId } from './delegation'
 
 export const committeeDivisionsQuery = z.strictObject({ after: delegationId.optional() })
 export const committeeMembersQuery = committeeDivisionsQuery.extend({ divisionId: delegationId.optional() })
@@ -7,9 +7,14 @@ const name = z.string().trim().min(1).max(160)
 const version = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
 export const committeeDivisionCreate = z.strictObject({ id: z.uuid(), name })
 export const committeeDivisionUpdate = z.strictObject({ name, version })
+const committeeRole = z.enum(['event_lead', 'division_lead', 'member'])
+export const committeeInvitationCreate = delegatedInvitationCreate.omit({ role: true, scopeId: true }).extend({
+  divisionId: delegationId.nullable(),
+})
 
 export const committeeDivisionsPage = z.object({
   canManage: z.boolean(),
+  invitationRole: committeeRole.nullable(),
   entries: z.array(z.object({ id: delegationId, name: z.string(), version })).max(20),
   next: delegationId.nullable(),
 })
@@ -18,7 +23,7 @@ export const committeeMembersPage = z.object({
   entries: z.array(z.object({
     mandateId: delegationId,
     email: z.email(),
-    role: z.enum(['event_lead', 'division_lead', 'member']),
+    role: committeeRole,
     divisionName: z.string().nullable(),
     expiresAt: z.iso.datetime({ precision: 3 }),
   })).max(20),

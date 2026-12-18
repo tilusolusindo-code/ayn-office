@@ -1,5 +1,10 @@
 # Changelog
 
+## V0.4 · Undangan jabatan kepanitiaan
+
+- PA, ketua pelaksana dan ketua divisi dapat mengundang jabatan turunan langsung dari event PORA. Tautan dan penerimaan memakai IAM yang sama. Roster menampilkan mandat setelah penerima yang sah memakai tautan.
+- Server mematok event dan jabatan, memeriksa divisi dan batas masa mandat, serta menolak undangan penugasan baru pada event/program final.
+
 ## V0.4 · Pengelolaan divisi kepanitiaan
 
 - Pimpinan, PA dan ketua pelaksana dapat membuat dan mengganti nama divisi IAM langsung dari event terbuka. ID divisi tetap sama sehingga penugasan yang sudah ada mengikuti nama baru.

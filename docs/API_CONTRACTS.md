@@ -183,9 +183,10 @@ Nama 1–160 karakter, deskripsi 0–2000, venue 0–160; tanggal ISO UTC presis
 
 | Endpoint | Hasil |
 | --- | --- |
-| `GET /events/:id/committee/divisions?after=…` | `{canManage,entries,next}` dengan `{id,name,version}` divisi yang terjangkau. |
+| `GET /events/:id/committee/divisions?after=…` | `{canManage,invitationRole,entries,next}` dengan `{id,name,version}` divisi yang terjangkau. `invitationRole` berisi jabatan yang dapat diundang pada event terbuka, atau `null`. |
 | `POST /events/:id/committee/divisions` | `{id,name}` dengan UUID dari klien. Membuat divisi IAM dan audit dalam satu statement. Respons 201 untuk pembuatan dan 200 untuk pengulangan identik oleh mandat asal saat divisi masih di versi pertama dan event terbuka. |
 | `PATCH /events/:id/committee/divisions/:divisionId` | `{name,version}`. Respons 204 memperbarui nama IAM dan audit. ID scope yang sama tetap dipakai oleh mandat dan undangan. |
 | `GET /events/:id/committee/members?after=…&divisionId=…` | `{entries,next}` dengan `{mandateId,email,role,divisionName,expiresAt}` dari mandat aktif. `divisionId` opsional mempersempit hasil. |
+| `POST /events/:id/committee/invitations` | `{email,membershipExpiresAt,divisionId}`. Server menentukan jabatan dari mandat aktif dan menetapkan event dari path. `divisionId` wajib untuk ketua divisi yang diundang oleh ketua pelaksana, dan `null` pada undangan lain. Respons 201 memuat tautan sekali pakai dalam bentuk token, `id`, `expiresAt`, dan `membershipExpiresAt`; penerimaan memakai `/api/v1/auth/invitations/accept`. Konflik masa mandat, cakupan divisi, duplikasi undangan, atau event/program final menghasilkan 409. |
 
 Daftar memakai prefix PORA, maksimal 20 entri per halaman, dan `next` diteruskan sebagai `after`. Nama divisi bernilai `null` untuk jabatan tingkat event. Filter divisi yang tidak terlihat menghasilkan daftar kosong. Mutasi mengikuti aturan same-origin JSON PORA dengan nama hasil trim 1–160 karakter. Versi basi, nama yang sama pada perubahan, duplikasi ID atau status event/program final menghasilkan 409. Mandat atau target di luar izin menghasilkan 404.

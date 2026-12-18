@@ -116,7 +116,7 @@ export function delegationRepository(db: D1Database, identity: AccessIdentity, i
       return { entries, next: cursorEntry ? { at: cursorEntry.issuedAt, id: cursorEntry.id } : null }
     },
 
-    async issue(input: DelegatedInvitationCreate) {
+    async issue(input: DelegatedInvitationCreate, poraEvent: string | null = null) {
       const id = crypto.randomUUID()
       const token = opaqueToken()
       const tokenHash = await hashToken(token)
@@ -143,14 +143,20 @@ export function delegationRepository(db: D1Database, identity: AccessIdentity, i
         )
         SELECT ?5, ?6, ?10, e.workspace_id, e.event_id, e.division_id, e.role, e.parent_id,
           unixepoch(), MIN(unixepoch() + 86400, ?9), ?9
-        FROM eligible e WHERE NOT EXISTS (
+        FROM eligible e WHERE (?11 IS NULL OR e.event_id = ?11)
+          AND NOT EXISTS (
+            SELECT 1 FROM pora_events AS pe JOIN pora_programs AS pp
+              ON pp.workspace_id = pe.workspace_id AND pp.id = pe.program_id
+            WHERE pe.workspace_id = e.workspace_id AND pe.id = e.event_id
+              AND (pe.status IN ('completed','cancelled') OR pp.status IN ('completed','cancelled'))
+          ) AND NOT EXISTS (
           SELECT 1 FROM invitations i
           WHERE i.parent_id = e.parent_id AND i.email = ?10 AND i.role = e.role
             AND i.event_id IS e.event_id AND i.division_id IS e.division_id
             AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > unixepoch()
         )
         RETURNING expires_at, membership_expires_at
-      `).bind(...actor, id, tokenHash, input.role, input.scopeId, expiry, input.email)
+      `).bind(...actor, id, tokenHash, input.role, input.scopeId, expiry, input.email, poraEvent)
         .first<IssuedRow>()
       return issued ? issuedInvitation(id, token, issued) : null
     },

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { roleNames } from './access-labels'
 import { usePoraPage } from './pora-page'
+import { CommitteeInvitation } from './pora-committee-invitation'
 
 const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
 type Division = CommitteeDivisionsPage['entries'][number]
@@ -66,6 +67,10 @@ export function PoraCommittee({ endpoint }: { endpoint: string }) {
           <DivisionEditor key={editing} endpoint={divisionsEndpoint} item={item} onSaved={saved} onCancel={() => setEditing(undefined)} />
         )}
       </>}
+      {!loading && page?.invitationRole && (
+        <CommitteeInvitation key={page.invitationRole === 'division_lead' ? 'division:' + (division?.id ?? '') : page.invitationRole}
+          endpoint={endpoint + '/invitations'} role={page.invitationRole} division={division} />
+      )}
       <CommitteeMembers key={rosterRevision + ':' + (division?.id ?? '')} endpoint={endpoint} division={division} clearDivision={() => setDivision(undefined)} />
     </section>
   )

@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
 import { startAccessHarness, testEmail } from '../support/access'
 
-test('pimpinan membuat program dan event lalu melihat struktur kepanitiaan', async ({ page }) => {
+test('pimpinan mengelola struktur dan PA mengundang ketua pelaksana', async ({ page, browser }) => {
   test.setTimeout(60_000)
   const harness = await startAccessHarness()
   try {
@@ -11,14 +12,17 @@ test('pimpinan membuat program dan event lalu melihat struktur kepanitiaan', asy
       harness.database.prepare(`INSERT INTO mandates(id,subject,workspace_id,role,parent_id,starts_at,expires_at)
         VALUES ('pora-e2e-owner','pora-e2e-owner','pora-e2e','owner',NULL,unixepoch(),unixepoch()+7200)`),
     ])
-    const jwt = await harness.assertion('pora-e2e-owner')
-    await page.route(/\/api\/v1\/(auth\/.*|pora\/.*)/, async (route) => {
-      const incoming = route.request()
-      const headers = new Headers(await incoming.allHeaders())
-      headers.set('Cf-Access-Jwt-Assertion',jwt)
-      const response = await harness.app.request(incoming.url(), { method:incoming.method(),headers,body:incoming.postData() },harness.bindings)
-      await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()})
-    })
+    const authenticate = async (target: Page, subject: string) => {
+      const jwt = await harness.assertion(subject)
+      await target.route(/\/api\/v1\/(auth\/.*|pora\/.*)/, async (route) => {
+        const incoming = route.request()
+        const headers = new Headers(await incoming.allHeaders())
+        headers.set('Cf-Access-Jwt-Assertion',jwt)
+        const response = await harness.app.request(incoming.url(), { method:incoming.method(),headers,body:incoming.postData() },harness.bindings)
+        await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()})
+      })
+    }
+    await authenticate(page, 'pora-e2e-owner')
     await page.goto('/')
     await page.getByRole('button',{name:'Masuk',exact:true}).click()
     await page.getByRole('button',{name:'Buka PORA Office'}).click()
@@ -64,5 +68,34 @@ test('pimpinan membuat program dan event lalu melihat struktur kepanitiaan', asy
     await structure.getByRole('button',{name:'Simpan divisi'}).click()
     await expect(structure.getByText('Ketua divisi · Divisi Program')).toBeVisible()
     expect(await harness.database.prepare('SELECT count(*) AS n FROM pora_division_audit WHERE division_id=?').bind(division).first('n')).toBe(2)
+    const assistant = await browser.newPage()
+    const recipient = await browser.newPage()
+    try {
+      await authenticate(assistant, 'pora-e2e-pa')
+      await authenticate(recipient, 'pora-e2e-receiver')
+      await assistant.goto(new URL('/', page.url()).href)
+      await assistant.getByRole('button',{name:'Masuk',exact:true}).click()
+      await assistant.getByRole('button',{name:'Buka PORA Office'}).click()
+      await assistant.getByRole('button',{name:'Lihat kepanitiaan'}).click()
+      const panel = assistant.getByRole('region',{name:'Struktur kepanitiaan'})
+      await panel.getByRole('button',{name:'Undang ketua pelaksana'}).click()
+      await panel.getByLabel('Email calon panitia').fill(testEmail('pora-e2e-receiver'))
+      const localEnd = await assistant.evaluate(() => {
+        const end = new Date(Date.now() + 30 * 60_000)
+        return new Date(end.valueOf() - end.getTimezoneOffset() * 60_000).toISOString().slice(0,16)
+      })
+      await panel.getByLabel('Akhir mandat kepanitiaan (waktu perangkat)').fill(localEnd)
+      await panel.getByRole('button',{name:'Buat undangan kepanitiaan'}).click()
+      const link = panel.getByRole('textbox',{name:'Tautan undangan kepanitiaan'})
+      await expect(link).toHaveValue(/#undangan=[a-f0-9]{64}$/)
+      await recipient.goto(await link.inputValue())
+      await recipient.getByRole('button',{name:'Terima undangan'}).click()
+      await expect(recipient.getByText('PORA sintetis / Event uji PORA · Ketua pelaksana')).toBeVisible()
+      await assistant.getByRole('button',{name:'Perbarui panitia'}).click()
+      await expect(panel.getByText(testEmail('pora-e2e-receiver'))).toBeVisible()
+    } finally {
+      await assistant.close()
+      await recipient.close()
+    }
   } finally { await harness.runtime.dispose() }
 })

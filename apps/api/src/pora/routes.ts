@@ -1,4 +1,4 @@
-import { committeeDivisionCreate, committeeDivisionUpdate, committeeDivisionsQuery, committeeMembersQuery, delegationId, poraEventCreate, poraEventsQuery, poraEventUpdate, poraId, poraProgramCreate, poraProgramsQuery, poraProgramUpdate } from '@ayn/contracts'
+import { committeeDivisionCreate, committeeDivisionUpdate, committeeDivisionsQuery, committeeInvitationCreate, committeeMembersQuery, delegationId, poraEventCreate, poraEventsQuery, poraEventUpdate, poraId, poraProgramCreate, poraProgramsQuery, poraProgramUpdate } from '@ayn/contracts'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
@@ -7,10 +7,12 @@ import type { AccessEnv, AccessVerifier } from '../access/auth'
 import { createAccessVerifier } from '../access/identity'
 import { poraRepository } from './repository'
 import { committeeRepository } from './committee-repository'
+import { delegationRepository } from '../access/delegation-repository'
 
 type PoraEnv = AccessEnv & { Variables: {
   pora: ReturnType<typeof poraRepository>
   committee: ReturnType<typeof committeeRepository>
+  delegation: ReturnType<typeof delegationRepository>
 } }
 const base = '/api/v1/pora/:mandateId'
 const divisions = base + '/events/:id/committee/divisions'
@@ -28,6 +30,7 @@ export function poraRoutes(verify: AccessVerifier = createAccessVerifier()) {
     if (!mandate.success) return context.json(invalid, 400)
     context.set('pora', poraRepository(access.db, access.identity, access.idHash, mandate.data))
     context.set('committee', committeeRepository(access.db, access.identity, access.idHash, mandate.data))
+    context.set('delegation', delegationRepository(access.db, access.identity, access.idHash, mandate.data))
     await next()
   })
   const jsonLimit = bodyLimit({ maxSize: 12000, onError: (context) => context.json(invalid, 413) })
@@ -77,6 +80,19 @@ export function poraRoutes(verify: AccessVerifier = createAccessVerifier()) {
     if (!event.success || !input.success) return context.json(invalid, 400)
     const page = await context.var.committee.members(event.data, input.data)
     return page ? context.json(page) : context.json(missing, 404)
+  })
+  router.post(base + '/events/:id/committee/invitations', authorize, jsonLimit, jsonOnly, async (context) => {
+    const event = poraId.safeParse(context.req.param('id'))
+    const input = committeeInvitationCreate.safeParse(await context.req.json().catch(() => null))
+    if (!event.success || !input.success) return context.json(invalid, 400)
+    const role = await context.var.committee.invitationRole(event.data)
+    if (!role) return context.json(missing, 404)
+    const { email, membershipExpiresAt, divisionId } = input.data
+    if ((role === 'division_lead') !== (divisionId !== null)) return context.json(invalid, 400)
+    const invitation = await context.var.delegation.issue({
+      email, membershipExpiresAt, role, scopeId: role === 'event_lead' ? event.data : divisionId,
+    }, event.data)
+    return invitation ? context.json(invitation, 201) : context.json({ error: { code: 'conflict' } }, 409)
   })
   router.post(base + '/programs', authorize, jsonLimit, jsonOnly, async (context) => {
     const input = poraProgramCreate.safeParse(await context.req.json().catch(() => null))
