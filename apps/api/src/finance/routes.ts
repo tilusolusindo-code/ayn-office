@@ -1,4 +1,4 @@
-import { budgetCreate, budgetDecision, cashExport, delegationId, financeCreate, financeDecision, financeId, financeProof, financeProofMaxBytes, financeQuery } from '@ayn/contracts'
+import { budgetCreate, budgetDecision, cashExport, delegationId, financeCreate, financeDecision, financeId, financeProof, financeProofMaxBytes, financeQuery, reimbursementCreate } from '@ayn/contracts'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
@@ -7,9 +7,10 @@ import type { AccessEnv, AccessVerifier } from '../access/auth'
 import { createAccessVerifier } from '../access/identity'
 import { validAttachment } from '../private-file'
 import { financeProofRepository } from './proof-repository'
+import { reimbursementRepository } from './reimbursement-repository'
 import { financeRepository } from './repository'
 
-type Env = AccessEnv & { Variables: { finance: ReturnType<typeof financeRepository>; proof: ReturnType<typeof financeProofRepository> } }
+type Env = AccessEnv & { Variables: { finance: ReturnType<typeof financeRepository>; proof: ReturnType<typeof financeProofRepository>; claims: ReturnType<typeof reimbursementRepository> } }
 const base = '/api/v1/finance/:mandateId'
 const invalid = { error: { code: 'invalid_request' } }
 const missing = { error: { code: 'not_found' } }
@@ -32,12 +33,34 @@ export function financeRoutes(verify: AccessVerifier = createAccessVerifier()) {
     context.set('proof',financeProofRepository(access.db,[access.idHash,access.identity.subject,access.identity.email,mandate.data],
       context.env.APP_MODE==='development'?context.env.TASK_ATTACHMENTS:undefined))
 
+    context.set('claims',reimbursementRepository(access.db,[access.idHash,access.identity.subject,access.identity.email,mandate.data]))
     await next()
   })
   const limit = bodyLimit({ maxSize: 8000, onError: (context) => context.json(invalid, 413) })
   const jsonOnly = createMiddleware<Env>(async (context, next) => {
     if (context.req.header('Content-Type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') return context.json(invalid, 415)
     await next()
+  })
+
+  const claims = base + '/reimbursements'
+  router.get(claims,authorize,async (context)=>{
+    const input = financeQuery.pick({after:true}).safeParse(context.req.query())
+    if (!input.success) return context.json(invalid,400)
+    const result = await context.var.claims.list(input.data.after)
+    return result?context.json(result):context.json(missing,404)
+  })
+  router.get(claims+'/events',authorize,async (context)=>{
+    const input = financeQuery.pick({after:true}).safeParse(context.req.query())
+    if (!input.success) return context.json(invalid,400)
+    const result = await context.var.claims.events(input.data.after)
+    return result?context.json(result):context.json(missing,404)
+  })
+  router.post(claims,authorize,limit,jsonOnly,async (context)=>{
+    const input = reimbursementCreate.safeParse(await context.req.json().catch(()=>null))
+    if (!input.success) return context.json(invalid,400)
+    const result = await context.var.claims.submit(input.data)
+    if (result==='created'||result==='replayed') return context.json({id:input.data.id},result==='created'?201:200)
+    return context.json({error:{code:result}},result==='conflict'?409:404)
   })
 
   const proof = base + '/entries/:id/proof'

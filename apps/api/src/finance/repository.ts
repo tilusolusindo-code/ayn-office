@@ -2,16 +2,20 @@ import type { BudgetCreate, BudgetDecision, BudgetPage, CashExport, FinanceCreat
 import type { D1Database } from '@cloudflare/workers-types'
 import type { AccessIdentity } from '../access/identity'
 
-export const financeActorScope = `
+export function financeScope(roles: 'ledger' | 'claims') {
+  const rolesSql = roles==='ledger'?"'owner','treasurer'":"'owner','treasurer','assistant'"
+  return `
   WITH actor AS (
-    SELECT m.id, m.workspace_id, i.subject
+    SELECT m.id, m.workspace_id, i.subject, m.role
     FROM sessions AS s JOIN identities AS i ON i.subject = s.subject
     JOIN active_mandates AS m ON m.subject = i.subject
     WHERE s.id_hash = ?1 AND i.subject = ?2 AND i.email = ?3 AND m.id = ?4
       AND s.revoked_at IS NULL AND s.expires_at > unixepoch()
-      AND m.role IN ('owner','treasurer') AND m.event_id IS NULL AND m.division_id IS NULL
+      AND m.role IN (${rolesSql}) AND m.event_id IS NULL AND m.division_id IS NULL
   )
 `
+}
+export const financeActorScope = financeScope('ledger')
 const transitions = { approve: ['pending', 'approved'], reject: ['pending', 'rejected'], reconcile: ['approved', 'reconciled'] } as const
 type Row = Omit<FinancePage['entries'][number], 'allowedActions'> & { own: number }
 
@@ -40,7 +44,7 @@ export function financeRepository(db: D1Database, identity: AccessIdentity, sess
         query(book).bind(...args),
         query(`
           SELECT f.id,f.event_id AS eventId,f.direction,f.amount_idr AS amountIdr,f.occurred_on AS occurredOn,
-            f.memo,f.status,f.note,f.version,(submitter.subject = a.subject) AS own
+            f.memo,f.status,f.note,f.version,f.kind,f.paid_on AS paidOn,(submitter.subject = a.subject) AS own
           FROM actor a JOIN finance_entries f ON f.workspace_id=a.workspace_id
           JOIN mandates submitter ON submitter.id=f.submitted_by
           WHERE f.event_id IS ?5 AND (?6 IS NULL OR f.id>?6) ORDER BY f.id LIMIT 21
@@ -48,8 +52,8 @@ export function financeRepository(db: D1Database, identity: AccessIdentity, sess
         query(`
           SELECT CAST(COALESCE(SUM(CASE WHEN f.direction='income' THEN f.amount_idr END),0) AS TEXT) AS income,
                  CAST(COALESCE(SUM(CASE WHEN f.direction='expense' THEN f.amount_idr END),0) AS TEXT) AS expense
-          FROM actor a JOIN finance_entries f ON f.workspace_id=a.workspace_id
-          WHERE f.event_id IS ?5 AND f.status IN ('approved','reconciled')
+          FROM actor a JOIN finance_posted_entries f ON f.workspace_id=a.workspace_id
+          WHERE f.event_id IS ?5
         `).bind(...args),
       ])
       if (!allowed?.results.length || !result || !totals) return null
@@ -64,14 +68,13 @@ export function financeRepository(db: D1Database, identity: AccessIdentity, sess
     async exportCash(input: CashExport) {
       const args = [...actor,input.eventId,input.start,input.end] as const
       const matching = `
-        FROM (${book}) AS a JOIN finance_entries AS f ON f.workspace_id=a.workspace_id
-        WHERE f.event_id IS ?5 AND f.status IN ('approved','reconciled')
-          AND f.occurred_on BETWEEN ?6 AND ?7
+        FROM (${book}) AS a JOIN finance_posted_entries AS f ON f.workspace_id=a.workspace_id
+        WHERE f.event_id IS ?5 AND f.posting_date BETWEEN ?6 AND ?7
       `
       type ExportRow = Pick<Row,'id'|'occurredOn'|'direction'|'amountIdr'|'memo'|'status'|'note'>
       const [rows, audit] = await db.batch<ExportRow>([
-        query(`SELECT f.id,f.occurred_on AS occurredOn,f.direction,f.amount_idr AS amountIdr,f.memo,f.status,f.note
-          ${matching} ORDER BY f.occurred_on,f.id LIMIT 1001`).bind(...args),
+        query(`SELECT f.id,f.posting_date AS occurredOn,f.direction,f.amount_idr AS amountIdr,f.memo,f.status,f.note
+          ${matching} ORDER BY f.posting_date,f.id LIMIT 1001`).bind(...args),
         query(`INSERT INTO finance_export_audit(id,workspace_id,event_id,actor_mandate_id,start_date,end_date,row_count,occurred_at)
           SELECT ?8,a.workspace_id,?5,a.id,?6,?7,matched.n,unixepoch() FROM (${book}) AS a
           CROSS JOIN (SELECT COUNT(*) AS n FROM (SELECT 1 ${matching} LIMIT 1001)) AS matched
@@ -92,7 +95,7 @@ export function financeRepository(db: D1Database, identity: AccessIdentity, sess
       if (inserted) return 'created'
       const replay = await query(`
         SELECT 1 FROM actor a JOIN finance_entries f ON f.workspace_id=a.workspace_id
-        WHERE f.id=?6 AND f.submitted_by=a.id AND f.event_id IS ?5 AND f.direction=?7
+        WHERE f.id=?6 AND f.kind='general' AND f.submitted_by=a.id AND f.event_id IS ?5 AND f.direction=?7
           AND f.amount_idr=?8 AND f.occurred_on=?9 AND f.memo=?10
       `).bind(...args).first()
       return replay ? 'replayed' : await query(book).bind(...actor,input.eventId).first() ? 'conflict' : 'not_found'
@@ -101,12 +104,15 @@ export function financeRepository(db: D1Database, identity: AccessIdentity, sess
     async decide(id: string, input: FinanceDecision) {
       const [before, after] = transitions[input.action]
       const updated = await query(`
-        UPDATE finance_entries SET status=?8,note=?9,version=version+1,updated_by=?4,updated_at=unixepoch()
-        WHERE id=?5 AND version=?6 AND status=?7 AND EXISTS (
+        UPDATE finance_entries SET status=?8,note=?9,paid_on=?10,version=version+1,updated_by=?4,updated_at=unixepoch()
+        WHERE id=?5 AND version=?6 AND status=?7
+          AND ((kind='reimbursement' AND ?8='reconciled' AND ?10 BETWEEN occurred_on AND date('now'))
+               OR ((kind='general' OR ?8<>'reconciled') AND ?10 IS NULL))
+          AND EXISTS (
           SELECT 1 FROM actor a JOIN mandates submitter ON submitter.id=finance_entries.submitted_by
           WHERE a.workspace_id=finance_entries.workspace_id AND a.subject<>submitter.subject
         ) RETURNING id
-      `).bind(...actor,id,input.version,before,after,input.note).first()
+      `).bind(...actor,id,input.version,before,after,input.note,input.paidOn ?? null).first()
       if (updated) return 'updated'
       const visible = await query('SELECT 1 FROM actor a JOIN finance_entries f ON f.workspace_id=a.workspace_id WHERE f.id=?5')
         .bind(...actor,id).first()
@@ -126,8 +132,8 @@ export function financeRepository(db: D1Database, identity: AccessIdentity, sess
         query(`SELECT
           CAST(COALESCE((SELECT SUM(b.quantity*b.unit_price_idr) FROM finance_budget_lines b
             WHERE b.workspace_id=a.workspace_id AND b.event_id IS ?5 AND b.status='approved'),0) AS TEXT) AS approvedBudget,
-          CAST(COALESCE((SELECT SUM(f.amount_idr) FROM finance_entries f
-            WHERE f.workspace_id=a.workspace_id AND f.event_id IS ?5 AND f.status IN ('approved','reconciled') AND f.direction='expense'),0) AS TEXT) AS actualExpense
+          CAST(COALESCE((SELECT SUM(f.amount_idr) FROM finance_posted_entries f
+            WHERE f.workspace_id=a.workspace_id AND f.event_id IS ?5 AND f.direction='expense'),0) AS TEXT) AS actualExpense
           FROM actor a`).bind(...args),
       ])
       if (!allowed?.results.length || !result || !totals) return null

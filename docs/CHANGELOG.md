@@ -1,5 +1,9 @@
 # Changelog
 
+## V0.5 · Penggantian biaya
+
+- Pengaju membuat klaim dan memantau statusnya. Pemeriksa dengan identitas berbeda menyetujui dan mencatat tanggal pembayaran manual. Klaim dihitung satu kali saat pembayaran dan memakai tanggal bayar pada ekspor kas.
+
 ## V0.5 · Bukti transaksi privat
 
 - Pengaju menyimpan bukti pengeluaran pada penyimpanan privat. Pimpinan dan bendahara yang berwenang dapat mengunduh setelah file diperiksa integritasnya. Referensi rekonsiliasi tetap dapat dipakai.

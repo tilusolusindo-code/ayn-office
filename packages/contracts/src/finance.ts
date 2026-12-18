@@ -17,13 +17,13 @@ export const financeCreate = z.strictObject({
   memo: z.string().trim().min(1).max(200),
 })
 
-export const financeDecision = z.strictObject({ action: decision, version, note: z.string().trim().max(1000) })
-  .refine(({ action, note }) => action === 'approve' || note.length > 0)
+export const financeDecision = z.strictObject({ action: decision, version, note: z.string().trim().max(1000), paidOn:z.iso.date().optional() })
+  .refine(({ action, note, paidOn }) => (action === 'approve' || note.length > 0) && (action==='reconcile'||!paidOn))
 
 export const financeQuery = z.strictObject({ eventId: financeId.optional(), after: financeId.optional() })
 
 export const financePage = z.object({
-  entries: z.array(financeCreate.extend({ status, version, note: z.string(), allowedActions: z.array(decision) })).max(20),
+  entries: z.array(financeCreate.extend({ status, version, note: z.string(), kind:z.enum(['general','reimbursement']), paidOn:z.iso.date().nullable(), allowedActions: z.array(decision) })).max(20),
   next: financeId.nullable(),
   income: z.string().regex(/^\d+$/),
   expense: z.string().regex(/^\d+$/),
@@ -72,3 +72,11 @@ export const financeProofView = z.object({
 })
 export type FinanceProof = z.infer<typeof financeProof>
 export type FinanceProofView = z.infer<typeof financeProofView>
+
+export const reimbursementCreate = financeCreate.omit({direction:true})
+export const reimbursementPage = z.object({
+  entries:z.array(reimbursementCreate.extend({eventName:z.string().nullable(),status,note:z.string(),paidOn:z.iso.date().nullable()})).max(20),
+  next:financeId.nullable(),
+})
+export type ReimbursementCreate = z.infer<typeof reimbursementCreate>
+export type ReimbursementPage = z.infer<typeof reimbursementPage>

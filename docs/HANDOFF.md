@@ -43,6 +43,8 @@ V0.5 · dokumen privat berversi, PDF final, dan realisasi anggaran LPJ di atas f
 
 - Pengaju pengeluaran bisa menyimpan satu bukti PDF/JPEG/PNG maksimal 5 MiB pada pengeluaran tertunda atau disetujui. Pimpinan dan bendahara workspace yang aktif bisa membaca bukti. File disimpan melalui binding R2 privat yang sudah ada, dicek SHA-256 saat unduh, dan dicatat di D1. Upload ulang identik tidak menduplikasi bukti. Unggah dan unduh byte masih terbatas pada mode pengembangan.
 
+- Penggantian biaya organisasi/event menggunakan satu pencatatan pengeluaran. Pimpinan, PA dan bendahara bisa mengajukan dan mengikuti status sendiri serta menyimpan bukti bila simulator file tersedia. Pemeriksa dengan identitas berbeda menyetujui dan mencatat pembayaran manual. Realisasi dan ekspor kas membaca klaim hanya setelah pembayaran, sesuai tanggal bayar.
+
 ## File, migrasi, dan verifikasi
 
 - Modul `apps/api/src/finance`, panel Finance, kontrak Finance, serta migrasi `0024_finance_cash_ledger.sql` dan `0025_finance_budget_lines.sql`.
@@ -61,7 +63,9 @@ V0.5 · dokumen privat berversi, PDF final, dan realisasi anggaran LPJ di atas f
 
 - Bukti transaksi: `0033_finance_proofs.sql`; D1 lokal 33 migrasi, integritas bersih dan nol pelanggaran foreign key. Vitest 68/68, Playwright Finance 2/2, typecheck, lint dan build lulus.
 
-Staging Cloudflare/Access nyata masih tertunda. Data kas, anggaran dan bukti uji sintetis. Rekonsiliasi tetap menerima referensi manual. Bukti file opsional tersedia untuk pengeluaran di simulator. Reimbursement, ekspor RAB, RAB program/divisi dan buku pribadi/merchandise/bantuan masih tertunda. GIS memakai katalog lokal, dengan pemetaan agenda di luar PORA serta subdivisi masih tertunda.
+- Penggantian biaya: `0034_finance_reimbursements.sql`. D1 lokal 34 migrasi, integritas dan foreign key bersih. Vitest terarah Finance/PORA 9/9 dan Playwright Finance 2/2. Typecheck, lint dan build lulus.
+
+Staging Cloudflare/Access nyata masih tertunda. Data kas, anggaran dan bukti uji sintetis. Rekonsiliasi tetap menerima referensi manual. Bukti file opsional tersedia untuk pengeluaran di simulator. Ekspor RAB, RAB program/divisi dan buku pribadi/merchandise/bantuan masih tertunda. GIS memakai katalog lokal, dengan pemetaan agenda di luar PORA serta subdivisi masih tertunda.
 
 ## Commit dan backup
 

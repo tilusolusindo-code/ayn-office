@@ -191,8 +191,9 @@ function CashBook({ endpoint, eventId }: { endpoint: string; eventId: string | n
   async function decide(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!review) return
-    const note = new FormData(event.currentTarget).get('note')
-    const input = financeDecision.safeParse({ action: review.action, version: review.entry.version, note })
+    const fields = new FormData(event.currentTarget)
+    const input = financeDecision.safeParse({ action: review.action, version: review.entry.version,
+      note:fields.get('note'),paidOn:fields.get('paidOn')??undefined })
     if (!input.success) { setFailure('Isi alasan atau referensi bukti.'); return }
     if (await save(endpoint + '/' + review.entry.id,'PATCH',input.data)) {
       setReview(undefined)
@@ -228,15 +229,19 @@ function CashBook({ endpoint, eventId }: { endpoint: string; eventId: string | n
         {page.entries.map((entry) => <li className="agenda-item" key={entry.id}><div className="w-full">
           <h4 className="font-semibold">{entry.memo}</h4>
           <p>{entry.occurredOn} · {entry.direction === 'income' ? 'Pemasukan' : 'Pengeluaran'} · {rupiah.format(entry.amountIdr)} · {statuses[entry.status]}</p>
+          {entry.kind==='reimbursement' && <p>Penggantian biaya{entry.paidOn?' · Dibayar '+entry.paidOn:entry.status==='approved'?' · Menunggu pembayaran':''}</p>}
           {entry.note && <p>{entry.note}</p>}
           {entry.direction==='expense' && <FinanceProofPanel endpoint={endpoint+'/'+entry.id+'/proof'} />}
           <div className="agenda-actions">{entry.allowedActions.map((action) => (
-            <button type="button" key={action} disabled={busy} onClick={() => setReview({ entry, action })}>{actions[action]}</button>
+            <button type="button" key={action} disabled={busy} onClick={() => setReview({ entry, action })}>{entry.kind==='reimbursement' && action==='reconcile'?'Catat pembayaran':actions[action]}</button>
           ))}</div>
           {review?.entry.id === entry.id && review.entry.version === entry.version && <form className="agenda-editor" onSubmit={decide}>
             <label>{review.action === 'reconcile' ? 'Referensi bukti' : 'Catatan keputusan'}
               <input name="note" maxLength={1000} required={review.action !== 'approve'} disabled={busy} />
             </label>
+            {review.entry.kind==='reimbursement' && review.action==='reconcile' && <label>Tanggal pembayaran
+              <input name="paidOn" type="date" min={review.entry.occurredOn} max={new Date().toISOString().slice(0,10)} required disabled={busy} />
+            </label>}
             <div className="agenda-actions">
               <button type="submit" className="agenda-primary" disabled={busy}>Simpan {actions[review.action].toLowerCase()}</button>
               <button type="button" disabled={busy} onClick={() => setReview(undefined)}>Batal</button>

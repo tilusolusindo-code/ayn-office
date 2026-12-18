@@ -230,3 +230,8 @@ Pengesahan LPJ baru mengisi `finance` untuk pembaca dengan mandat pimpinan aktif
 
 - `GET /api/v1/finance/:mandateId/entries/:id/proof` memberi metadata satu bukti pengeluaran dan kemampuan unggah/unduh tanpa key R2. `POST` menerima satu bagian multipart `file`, PDF/JPEG/PNG hingga 5 MiB. Pengaju aktif dapat mengunggah sebelum rekonsiliasi. Pengulangan identik setelah penyimpanan mendapat 204, penggantian file mendapat 409.
 - `GET /api/v1/finance/:mandateId/entries/:id/proof/download` mengirim lampiran privat dengan `no-store` setelah memeriksa integritas dan mencatat akses di D1. Mode produksi tidak membuka akses byte melalui binding pengembangan. Jika penyimpanan tidak tersedia, unduhan mengembalikan 503 untuk bukti yang berhak diakses.
+
+## Penggantian biaya V0.5
+
+- `GET/POST /api/v1/finance/:mandateId/reimbursements` membaca klaim milik identitas aktif atau membuat klaim baru. `GET /reimbursements/events` dalam lingkup yang sama memberi opsi event. PA dapat mengunggah dan membaca bukti pengeluarannya melalui endpoint bukti biasa.
+- Pemeriksa memutuskan melalui endpoint transaksi yang sudah ada. Untuk klaim yang telah disetujui, `reconcile` menerima `paidOn` yang berada antara tanggal biaya dan tanggal saat ini (UTC) serta referensi pembayaran. Buku kas, ekspor, dan realisasi menghitung klaim hanya setelah pembayaran dicatat. Tanggal ekspor klaim memakai tanggal pembayaran.

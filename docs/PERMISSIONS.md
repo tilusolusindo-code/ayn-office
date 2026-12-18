@@ -88,3 +88,7 @@ Snapshot realisasi LPJ tersedia hanya untuk mandat pimpinan workspace yang masih
 ## Bukti transaksi privat
 
 Pimpinan dan bendahara aktif dapat membaca bukti pengeluaran di workspace sesuai buku kas. Hanya identitas pengaju yang dapat menyimpan bukti baru pada pengeluaran berstatus tertunda atau disetujui. Bukti yang telah disimpan tidak diganti, dan unduhan diperiksa ulang, termasuk ketika akses dicabut.
+
+## Penggantian biaya
+
+Pimpinan, PA, dan bendahara dengan mandat workspace aktif dapat mengajukan dan membaca klaim pribadi. PA tidak dapat melihat buku kas dan hanya dapat mengakses bukti untuk klaim miliknya. Pimpinan dan bendahara dapat memutuskan serta mencatat pembayaran pada klaim yang diajukan identitas lain. Tidak ada pengiriman uang melalui aplikasi.

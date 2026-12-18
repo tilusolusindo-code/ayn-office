@@ -2,7 +2,7 @@ import type { FinanceProof, FinanceProofView } from '@ayn/contracts'
 import type { D1Database } from '@cloudflare/workers-types'
 import type { AttachmentBucket } from '../env'
 import { attachmentDigest } from '../private-file'
-import { financeActorScope } from './repository'
+import { financeScope } from './repository'
 
 const scopedEntry = `
   , visible_entry AS (
@@ -12,6 +12,7 @@ const scopedEntry = `
     FROM actor a JOIN finance_entries f ON f.workspace_id=a.workspace_id
     JOIN mandates submitter ON submitter.id=f.submitted_by
     WHERE f.id=?5 AND f.direction='expense'
+      AND (a.role<>'assistant' OR (f.kind='reimbursement' AND a.subject=submitter.subject))
   )
 `
 type ProofRow =
@@ -19,7 +20,7 @@ type ProofRow =
   | {name:null;contentType:null;sha:null;key:null;size:null;own:number;allowed:number}
 
 export function financeProofRepository(db:D1Database,actor:readonly [string,string,string,string],bucket?:AttachmentBucket) {
-  const statement = (sql:string) => db.prepare(financeActorScope+scopedEntry+sql)
+  const statement = (sql:string) => db.prepare(financeScope('claims')+scopedEntry+sql)
   const get = (entryId:string) => statement(`
     SELECT p.name,p.content_type AS contentType,p.byte_count AS size,p.digest AS sha,p.storage_key AS key,
       e.own,e.can_upload AS allowed
