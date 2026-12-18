@@ -65,7 +65,9 @@ V0.5 · dokumen privat berversi, PDF final, dan realisasi anggaran LPJ di atas f
 
 - Penggantian biaya: `0034_finance_reimbursements.sql`. D1 lokal 34 migrasi, integritas dan foreign key bersih. Vitest terarah Finance/PORA 9/9 dan Playwright Finance 2/2. Typecheck, lint dan build lulus.
 
-Staging Cloudflare/Access nyata masih tertunda. Data kas, anggaran dan bukti uji sintetis. Rekonsiliasi tetap menerima referensi manual. Bukti file opsional tersedia untuk pengeluaran di simulator. Ekspor RAB, RAB program/divisi dan buku pribadi/merchandise/bantuan masih tertunda. GIS memakai katalog lokal, dengan pemetaan agenda di luar PORA serta subdivisi masih tertunda.
+- RAB program/divisi dan ekspor: `0035_finance_budget_scopes.sql`. Program menampilkan anggaran program dan realisasi dari event terkait. Event mencakup baris divisi, dan anggaran divisi dibandingkan hanya dengan pengeluaran yang ditandai untuk divisi tersebut. CSV mengikuti cakupan yang dipilih dan diaudit. Vitest 68/68, Playwright Finance 2/2, typecheck, lint dan build lulus. D1 lokal 35 migrasi dengan integritas bersih.
+
+Staging Cloudflare/Access nyata masih tertunda. Data kas, anggaran dan bukti uji sintetis. Rekonsiliasi tetap menerima referensi manual. Bukti file opsional tersedia untuk pengeluaran di simulator. Buku pribadi/merchandise/bantuan masih tertunda. GIS memakai katalog lokal, dengan pemetaan agenda di luar PORA serta subdivisi masih tertunda.
 
 ## Commit dan backup
 

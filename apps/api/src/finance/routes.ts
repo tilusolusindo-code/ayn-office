@@ -1,4 +1,4 @@
-import { budgetCreate, budgetDecision, cashExport, delegationId, financeCreate, financeDecision, financeId, financeProof, financeProofMaxBytes, financeQuery, reimbursementCreate } from '@ayn/contracts'
+import { budgetCreate, budgetDecision, budgetExport, budgetQuery, cashExport, delegationId, financeDecision, financeId, financeProof, financeProofMaxBytes, financeQuery, financeScopeOptionsQuery, ledgerEntryCreate, reimbursementCreate } from '@ayn/contracts'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
@@ -127,7 +127,7 @@ export function financeRoutes(verify: AccessVerifier = createAccessVerifier()) {
     })
   })
   router.post(base + '/entries', authorize, limit, jsonOnly, async (context) => {
-    const input = financeCreate.safeParse(await context.req.json().catch(() => null))
+    const input = ledgerEntryCreate.safeParse(await context.req.json().catch(() => null))
     if (!input.success) return context.json(invalid, 400)
     const result = await context.var.finance.create(input.data)
     return result === 'created' || result === 'replayed' ? context.json({ id: input.data.id }, result === 'created' ? 201 : 200)
@@ -140,11 +140,31 @@ export function financeRoutes(verify: AccessVerifier = createAccessVerifier()) {
     const result = await context.var.finance.decide(id.data,input.data)
     return result === 'updated' ? context.body(null,204) : context.json({ error: { code: result } }, result === 'conflict' ? 409 : 404)
   })
+  router.get(base + '/budget-scopes',authorize,async (context)=>{
+    const input = financeScopeOptionsQuery.safeParse(context.req.query())
+    if (!input.success) return context.json(invalid,400)
+    const page = await context.var.finance.scopeOptions(input.data.eventId,input.data.after)
+    return page?context.json(page):context.json(missing,404)
+  })
   router.get(base + '/budgets', authorize, async (context) => {
-    const input = financeQuery.safeParse(context.req.query())
-    if (!input.success) return context.json(invalid, 400)
-    const page = await context.var.finance.budgets(input.data.eventId,input.data.after)
-    return page ? context.json(page) : context.json(missing,404)
+    const input = budgetQuery.safeParse(context.req.query())
+    if (!input.success) return context.json(invalid,400)
+    const {after,...scope} = input.data
+    const page = await context.var.finance.budgets(scope,after)
+    return page?context.json(page):context.json(missing,404)
+  })
+  router.post(base + '/budgets/export',authorize,limit,jsonOnly,async (context)=>{
+    const input = budgetExport.safeParse(await context.req.json().catch(()=>null))
+    if (!input.success) return context.json(invalid,400)
+    const result = await context.var.finance.exportBudget(input.data)
+    if (result.status==='not_found') return context.json(missing,404)
+    if (result.status==='too_many') return context.json({error:{code:'export_limit'}},422)
+    const lines = result.rows.map((row)=>[row.id,csvText(row.label),row.quantity,row.unitPriceIdr,row.totalIdr,row.status,csvText(row.note)].join(','))
+    return context.body('id,uraian,kuantitas,harga_satuan_idr,jumlah_idr,status,catatan\r\n'+lines.map((line)=>line+'\r\n').join(''),200,{
+      'Content-Type':'text/csv; charset=utf-8',
+      'Content-Disposition':'attachment; filename="rab.csv"',
+      'Cache-Control':'private, no-store',
+    })
   })
   router.post(base + '/budgets', authorize, limit, jsonOnly, async (context) => {
     const input = budgetCreate.safeParse(await context.req.json().catch(() => null))

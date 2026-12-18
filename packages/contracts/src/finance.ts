@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { delegationId } from './delegation'
 import { teamAttachmentMaxBytes, teamAttachmentName, teamAttachmentTypes } from './team'
 
 export const financePath = (mandate: string) => '/api/v1/finance/' + encodeURIComponent(mandate)
@@ -12,10 +13,14 @@ export const financeCreate = z.strictObject({
   id: financeId,
   eventId: financeId.nullable(),
   direction,
+  divisionId:delegationId.nullable().optional(),
   amountIdr: z.number().int().positive().max(1_000_000_000_000),
   occurredOn: z.iso.date(),
   memo: z.string().trim().min(1).max(200),
 })
+
+const validDivision = ({eventId,direction,divisionId}:z.infer<typeof financeCreate>)=>!divisionId||Boolean(eventId&&direction==='expense')
+export const ledgerEntryCreate = financeCreate.refine(validDivision)
 
 export const financeDecision = z.strictObject({ action: decision, version, note: z.string().trim().max(1000), paidOn:z.iso.date().optional() })
   .refine(({ action, note, paidOn }) => (action === 'approve' || note.length > 0) && (action==='reconcile'||!paidOn))
@@ -38,11 +43,24 @@ export type FinanceCreate = z.infer<typeof financeCreate>
 export type FinanceDecision = z.infer<typeof financeDecision>
 export type FinancePage = z.infer<typeof financePage>
 
+const budgetScopeFields = {eventId:financeId.nullable().optional(),programId:financeId.nullable().optional(),divisionId:delegationId.nullable().optional()}
+function validBudgetScope({eventId,programId,divisionId}:z.infer<typeof budgetScope>) {
+  return (!eventId||!programId) && (!divisionId||Boolean(eventId))
+}
+export const budgetScope = z.strictObject(budgetScopeFields)
+export const budgetQuery = budgetScope.extend({after:financeId.optional()}).refine(validBudgetScope)
+export const budgetExport = budgetScope.refine(validBudgetScope)
+export const financeScopeOptionsQuery = z.strictObject({eventId:financeId.optional(),after:delegationId.optional()})
+export const financeScopeOptions = z.object({
+  entries:z.array(z.object({id:delegationId,name:z.string()})).max(20), next:delegationId.nullable(),
+})
+export type BudgetScope = z.infer<typeof budgetScope>
+
 const budgetFields = z.strictObject({
-  id: financeId, eventId: financeId.nullable(), label: z.string().trim().min(1).max(160),
+  id: financeId, ...budgetScopeFields, label: z.string().trim().min(1).max(160),
   quantity: z.number().int().min(1).max(100_000), unitPriceIdr: z.number().int().min(1).max(1_000_000_000_000),
 })
-export const budgetCreate = budgetFields.refine(({ quantity, unitPriceIdr }) => quantity * unitPriceIdr <= 1_000_000_000_000)
+export const budgetCreate = budgetFields.refine(validBudgetScope).refine(({ quantity, unitPriceIdr }) => quantity * unitPriceIdr <= 1_000_000_000_000)
 const budgetAction = z.enum(['approve', 'reject'])
 export const budgetDecision = z.strictObject({ action: budgetAction, version, note: z.string().trim().max(1000) })
   .refine(({ action, note }) => action === 'approve' || note.length > 0)
@@ -73,7 +91,7 @@ export const financeProofView = z.object({
 export type FinanceProof = z.infer<typeof financeProof>
 export type FinanceProofView = z.infer<typeof financeProofView>
 
-export const reimbursementCreate = financeCreate.omit({direction:true})
+export const reimbursementCreate = financeCreate.omit({direction:true,divisionId:true})
 export const reimbursementPage = z.object({
   entries:z.array(reimbursementCreate.extend({eventName:z.string().nullable(),status,note:z.string(),paidOn:z.iso.date().nullable()})).max(20),
   next:financeId.nullable(),

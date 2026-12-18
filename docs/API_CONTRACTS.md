@@ -235,3 +235,7 @@ Pengesahan LPJ baru mengisi `finance` untuk pembaca dengan mandat pimpinan aktif
 
 - `GET/POST /api/v1/finance/:mandateId/reimbursements` membaca klaim milik identitas aktif atau membuat klaim baru. `GET /reimbursements/events` dalam lingkup yang sama memberi opsi event. PA dapat mengunggah dan membaca bukti pengeluarannya melalui endpoint bukti biasa.
 - Pemeriksa memutuskan melalui endpoint transaksi yang sudah ada. Untuk klaim yang telah disetujui, `reconcile` menerima `paidOn` yang berada antara tanggal biaya dan tanggal saat ini (UTC) serta referensi pembayaran. Buku kas, ekspor, dan realisasi menghitung klaim hanya setelah pembayaran dicatat. Tanggal ekspor klaim memakai tanggal pembayaran.
+
+## Lingkup RAB V0.5
+
+`GET /api/v1/finance/:mandateId/budget-scopes` memberi pilihan program. Dengan `eventId`, respons berisi opsi divisi event. `GET /budgets`, `POST /budgets` dan `POST /budgets/export` menggunakan lingkup opsional `programId`, `eventId`, dan `divisionId`. Program dan event saling eksklusif. Divisi selalu milik event terpilih. Ekspor CSV privat diaudit dan dibatasi 1.000 baris. `POST /entries` menerima `divisionId` hanya pada pengeluaran event.

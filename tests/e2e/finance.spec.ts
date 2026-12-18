@@ -79,7 +79,7 @@ test('pengaju dan pemeriksa mencatat serta merekonsiliasi kas sintetis', async (
     await own.getByRole('button',{name:'Ekspor buku kas'}).click()
     await own.getByLabel('Tanggal awal ekspor').fill('2027-01-01')
     await own.getByLabel('Tanggal akhir ekspor').fill('2027-01-31')
-    const [download] = await Promise.all([page.waitForEvent('download'),own.getByRole('button',{name:'Unduh CSV'}).click()])
+    const [download] = await Promise.all([page.waitForEvent('download'),own.getByRole('button',{name:'Unduh CSV',exact:true}).click()])
     expect(download.suggestedFilename()).toBe('buku-kas-2027-01-01-2027-01-31.csv')
     expect(await readFile(await download.path(),'utf8')).toContain('2027-01-02,expense,350000,"Penerimaan sintetis",reconciled,"Bukti sintetis 001"')
     const reimbursement = reviewer.getByRole('region',{name:'Penggantian biaya'})
@@ -102,6 +102,37 @@ test('pengaju dan pemeriksa mencatat serta merekonsiliasi kas sintetis', async (
     await expect(claimLedger).toContainText('Dibayar 2025-03-06')
     await reimbursement.getByRole('button',{name:'Perbarui pengajuan saya'}).click()
     await expect(claim).toContainText('Pembayaran tercatat')
+    const program = crypto.randomUUID()
+    const event = crypto.randomUUID()
+    await harness.database.batch([
+      harness.database.prepare(`INSERT INTO pora_programs(workspace_id,id,name,description,created_by_mandate_id,updated_by_mandate_id,created_at,updated_at)
+        VALUES ('finance-ui',?,'Program sintetis','','finance-owner','finance-owner',unixepoch(),unixepoch())`).bind(program),
+      harness.database.prepare(`INSERT INTO pora_events(workspace_id,id,program_id,name,description,venue,starts_at_ms,ends_at_ms,
+        created_by_mandate_id,updated_by_mandate_id,created_at,updated_at)
+        VALUES ('finance-ui',?,?,'Event sintetis','','',1,2,'finance-owner','finance-owner',unixepoch(),unixepoch())`).bind(event,program),
+      harness.database.prepare("INSERT INTO access_divisions(workspace_id,event_id,id,name) VALUES ('finance-ui',?,'tim-acara','Tim acara')").bind(event),
+    ])
+    await own.getByRole('button',{name:'Tutup RAB'}).click()
+    await own.getByRole('button',{name:'Buka RAB'}).click()
+    await ownerBudget.getByLabel('Lingkup program RAB').selectOption({label:'Program sintetis'})
+    await ownerBudget.getByLabel('Uraian anggaran').fill('Anggaran program sintetis')
+    await ownerBudget.getByLabel('Kuantitas').fill('1')
+    await ownerBudget.getByLabel('Harga satuan rupiah').fill('100000')
+    await ownerBudget.getByRole('button',{name:'Ajukan baris RAB'}).click()
+    await expect(ownerBudget.getByText('Anggaran program sintetis')).toBeVisible()
+    const [programCsv] = await Promise.all([page.waitForEvent('download',{timeout:12000}),
+      ownerBudget.getByRole('button',{name:'Unduh CSV RAB'}).click()])
+    expect(await readFile(await programCsv.path(),'utf8')).toContain('Anggaran program sintetis')
+    await own.getByRole('button',{name:'Tutup buku kas'}).click()
+    await own.getByRole('button',{name:'Buka buku kas'}).click()
+    await own.getByRole('combobox',{name:'Buku kas',exact:true}).selectOption({label:'Event sintetis'})
+    await own.getByRole('button',{name:'Buka RAB'}).click()
+    await ownerBudget.getByLabel('Lingkup divisi RAB').selectOption({label:'Tim acara'})
+    await ownerBudget.getByLabel('Uraian anggaran').fill('Anggaran divisi sintetis')
+    await ownerBudget.getByLabel('Kuantitas').fill('2')
+    await ownerBudget.getByLabel('Harga satuan rupiah').fill('140000')
+    await ownerBudget.getByRole('button',{name:'Ajukan baris RAB'}).click()
+    await expect(ownerBudget.getByText('Anggaran divisi sintetis')).toBeVisible()
   } finally {
     await reviewer.close()
     await harness.runtime.dispose()

@@ -1,5 +1,9 @@
 # Changelog
 
+## V0.5 · RAB program dan divisi
+
+- RAB dapat disusun dan ditinjau untuk organisasi, program, event, atau divisi. Pengeluaran event dapat ditandai untuk divisi. CSV mengikuti lingkup yang dipilih dan tercatat di audit.
+
 ## V0.5 · Penggantian biaya
 
 - Pengaju membuat klaim dan memantau statusnya. Pemeriksa dengan identitas berbeda menyetujui dan mencatat tanggal pembayaran manual. Klaim dihitung satu kali saat pembayaran dan memakai tanggal bayar pada ekspor kas.

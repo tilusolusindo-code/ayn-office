@@ -1,4 +1,4 @@
-import type { BudgetCreate, BudgetDecision, BudgetPage, CashExport, FinanceCreate, FinanceDecision, FinancePage } from '@ayn/contracts'
+import type { BudgetCreate, BudgetDecision, BudgetPage, BudgetScope, CashExport, FinanceCreate, FinanceDecision, FinancePage } from '@ayn/contracts'
 import type { D1Database } from '@cloudflare/workers-types'
 import type { AccessIdentity } from '../access/identity'
 
@@ -26,7 +26,29 @@ export function financeRepository(db: D1Database, identity: AccessIdentity, sess
     SELECT 1 FROM pora_events AS e WHERE e.workspace_id = a.workspace_id AND e.id = ?5
   )`
 
+  const budgetBook = `(${book}) a WHERE
+    (?6 IS NULL OR EXISTS (SELECT 1 FROM pora_programs p WHERE p.workspace_id=a.workspace_id AND p.id=?6))
+    AND (?7 IS NULL OR EXISTS (SELECT 1 FROM access_divisions d WHERE d.workspace_id=a.workspace_id AND d.event_id=?5 AND d.id=?7))`
+  const budgetArgs = (scope:BudgetScope) => [...actor,scope.eventId??null,scope.programId??null,scope.divisionId??null] as const
+  const rowsInScope = `
+    b.event_id IS ?5 AND b.program_id IS ?6 AND (?7 IS NULL OR b.division_id=?7)
+  `
+
   return {
+    async scopeOptions(eventId?:string,after?:string) {
+      const args = [...actor,eventId??null,after??null] as const
+      const [permission,result] = await db.batch([
+        query(book).bind(...actor,eventId??null),
+        query(eventId ? `SELECT d.id,d.name FROM (${book}) a JOIN access_divisions d ON d.workspace_id=a.workspace_id
+          WHERE d.event_id=?5 AND (?6 IS NULL OR d.id>?6) ORDER BY d.id LIMIT 21`
+          : `SELECT p.id,p.name FROM (${book}) a JOIN pora_programs p ON p.workspace_id=a.workspace_id
+            WHERE (?6 IS NULL OR p.id>?6) ORDER BY p.id LIMIT 21`).bind(...args),
+      ])
+      if (!permission?.results.length || !result) return null
+      const entries = result.results.slice(0,20) as {id:string;name:string}[]
+      return {entries,next:result.results.length>20?entries[19]!.id:null}
+    },
+
     async events(after?: string) {
       const [allowed, result] = await db.batch([
         query('SELECT 1 FROM actor').bind(...actor),
@@ -44,7 +66,7 @@ export function financeRepository(db: D1Database, identity: AccessIdentity, sess
         query(book).bind(...args),
         query(`
           SELECT f.id,f.event_id AS eventId,f.direction,f.amount_idr AS amountIdr,f.occurred_on AS occurredOn,
-            f.memo,f.status,f.note,f.version,f.kind,f.paid_on AS paidOn,(submitter.subject = a.subject) AS own
+            f.memo,f.status,f.note,f.version,f.kind,f.paid_on AS paidOn,f.division_id AS divisionId,(submitter.subject = a.subject) AS own
           FROM actor a JOIN finance_entries f ON f.workspace_id=a.workspace_id
           JOIN mandates submitter ON submitter.id=f.submitted_by
           WHERE f.event_id IS ?5 AND (?6 IS NULL OR f.id>?6) ORDER BY f.id LIMIT 21
@@ -86,17 +108,20 @@ export function financeRepository(db: D1Database, identity: AccessIdentity, sess
     },
 
     async create(input: FinanceCreate) {
-      const args = [...actor,input.eventId,input.id,input.direction,input.amountIdr,input.occurredOn,input.memo] as const
+      const args = [...actor,input.eventId,input.id,input.direction,input.amountIdr,input.occurredOn,input.memo,input.divisionId??null] as const
       const inserted = await query(`
-        INSERT INTO finance_entries(workspace_id,id,event_id,direction,amount_idr,occurred_on,memo,submitted_by,updated_by,updated_at)
-        SELECT a.workspace_id,?6,?5,?7,?8,?9,?10,a.id,a.id,unixepoch() FROM (${book}) a WHERE 1
+        INSERT INTO finance_entries(workspace_id,id,event_id,direction,amount_idr,occurred_on,memo,submitted_by,updated_by,updated_at,division_id)
+        SELECT a.workspace_id,?6,?5,?7,?8,?9,?10,a.id,a.id,unixepoch(),?11 FROM (${book}) a
+        WHERE ?11 IS NULL OR EXISTS (
+          SELECT 1 FROM access_divisions d WHERE d.workspace_id=a.workspace_id AND d.event_id=?5 AND d.id=?11
+        )
         ON CONFLICT(workspace_id,id) DO NOTHING RETURNING id
       `).bind(...args).first()
       if (inserted) return 'created'
       const replay = await query(`
         SELECT 1 FROM actor a JOIN finance_entries f ON f.workspace_id=a.workspace_id
         WHERE f.id=?6 AND f.kind='general' AND f.submitted_by=a.id AND f.event_id IS ?5 AND f.direction=?7
-          AND f.amount_idr=?8 AND f.occurred_on=?9 AND f.memo=?10
+          AND f.amount_idr=?8 AND f.occurred_on=?9 AND f.memo=?10 AND f.division_id IS ?11
       `).bind(...args).first()
       return replay ? 'replayed' : await query(book).bind(...actor,input.eventId).first() ? 'conflict' : 'not_found'
     },
@@ -119,42 +144,59 @@ export function financeRepository(db: D1Database, identity: AccessIdentity, sess
       return visible ? 'conflict' : 'not_found'
     },
 
-    async budgets(eventId?: string, after?: string): Promise<BudgetPage | null> {
-      const args = [...actor,eventId ?? null] as const
-      const [allowed, result, totals] = await db.batch([
-        query(book).bind(...args),
-        query(`SELECT b.id,b.event_id AS eventId,b.label,b.quantity,b.unit_price_idr AS unitPriceIdr,
-          b.quantity*b.unit_price_idr AS totalIdr,b.status,b.note,b.version,
+    async budgets(scope:BudgetScope, after?:string):Promise<BudgetPage|null> {
+      const args = budgetArgs(scope)
+      const [allowed,result,totals] = await db.batch([
+        query(`SELECT 1 FROM ${budgetBook}`).bind(...args),
+        query(`SELECT b.id,b.event_id AS eventId,b.program_id AS programId,b.division_id AS divisionId,
+          b.label,b.quantity,b.unit_price_idr AS unitPriceIdr,b.quantity*b.unit_price_idr AS totalIdr,b.status,b.note,b.version,
           (b.status='pending' AND submitter.subject<>a.subject) AS canReview
           FROM actor a JOIN finance_budget_lines b ON b.workspace_id=a.workspace_id
           JOIN mandates submitter ON submitter.id=b.submitted_by
-          WHERE b.event_id IS ?5 AND (?6 IS NULL OR b.id>?6) ORDER BY b.id LIMIT 21`).bind(...args,after ?? null),
-        query(`SELECT
-          CAST(COALESCE((SELECT SUM(b.quantity*b.unit_price_idr) FROM finance_budget_lines b
-            WHERE b.workspace_id=a.workspace_id AND b.event_id IS ?5 AND b.status='approved'),0) AS TEXT) AS approvedBudget,
+          WHERE ${rowsInScope} AND (?8 IS NULL OR b.id>?8) ORDER BY b.id LIMIT 21`).bind(...args,after??null),
+        query(`SELECT CAST(COALESCE((SELECT SUM(b.quantity*b.unit_price_idr) FROM finance_budget_lines b
+            WHERE b.workspace_id=a.workspace_id AND ${rowsInScope} AND b.status='approved'),0) AS TEXT) AS approvedBudget,
           CAST(COALESCE((SELECT SUM(f.amount_idr) FROM finance_posted_entries f
-            WHERE f.workspace_id=a.workspace_id AND f.event_id IS ?5 AND f.direction='expense'),0) AS TEXT) AS actualExpense
-          FROM actor a`).bind(...args),
+            WHERE f.workspace_id=a.workspace_id AND f.direction='expense' AND (?7 IS NULL OR f.division_id=?7)
+              AND ((?6 IS NULL AND f.event_id IS ?5) OR (?6 IS NOT NULL AND EXISTS (
+                SELECT 1 FROM pora_events e WHERE e.workspace_id=f.workspace_id AND e.id=f.event_id AND e.program_id=?6
+              )))),0) AS TEXT) AS actualExpense FROM actor a`).bind(...args),
       ])
       if (!allowed?.results.length || !result || !totals) return null
-      type Line = Omit<BudgetPage['entries'][number], 'canReview'> & { canReview: number }
+      type Line = Omit<BudgetPage['entries'][number],'canReview'> & {canReview:number}
       const rows = result.results as unknown as Line[]
-      const entries = rows.slice(0,20).map((row) => ({...row,canReview:Boolean(row.canReview)}))
-      return { entries, next: rows.length > 20 ? entries[19]!.id : null,
-        ...(totals.results[0] as Pick<BudgetPage,'approvedBudget'|'actualExpense'>) }
+      const entries = rows.slice(0,20).map((row)=>({...row,canReview:Boolean(row.canReview)}))
+      return {entries,next:rows.length>20?entries[19]!.id:null,
+        ...(totals.results[0] as Pick<BudgetPage,'approvedBudget'|'actualExpense'>)}
     },
 
-    async createBudget(input: BudgetCreate) {
-      const args = [...actor,input.eventId,input.id,input.label,input.quantity,input.unitPriceIdr] as const
+    async createBudget(input:BudgetCreate) {
+      const args = [...budgetArgs(input),input.id,input.label,input.quantity,input.unitPriceIdr] as const
       const inserted = await query(`INSERT INTO finance_budget_lines
-        (workspace_id,id,event_id,label,quantity,unit_price_idr,submitted_by,updated_by,updated_at)
-        SELECT a.workspace_id,?6,?5,?7,?8,?9,a.id,a.id,unixepoch() FROM (${book}) a WHERE 1
+        (workspace_id,id,event_id,program_id,division_id,label,quantity,unit_price_idr,submitted_by,updated_by,updated_at)
+        SELECT a.workspace_id,?8,?5,?6,?7,?9,?10,?11,a.id,a.id,unixepoch() FROM ${budgetBook}
         ON CONFLICT(workspace_id,id) DO NOTHING RETURNING id`).bind(...args).first()
       if (inserted) return 'created'
       const replay = await query(`SELECT 1 FROM actor a JOIN finance_budget_lines b ON b.workspace_id=a.workspace_id
-        WHERE b.id=?6 AND b.event_id IS ?5 AND b.submitted_by=a.id AND b.label=?7 AND b.quantity=?8 AND b.unit_price_idr=?9`)
-        .bind(...args).first()
-      return replay ? 'replayed' : await query(book).bind(...actor,input.eventId).first() ? 'conflict' : 'not_found'
+        WHERE b.id=?8 AND b.event_id IS ?5 AND b.program_id IS ?6 AND b.division_id IS ?7
+          AND b.submitted_by=a.id AND b.label=?9 AND b.quantity=?10 AND b.unit_price_idr=?11`).bind(...args).first()
+      return replay?'replayed':await query(`SELECT 1 FROM ${budgetBook}`).bind(...budgetArgs(input)).first()?'conflict':'not_found'
+    },
+
+    async exportBudget(scope:BudgetScope) {
+      type ExportLine = Pick<BudgetPage['entries'][number],'id'|'label'|'quantity'|'unitPriceIdr'|'totalIdr'|'status'|'note'>
+      const args = budgetArgs(scope)
+      const matching = `FROM actor a JOIN finance_budget_lines b ON b.workspace_id=a.workspace_id WHERE ${rowsInScope}`
+      const [rows,audit] = await db.batch<ExportLine>([
+        query(`SELECT b.id,b.label,b.quantity,b.unit_price_idr AS unitPriceIdr,b.quantity*b.unit_price_idr AS totalIdr,b.status,b.note
+          ${matching} ORDER BY b.id LIMIT 1001`).bind(...args),
+        query(`INSERT INTO finance_budget_exports(id,workspace_id,event_id,program_id,division_id,actor_mandate_id,row_count,occurred_at)
+          SELECT ?8,a.workspace_id,?5,?6,?7,a.id,(SELECT COUNT(*) FROM (SELECT 1 ${matching} LIMIT 1001)),unixepoch()
+          FROM ${budgetBook} AND (SELECT COUNT(*) FROM (SELECT 1 ${matching} LIMIT 1001))<=1000`).bind(...args,crypto.randomUUID()),
+      ])
+      if (rows && rows.results.length>1000) return {status:'too_many'} as const
+      if (!audit?.meta.changes || !rows) return {status:'not_found'} as const
+      return {status:'ready',rows:rows.results} as const
     },
 
     async decideBudget(id: string, input: BudgetDecision) {

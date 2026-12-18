@@ -23,6 +23,10 @@ it('memisahkan buku kas dan menegakkan persetujuan serta rekonsiliasi lintas ide
   try {
     const event = crypto.randomUUID()
     const outsideEvent = crypto.randomUUID()
+    const program = crypto.randomUUID()
+    const outsideProgram = crypto.randomUUID()
+    const division = 'finance-team'
+    const otherDivision = 'finance-team-luar'
     await db.batch([
       db.prepare("INSERT INTO workspaces VALUES ('ledger','Ledger sintetis'),('outside','Workspace lain')"),
       db.prepare(`INSERT INTO identities VALUES ('root','root@example.invalid',unixepoch()),('cash','cash@example.invalid',unixepoch()),
@@ -33,15 +37,17 @@ it('memisahkan buku kas dan menegakkan persetujuan serta rekonsiliasi lintas ide
         ('pa','pa','ledger','assistant','root',unixepoch(),unixepoch()+3600),
         ('other','other','outside','owner',NULL,unixepoch(),unixepoch()+7200)`),
       db.prepare(`INSERT INTO pora_programs(workspace_id,id,name,description,created_by_mandate_id,updated_by_mandate_id,created_at,updated_at) VALUES
-        ('ledger','program','Program','','root','root',unixepoch(),unixepoch()),('outside','program','Program luar','','other','other',unixepoch(),unixepoch())`),
+        ('ledger',?,'Program','','root','root',unixepoch(),unixepoch()),('outside',?,'Program luar','','other','other',unixepoch(),unixepoch())`).bind(program,outsideProgram),
       db.prepare(`INSERT INTO pora_events(workspace_id,id,program_id,name,description,venue,starts_at_ms,ends_at_ms,
         created_by_mandate_id,updated_by_mandate_id,created_at,updated_at) VALUES
-        ('ledger',?,'program','Kegiatan sintetis','','',1,2,'root','root',unixepoch(),unixepoch()),
-        ('outside',?,'program','Kegiatan luar','','',1,2,'other','other',unixepoch(),unixepoch())`).bind(event,outsideEvent),
+        ('ledger',?,?,'Kegiatan sintetis','','',1,2,'root','root',unixepoch(),unixepoch()),
+        ('outside',?,?,'Kegiatan luar','','',1,2,'other','other',unixepoch(),unixepoch())`).bind(event,program,outsideEvent,outsideProgram),
+      db.prepare("INSERT INTO access_divisions(workspace_id,event_id,id,name) VALUES ('ledger',?,?,'Tim acara'),('outside',?,?,'Tim luar')")
+        .bind(event,division,outsideEvent,otherDivision),
     ])
     const [owner, cashier, pa, outsider] = await Promise.all([login('root'),login('cash'),login('pa'),login('other')])
     const entries = (id: string) => financePath(id) + '/entries'
-    const payload = {id:crypto.randomUUID(),eventId:event,direction:'expense',amountIdr:350000,occurredOn:'2027-01-02',memo:'Sewa sintetis'}
+    const payload = {id:crypto.randomUUID(),eventId:event,divisionId:division,direction:'expense',amountIdr:350000,occurredOn:'2027-01-02',memo:'Sewa sintetis'}
     const make = (body:object, actor = owner, path = entries('root')) => request(path,actor,'POST',body)
     const decide = (path: string, actor: Actor, action: string, version: number, note = '') =>
       request(path + '/' + payload.id,actor,'PATCH',{action,version,note})
@@ -50,6 +56,8 @@ it('memisahkan buku kas dan menegakkan persetujuan serta rekonsiliasi lintas ide
     expect((await request(entries('cash'),owner)).status).toBe(404)
     expect((await make({...payload,eventId:outsideEvent})).status).toBe(404)
     expect((await make({...payload,amountIdr:12.5})).status).toBe(400)
+    expect((await make({...payload,divisionId:otherDivision})).status).toBe(409)
+    expect((await make({...payload,direction:'income'})).status).toBe(400)
     expect((await request(entries('root'),owner,'POST',payload,'https://wrong.example.invalid')).status).toBe(403)
     expect(financeEvents.parse(await (await request(financePath('cash')+'/events',cashier)).json()).entries).toEqual([{id:event,name:'Kegiatan sintetis'}])
     const submissions = await Promise.all([make(payload),make(payload)])
@@ -123,6 +131,33 @@ it('memisahkan buku kas dan menegakkan persetujuan serta rekonsiliasi lintas ide
     expect(totals).toMatchObject({approvedBudget:'500000',actualExpense:'350000',entries:[{totalIdr:500000,status:'approved'}]})
     expect(budgetPage.parse(await (await request(budgets('root'),owner)).json()).approvedBudget).toBe('0')
     expect(await db.prepare('SELECT count(*) AS n FROM finance_budget_audit WHERE line_id=?').bind(plan.id).first('n')).toBe(2)
+    const programLine = {...plan,id:crypto.randomUUID(),eventId:null,programId:program,label:'RAB program',quantity:1,unitPriceIdr:900000}
+    const divisionLine = {...plan,id:crypto.randomUUID(),divisionId:division,label:'=RAB divisi',quantity:1,unitPriceIdr:400000}
+    const budgetRead = async (query:string)=>
+      budgetPage.parse(await (await request(budgets('root')+query,owner)).json())
+    expect((await request(budgets('root'),owner,'POST',{...programLine,eventId:event})).status).toBe(400)
+    expect((await request(budgets('root'),owner,'POST',{...programLine,programId:outsideProgram})).status).toBe(404)
+    expect((await request(budgets('root'),owner,'POST',{...divisionLine,divisionId:otherDivision})).status).toBe(404)
+    for (const line of [programLine,divisionLine]) {
+      expect((await request(budgets('root'),owner,'POST',line)).status).toBe(201)
+      expect((await request(budgets('cash')+'/'+line.id,cashier,'PATCH',approval)).status).toBe(204)
+    }
+    expect(await budgetRead('?programId='+program)).toMatchObject({approvedBudget:'900000',actualExpense:'350000',entries:[{id:programLine.id}]})
+    expect(await budgetRead('?eventId='+event+'&divisionId='+division)).toMatchObject({
+      approvedBudget:'400000',actualExpense:'350000',entries:[{id:divisionLine.id}],
+    })
+    expect(await budgetRead('?eventId='+event)).toMatchObject({approvedBudget:'900000',actualExpense:'350000'})
+    expect((await request(budgets('root')+'?eventId='+event+'&divisionId='+otherDivision,owner)).status).toBe(404)
+    expect(await (await request(financePath('cash')+'/budget-scopes?eventId='+event,cashier)).json()).toMatchObject({entries:[{id:division}]})
+    const scope = {eventId:event,divisionId:division}
+    expect((await request(budgets('other')+'/export',outsider,'POST',scope)).status).toBe(404)
+    const divisionCsv = await request(budgets('cash')+'/export',cashier,'POST',scope)
+    expect(divisionCsv.status).toBe(200)
+    const divisionText = await divisionCsv.text()
+    expect(divisionText).toContain(`"'${divisionLine.label}",1,400000,400000,approved`)
+    expect(divisionText).not.toContain(plan.id)
+    expect((await db.prepare('SELECT division_id,row_count FROM finance_budget_exports').all()).results)
+      .toEqual([{division_id:division,row_count:1}])
     const exportUrl = (id:string) => entries(id) + '/export'
     const period = {eventId:event,start:'2027-01-01',end:'2027-01-31'}
     expect((await request(exportUrl('root'),owner,'POST',period,'https://wrong.example.invalid')).status).toBe(403)
