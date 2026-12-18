@@ -39,15 +39,19 @@ test('pimpinan membuat program dan event lalu melihat struktur kepanitiaan', asy
     await page.getByRole('button',{name:'Lihat kepanitiaan'}).click()
     const structure = page.getByRole('region',{name:'Struktur kepanitiaan'})
     await expect(structure.getByText('Belum ada panitia aktif pada cakupan ini.')).toBeVisible()
+    await structure.getByRole('button',{name:'Tambah divisi'}).click()
+    await structure.getByLabel('Nama divisi').fill('Divisi Acara')
+    await structure.getByRole('button',{name:'Simpan divisi'}).click()
+    await expect(structure.getByRole('button',{name:'Divisi Acara',exact:true})).toBeVisible()
+    const division = await harness.database.prepare("SELECT id FROM access_divisions WHERE workspace_id='pora-e2e' AND event_id=?").bind(id).first<string>('id')
     await harness.database.batch([
-      harness.database.prepare("INSERT INTO access_divisions VALUES ('pora-e2e',?,'divisi-acara','Divisi Acara')").bind(id),
       harness.database.prepare("INSERT INTO identities VALUES ('pora-e2e-pa',?,unixepoch()),('pora-e2e-chair',?,unixepoch()),('pora-e2e-team',?,unixepoch())")
         .bind(testEmail('pora-e2e-pa'),testEmail('pora-e2e-chair'),testEmail('pora-e2e-team')),
       harness.database.prepare(`INSERT INTO mandates(id,subject,workspace_id,role,event_id,division_id,parent_id,starts_at,expires_at) VALUES
         ('pora-e2e-pa','pora-e2e-pa','pora-e2e','assistant',NULL,NULL,'pora-e2e-owner',unixepoch(),unixepoch()+6500),
         ('pora-e2e-chair','pora-e2e-chair','pora-e2e','event_lead',?,NULL,'pora-e2e-pa',unixepoch(),unixepoch()+5500),
-        ('pora-e2e-team','pora-e2e-team','pora-e2e','division_lead',?,'divisi-acara','pora-e2e-chair',unixepoch(),unixepoch()+4500)`)
-        .bind(id,id),
+        ('pora-e2e-team','pora-e2e-team','pora-e2e','division_lead',?,?,'pora-e2e-chair',unixepoch(),unixepoch()+4500)`)
+        .bind(id,id,division),
     ])
     await structure.getByRole('button',{name:'Perbarui divisi'}).click()
     await structure.getByRole('button',{name:'Perbarui panitia'}).click()
@@ -55,5 +59,10 @@ test('pimpinan membuat program dan event lalu melihat struktur kepanitiaan', asy
     await structure.getByRole('button',{name:'Divisi Acara',exact:true}).click()
     await expect(structure.getByText('Ketua divisi · Divisi Acara')).toBeVisible()
     await expect(structure.getByText('Ketua pelaksana · Tingkat event')).toHaveCount(0)
+    await structure.getByRole('button',{name:'Ubah nama Divisi Acara'}).click()
+    await structure.getByRole('textbox',{name:'Nama divisi',exact:true}).fill('Divisi Program')
+    await structure.getByRole('button',{name:'Simpan divisi'}).click()
+    await expect(structure.getByText('Ketua divisi · Divisi Program')).toBeVisible()
+    expect(await harness.database.prepare('SELECT count(*) AS n FROM pora_division_audit WHERE division_id=?').bind(division).first('n')).toBe(2)
   } finally { await harness.runtime.dispose() }
 })

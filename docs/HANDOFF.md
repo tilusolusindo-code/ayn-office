@@ -2,7 +2,7 @@
 
 ## Milestone aktif
 
-V0.4 · pembacaan struktur kepanitiaan event melalui PORA Office. V0.1 dan checkpoint V0.2 tersedia dalam riwayat branch `main`.
+V0.4 · pengelolaan divisi kepanitiaan melalui PORA Office. V0.1 dan checkpoint V0.2 tersedia dalam riwayat branch `main`.
 
 ## Pekerjaan tersimpan
 
@@ -26,34 +26,33 @@ V0.4 · pembacaan struktur kepanitiaan event melalui PORA Office. V0.1 dan check
 - Lampiran privat per tugas memakai R2 simulator Cloudflare dan metadata D1. Penerima serta pengelola langsung aktif dapat unggah maksimal 10 file (5 MiB/file; PDF, PNG, JPEG, TXT dengan ekstensi dan signature/UTF-8 yang sesuai) pada tugas belum selesai. Unduhan paksa sebagai attachment memeriksa mandat, generasi terkini, ukuran dan SHA-256 sebelum audit dan pengembalian byte; tidak ada URL publik atau key storage pada API. UUID/payload identik idempoten, audit upload atomik dengan metadata, audit unduh mencatat generasi saat diakses. Riwayat ikut pengalihan (konfirmasi UI); penerima lama kehilangan hak akses server. Tugas selesai atau penerima dicabut hanya dapat dibaca sesuai hak historis. Lampiran append-only dan tidak memicu notifikasi; tidak ada scanner malware, penghapusan atau rekonsiliasi orphan otomatis. Binding dinonaktifkan untuk byte upload/download pada APP_MODE production.
 - V0.4 menambah daftar program dan event administratif per workspace dengan pagination 20, UI PORA Office, nama/rincian program, nama/rincian event, lokasi teks, mulai/selesai UTC dari waktu perangkat, serta status direncanakan/berjalan/selesai/dibatalkan. Mandat owner/assistant workspace mengelola; event_lead/division_lead/member hanya melihat event mandat mereka dan label/status program terkait, tanpa rincian/daftar program. Bendahara/administrator ditolak. Program tidak bisa ditutup selama ada event terbuka; status akhir read-only, konfirmasi eksplisit di UI. Audit versi/status atomik; retry create identik hanya untuk versi awal dan aktor asal, perubahan memakai versi. Event baru mencatat scope IAM dengan ID dan nama sama melalui trigger D1; rename menyelaraskan nama scope. Scope lama tidak diadopsi, program event tidak bisa dipindahkan, dan status administratif tidak otomatis mencabut mandat/undangan atau menjalankan approval, agenda/sinkronisasi, notifikasi, publikasi/keuangan.
 - Panel Kepanitiaan menampilkan divisi dan penugasan efektif dengan jabatan, email akun dan akhir mandat. Owner/assistant serta ketua pelaksana melihat seluruh roster dalam event yang diizinkan. Ketua divisi melihat divisinya. Anggota hanya melihat penugasan dari mandat pilihannya. Cursor divisi dan roster terpisah, dan filter divisi mempersempit hasil. Struktur mencerminkan IAM yang sama mulai dari grant, perpanjangan, sampai berakhirnya akses.
+- Owner/assistant dan ketua pelaksana dapat membuat serta mengganti nama divisi pada event/program terbuka. Mutasi memakai `access_divisions` yang sama, dengan versi optimistik dan audit atomik. Nama baru tampil di daftar panitia dan opsi undangan. ID scope dan hubungan mandat tetap sama.
 - Aturan Git mengabaikan file environment, kredensial OAuth, VAPID private key, token, kunci privat, dan database lokal.
 
 ## File yang berubah pada checkpoint ini
 
-- `apps/api/src/pora/committee-repository.ts`, `scope.ts`, `routes.ts` dan kueri event PORA.
-- `packages/contracts/src/pora-committee.ts`, `apps/office/src/pora-committee.tsx`, `pora-page.ts`, panel PORA dan label versi aplikasi.
-- Integrasi PORA, smoke HTTP, alur browser dan dokumentasi domain termasuk handoff.
+- `apps/api/src/pora/committee-repository.ts`, `routes.ts`, dan `database/migrations/0021_pora_division_audit.sql`.
+- `packages/contracts/src/pora-committee.ts`, `apps/office/src/pora-committee.tsx`, tes integrasi dan browser PORA, serta dokumentasi terkait.
 
 ## Migrasi terakhir
 
-Migrasi terakhir tetap `0020_pora_programs_events.sql`. Struktur membaca `pora_events`, `access_divisions`, dan mandat efektif. Simulator lokal berhasil menerapkan tujuh migrasi yang tertinggal dari checkout sebelumnya dan kini memiliki 20 migrasi. SQLite melaporkan `integrity_check=ok` dan nol pelanggaran foreign key. Tes upgrade dari 19 migrasi mempertahankan scope event/divisi lama dan rantai mandat aktif.
+Migrasi `0021_pora_division_audit.sql` menambah ledger versi dan dua trigger yang membuat atau mengganti nama scope divisi IAM. Divisi lama berada pada versi awal 1 dan baru mendapat baris audit saat namanya diubah. Simulator lokal memiliki 21 migrasi dengan `integrity_check=ok` dan nol pelanggaran foreign key.
 
 ## Hasil pengujian
 
 | Pemeriksaan | Hasil |
 | --- | --- |
 | `pnpm typecheck`, `pnpm lint`, `pnpm build` | Lulus. |
-| `pnpm test` | 62 lulus pada 11 file. |
-| `pnpm exec vitest run tests/unit/pora.integration.test.ts` (cakupan dalam regresi) | 4 lulus; mencakup isolasi roster antar-workspace/event/divisi, akses anggota sendiri, pencabutan, kedaluwarsa, status event final dan pagination. |
-| `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium pnpm test:e2e --workers=1 tests/e2e/pora.spec.ts tests/e2e/foundation.spec.ts` | 10 lulus, termasuk panel dan filter divisi di Chromium desktop serta emulasi mobile. |
-| Regresi Playwright desktop dan mobile | 26/28 lulus pada run lengkap. Dua skenario undangan/Team Office/persetujuan yang gagal karena locator lama lulus 2/2 pada rerun terarah setelah perbaikan locator. |
-| `pnpm db:migrate:local` | Simulator lokal mencapai 20 migrasi. |
+| `pnpm exec vitest run tests/unit/pora.integration.test.ts` | 5 lulus, termasuk tambah/ubah nama divisi, konflik versi serentak, pembatasan lintas cakupan, audit dan event final. |
+| `pnpm test` | 63 lulus pada 11 file. |
+| `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium pnpm test:e2e --workers=1 tests/e2e/pora.spec.ts tests/e2e/foundation.spec.ts` | 10 lulus di desktop dan emulasi mobile, termasuk penyimpanan serta perubahan nama pada roster. |
+| `pnpm db:migrate:local` | Migrasi `0021` terpasang. |
 
-Staging Cloudflare/Access nyata masih tertunda. Struktur kepanitiaan saat ini hanya membaca divisi dan mandat yang sudah ada. Roster event final tetap dapat dibaca dengan mandat aktif, sedangkan akses historis bagi mandat yang berakhir masih tertunda. Lokasi event masih berupa teks sampai checkpoint GIS. Lampiran V0.3 memakai simulator; Web Push mengikuti V0.7.
+Staging Cloudflare/Access nyata, penugasan jabatan dari panel, subdivisi, dan akses historis bagi mandat yang berakhir masih tertunda. Roster event final tetap dapat dibaca dengan mandat aktif. Lokasi event masih berupa teks sampai checkpoint GIS. Lampiran V0.3 memakai simulator; Web Push mengikuti V0.7.
 
 ## Commit dan backup
 
-Checkpoint program dan event V0.4 sebelumnya adalah `e8ca2fb`. Branch lokal diperbarui dari `origin/main` secara fast-forward sebelum pengembangan struktur. Jalankan `git log -1 --oneline` untuk SHA checkpoint struktur. Checkpoint V0.2 adalah `84b7a3e`.
+Checkpoint pembacaan struktur V0.4 adalah `593d6f0`. Branch lokal dicocokkan dengan `origin/main` sebelum checkpoint pengelolaan divisi. Jalankan `git log -1 --oneline` untuk SHA checkpoint ini. Checkpoint V0.2 adalah `84b7a3e`.
 
 Pada sesi sebelumnya, backup lokal checkpoint `48d2f21` dicatat tersedia di direktori sibling `../ayn-office-backup/`. `ayn-office-source.zip` memuat snapshot source. `ayn-office-full.bundle` memuat branch `main` beserta riwayatnya dan dapat dipulihkan dengan `git clone ../ayn-office-backup/ayn-office-full.bundle`. `SHA256SUMS` memuat checksum kedua arsip.
 
@@ -63,6 +62,6 @@ Pemilik membuat repository privat [tilusolusindo-code/ayn-office](https://github
 
 ## Pekerjaan berikutnya
 
-1. Lanjutkan V0.4 dengan pengelolaan divisi kepanitiaan. Tulis ke scope IAM yang sama, tetapkan kewenangan ketua pelaksana dan ketua divisi, dan audit perubahan.
-2. Hubungkan penugasan jabatan dan undangan kepanitiaan ke mandat yang sudah ada. Tetapkan akses sementara dan historis, lalu lanjutkan GIS administratif dengan data sintetis.
+1. Hubungkan penugasan jabatan dan undangan kepanitiaan ke mandat yang sudah ada.
+2. Tetapkan akses sementara dan historis, lalu lanjutkan GIS administratif dengan data sintetis.
 3. Sebelum penggunaan data nyata atau staging/production, periksa izin serta kebijakan dan biaya penyimpanan, akses dan retensi.

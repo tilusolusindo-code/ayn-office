@@ -1,18 +1,35 @@
-import { committeeDivisionsPage, committeeMembersPage } from '@ayn/contracts'
+import { committeeDivisionCreate, committeeDivisionUpdate, committeeDivisionsPage, committeeMembersPage } from '@ayn/contracts'
+import type { CommitteeDivisionsPage } from '@ayn/contracts'
 import { useState } from 'react'
+import type { FormEvent } from 'react'
 import { roleNames } from './access-labels'
 import { usePoraPage } from './pora-page'
 
 const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
+type Division = CommitteeDivisionsPage['entries'][number]
 
 export function PoraCommittee({ endpoint }: { endpoint: string }) {
   const [after, setAfter] = useState<string>()
   const [division, setDivision] = useState<{ id: string; name: string }>()
+  const [editing, setEditing] = useState<string>()
+  const [rosterRevision, setRosterRevision] = useState(0)
+  const [message, setMessage] = useState('')
   const query = after ? '?' + new URLSearchParams({ after }) : ''
-  const { page, loading, error, refresh } = usePoraPage(endpoint + '/divisions' + query, committeeDivisionsPage)
+  const divisionsEndpoint = endpoint + '/divisions'
+  const { page, loading, error, refresh } = usePoraPage(divisionsEndpoint + query, committeeDivisionsPage)
+  const item = page?.entries.find((entry) => entry.id === editing)
 
   function move(cursor?: string) {
+    setEditing(undefined)
     setAfter(cursor)
+    refresh()
+  }
+
+  function saved(name: string) {
+    if (item && division?.id === item.id) setDivision({ id: item.id, name })
+    setMessage(item ? 'Nama divisi diperbarui.' : 'Divisi ditambahkan.')
+    setEditing(undefined)
+    setRosterRevision((value) => value + 1)
     refresh()
   }
 
@@ -23,13 +40,21 @@ export function PoraCommittee({ endpoint }: { endpoint: string }) {
         <button type="button" disabled={loading} onClick={() => move()}>Perbarui divisi</button>
       </div>
       {loading && <p role="status">Memuat divisi…</p>}
+      {message && <p role="status">{message}</p>}
       {error && <p role="alert">{error}</p>}
       {!loading && page && <>
+        {page.canManage && <div className="agenda-actions">
+          <button type="button" onClick={() => { setMessage(''); setEditing('') }}>Tambah divisi</button>
+        </div>}
         {page.entries.length > 0 ? (
           <div className="agenda-actions" role="group" aria-label="Filter divisi">
             {page.entries.map((item) => (
-              <button type="button" key={item.id} aria-pressed={division?.id === item.id}
-                onClick={() => setDivision(division?.id === item.id ? undefined : item)}>{item.name}</button>
+              <div key={item.id} className="flex flex-wrap gap-1">
+                <button type="button" aria-pressed={division?.id === item.id}
+                  onClick={() => setDivision(division?.id === item.id ? undefined : item)}>{item.name}</button>
+                {page.canManage && <button type="button" aria-label={'Ubah nama ' + item.name}
+                  onClick={() => { setMessage(''); setEditing(item.id) }}>Ubah nama</button>}
+              </div>
             ))}
           </div>
         ) : <p>Belum ada divisi pada cakupan ini.</p>}
@@ -37,10 +62,52 @@ export function PoraCommittee({ endpoint }: { endpoint: string }) {
           {after && <button type="button" onClick={() => move()}>Divisi halaman awal</button>}
           {page.next && <button type="button" onClick={() => move(page.next!)}>Divisi berikutnya</button>}
         </div>
+        {page.canManage && (editing === '' || item) && (
+          <DivisionEditor key={editing} endpoint={divisionsEndpoint} item={item} onSaved={saved} onCancel={() => setEditing(undefined)} />
+        )}
       </>}
-      <CommitteeMembers key={division ? 'division:' + division.id : 'all'} endpoint={endpoint} division={division} clearDivision={() => setDivision(undefined)} />
+      <CommitteeMembers key={rosterRevision + ':' + (division?.id ?? '')} endpoint={endpoint} division={division} clearDivision={() => setDivision(undefined)} />
     </section>
   )
+}
+
+function DivisionEditor({ endpoint, item, onSaved, onCancel }: {
+  endpoint: string; item?: Division; onSaved: (name: string) => void; onCancel: () => void
+}) {
+  const [id] = useState(() => crypto.randomUUID())
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    const name = new FormData(event.currentTarget).get('name')
+    const input = item ? committeeDivisionUpdate.safeParse({ name, version: item.version })
+      : committeeDivisionCreate.safeParse({ id, name })
+    if (!input.success) { setError('Isi nama divisi yang valid.'); return }
+    setBusy(true)
+    setError('')
+    try {
+      const response = await fetch(item ? endpoint + '/' + encodeURIComponent(item.id) : endpoint, {
+        method: item ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input.data),
+      })
+      if (response.ok) onSaved(input.data.name)
+      else setError('Divisi belum tersimpan. Periksa perubahan nama, izin dan status event, lalu perbarui daftar.')
+    } catch {
+      setError('Penyimpanan belum dapat dikonfirmasi. Periksa daftar divisi.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <form className="agenda-editor" onSubmit={submit}>
+    <label>Nama divisi<input name="name" defaultValue={item?.name} required maxLength={160} disabled={busy} /></label>
+    {error && <p role="alert">{error}</p>}
+    <div className="agenda-actions">
+      <button type="submit" className="agenda-primary" disabled={busy}>Simpan divisi</button>
+      <button type="button" disabled={busy} onClick={onCancel}>Batal</button>
+    </div>
+  </form>
 }
 
 function CommitteeMembers({ endpoint, division, clearDivision }: {

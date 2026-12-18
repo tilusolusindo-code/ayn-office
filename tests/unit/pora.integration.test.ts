@@ -159,9 +159,9 @@ describe('PORA Office program dan event administratif', () => {
     await db.prepare('INSERT INTO access_events VALUES (?,?,?)').bind('office',legacy,'Legacy only').run()
     expect((await divisions(owner,legacy)).status).toBe(404)
     expect(committeeDivisionsPage.parse(await (await divisions(lead)).json()).entries.map(({id})=>id)).toEqual(['div','second'])
-    expect(committeeDivisionsPage.parse(await (await divisions(other)).json()).entries).toEqual([{id:'div',name:'Divisi workspace lain'}])
-    expect(committeeDivisionsPage.parse(await (await divisions(independent,sibling.id)).json()).entries).toEqual([{id:'div',name:'Divisi event lain'}])
-    expect(committeeDivisionsPage.parse(await (await divisions(division)).json()).entries).toEqual([{id:'div',name:'Divisi sintetis'}])
+    expect(committeeDivisionsPage.parse(await (await divisions(other)).json()).entries).toEqual([{id:'div',name:'Divisi workspace lain',version:1}])
+    expect(committeeDivisionsPage.parse(await (await divisions(independent,sibling.id)).json()).entries).toEqual([{id:'div',name:'Divisi event lain',version:1}])
+    expect(committeeDivisionsPage.parse(await (await divisions(division)).json())).toEqual({canManage:false,entries:[{id:'div',name:'Divisi sintetis',version:1}],next:null})
     expect(committeeMembersPage.parse(await (await roster(owner)).json()).entries.map(({role})=>role).sort()).toEqual(['division_lead','event_lead','member'])
     expect(committeeMembersPage.parse(await (await roster(division)).json()).entries.map(({role})=>role).sort()).toEqual(['division_lead','member'])
     expect(committeeMembersPage.parse(await (await roster(member)).json()).entries).toEqual([
@@ -231,7 +231,7 @@ describe('PORA Office program dan event administratif', () => {
     const divisionPage = committeeDivisionsPage.parse(await (await request(divisionPath,manager)).json())
     const divisionEnd = committeeDivisionsPage.parse(await (await request(divisionPath+'?after='+divisionPage.next,manager)).json())
     expect(divisionPage.entries).toHaveLength(20)
-    expect(divisionEnd).toEqual({entries:[{id:'roster-20',name:'roster-20'}],next:null})
+    expect(divisionEnd).toEqual({canManage:true,entries:[{id:'roster-20',name:'roster-20',version:1}],next:null})
     const memberPage = committeeMembersPage.parse(await (await request(membersPath,manager)).json())
     const memberEnd = committeeMembersPage.parse(await (await request(membersPath+'?after='+memberPage.next,manager)).json())
     expect(memberPage.entries).toHaveLength(20)
@@ -276,3 +276,57 @@ describe('PORA Office program dan event administratif', () => {
   },15000)
 
 })
+
+it('mengelola divisi IAM dalam event terbuka dengan audit, versi dan isolasi cakupan', async () => {
+  const owner = await grant('division-owner','owner',{duration:7200})
+  const others = await grant('division-other-owner','owner',{workspace:'other',duration:7200})
+  const pa = await grant('division-pa','assistant',{parent:owner.id,duration:6000})
+  const p = programInput('Program divisi sintetis')
+  expect((await request(programs(owner),owner,'POST',p)).status).toBe(201)
+  const event = eventInput(p.id)
+  const sibling = eventInput(p.id)
+  expect((await request(events(owner),owner,'POST',event)).status).toBe(201)
+  expect((await request(events(owner),owner,'POST',sibling)).status).toBe(201)
+  const lead = await grant('division-chair','event_lead',{parent:pa.id,event:event.id,duration:5000})
+  const path = (actor: Actor, id = event.id) => committee(actor,id)+'/divisions'
+  const input = {id:crypto.randomUUID(),name:'Logistik Sintetis'}
+  expect((await request(path(lead),lead,'POST',input,'https://elsewhere.example.invalid')).status).toBe(403)
+  expect((await request(path(lead,sibling.id),lead,'POST',input)).status).toBe(404)
+  expect((await request(path(others),others,'POST',input)).status).toBe(404)
+  expect((await request(path(lead),lead,'POST',{...input,name:'  '})).status).toBe(400)
+  const concurrent = await Promise.all([request(path(lead),lead,'POST',input),request(path(lead),lead,'POST',input)])
+  expect(concurrent.map(({status}) => status).sort()).toEqual([200,201])
+  expect((await request(path(pa),pa,'POST',input)).status).toBe(409)
+  const chief = await grant('division-chief','division_lead',{parent:lead.id,event:event.id,division:input.id,duration:4000})
+  const scopes = delegationScopes.parse(await (await request(delegationPath(lead.id)+'/scopes',lead)).json())
+  expect(scopes.options).toContainEqual(input)
+  const target = (actor: Actor, id: string = input.id) => path(actor)+'/'+id
+  expect((await request(target(chief),chief,'PATCH',{version:1,name:'Ditolak'})).status).toBe(404)
+  expect((await request(path(chief),chief,'POST',{...input,id:crypto.randomUUID()})).status).toBe(404)
+  const renames = await Promise.all([
+    request(target(pa),pa,'PATCH',{version:1,name:'Perlengkapan A'}),
+    request(target(lead),lead,'PATCH',{version:1,name:'Perlengkapan B'}),
+  ])
+  expect(renames.map(({status})=>status).sort()).toEqual([204,409])
+  const page = committeeDivisionsPage.parse(await (await request(path(chief),chief)).json())
+  expect(page.canManage).toBe(false)
+  const entry = page.entries[0]!
+  expect(entry).toEqual({id:input.id,name:renames[0]?.status===204?'Perlengkapan A':'Perlengkapan B',version:2})
+  expect(committeeMembersPage.parse(await (await request(committee(chief,event.id)+'/members',chief)).json()).entries[0])
+    .toMatchObject({mandateId:chief.id,divisionName:entry.name})
+  expect((await request(path(lead),lead,'POST',input)).status).toBe(409)
+  const legacy = 'legacy-division'
+  await db.prepare('INSERT INTO access_divisions VALUES (?,?,?,?)').bind('office',event.id,legacy,'Divisi Lama').run()
+  expect((await request(target(owner,legacy),owner,'PATCH',{version:1,name:'Divisi Diperbarui'})).status).toBe(204)
+  const history = await db.prepare('SELECT version,actor_mandate_id,previous_name,name FROM pora_division_audit WHERE event_id=? AND division_id=? ORDER BY version')
+    .bind(event.id,input.id).all()
+  expect(history.results).toEqual([
+    {version:1,actor_mandate_id:lead.id,previous_name:null,name:input.name},
+    {version:2,actor_mandate_id:renames[0]?.status===204?pa.id:lead.id,previous_name:input.name,name:entry.name},
+  ])
+  expect((await request(events(owner)+'/'+event.id,owner,'PATCH',eventChange(event,1,'cancelled'))).status).toBe(204)
+  expect(committeeDivisionsPage.parse(await (await request(path(lead),lead)).json()).canManage).toBe(false)
+  expect((await request(target(lead),lead,'PATCH',{version:2,name:'Ditolak'})).status).toBe(409)
+  expect((await request(path(pa),pa,'POST',{...input,id:crypto.randomUUID()})).status).toBe(409)
+  expect((await db.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
+},15000)

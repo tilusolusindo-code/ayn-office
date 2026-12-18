@@ -1,4 +1,4 @@
-import { committeeDivisionsQuery, committeeMembersQuery, delegationId, poraEventCreate, poraEventsQuery, poraEventUpdate, poraId, poraProgramCreate, poraProgramsQuery, poraProgramUpdate } from '@ayn/contracts'
+import { committeeDivisionCreate, committeeDivisionUpdate, committeeDivisionsQuery, committeeMembersQuery, delegationId, poraEventCreate, poraEventsQuery, poraEventUpdate, poraId, poraProgramCreate, poraProgramsQuery, poraProgramUpdate } from '@ayn/contracts'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
@@ -13,6 +13,7 @@ type PoraEnv = AccessEnv & { Variables: {
   committee: ReturnType<typeof committeeRepository>
 } }
 const base = '/api/v1/pora/:mandateId'
+const divisions = base + '/events/:id/committee/divisions'
 const invalid = { error: { code: 'invalid_request' } }
 const missing = { error: { code: 'not_found' } }
 
@@ -47,12 +48,28 @@ export function poraRoutes(verify: AccessVerifier = createAccessVerifier()) {
     const page = await context.var.pora.events(input.data)
     return page ? context.json(page) : context.json(missing, 404)
   })
-  router.get(base + '/events/:id/committee/divisions', authorize, async (context) => {
+  router.get(divisions, authorize, async (context) => {
     const event = poraId.safeParse(context.req.param('id'))
     const input = committeeDivisionsQuery.safeParse(context.req.query())
     if (!event.success || !input.success) return context.json(invalid, 400)
     const page = await context.var.committee.divisions(event.data, input.data.after)
     return page ? context.json(page) : context.json(missing, 404)
+  })
+  router.post(divisions, authorize, jsonLimit, jsonOnly, async (context) => {
+    const event = poraId.safeParse(context.req.param('id'))
+    const input = committeeDivisionCreate.safeParse(await context.req.json().catch(() => null))
+    if (!event.success || !input.success) return context.json(invalid, 400)
+    const result = await context.var.committee.createDivision(event.data, input.data)
+    return result === 'created' || result === 'replayed' ? context.json({ id: input.data.id }, result === 'created' ? 201 : 200)
+      : context.json({ error: { code: result } }, result === 'conflict' ? 409 : 404)
+  })
+  router.patch(divisions + '/:divisionId', authorize, jsonLimit, jsonOnly, async (context) => {
+    const event = poraId.safeParse(context.req.param('id'))
+    const division = delegationId.safeParse(context.req.param('divisionId'))
+    const input = committeeDivisionUpdate.safeParse(await context.req.json().catch(() => null))
+    if (!event.success || !division.success || !input.success) return context.json(invalid, 400)
+    const result = await context.var.committee.updateDivision(event.data, division.data, input.data)
+    return result === 'updated' ? context.body(null, 204) : context.json({ error: { code: result } }, result === 'conflict' ? 409 : 404)
   })
   router.get(base + '/events/:id/committee/members', authorize, async (context) => {
     const event = poraId.safeParse(context.req.param('id'))

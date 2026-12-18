@@ -3,9 +3,14 @@ import { delegationId } from './delegation'
 
 export const committeeDivisionsQuery = z.strictObject({ after: delegationId.optional() })
 export const committeeMembersQuery = committeeDivisionsQuery.extend({ divisionId: delegationId.optional() })
+const name = z.string().trim().min(1).max(160)
+const version = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
+export const committeeDivisionCreate = z.strictObject({ id: z.uuid(), name })
+export const committeeDivisionUpdate = z.strictObject({ name, version })
 
 export const committeeDivisionsPage = z.object({
-  entries: z.array(z.object({ id: delegationId, name: z.string() })).max(20),
+  canManage: z.boolean(),
+  entries: z.array(z.object({ id: delegationId, name: z.string(), version })).max(20),
   next: delegationId.nullable(),
 })
 
@@ -23,3 +28,5 @@ export const committeeMembersPage = z.object({
 export type CommitteeDivisionsPage = z.infer<typeof committeeDivisionsPage>
 export type CommitteeMembersQuery = z.infer<typeof committeeMembersQuery>
 export type CommitteeMembersPage = z.infer<typeof committeeMembersPage>
+export type CommitteeDivisionCreate = z.infer<typeof committeeDivisionCreate>
+export type CommitteeDivisionUpdate = z.infer<typeof committeeDivisionUpdate>

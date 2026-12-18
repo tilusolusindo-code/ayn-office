@@ -1,5 +1,10 @@
 # Changelog
 
+## V0.4 · Pengelolaan divisi kepanitiaan
+
+- Pimpinan, PA dan ketua pelaksana dapat membuat dan mengganti nama divisi IAM langsung dari event terbuka. ID divisi tetap sama sehingga penugasan yang sudah ada mengikuti nama baru.
+- Server menerapkan versi optimistik, membatasi perubahan berdasarkan mandat dan status event/program, serta menyimpan audit nama secara atomik.
+
 ## V0.4 · Struktur kepanitiaan event
 
 - Panel PORA menampilkan divisi dan panitia aktif, termasuk jabatan, cakupan dan akhir mandat. Sumbernya adalah divisi serta mandat IAM yang sudah tersedia.
