@@ -8,7 +8,7 @@ export const moduleRegistry = Object.freeze({
   'team-office': { label: 'Team Office', state: 'foundation' },
   wilayah: { label: 'Administrasi Wilayah', state: 'planned' },
   pora: { label: 'PORA Office', state: 'foundation' },
-  finance: { label: 'Finance', state: 'planned' },
+  finance: { label: 'Finance', state: 'foundation' },
   website: { label: 'Website Management', state: 'planned' },
   system: {
     label: 'System Management',

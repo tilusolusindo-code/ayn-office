@@ -5,7 +5,7 @@ import type { FormEvent } from 'react'
 import { mandateLabel } from './access-labels'
 import type { AccessMandate } from './access-labels'
 import { PoraCommittee } from './pora-committee'
-import { usePoraPage } from './pora-page'
+import { useOfficePage } from './office-page'
 
 type Program = PoraProgramsPage['entries'][number]
 type Event = PoraEventsPage['entries'][number]
@@ -44,7 +44,7 @@ function Programs({ base }: { base:string }) {
   const [after,setAfter] = useState<string>()
   const [selected,setSelected] = useState('')
   const [editing,setEditing] = useState('')
-  const {page,loading,error,refresh} = usePoraPage(base + '/programs' + (after ? '?after=' + after : ''),poraProgramsPage)
+  const {page,loading,error,refresh} = useOfficePage(base + '/programs' + (after ? '?after=' + after : ''),poraProgramsPage)
   const program = page?.entries.find(({id}) => id === selected)
   function move(cursor?: string) {
     setEditing(''); setSelected('')
@@ -95,7 +95,7 @@ function Events({ base,program }: {base:string;program?:Program}) {
   if (program) params.set('programId',program.id)
   if (after) params.set('after',after)
   const endpoint = base + '/events'
-  const {page,loading,error,refresh} = usePoraPage(endpoint + '?' + params,poraEventsPage)
+  const {page,loading,error,refresh} = useOfficePage(endpoint + '?' + params,poraEventsPage)
   function move(cursor?: string) { setAfter(cursor); setEditing(''); setCommittee(''); setMap(''); refresh() }
   return <section aria-label="Event administratif">
     <div className="agenda-heading">

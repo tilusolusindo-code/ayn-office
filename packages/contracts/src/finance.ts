@@ -1,0 +1,59 @@
+import { z } from 'zod'
+
+export const financePath = (mandate: string) => '/api/v1/finance/' + encodeURIComponent(mandate)
+export const financeId = z.uuid()
+const direction = z.enum(['income', 'expense'])
+const status = z.enum(['pending', 'approved', 'rejected', 'reconciled'])
+const decision = z.enum(['approve', 'reject', 'reconcile'])
+const version = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
+
+export const financeCreate = z.strictObject({
+  id: financeId,
+  eventId: financeId.nullable(),
+  direction,
+  amountIdr: z.number().int().positive().max(1_000_000_000_000),
+  occurredOn: z.iso.date(),
+  memo: z.string().trim().min(1).max(200),
+})
+
+export const financeDecision = z.strictObject({ action: decision, version, note: z.string().trim().max(1000) })
+  .refine(({ action, note }) => action === 'approve' || note.length > 0)
+
+export const financeQuery = z.strictObject({ eventId: financeId.optional(), after: financeId.optional() })
+
+export const financePage = z.object({
+  entries: z.array(financeCreate.extend({ status, version, note: z.string(), allowedActions: z.array(decision) })).max(20),
+  next: financeId.nullable(),
+  income: z.string().regex(/^\d+$/),
+  expense: z.string().regex(/^\d+$/),
+})
+
+export const financeEvents = z.object({
+  entries: z.array(z.object({ id: financeId, name: z.string() })).max(20),
+  next: financeId.nullable(),
+})
+
+export type FinanceCreate = z.infer<typeof financeCreate>
+export type FinanceDecision = z.infer<typeof financeDecision>
+export type FinancePage = z.infer<typeof financePage>
+
+const budgetFields = z.strictObject({
+  id: financeId, eventId: financeId.nullable(), label: z.string().trim().min(1).max(160),
+  quantity: z.number().int().min(1).max(100_000), unitPriceIdr: z.number().int().min(1).max(1_000_000_000_000),
+})
+export const budgetCreate = budgetFields.refine(({ quantity, unitPriceIdr }) => quantity * unitPriceIdr <= 1_000_000_000_000)
+const budgetAction = z.enum(['approve', 'reject'])
+export const budgetDecision = z.strictObject({ action: budgetAction, version, note: z.string().trim().max(1000) })
+  .refine(({ action, note }) => action === 'approve' || note.length > 0)
+export const budgetPage = z.object({
+  entries: z.array(budgetFields.extend({
+    version, note: z.string(), status: z.enum(['pending', 'approved', 'rejected']),
+    totalIdr: z.number().int().positive(), canReview: z.boolean(),
+  })).max(20),
+  next: financeId.nullable(),
+  approvedBudget: z.string().regex(/^\d+$/),
+  actualExpense: z.string().regex(/^\d+$/),
+})
+export type BudgetCreate = z.infer<typeof budgetCreate>
+export type BudgetDecision = z.infer<typeof budgetDecision>
+export type BudgetPage = z.infer<typeof budgetPage>

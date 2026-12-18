@@ -29,7 +29,8 @@ describe('validasi konfigurasi', () => {
 
 it('menyelesaikan modul sendiri dan menolak identifier di luar registry', () => {
   expect(resolveModule('system')?.state).toBe('foundation')
-  expect(resolveModule('finance')?.state).toBe('planned')
+  expect(resolveModule('finance')?.state).toBe('foundation')
+  expect(resolveModule('wilayah')?.state).toBe('planned')
   expect(resolveModule('not-a-module')).toBeUndefined()
   expect(resolveModule('constructor')).toBeUndefined()
 })

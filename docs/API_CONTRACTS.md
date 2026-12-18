@@ -193,3 +193,9 @@ Nama 1–160 karakter, deskripsi 0–2000, venue 0–160; tanggal ISO UTC presis
 Daftar memakai prefix PORA, maksimal 20 entri per halaman, dan `next` diteruskan sebagai `after`. Nama divisi bernilai `null` untuk jabatan tingkat event. Filter divisi yang tidak terlihat menghasilkan daftar kosong. Mutasi mengikuti aturan same-origin JSON PORA dengan nama hasil trim 1–160 karakter. Versi basi, nama yang sama pada perubahan, duplikasi ID atau status event/program final menghasilkan 409. Mandat atau target di luar izin menghasilkan 404.
 
 `POST /events` dan `PATCH /events/:id` menerima `locationId` opsional dari katalog sintetis. `null` menghapus pemetaan saat edit, sedangkan penghilangan field pada PATCH mempertahankan nilai lama. `GET /events` mengembalikan `locationId` untuk event berlokasi yang boleh dilihat. Status event final menutup mandat dan undangan yang masih berlaku dalam transaksi yang sama.
+
+## Keuangan V0.5
+
+Prefix `/api/v1/finance/:mandateId` berlaku bagi pimpinan dan bendahara workspace. `GET /events` memuat pilihan event. `GET /entries` dan `GET /budgets` memakai `eventId` opsional, cursor `after`, serta hasil maksimal 20 baris. Buku tanpa `eventId` adalah buku organisasi. Saldo menghitung transaksi disetujui/direkonsiliasi, dan realisasi RAB menghitung pengeluaran pada buku yang sama.
+
+`POST /entries` menerima `id`, `eventId`, `direction`, `amountIdr`, `occurredOn`, dan `memo`. `POST /budgets` menerima `id`, `eventId`, `label`, `quantity`, dan `unitPriceIdr`. Jumlah dan total memakai rupiah bulat. `PATCH /entries/:id` dan `PATCH /budgets/:id` menerima `action`, `version`, dan `note`. Aksi `approve` dan `reject` berlaku untuk pengajuan tertunda. Aksi `reconcile` berlaku pada transaksi disetujui dengan referensi bukti manual. Penolakan juga memerlukan catatan. Setiap keputusan memerlukan identitas berbeda dari pengaju. Konflik isi, versi atau aksi menghasilkan 409. Cakupan luar workspace menghasilkan 404.

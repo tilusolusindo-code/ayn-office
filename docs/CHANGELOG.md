@@ -1,5 +1,10 @@
 # Changelog
 
+## V0.5 · Buku kas dan RAB organisasi/event
+
+- Pimpinan dan bendahara dapat mengajukan transaksi, memutuskan pengajuan orang lain, mencatat referensi rekonsiliasi dan membaca saldo per buku kas. RAB memakai kuantitas dan rupiah bulat serta menampilkan anggaran disetujui, realisasi pengeluaran dan sisa per buku.
+- Audit ditulis saat pengajuan dan setiap perubahan status. Persetujuan dan rekonsiliasi memeriksa identitas pengaju serta versi di D1.
+
 ## V0.4 · Penutupan akses, riwayat dan peta sintetis PORA
 
 - Status event final mencabut mandat event dan tautan tertunda pada transaksi yang sama. Pimpinan dan PA dapat membaca riwayat penugasan final sesuai workspace.

@@ -66,3 +66,7 @@ Untuk struktur kepanitiaan, owner/assistant dan ketua pelaksana membaca seluruh 
 Owner/assistant workspace dan ketua pelaksana dapat membuat atau mengganti nama divisi selama event dan programnya terbuka. Ketua divisi dan anggota memiliki akses baca sesuai cakupannya. API memeriksa sesi, mandat aktif, event, status dan versi dalam statement yang menulis audit. Divisi tetap bisa dibaca sesuai mandat setelah event final.
 
 Panel Kepanitiaan memakai rantai undangan IAM: PA mengundang ketua pelaksana, ketua pelaksana mengundang ketua divisi dalam eventnya, dan ketua divisi mengundang anggota dalam divisinya. Undangan baru untuk event/program final ditolak melalui PORA dan endpoint delegasi umum. Riwayat dan penarikan tautan tersedia di Undangan Tim. Roster dan penanda GIS diturunkan dari akses PORA efektif. Jadwal event adalah data administratif, sedangkan pencabutan saat penutupan dipicu oleh penetapan status final.
+
+## Keuangan
+
+Buku kas dan RAB organisasi/event hanya tersedia untuk pimpinan atau bendahara dengan mandat workspace aktif. Saldo dan realisasi dihitung per buku. Transaksi event final tetap tersedia untuk penyelesaian administrasi keuangan oleh kedua peran tersebut. Keputusan transaksi dan RAB serta pencatatan rekonsiliasi memerlukan subject berbeda dari pengaju, termasuk saat pengaju memiliki lebih dari satu mandat.

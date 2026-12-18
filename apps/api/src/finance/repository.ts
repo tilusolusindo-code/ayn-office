@@ -1,0 +1,145 @@
+import type { BudgetCreate, BudgetDecision, BudgetPage, FinanceCreate, FinanceDecision, FinancePage } from '@ayn/contracts'
+import type { D1Database } from '@cloudflare/workers-types'
+import type { AccessIdentity } from '../access/identity'
+
+const scope = `
+  WITH actor AS (
+    SELECT m.id, m.workspace_id, i.subject
+    FROM sessions AS s JOIN identities AS i ON i.subject = s.subject
+    JOIN active_mandates AS m ON m.subject = i.subject
+    WHERE s.id_hash = ?1 AND i.subject = ?2 AND i.email = ?3 AND m.id = ?4
+      AND s.revoked_at IS NULL AND s.expires_at > unixepoch()
+      AND m.role IN ('owner','treasurer') AND m.event_id IS NULL AND m.division_id IS NULL
+  )
+`
+const transitions = { approve: ['pending', 'approved'], reject: ['pending', 'rejected'], reconcile: ['approved', 'reconciled'] } as const
+type Row = Omit<FinancePage['entries'][number], 'allowedActions'> & { own: number }
+
+export function financeRepository(db: D1Database, identity: AccessIdentity, sessionHash: string, mandateId: string) {
+  const actor = [sessionHash, identity.subject, identity.email, mandateId] as const
+  const query = (sql: string) => db.prepare(scope + sql)
+  const book = `SELECT a.* FROM actor AS a WHERE ?5 IS NULL OR EXISTS (
+    SELECT 1 FROM pora_events AS e WHERE e.workspace_id = a.workspace_id AND e.id = ?5
+  )`
+
+  return {
+    async events(after?: string) {
+      const [allowed, result] = await db.batch([
+        query('SELECT 1 FROM actor').bind(...actor),
+        query(`SELECT e.id,e.name FROM actor a JOIN pora_events e ON e.workspace_id=a.workspace_id
+          WHERE (?5 IS NULL OR e.id>?5) ORDER BY e.id LIMIT 21`).bind(...actor, after ?? null),
+      ])
+      if (!allowed?.results.length || !result) return null
+      const rows = result.results as { id: string; name: string }[]
+      return { entries: rows.slice(0,20), next: rows.length > 20 ? rows[19]!.id : null }
+    },
+
+    async list(eventId?: string, after?: string): Promise<FinancePage | null> {
+      const args = [...actor,eventId ?? null] as const
+      const [allowed, result, totals] = await db.batch([
+        query(book).bind(...args),
+        query(`
+          SELECT f.id,f.event_id AS eventId,f.direction,f.amount_idr AS amountIdr,f.occurred_on AS occurredOn,
+            f.memo,f.status,f.note,f.version,(submitter.subject = a.subject) AS own
+          FROM actor a JOIN finance_entries f ON f.workspace_id=a.workspace_id
+          JOIN mandates submitter ON submitter.id=f.submitted_by
+          WHERE f.event_id IS ?5 AND (?6 IS NULL OR f.id>?6) ORDER BY f.id LIMIT 21
+        `).bind(...args,after ?? null),
+        query(`
+          SELECT CAST(COALESCE(SUM(CASE WHEN f.direction='income' THEN f.amount_idr END),0) AS TEXT) AS income,
+                 CAST(COALESCE(SUM(CASE WHEN f.direction='expense' THEN f.amount_idr END),0) AS TEXT) AS expense
+          FROM actor a JOIN finance_entries f ON f.workspace_id=a.workspace_id
+          WHERE f.event_id IS ?5 AND f.status IN ('approved','reconciled')
+        `).bind(...args),
+      ])
+      if (!allowed?.results.length || !result || !totals) return null
+      const rows = result.results as unknown as Row[]
+      const sums = totals.results[0] as Pick<FinancePage, 'income' | 'expense'>
+      const entries = rows.slice(0,20).map(({ own, ...row }): FinancePage['entries'][number] => ({
+        ...row, allowedActions: own ? [] : row.status === 'pending' ? ['approve','reject'] : row.status === 'approved' ? ['reconcile'] : [],
+      }))
+      return { entries, next: rows.length > 20 ? entries[19]!.id : null, ...sums }
+    },
+
+    async create(input: FinanceCreate) {
+      const args = [...actor,input.eventId,input.id,input.direction,input.amountIdr,input.occurredOn,input.memo] as const
+      const inserted = await query(`
+        INSERT INTO finance_entries(workspace_id,id,event_id,direction,amount_idr,occurred_on,memo,submitted_by,updated_by,updated_at)
+        SELECT a.workspace_id,?6,?5,?7,?8,?9,?10,a.id,a.id,unixepoch() FROM (${book}) a WHERE 1
+        ON CONFLICT(workspace_id,id) DO NOTHING RETURNING id
+      `).bind(...args).first()
+      if (inserted) return 'created'
+      const replay = await query(`
+        SELECT 1 FROM actor a JOIN finance_entries f ON f.workspace_id=a.workspace_id
+        WHERE f.id=?6 AND f.submitted_by=a.id AND f.event_id IS ?5 AND f.direction=?7
+          AND f.amount_idr=?8 AND f.occurred_on=?9 AND f.memo=?10
+      `).bind(...args).first()
+      return replay ? 'replayed' : await query(book).bind(...actor,input.eventId).first() ? 'conflict' : 'not_found'
+    },
+
+    async decide(id: string, input: FinanceDecision) {
+      const [before, after] = transitions[input.action]
+      const updated = await query(`
+        UPDATE finance_entries SET status=?8,note=?9,version=version+1,updated_by=?4,updated_at=unixepoch()
+        WHERE id=?5 AND version=?6 AND status=?7 AND EXISTS (
+          SELECT 1 FROM actor a JOIN mandates submitter ON submitter.id=finance_entries.submitted_by
+          WHERE a.workspace_id=finance_entries.workspace_id AND a.subject<>submitter.subject
+        ) RETURNING id
+      `).bind(...actor,id,input.version,before,after,input.note).first()
+      if (updated) return 'updated'
+      const visible = await query('SELECT 1 FROM actor a JOIN finance_entries f ON f.workspace_id=a.workspace_id WHERE f.id=?5')
+        .bind(...actor,id).first()
+      return visible ? 'conflict' : 'not_found'
+    },
+
+    async budgets(eventId?: string, after?: string): Promise<BudgetPage | null> {
+      const args = [...actor,eventId ?? null] as const
+      const [allowed, result, totals] = await db.batch([
+        query(book).bind(...args),
+        query(`SELECT b.id,b.event_id AS eventId,b.label,b.quantity,b.unit_price_idr AS unitPriceIdr,
+          b.quantity*b.unit_price_idr AS totalIdr,b.status,b.note,b.version,
+          (b.status='pending' AND submitter.subject<>a.subject) AS canReview
+          FROM actor a JOIN finance_budget_lines b ON b.workspace_id=a.workspace_id
+          JOIN mandates submitter ON submitter.id=b.submitted_by
+          WHERE b.event_id IS ?5 AND (?6 IS NULL OR b.id>?6) ORDER BY b.id LIMIT 21`).bind(...args,after ?? null),
+        query(`SELECT
+          CAST(COALESCE((SELECT SUM(b.quantity*b.unit_price_idr) FROM finance_budget_lines b
+            WHERE b.workspace_id=a.workspace_id AND b.event_id IS ?5 AND b.status='approved'),0) AS TEXT) AS approvedBudget,
+          CAST(COALESCE((SELECT SUM(f.amount_idr) FROM finance_entries f
+            WHERE f.workspace_id=a.workspace_id AND f.event_id IS ?5 AND f.status IN ('approved','reconciled') AND f.direction='expense'),0) AS TEXT) AS actualExpense
+          FROM actor a`).bind(...args),
+      ])
+      if (!allowed?.results.length || !result || !totals) return null
+      type Line = Omit<BudgetPage['entries'][number], 'canReview'> & { canReview: number }
+      const rows = result.results as unknown as Line[]
+      const entries = rows.slice(0,20).map((row) => ({...row,canReview:Boolean(row.canReview)}))
+      return { entries, next: rows.length > 20 ? entries[19]!.id : null,
+        ...(totals.results[0] as Pick<BudgetPage,'approvedBudget'|'actualExpense'>) }
+    },
+
+    async createBudget(input: BudgetCreate) {
+      const args = [...actor,input.eventId,input.id,input.label,input.quantity,input.unitPriceIdr] as const
+      const inserted = await query(`INSERT INTO finance_budget_lines
+        (workspace_id,id,event_id,label,quantity,unit_price_idr,submitted_by,updated_by,updated_at)
+        SELECT a.workspace_id,?6,?5,?7,?8,?9,a.id,a.id,unixepoch() FROM (${book}) a WHERE 1
+        ON CONFLICT(workspace_id,id) DO NOTHING RETURNING id`).bind(...args).first()
+      if (inserted) return 'created'
+      const replay = await query(`SELECT 1 FROM actor a JOIN finance_budget_lines b ON b.workspace_id=a.workspace_id
+        WHERE b.id=?6 AND b.event_id IS ?5 AND b.submitted_by=a.id AND b.label=?7 AND b.quantity=?8 AND b.unit_price_idr=?9`)
+        .bind(...args).first()
+      return replay ? 'replayed' : await query(book).bind(...actor,input.eventId).first() ? 'conflict' : 'not_found'
+    },
+
+    async decideBudget(id: string, input: BudgetDecision) {
+      const updated = await query(`UPDATE finance_budget_lines SET status=?7,note=?8,version=version+1,updated_by=?4,updated_at=unixepoch()
+        WHERE id=?5 AND version=?6 AND status='pending' AND EXISTS (
+          SELECT 1 FROM actor a JOIN mandates submitter ON submitter.id=finance_budget_lines.submitted_by
+          WHERE a.workspace_id=finance_budget_lines.workspace_id AND a.subject<>submitter.subject
+        ) RETURNING id`).bind(...actor,id,input.version,transitions[input.action][1],input.note).first()
+      if (updated) return 'updated'
+      const visible = await query('SELECT 1 FROM actor a JOIN finance_budget_lines b ON b.workspace_id=a.workspace_id WHERE b.id=?5')
+        .bind(...actor,id).first()
+      return visible ? 'conflict' : 'not_found'
+    },
+  }
+}

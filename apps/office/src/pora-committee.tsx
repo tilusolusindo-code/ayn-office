@@ -3,7 +3,7 @@ import type { CommitteeDivisionsPage } from '@ayn/contracts'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { roleNames } from './access-labels'
-import { usePoraPage } from './pora-page'
+import { useOfficePage } from './office-page'
 import { CommitteeInvitation } from './pora-committee-invitation'
 
 const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
@@ -17,7 +17,7 @@ export function PoraCommittee({ endpoint, history }: { endpoint: string; history
   const [message, setMessage] = useState('')
   const query = after ? '?' + new URLSearchParams({ after }) : ''
   const divisionsEndpoint = endpoint + '/divisions'
-  const { page, loading, error, refresh } = usePoraPage(divisionsEndpoint + query, committeeDivisionsPage)
+  const { page, loading, error, refresh } = useOfficePage(divisionsEndpoint + query, committeeDivisionsPage)
   const item = page?.entries.find((entry) => entry.id === editing)
 
   function move(cursor?: string) {
@@ -80,7 +80,7 @@ export function PoraCommittee({ endpoint, history }: { endpoint: string; history
 
 function CommitteeHistory({ endpoint }: { endpoint: string }) {
   const [after, setAfter] = useState<string>()
-  const { page, loading, error, refresh } = usePoraPage(endpoint + '/history' + (after ? '?' + new URLSearchParams({ after }) : ''), committeeHistoryPage)
+  const { page, loading, error, refresh } = useOfficePage(endpoint + '/history' + (after ? '?' + new URLSearchParams({ after }) : ''), committeeHistoryPage)
   function move(next?: string) { setAfter(next); refresh() }
   return <section className="mt-4" aria-label="Riwayat kepanitiaan">
     <h5 className="font-semibold">Riwayat kepanitiaan</h5>
@@ -149,7 +149,7 @@ function CommitteeMembers({ endpoint, division, clearDivision }: {
   const params = new URLSearchParams()
   if (after) params.set('after', after)
   if (division) params.set('divisionId', division.id)
-  const { page, loading, error, refresh } = usePoraPage(endpoint + '/members?' + params, committeeMembersPage)
+  const { page, loading, error, refresh } = useOfficePage(endpoint + '/members?' + params, committeeMembersPage)
 
   function move(cursor?: string) {
     setAfter(cursor)

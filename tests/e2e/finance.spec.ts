@@ -1,0 +1,68 @@
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { startAccessHarness } from '../support/access'
+
+test('pengaju dan pemeriksa mencatat serta merekonsiliasi kas sintetis', async ({ page, browser, baseURL }) => {
+  test.setTimeout(60_000)
+  const harness = await startAccessHarness()
+  const reviewer = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
+  try {
+    await harness.database.batch([
+      harness.database.prepare("INSERT INTO workspaces VALUES ('finance-ui','Kas sintetis')"),
+      harness.database.prepare("INSERT INTO identities VALUES ('finance-owner','finance-owner@example.invalid',unixepoch()),('finance-reviewer','finance-reviewer@example.invalid',unixepoch())"),
+      harness.database.prepare(`INSERT INTO mandates(id,subject,workspace_id,role,parent_id,starts_at,expires_at) VALUES
+        ('finance-owner','finance-owner','finance-ui','owner',NULL,unixepoch(),unixepoch()+7200),
+        ('finance-reviewer','finance-reviewer','finance-ui','treasurer','finance-owner',unixepoch(),unixepoch()+3600)`),
+    ])
+    async function open(target:Page,subject:string) {
+      const jwt = await harness.assertion(subject)
+      await target.route(/\/api\/v1\/(auth\/session|finance\/)/, async (route) => {
+        const incoming = route.request()
+        const headers = new Headers(await incoming.allHeaders())
+        headers.set('Cf-Access-Jwt-Assertion',jwt)
+        const response = await harness.app.request(incoming.url(),{method:incoming.method(),headers,body:incoming.postData()},harness.bindings)
+        await route.fulfill({ status:response.status,headers:Object.fromEntries(response.headers),body:await response.text() })
+      })
+      await target.goto(baseURL!)
+      await target.getByRole('button',{name:'Masuk',exact:true}).click()
+      await target.getByRole('button',{name:'Buka buku kas'}).click()
+      return target.getByRole('region',{name:'Keuangan'})
+    }
+    const own = await open(page,'finance-owner')
+    await own.getByRole('combobox',{name:'Jenis transaksi'}).selectOption('expense')
+    await own.getByLabel('Jumlah rupiah').fill('350000')
+    await own.getByLabel('Tanggal transaksi').fill('2027-01-02')
+    await own.getByLabel('Keterangan transaksi').fill('Penerimaan sintetis')
+    await own.getByRole('button',{name:'Ajukan transaksi'}).click()
+    const ownRow = own.getByRole('listitem').filter({hasText:'Penerimaan sintetis'})
+    await expect(ownRow).toContainText('Menunggu persetujuan')
+    await expect(ownRow.getByRole('button',{name:'Setujui',exact:true})).toHaveCount(0)
+
+    const review = await open(reviewer,'finance-reviewer')
+    const row = review.getByRole('listitem').filter({hasText:'Penerimaan sintetis'})
+    await row.getByRole('button',{name:'Setujui',exact:true}).click()
+    await row.getByRole('button',{name:'Simpan setujui'}).click()
+    await expect(row).toContainText('Disetujui')
+    await row.getByRole('button',{name:'Cocokkan bukti',exact:true}).click()
+    await row.getByLabel('Referensi bukti').fill('Bukti sintetis 001')
+    await row.getByRole('button',{name:'Simpan cocokkan bukti'}).click()
+    await expect(row).toContainText('Direkonsiliasi')
+    await own.getByRole('button',{name:'Perbarui buku kas'}).click()
+    await expect(ownRow).toContainText('Direkonsiliasi')
+    await expect(ownRow).toContainText('Bukti sintetis 001')
+    await own.getByRole('button',{name:'Buka RAB'}).click()
+    const ownerBudget = own.getByRole('region',{name:'Rencana anggaran biaya'})
+    await ownerBudget.getByLabel('Uraian anggaran').fill('RAB sintetis')
+    await ownerBudget.getByLabel('Kuantitas').fill('2')
+    await ownerBudget.getByLabel('Harga satuan rupiah').fill('250000')
+    await ownerBudget.getByRole('button',{name:'Ajukan baris RAB'}).click()
+    await expect(ownerBudget.getByText('RAB sintetis')).toBeVisible()
+    await review.getByRole('button',{name:'Buka RAB'}).click()
+    const reviewerBudget = review.getByRole('region',{name:'Rencana anggaran biaya'})
+    await reviewerBudget.getByRole('button',{name:'Setujui baris RAB'}).click()
+    await expect(reviewerBudget.getByText(/Anggaran disetujui Rp\s*500\.000 · Realisasi Rp\s*350\.000/)).toBeVisible()
+  } finally {
+    await reviewer.close()
+    await harness.runtime.dispose()
+  }
+})

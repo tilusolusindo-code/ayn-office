@@ -2,7 +2,7 @@
 
 ## Milestone aktif
 
-V0.4 · penutupan akses kepanitiaan, riwayat, dan GIS sintetis. V0.1 dan checkpoint V0.2 tersedia dalam riwayat branch `main`.
+V0.5 · buku kas dan RAB organisasi/event. Enam rincian V0.4 pada blueprint repo terverifikasi lokal di `3bf5be3`.
 
 ## Pekerjaan tersimpan
 
@@ -24,36 +24,26 @@ V0.4 · penutupan akses kepanitiaan, riwayat, dan GIS sintetis. V0.1 dan checkpo
 - Komentar tugas tersedia sebagai thread append-only per tugas, dimuat saat dibuka dan dipaginasi 20 komentar. Penerima dan pengelola langsung membaca sesuai hak tugas; append baru hanya saat penugasan efektif dan tugas belum selesai. Server menetapkan pengarang dari mandat. UUID dan payload identik aman diulang, audit serta notifikasi untuk peserta lain atomik, tanpa menaikkan version tugas atau mengirim teks komentar di notifikasi. Riwayat dapat dibaca pengelola penerus yang berwenang atas tugas, tetapi notifikasi lama tidak dialihkan; pihak yang dicabut tidak memiliki akses. Belum ada edit/hapus komentar; lampiran tersedia terpisah pada tugas.
 - Pengalihan tugas: pengelola langsung aktif dapat memindahkan tugas belum selesai ke anggota langsung yang berbeda identitas, jabatan dan workspace/event/divisi persis sama dengan mandat aktif. Tugas yang tertahan karena anggota kedaluwarsa/dicabut dapat dipulihkan oleh pengelola yang masih berwenang. Pilihan calon dipaginasi, tenggat baru wajib berada dalam masa mandat, alasan wajib, dan pengalihan meminta konfirmasi eksplisit. ID, checklist/progres, riwayat komentar dan lampiran tetap melekat pada tugas; status kembali ditugaskan, akses lama ditutup. Version/generasi naik satu; audit dan notifikasi penerima baru atomik, reminder deduplikasi per generasi dan komentar basi ditolak. Alasan tersimpan dalam audit internal, tidak masuk inbox. Tidak ada notifikasi detail bagi penerima lama.
 - Lampiran privat per tugas memakai R2 simulator Cloudflare dan metadata D1. Penerima serta pengelola langsung aktif dapat unggah maksimal 10 file (5 MiB/file; PDF, PNG, JPEG, TXT dengan ekstensi dan signature/UTF-8 yang sesuai) pada tugas belum selesai. Unduhan paksa sebagai attachment memeriksa mandat, generasi terkini, ukuran dan SHA-256 sebelum audit dan pengembalian byte; tidak ada URL publik atau key storage pada API. UUID/payload identik idempoten, audit upload atomik dengan metadata, audit unduh mencatat generasi saat diakses. Riwayat ikut pengalihan (konfirmasi UI); penerima lama kehilangan hak akses server. Tugas selesai atau penerima dicabut hanya dapat dibaca sesuai hak historis. Lampiran append-only dan tidak memicu notifikasi; tidak ada scanner malware, penghapusan atau rekonsiliasi orphan otomatis. Binding dinonaktifkan untuk byte upload/download pada APP_MODE production.
-- V0.4 menambah daftar program dan event administratif per workspace dengan pagination 20, UI PORA Office, nama/rincian program, nama/rincian event, lokasi teks, mulai/selesai UTC dari waktu perangkat, serta status direncanakan/berjalan/selesai/dibatalkan. Mandat owner/assistant workspace mengelola; event_lead/division_lead/member hanya melihat event mandat mereka dan label/status program terkait, tanpa rincian/daftar program. Bendahara/administrator ditolak. Program tidak bisa ditutup selama ada event terbuka; status akhir read-only, konfirmasi eksplisit di UI. Audit versi/status atomik; retry create identik hanya untuk versi awal dan aktor asal, perubahan memakai versi. Event baru mencatat scope IAM dengan ID dan nama sama melalui trigger D1; rename menyelaraskan nama scope. Scope lama tidak diadopsi, program event tidak bisa dipindahkan, dan status administratif tidak otomatis mencabut mandat/undangan atau menjalankan approval, agenda/sinkronisasi, notifikasi, publikasi/keuangan.
+- V0.4 menambah daftar program dan event administratif per workspace dengan pagination 20, UI PORA Office, nama/rincian program, nama/rincian event, lokasi teks, mulai/selesai UTC dari waktu perangkat, serta status direncanakan/berjalan/selesai/dibatalkan. Mandat owner/assistant workspace mengelola; event_lead/division_lead/member hanya melihat event mandat mereka dan label/status program terkait, tanpa rincian/daftar program. Bendahara/administrator ditolak. Program tidak bisa ditutup selama ada event terbuka; status akhir read-only, konfirmasi eksplisit di UI. Audit versi/status atomik; retry create identik hanya untuk versi awal dan aktor asal, perubahan memakai versi. Event baru mencatat scope IAM dengan ID dan nama sama melalui trigger D1; rename menyelaraskan nama scope. Scope lama tidak diadopsi, program event tidak bisa dipindahkan, dan penutupan event menjalankan siklus akses IAM yang dijelaskan di bawah.
 - Panel Kepanitiaan menampilkan divisi dan penugasan efektif dengan jabatan, email akun dan akhir mandat. Owner/assistant serta ketua pelaksana melihat seluruh roster dalam event yang diizinkan. Ketua divisi melihat divisinya. Anggota hanya melihat penugasan dari mandat pilihannya. Cursor divisi dan roster terpisah, dan filter divisi mempersempit hasil. Struktur mencerminkan IAM yang sama mulai dari grant, perpanjangan, sampai berakhirnya akses.
 - Owner/assistant dan ketua pelaksana dapat membuat serta mengganti nama divisi pada event/program terbuka. Mutasi memakai `access_divisions` yang sama, dengan versi optimistik dan audit atomik. Nama baru tampil di daftar panitia dan opsi undangan. ID scope dan hubungan mandat tetap sama.
 - Panel Kepanitiaan menerbitkan undangan PA → ketua pelaksana → ketua divisi → anggota. Jabatan dan event diperiksa server dan memakai token, audit, penerimaan serta mandat IAM yang ada. Penugasan baru terlihat pada roster setelah penerima memakai tautan. Undangan Tim tetap menjadi tempat melihat dan menarik tautan.
 - Finalisasi event menutup mandat event dan tautan tertunda secara atomik. Pimpinan/PA dengan mandat workspace aktif dapat melihat riwayat event final. Mandat independen di event lain tetap berlaku. Migrasi merekonsiliasi event final yang ada.
 - MapLibre dimuat saat panel dibuka. Katalog, GeoJSON dan worker peta dibundel lokal. Event menyimpan ID lokasi sintetis dan UI menampilkan filter wilayah, layer batas/titik serta peta mini. Data event mengikuti cakupan PORA.
+- Buku kas dan RAB organisasi/event memakai nominal integer, persetujuan berbeda subject, audit dan pemisahan workspace. Transaksi dapat direkonsiliasi dengan referensi manual. Ringkasan RAB menampilkan anggaran yang disetujui, pengeluaran yang disetujui, dan sisa per buku.
 - Aturan Git mengabaikan file environment, kredensial OAuth, VAPID private key, token, kunci privat, dan database lokal.
 
-## File yang berubah pada checkpoint ini
+## File, migrasi, dan verifikasi
 
-- Modul PORA, kontrak `pora-committee` dan `pora-gis`, UI riwayat/peta, migrasi 0022–0023 dan tes integrasi/browser PORA.
+- Modul `apps/api/src/finance`, panel Finance, kontrak Finance, serta migrasi `0024_finance_cash_ledger.sql` dan `0025_finance_budget_lines.sql`.
+- V0.4 di `3bf5be3`: 65 Vitest, 28 Playwright, 23 migrasi lokal dan integritas SQLite lulus. Build MapLibre memakai chunk terpisah yang dimuat saat peta dibuka.
+- V0.5: typecheck, lint, dan build lulus. Regresi Vitest 65/66 dengan satu ekspektasi status registry lama. Setelah koreksi, tes registry dan finance lulus 10/10 pada rerun terarah. Dua skenario Playwright finance lulus pada Chromium desktop dan emulasi mobile. D1 lokal mencapai 25 migrasi, `integrity_check=ok`, dan nol pelanggaran foreign key.
 
-## Migrasi terakhir
-
-Migrasi `0022_pora_event_access_closure.sql` dan `0023_pora_synthetic_locations.sql` menambah audit penutupan event, pencabutan atomik pada IAM, dan ID lokasi sintetis opsional. D1 lokal mencapai 23 migrasi dengan `integrity_check=ok` dan nol pelanggaran foreign key.
-
-## Hasil pengujian
-
-| Pemeriksaan | Hasil |
-| --- | --- |
-| `pnpm typecheck`, `pnpm lint`, `pnpm build` | Lulus. |
-| `pnpm test` | 65 lulus pada 11 file, termasuk upgrade akses event final dan cakupan riwayat. |
-| `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium pnpm test:e2e --workers=1` | 28 lulus pada Chromium desktop dan emulasi Pixel 7. |
-| `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium pnpm test:e2e --workers=1 tests/e2e/pora.spec.ts` | 2 lulus, termasuk kesiapan MapLibre serta penutupan akses dan pembacaan riwayat melalui browser. |
-
-Staging Cloudflare/Access nyata masih tertunda. Struktur PORA memakai divisi tingkat event. GIS memakai katalog sintetis lokal, dan pemetaan agenda di luar PORA masih tertunda. Bundel MapLibre dimuat terpisah saat peta dibuka dan menghasilkan peringatan ukuran chunk dari Vite. Lampiran V0.3 memakai simulator; Web Push mengikuti V0.7.
+Staging Cloudflare/Access nyata masih tertunda. Data kas, anggaran dan bukti uji sintetis. Rekonsiliasi saat ini menyimpan referensi manual. Unggah bukti, reimbursement, export, RAB program/divisi dan buku pribadi/merchandise/bantuan masih tertunda. GIS memakai katalog lokal, dengan pemetaan agenda di luar PORA serta subdivisi masih tertunda.
 
 ## Commit dan backup
 
-Checkpoint undangan kepanitiaan V0.4 adalah `22a660c`. Branch lokal dicocokkan dengan `origin/main` sebelum perubahan akses dan GIS. Jalankan `git log -1 --oneline` untuk SHA terbaru. Checkpoint V0.2 adalah `84b7a3e`.
+Checkpoint akhir cakupan lokal V0.4 adalah `3bf5be3`, terverifikasi di GitHub. Jalankan `git log -1 --oneline` untuk SHA checkpoint V0.5.
 
 Pada sesi sebelumnya, backup lokal checkpoint `48d2f21` dicatat tersedia di direktori sibling `../ayn-office-backup/`. `ayn-office-source.zip` memuat snapshot source. `ayn-office-full.bundle` memuat branch `main` beserta riwayatnya dan dapat dipulihkan dengan `git clone ../ayn-office-backup/ayn-office-full.bundle`. `SHA256SUMS` memuat checksum kedua arsip.
 
@@ -63,5 +53,5 @@ Pemilik membuat repository privat [tilusolusindo-code/ayn-office](https://github
 
 ## Pekerjaan berikutnya
 
-1. V0.5 dimulai dari buku kas dan persetujuan transaksi, dilanjutkan RAB, sekretariat, dokumen dan LPJ.
+1. Lanjutkan V0.5 dengan sekretariat, dokumen privat dan LPJ, serta lengkapi cakupan keuangan yang tercatat di atas.
 2. Sebelum penggunaan data nyata atau staging/production, periksa izin serta kebijakan dan biaya penyimpanan, akses dan retensi.

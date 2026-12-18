@@ -1,0 +1,90 @@
+import { expect, it } from 'vitest'
+import { SESSION_PATH, budgetPage, financeEvents, financePage, financePath } from '../../packages/contracts/src/index'
+import { startAccessHarness } from '../support/access'
+
+it('memisahkan buku kas dan menegakkan persetujuan serta rekonsiliasi lintas identitas', async () => {
+  const harness = await startAccessHarness()
+  const db = harness.database
+  const origin = 'https://ayn-office.example.invalid'
+  type Actor = { jwt: string; cookie?: string }
+  async function request(path: string, actor?: Actor, method = 'GET', body?: object, requestOrigin = origin) {
+    const headers = new Headers({ Origin: requestOrigin })
+    if (actor) headers.set('Cf-Access-Jwt-Assertion',actor.jwt)
+    if (actor?.cookie) headers.set('Cookie',actor.cookie)
+    if (body) headers.set('Content-Type','application/json')
+    return harness.app.request(origin + path,{headers,method,body:body ? JSON.stringify(body) : undefined},harness.bindings)
+  }
+  async function login(subject: string) {
+    const jwt = await harness.assertion(subject)
+    const response = await request(SESSION_PATH,{jwt},'POST')
+    expect(response.status).toBe(204)
+    return {jwt,cookie:response.headers.get('set-cookie')!.split(';')[0]!}
+  }
+  try {
+    const event = crypto.randomUUID()
+    const outsideEvent = crypto.randomUUID()
+    await db.batch([
+      db.prepare("INSERT INTO workspaces VALUES ('ledger','Ledger sintetis'),('outside','Workspace lain')"),
+      db.prepare(`INSERT INTO identities VALUES ('root','root@example.invalid',unixepoch()),('cash','cash@example.invalid',unixepoch()),
+        ('pa','pa@example.invalid',unixepoch()),('other','other@example.invalid',unixepoch())`),
+      db.prepare(`INSERT INTO mandates(id,subject,workspace_id,role,parent_id,starts_at,expires_at) VALUES
+        ('root','root','ledger','owner',NULL,unixepoch(),unixepoch()+7200),('cash','cash','ledger','treasurer','root',unixepoch(),unixepoch()+3600),
+        ('own-treasurer','root','ledger','treasurer','root',unixepoch(),unixepoch()+3600),
+        ('pa','pa','ledger','assistant','root',unixepoch(),unixepoch()+3600),
+        ('other','other','outside','owner',NULL,unixepoch(),unixepoch()+7200)`),
+      db.prepare(`INSERT INTO pora_programs(workspace_id,id,name,description,created_by_mandate_id,updated_by_mandate_id,created_at,updated_at) VALUES
+        ('ledger','program','Program','','root','root',unixepoch(),unixepoch()),('outside','program','Program luar','','other','other',unixepoch(),unixepoch())`),
+      db.prepare(`INSERT INTO pora_events(workspace_id,id,program_id,name,description,venue,starts_at_ms,ends_at_ms,
+        created_by_mandate_id,updated_by_mandate_id,created_at,updated_at) VALUES
+        ('ledger',?,'program','Kegiatan sintetis','','',1,2,'root','root',unixepoch(),unixepoch()),
+        ('outside',?,'program','Kegiatan luar','','',1,2,'other','other',unixepoch(),unixepoch())`).bind(event,outsideEvent),
+    ])
+    const [owner, cashier, pa, outsider] = await Promise.all([login('root'),login('cash'),login('pa'),login('other')])
+    const entries = (id: string) => financePath(id) + '/entries'
+    const payload = {id:crypto.randomUUID(),eventId:event,direction:'expense',amountIdr:350000,occurredOn:'2027-01-02',memo:'Sewa sintetis'}
+    const make = (body:object, actor = owner, path = entries('root')) => request(path,actor,'POST',body)
+    const decide = (path: string, actor: Actor, action: string, version: number, note = '') =>
+      request(path + '/' + payload.id,actor,'PATCH',{action,version,note})
+    expect((await request(entries('root'))).status).toBe(401)
+    expect((await request(entries('pa'),pa)).status).toBe(404)
+    expect((await request(entries('cash'),owner)).status).toBe(404)
+    expect((await make({...payload,eventId:outsideEvent})).status).toBe(404)
+    expect((await make({...payload,amountIdr:12.5})).status).toBe(400)
+    expect((await request(entries('root'),owner,'POST',payload,'https://wrong.example.invalid')).status).toBe(403)
+    expect(financeEvents.parse(await (await request(financePath('cash')+'/events',cashier)).json()).entries).toEqual([{id:event,name:'Kegiatan sintetis'}])
+    const submissions = await Promise.all([make(payload),make(payload)])
+    expect(submissions.map(({status})=>status).sort()).toEqual([200,201])
+    expect((await make({...payload,memo:'Payload berbeda'})).status).toBe(409)
+    expect((await decide(entries('root'),owner,'approve',1)).status).toBe(409)
+    expect((await decide(entries('own-treasurer'),owner,'approve',1)).status).toBe(409)
+    expect((await decide(entries('other'),outsider,'approve',1)).status).toBe(404)
+    const read = async (id: string, actor: Actor, eventId?: string) =>
+      financePage.parse(await (await request(entries(id)+(eventId?'?eventId='+eventId:''),actor)).json())
+    expect((await read('cash',cashier)).entries).toEqual([])
+    expect((await read('cash',cashier,event)).expense).toBe('0')
+    expect((await decide(entries('cash'),cashier,'reject',1)).status).toBe(400)
+    const approvals = await Promise.all([decide(entries('cash'),cashier,'approve',1),decide(entries('cash'),cashier,'approve',1)])
+    expect(approvals.map(({status})=>status).sort()).toEqual([204,409])
+    expect((await read('cash',cashier,event)).expense).toBe('350000')
+    expect((await decide(entries('cash'),cashier,'reconcile',2,'Bukti sintetis-001')).status).toBe(204)
+    expect((await read('root',owner,event)).entries[0]).toMatchObject({status:'reconciled',version:3,note:'Bukti sintetis-001',allowedActions:[]})
+    expect((await db.prepare('SELECT status FROM finance_entry_audit WHERE entry_id=? ORDER BY version').bind(payload.id).all()).results)
+      .toEqual([{status:'pending'},{status:'approved'},{status:'reconciled'}])
+    const budgets = (id:string) => financePath(id) + '/budgets'
+    const plan = {id:crypto.randomUUID(),eventId:event,label:'Anggaran sintetis',quantity:2,unitPriceIdr:250000}
+    expect((await request(budgets('root'),owner,'POST',{...plan,unitPriceIdr:1_000_000_000_000})).status).toBe(400)
+    expect((await request(budgets('root'),owner,'POST',{...plan,eventId:outsideEvent})).status).toBe(404)
+    expect((await request(budgets('root'),owner,'POST',plan)).status).toBe(201)
+    expect((await request(budgets('root'),owner,'POST',plan)).status).toBe(200)
+    const approval = {action:'approve',version:1,note:''}
+    expect((await request(budgets('own-treasurer')+'/'+plan.id,owner,'PATCH',approval)).status).toBe(409)
+    expect((await request(budgets('other')+'/'+plan.id,outsider,'PATCH',approval)).status).toBe(404)
+    expect((await request(budgets('cash')+'/'+plan.id,cashier,'PATCH',approval)).status).toBe(204)
+    const totals = budgetPage.parse(await (await request(budgets('root')+'?eventId='+event,owner)).json())
+    expect(totals).toMatchObject({approvedBudget:'500000',actualExpense:'350000',entries:[{totalIdr:500000,status:'approved'}]})
+    expect(budgetPage.parse(await (await request(budgets('root'),owner)).json()).approvedBudget).toBe('0')
+    expect(await db.prepare('SELECT count(*) AS n FROM finance_budget_audit WHERE line_id=?').bind(plan.id).first('n')).toBe(2)
+    await db.prepare("UPDATE mandates SET revoked_at=unixepoch() WHERE id='cash'").run()
+    expect((await request(entries('cash'),cashier)).status).toBe(404)
+  } finally { await harness.runtime.dispose() }
+},20000)

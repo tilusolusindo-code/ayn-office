@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-export function usePoraPage<T>(endpoint: string, schema: { parse(value: unknown): T }) {
+export function useOfficePage<T>(endpoint: string, schema: { parse(value: unknown): T }) {
   const [page,setPage] = useState<T>()
   const [loading,setLoading] = useState(true)
   const [error,setError] = useState('')
@@ -14,7 +14,7 @@ export function usePoraPage<T>(endpoint: string, schema: { parse(value: unknown)
         const result = schema.parse(await response.json())
         if (!controller.signal.aborted) { setPage(result); setError('') }
       } catch {
-        if (!controller.signal.aborted) { setPage(undefined); setError('Data PORA tidak dapat dimuat. Periksa akses mandat.') }
+        if (!controller.signal.aborted) { setPage(undefined); setError('Data tidak dapat dimuat. Periksa akses mandat.') }
       } finally { if (!controller.signal.aborted) setLoading(false) }
     })()
     return () => controller.abort()
