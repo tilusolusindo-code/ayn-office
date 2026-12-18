@@ -19,6 +19,8 @@ Pemberi mandat aktif dapat menawarkan jabatan turunan langsung kepada penerus me
 
 Endpoint cakupan saat ini menguji izin membaca metadata lingkup. Modul bisnis wajib menambahkan izin tindakan dan pembatasan informasi, termasuk mandat eksplisit untuk informasi pribadi pimpinan.
 
+Kotak masuk notifikasi memeriksa JWT Access, sesi, identitas penerima, dan mandat di D1 pada pembacaan dan saat menandai dibaca. Entri aktivasi, perpanjangan, dan serah terima hanya terlihat selama mandat aslinya masih aktif. Pemberitahuan pencabutan tetap bersifat umum dan hanya terlihat jika penerima masih mempunyai mandat lain di workspace yang sama.
+
 ## Agenda
 
 Mandat workspace aktif berperan `owner` atau `assistant` memberi izin membaca, membuat, mengubah dan membatalkan agenda bersama di workspace tersebut. Mandat event/divisi, bendahara dan administrator tidak memberi izin agenda.

@@ -1,5 +1,10 @@
 # Changelog
 
+## V0.3 · Notifikasi perubahan akses
+
+- Kotak masuk menampilkan aktivasi, perpanjangan, serah terima, dan pencabutan mandat yang bisa dilihat penerima. Status baca disimpan di D1 dan berlaku lintas sesi.
+- Saat mandat berakhir, notifikasi dengan detail cakupannya berhenti terlihat. Pemberitahuan pencabutan hanya tersedia untuk penerima dengan mandat lain di workspace yang sama dan hanya berisi keterangan umum.
+
 ## V0.3 · Serah terima jabatan
 
 - Pemberi mandat aktif dapat mengundang penerus untuk jabatan turunan langsung melalui tautan yang terikat pada email. Mandat lama berakhir saat penerus menerima undangan.

@@ -34,6 +34,15 @@ Identity atau sesi yang tidak valid pada endpoint yang memerlukannya menghasilka
 
 Penerus memakai endpoint penerimaan undangan yang sama. Riwayat serah terima menyertakan `replacesMandateId`. Status `invalidated` berarti mandat atau kondisi penerus berubah sebelum penukaran.
 
+## Notifikasi akses
+
+| Permintaan | Perilaku |
+| --- | --- |
+| `GET /api/v1/access/notifications` | Mengembalikan hingga 20 notifikasi pengguna aktif dengan status baca. Gunakan `next.at` dan `next.id` sebagai `beforeAt` dan `beforeId`. Sesi yang tidak aktif menghasilkan 401. |
+| `PATCH /api/v1/access/notifications/:id/read` | Menandai notifikasi dibaca dan mengembalikan waktu `readAt` dari D1. Pengulangan memakai waktu baca pertama. Notifikasi yang tidak terlihat oleh pengguna menghasilkan 404. |
+
+Respons memuat ID buram, jenis, waktu kejadian, waktu baca, dan label cakupan jika akses terkait masih aktif. Pemberitahuan pencabutan memiliki `scope: null` dan hanya terlihat oleh penerima yang masih memiliki mandat aktif di workspace yang sama.
+
 ## Agenda Executive dan Personal Assistant
 
 Gunakan `/api/v1/workspaces/:workspaceId/agenda` dengan JWT Access dan cookie sesi. Mutasi hanya menerima JSON dari origin aplikasi. Cakupan yang tidak diizinkan menghasilkan 404.

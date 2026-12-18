@@ -4,6 +4,7 @@ import { resolveModule } from '@ayn/core'
 import { Hono } from 'hono'
 import { accessRoutes } from './access/routes'
 import { delegationRoutes } from './access/delegation-routes'
+import { notificationRoutes } from './access/notification-routes'
 import { agendaRoutes } from './agenda/routes'
 import { googleRoutes } from './google/routes'
 import { agendaSyncRoutes } from './sync/routes'
@@ -36,6 +37,7 @@ export function createApp(verifyAccess?: ReturnType<typeof createAccessVerifier>
 
   app.route('/', accessRoutes(verifyAccess))
   app.route('/', delegationRoutes(verifyAccess))
+  app.route('/', notificationRoutes(verifyAccess))
   app.route('/', agendaRoutes(verifyAccess))
   app.route('/', googleRoutes(verifyAccess, googleFetch))
   app.route('/', agendaSyncRoutes(verifyAccess, googleFetch))

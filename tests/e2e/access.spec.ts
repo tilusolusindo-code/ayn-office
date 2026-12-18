@@ -16,7 +16,7 @@ test('akses privat ditolak tanpa sesi dan token undangan dihapus dari URL sebelu
   expect(await page.context().cookies()).toEqual([])
 })
 
-test('penerima undangan membuka, memuat ulang, lalu mencabut sesi aplikasi', async ({ page }) => {
+test('penerima undangan membaca notifikasi lalu mencabut sesi aplikasi', async ({ page }) => {
   const { startAccessHarness, testEmail } = await import('../support/access')
   const { hashToken, opaqueToken } = await import('../../apps/api/src/access/repository')
   const harness = await startAccessHarness()
@@ -33,7 +33,7 @@ test('penerima undangan membuka, memuat ulang, lalu mencabut sesi aplikasi', asy
     const jwt = await harness.assertion(subject)
 
     // The fixture stands in for the edge injection of an Access assertion. Auth itself uses real Hono and D1.
-    await page.route('**/api/v1/auth/**', async (route) => {
+    await page.route(/\/api\/v1\/(auth\/.*|access\/notifications(?:\/.*)?)$/, async (route) => {
       const incoming = route.request()
       const headers = new Headers(await incoming.allHeaders())
       headers.set('Cf-Access-Jwt-Assertion', jwt)
@@ -52,8 +52,18 @@ test('penerima undangan membuka, memuat ulang, lalu mencabut sesi aplikasi', asy
     await page.goto(`/#undangan=${token}`)
     await page.getByRole('button', { name: 'Terima undangan' }).click()
     await expect(page.getByText('Kantor Uji · Pimpinan')).toBeVisible()
+    await page.getByRole('button', { name: 'Lihat notifikasi' }).click()
+    const inbox = page.getByRole('region', { name: 'Notifikasi akses' })
+    await expect(inbox.getByText('Akses baru aktif')).toBeVisible()
+    await expect(inbox.getByText('Kantor Uji', { exact: true })).toBeVisible()
+    await expect(inbox.getByRole('link', { name: 'Buka akses ruang kerja' })).toHaveAttribute('href', '#access-title')
+    await inbox.getByRole('button', { name: 'Tandai dibaca' }).click()
+    await expect(inbox.getByText('Notifikasi ditandai dibaca.')).toBeVisible()
     await page.reload()
     await expect(page.getByText('Kantor Uji · Pimpinan')).toBeVisible()
+    await page.getByRole('button', { name: 'Lihat notifikasi' }).click()
+    await expect(inbox.getByText(/ · Dibaca$/)).toBeVisible()
+    await expect(inbox.getByRole('button', { name: 'Tandai dibaca' })).toHaveCount(0)
     await page.getByRole('button', { name: 'Akhiri sesi aplikasi' }).click()
     await expect(page.getByRole('button', { name: 'Masuk', exact: true })).toBeVisible()
     expect(await harness.database.prepare("SELECT count(*) FROM access_audit WHERE action = 'session.revoked'").first<number>('count(*)')).toBe(1)

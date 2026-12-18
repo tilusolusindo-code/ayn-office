@@ -12,11 +12,11 @@ Registry akan menjadi sumber metadata modul. Enablement server dan izin per peng
 | --- | --- | --- | --- |
 | `installable-pwa` | System Management | V0.1 fondasi dan V0.8 penyempurnaan | Manifest, ikon, service worker dan UI pemasangan tersedia lokal |
 | `google-calendar` | Personal Assistant | V0.2 setelah IAM dan agenda | Dijadwalkan |
-| `web-push` | System Management | V0.3 sumber kejadian dan V0.7 pengiriman | Dijadwalkan |
+| `web-push` | System Management | V0.3 sumber kejadian dan V0.7 pengiriman | Sumber perubahan akses dan kotak masuk tersedia lokal. Pengiriman Web Push dijadwalkan. |
 
 Executive menyediakan briefing. Team Office, IAM dan engine persetujuan menerbitkan kejadian domain. Modul sumber memiliki otorisasi untuk target deep link. System Management memiliki preferensi, subscription per perangkat, pengiriman, audit dan pencabutan subscription. [Rincian integrasi](PWA_NOTIFICATIONS_CALENDAR.md)
 
-Fondasi System Management mencakup identitas, penerimaan undangan, sesi dan evaluasi cakupan dengan D1. V0.3 menambah panel Undangan Tim untuk penerbitan, riwayat, dan penarikan undangan berdasarkan mandat aktif serta perpanjangan, pencabutan, dan serah terima mandat turunan langsung. Notifikasi perubahan akses mengikuti checkpoint V0.3 berikutnya.
+Fondasi System Management mencakup identitas, penerimaan undangan, sesi dan evaluasi cakupan dengan D1. V0.3 menambah panel Undangan Tim untuk penerbitan, riwayat, dan penarikan undangan berdasarkan mandat aktif serta perpanjangan, pencabutan, dan serah terima mandat turunan langsung. Kotak masuk menampilkan perubahan akses dengan status baca lintas perangkat dan pemeriksaan mandat di server.
 
 Executive dan Personal Assistant berstatus fondasi untuk agenda bersama, agenda pribadi pimpinan, tampilan harian/mingguan/bulanan dan audit jadwal. Status wajib Google Calendar tetap dijadwalkan pada V0.2 setelah fondasi agenda.
 

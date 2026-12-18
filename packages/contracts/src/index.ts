@@ -45,3 +45,5 @@ export * from './agenda'
 export * from './google-calendar'
 
 export * from './delegation'
+
+export * from './access-notifications'

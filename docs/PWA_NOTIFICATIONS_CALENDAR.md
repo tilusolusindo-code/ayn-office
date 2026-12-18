@@ -47,6 +47,10 @@ Penimpaan Google dari keputusan **Pertahankan AYN**, dukungan event seharian/ber
 
 ## Web Push · V0.3 dan V0.7
 
+V0.3 menyimpan kejadian aktivasi, perpanjangan, serah terima, dan pencabutan akses dari audit D1 sebagai notifikasi dalam aplikasi. Status baca disimpan per penerima. Label workspace, event, dan divisi hanya muncul selama mandat terkait masih aktif. Pemberitahuan pencabutan tampil tanpa label cakupan selama pengguna masih punya akses lain di workspace yang sama.
+
+Pengiriman ke perangkat, subscription, preferensi kategori, jam tenang, dan payload layar kunci masuk tahap V0.7.
+
 - Simpan subscription Web Push per perangkat di D1, terikat pada identitas terverifikasi. Minta izin hanya setelah aksi pengguna. Simpan kunci privat VAPID di Worker Secret dan bagikan kunci publik ke client. Validasi endpoint sebelum Worker mengirim data jaringan. Hapus subscription yang menjawab 404 atau 410. Perangkat lain dengan subscription aktif tetap dapat menerima.
 - Scheduler Cloudflare Cron menghasilkan daily briefing dan pengingat agenda sesuai zona waktu pengguna. Gunakan kejadian tersimpan untuk tugas, undangan, persetujuan dan deadline. Simpan preferensi per kategori dan jam tenang per pengguna, termasuk rentang lintas tengah malam. Tunda pengiriman hingga jam tenang berakhir hanya jika pemberitahuan masih berlaku.
 - Gunakan outbox dan kunci idempotensi per pengguna, sumber, versi kejadian, kategori dan waktu pengingat. Catat pengiriman per subscription dan tetapkan tag notifikasi agar pengiriman ulang mengganti notifikasi yang sama di perangkat. Klaim batch secara atomik, batasi jumlah operasi tiap pemanggilan Cron dan coba ulang kegagalan sementara dengan backoff. Bedakan penerimaan push service dari penerimaan pengguna.

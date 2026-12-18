@@ -4,6 +4,7 @@ import { AgendaPanel } from './agenda-panel'
 import { mandateLabel } from './access-labels'
 import type { AccessSession } from './access-labels'
 import { InvitationPanel } from './invitation-panel'
+import { AccessNotifications } from './access-notifications'
 
 export function AccessPanel() {
   const [invitation, setInvitation] = useState<string>()
@@ -119,6 +120,7 @@ export function AccessPanel() {
       </section>
       {session && (
         <>
+          <AccessNotifications key={'notices:' + session.email} />
           <InvitationPanel key={session.email} mandates={session.mandates} />
           <AgendaPanel session={session} />
         </>

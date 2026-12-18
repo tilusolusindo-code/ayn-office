@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { hashToken, opaqueToken } from '../../apps/api/src/access/repository'
-import { ACCEPT_INVITATION_PATH, SESSION_PATH, delegatedInvitationIssued, delegatedInvitationList, delegatedMandateList, delegationPath, delegationScopes, sessionResponse } from '../../packages/contracts/src/index'
+import { ACCEPT_INVITATION_PATH, ACCESS_NOTIFICATIONS_PATH, SESSION_PATH, accessNotificationRead, accessNotificationsPage, delegatedInvitationIssued, delegatedInvitationList, delegatedMandateList, delegationPath, delegationScopes, sessionResponse } from '../../packages/contracts/src/index'
 import type { AccessRole } from '../../packages/contracts/src/index'
 
 import { startAccessHarness, testAudience as audience, testEmail as email } from '../support/access'
@@ -380,4 +380,97 @@ it('menyerahkan satu jabatan secara atomik dengan lingkup, masa berlaku, dan tim
     expect.objectContaining({ id: stale.id, status: 'invalidated', replacesMandateId: incumbent.id }),
     expect.objectContaining({ id: issued.id, status: 'accepted', replacesMandateId: incumbent.id }),
   ]))
+  const notices = await request(ACCESS_NOTIFICATIONS_PATH, receiver)
+  expect(accessNotificationsPage.parse(await notices.json()).entries).toEqual([
+    expect.objectContaining({ kind: 'handover', scope: { workspaceName: 'Kantor Sintetis', eventName: 'Kegiatan A', divisionName: null } }),
+  ])
+})
+
+describe('kotak masuk perubahan akses', () => {
+  const path = ACCESS_NOTIFICATIONS_PATH
+  const read = (id: string) => path + '/' + id + '/read'
+
+  it('mengikat notifikasi kepada penerima dan menyembunyikan detail dari cakupan yang dicabut atau kedaluwarsa', async () => {
+    const owner = await grant('notice-owner', 'owner', { duration: 6800 })
+    const assistant = await grant('notice-pa', 'assistant', { parent: owner.id, duration: 5500 })
+    const leadA = await grant('notice-recipient', 'event_lead', {
+      parent: assistant.id, event: 'event-a', duration: 4500,
+    })
+    const leadB = await grant('notice-recipient', 'event_lead', {
+      parent: assistant.id, event: 'event-b', duration: 4500,
+    })
+    const actor = { jwt: assistant.jwt, cookie: await login(assistant.jwt) }
+    const recipient = { jwt: leadA.jwt, cookie: await login(leadA.jwt) }
+    const observe = async () => {
+      const response = await request(path, recipient)
+      expect(response.status).toBe(200)
+      expect(response.headers.get('Cache-Control')).toBe('no-store')
+      return accessNotificationsPage.parse(await response.json()).entries
+    }
+
+    expect((await request(path)).status).toBe(401)
+    expect((await request(path, { jwt: actor.jwt, cookie: recipient.cookie })).status).toBe(401)
+    const original = await observe()
+    expect(original).toHaveLength(2)
+    const specific = original.find((entry) => entry.scope?.eventName === 'Kegiatan A')!
+    expect(specific).toMatchObject({ kind: 'granted', readAt: null })
+    expect((await request(read(specific.id), { ...actor, method: 'PATCH' })).status).toBe(404)
+    expect((await request(read(specific.id), {
+      ...recipient, method: 'PATCH', requestOrigin: 'https://another.example.invalid',
+    })).status).toBe(403)
+    const readOnce = await request(read(specific.id), { ...recipient, method: 'PATCH' })
+    const readAgain = await request(read(specific.id), { ...recipient, method: 'PATCH' })
+    expect(readOnce.status).toBe(200)
+    expect(accessNotificationRead.parse(await readAgain.json())).toEqual(accessNotificationRead.parse(await readOnce.json()))
+    const secondSession = { jwt: leadA.jwt, cookie: await login(leadA.jwt) }
+    const secondInbox = await request(path, secondSession)
+    expect(accessNotificationsPage.parse(await secondInbox.json()).entries.find(({ id }) => id === specific.id)?.readAt)
+      .not.toBeNull()
+
+    const scope = delegationPath(assistant.id) + '/mandates/' + leadA.id
+    const expiry = (await database.prepare('SELECT expires_at FROM mandates WHERE id = ?').bind(leadA.id).first<number>('expires_at'))!
+    expect((await request(scope, {
+      ...actor, method: 'PATCH', body: { expectedExpiresAt: new Date(expiry * 1000).toISOString(), expiresAt: new Date((expiry + 120) * 1000).toISOString() },
+    })).status).toBe(204)
+    expect((await observe()).find(({ kind }) => kind === 'renewed')?.scope?.eventName).toBe('Kegiatan A')
+    expect((await request(scope, { ...actor, method: 'DELETE' })).status).toBe(204)
+
+    const revoked = await observe()
+    expect(revoked).toHaveLength(2)
+    expect(revoked).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'revoked', scope: null }),
+      expect.objectContaining({ kind: 'granted', scope: expect.objectContaining({ eventName: 'Kegiatan B' }) }),
+    ]))
+    expect(JSON.stringify(revoked)).not.toContain('Kegiatan A')
+    expect((await request(read(specific.id), { ...recipient, method: 'PATCH' })).status).toBe(404)
+    const generic = revoked.find(({ kind }) => kind === 'revoked')!
+    expect((await request(read(generic.id), { ...recipient, method: 'PATCH' })).status).toBe(200)
+
+    await grant('notice-recipient', 'owner', { workspace: 'other' })
+    await database.prepare('UPDATE mandates SET starts_at = unixepoch() - 60, expires_at = unixepoch() - 1 WHERE id = ?').bind(leadB.id).run()
+    expect(await observe()).toEqual([
+      expect.objectContaining({ kind: 'granted', scope: expect.objectContaining({ workspaceName: 'Workspace Lain' }) }),
+    ])
+    expect((await request(read(generic.id), { ...recipient, method: 'PATCH' })).status).toBe(404)
+    await request(SESSION_PATH, { ...recipient, method: 'DELETE' })
+    expect((await request(path, recipient)).status).toBe(401)
+  })
+
+  it('mengambil halaman secara stabil ketika banyak kejadian memiliki waktu yang sama', async () => {
+    const owner = await grant('notice-pagination', 'owner')
+    const actor = { jwt: owner.jwt, cookie: await login(owner.jwt) }
+    const instant = Math.floor(Date.now() / 1000)
+    await database.batch(Array.from({ length: 22 }, () => database.prepare(`
+      INSERT INTO access_audit (action, actor_subject, target_id, occurred_at)
+      VALUES ('mandate.renewed', 'notice-pagination', ?, ?)
+    `).bind(owner.id, instant)))
+    expect((await request(path + '?beforeAt=' + new Date(instant * 1000).toISOString(), actor)).status).toBe(400)
+    const first = accessNotificationsPage.parse(await (await request(path, actor)).json())
+    expect(first.entries).toHaveLength(20)
+    const query = new URLSearchParams({ beforeAt: first.next!.at, beforeId: first.next!.id })
+    const second = accessNotificationsPage.parse(await (await request(path + '?' + query, actor)).json())
+    expect(second.entries).toHaveLength(3)
+    expect(second.next).toBeNull()
+    expect(new Set([...first.entries, ...second.entries].map(({ id }) => id)).size).toBe(23)
+  })
 })
