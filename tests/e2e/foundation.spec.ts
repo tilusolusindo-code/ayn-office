@@ -28,3 +28,16 @@ test('rute privat yang belum tersedia mengembalikan JSON 404', async ({ request 
   expect(response.headers()['content-type']).toContain('application/json')
   expect(await response.json()).toEqual({ error: { code: 'not_found' } })
 })
+
+
+test('rute komentar dan persetujuan yang terdaftar menolak akses tanpa sesi', async ({ request }) => {
+  for (const path of [
+    '/api/v1/team/synthetic-mandate/tasks/9aef87a5-f9ca-48f0-a5e7-029c275e23b4/comments',
+    '/api/v1/approvals/synthetic-mandate',
+  ]) {
+    const response = await request.get(path)
+    expect(response.status()).toBe(401)
+    expect(response.headers()['cache-control']).toBe('no-store')
+    expect(await response.json()).toEqual({ error: { code: 'unauthorized' } })
+  }
+})

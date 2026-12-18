@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { runScheduledTeamReminders } from '../../apps/api/src/team/reminders'
 import { hashToken, opaqueToken } from '../../apps/api/src/access/repository'
-import { ACCEPT_INVITATION_PATH, ACCESS_NOTIFICATIONS_PATH, SESSION_PATH, approvalPath, approvalsPage, accessNotificationRead, accessNotificationsPage, delegatedInvitationIssued, delegatedInvitationList, delegatedMandateList, delegationPath, delegationScopes, sessionResponse, teamMembersPage, teamPath, teamTasksPage } from '../../packages/contracts/src/index'
+import { ACCEPT_INVITATION_PATH, ACCESS_NOTIFICATIONS_PATH, SESSION_PATH, approvalPath, approvalsPage, accessNotificationRead, accessNotificationsPage, delegatedInvitationIssued, delegatedInvitationList, delegatedMandateList, delegationPath, delegationScopes, sessionResponse, teamMembersPage, teamPath, teamTasksPage, teamCommentsPage } from '../../packages/contracts/src/index'
 import type { AccessRole } from '../../packages/contracts/src/index'
 
 import { startAccessHarness, testAudience as audience, testEmail as email } from '../support/access'
@@ -861,5 +861,162 @@ describe('Persetujuan administratif', () => {
     expect((await page(root.id, manager)).entries).toEqual([])
     expect(await notices(manager)).toEqual([])
     expect((await decide(root.id, manager, inputs[0]!.id, 'approve')).status).toBe(404)
+  })
+})
+
+
+describe('Komentar tugas Team Office', () => {
+  const credentials = async (grant: { jwt: string }) => ({ jwt: grant.jwt, cookie: await login(grant.jwt) })
+  const tasksPath = (mandate: string) => teamPath(mandate) + '/tasks'
+  const commentsPath = (mandate: string, taskId: string) => tasksPath(mandate) + '/' + taskId + '/comments'
+  const makeTask = async (managerId: string, actor: Awaited<ReturnType<typeof credentials>>, memberId: string) => {
+    const body = { id: crypto.randomUUID(), assigneeMandateId: memberId, title: 'Ringkasan tugas untuk komentar', description: '',
+      dueAt: new Date(Date.now() + 1800_000).toISOString() }
+    expect((await request(tasksPath(managerId), { ...actor, method: 'POST', body })).status).toBe(201)
+    return body.id
+  }
+  const draft = (body: string) => ({ id: crypto.randomUUID(), body })
+  const add = (mandate: string, taskId: string, actor: Awaited<ReturnType<typeof credentials>>, body: { id: string; body: string }, requestOrigin = origin) =>
+    request(commentsPath(mandate, taskId), { ...actor, method: 'POST', body, requestOrigin })
+  const list = async (mandate: string, taskId: string, actor: Awaited<ReturnType<typeof credentials>>, query = '') => {
+    const response = await request(commentsPath(mandate, taskId) + query, actor)
+    expect(response.status, await response.clone().text()).toBe(200)
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
+    return teamCommentsPage.parse(await response.json())
+  }
+  const inbox = async (actor: Awaited<ReturnType<typeof credentials>>) =>
+    accessNotificationsPage.parse(await (await request(ACCESS_NOTIFICATIONS_PATH, actor)).json()).entries.filter(({ kind }) => kind === 'task_commented')
+
+  it('membatasi peserta, menyimpan komentar/audit/notifikasi atomik, lalu mengunci tugas selesai', async () => {
+    const root = await grant('comment-owner', 'owner', { duration: 7200 })
+    const member = await grant('comment-pa', 'assistant', { parent: root.id, duration: 6000 })
+    const sibling = await grant('comment-sibling', 'assistant', { parent: root.id, duration: 6000 })
+    const other = await grant('comment-other', 'owner', { workspace: 'other', duration: 7200 })
+    const second = await grant('comment-pa', 'assistant', { workspace: 'other', parent: other.id, duration: 6000 })
+    const manager = await credentials(root), staff = await credentials(member), peer = await credentials(sibling), outsider = await credentials(other)
+    const taskId = await makeTask(root.id, manager, member.id)
+    const path = commentsPath(member.id, taskId)
+    const message = draft('  Mohon siapkan <dokumen> sintetis.  ')
+    expect((await request(path)).status).toBe(401)
+    expect((await request(path, peer)).status).toBe(404)
+    expect((await request(commentsPath(second.id, taskId), staff)).status).toBe(404)
+    expect((await request(commentsPath(other.id, taskId), outsider)).status).toBe(404)
+    expect((await add(root.id, taskId, manager, message, 'https://foreign.example.invalid')).status).toBe(403)
+    expect((await add(root.id, taskId, manager, draft(' '))).status).toBe(400)
+    expect((await add(root.id, taskId, manager, draft('x'.repeat(2001)))).status).toBe(400)
+    expect((await request(commentsPath(root.id, taskId), {
+      ...manager, method: 'POST', body: { ...message, authorMandateId: member.id },
+    })).status).toBe(400)
+    expect((await add(second.id, taskId, staff, message)).status).toBe(404)
+    expect((await add(sibling.id, taskId, peer, message)).status).toBe(404)
+    const results = await Promise.all([add(root.id, taskId, manager, message), add(root.id, taskId, manager, message)])
+    expect(results.map(({ status }) => status).sort()).toEqual([200, 201])
+    expect((await add(root.id, taskId, manager, { ...message, body: 'Berbeda' })).status).toBe(409)
+    expect((await add(member.id, taskId, staff, message)).status).toBe(409)
+    expect(await list(member.id, taskId, staff)).toMatchObject({
+      canComment: true, entries: [{ id: message.id, body: message.body.trim(), authorEmail: email('comment-owner'), authorMandateId: root.id, authorRole: 'owner' }],
+    })
+    const received = (await inbox(staff))[0]!
+    expect(received).toMatchObject({ kind: 'task_commented', task: { title: 'Ringkasan tugas untuk komentar' }, readAt: null })
+    expect(JSON.stringify(received)).not.toContain('<dokumen>')
+    expect(await inbox(manager)).toEqual([])
+    expect(await inbox(outsider)).toEqual([])
+    const noticePath = ACCESS_NOTIFICATIONS_PATH + '/' + received.id + '/read'
+    expect((await request(noticePath, { ...manager, method: 'PATCH' })).status).toBe(404)
+    expect((await request(noticePath, { ...staff, method: 'PATCH', requestOrigin: 'https://foreign.example.invalid' })).status).toBe(403)
+    expect((await request(noticePath, { ...staff, method: 'PATCH' })).status).toBe(200)
+    expect((await inbox(await credentials(member)))[0]?.readAt).not.toBeNull()
+
+    const reply = draft('Siap, dokumen akan saya lengkapi.')
+    expect((await add(member.id, taskId, staff, reply)).status).toBe(201)
+    expect((await list(root.id, taskId, manager)).entries).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: reply.id, authorMandateId: member.id, body: reply.body }),
+      expect.objectContaining({ id: message.id, authorMandateId: root.id }),
+    ]))
+    expect(await database.prepare('SELECT version FROM team_tasks WHERE id = ?').bind(taskId).first('version')).toBe(1)
+    expect(await database.prepare('SELECT count(*) FROM team_task_audit WHERE task_id = ?').bind(taskId).first('count(*)')).toBe(1)
+    const audits = await database.prepare('SELECT comment_id, actor_mandate_id FROM team_task_comment_audit WHERE task_id = ?').bind(taskId).all()
+    expect(audits.results).toEqual(expect.arrayContaining([
+      { comment_id: message.id, actor_mandate_id: root.id }, { comment_id: reply.id, actor_mandate_id: member.id },
+    ]))
+    expect(audits.results).toHaveLength(2)
+    expect(await database.prepare('SELECT count(*) FROM team_task_comment_notifications WHERE comment_id IN (?, ?)').bind(message.id, reply.id).first('count(*)')).toBe(2)
+    const change = (mandate: string, actor: typeof staff, version: number, status: string) =>
+      request(tasksPath(mandate) + '/' + taskId, { ...actor, method: 'PATCH', body: { version, status } })
+    expect((await change(member.id, staff, 1, 'in_progress')).status).toBe(204)
+    expect((await change(member.id, staff, 2, 'submitted')).status).toBe(204)
+    const finalComment = draft('Catatan saat pemeriksaan')
+    expect((await add(root.id, taskId, manager, finalComment)).status).toBe(201)
+    const racingComment = draft('Komentar bersamaan dengan persetujuan')
+    const [completion, concurrent] = await Promise.all([
+      change(root.id, manager, 3, 'completed'), add(member.id, taskId, staff, racingComment),
+    ])
+    expect(completion.status).toBe(204)
+    expect([201, 409]).toContain(concurrent.status)
+    expect(await database.prepare('SELECT count(*) FROM team_task_comment_audit WHERE comment_id = ?').bind(racingComment.id).first('count(*)'))
+      .toBe(concurrent.status === 201 ? 1 : 0)
+    expect((await add(member.id, taskId, staff, draft('Setelah selesai'))).status).toBe(409)
+    expect((await add(root.id, taskId, manager, draft('Setelah selesai'))).status).toBe(409)
+    expect((await add(root.id, taskId, manager, finalComment)).status).toBe(200)
+    expect((await list(member.id, taskId, staff))).toMatchObject({ canComment: false })
+    expect((await request(delegationPath(root.id) + '/mandates/' + member.id, { ...manager, method: 'DELETE' })).status).toBe(204)
+    expect((await request(path, staff)).status).toBe(404)
+    expect((await add(member.id, taskId, staff, reply)).status).toBe(404)
+    expect((await request(noticePath, { ...staff, method: 'PATCH' })).status).toBe(404)
+    expect(await inbox(staff)).toEqual([])
+    expect(await inbox(manager)).toEqual([])
+    expect((await list(root.id, taskId, manager))).toMatchObject({ canComment: false })
+  })
+
+  it('mengikuti otorisasi tugas saat serah terima tanpa mengalihkan notifikasi lama', async () => {
+    const root = await grant('comment-transfer-root', 'owner', { duration: 7200 })
+    const parent = await grant('comment-transfer-pa', 'assistant', { parent: root.id, duration: 6100 })
+    const child = await grant('comment-transfer-lead', 'event_lead', { parent: parent.id, event: 'event-a', duration: 5000 })
+    const manager = await credentials(root), former = await credentials(parent), staff = await credentials(child)
+    const taskId = await makeTask(parent.id, former, child.id)
+    const first = draft('Instruksi sebelum serah terima'), reply = draft('Jawaban sebelum serah terima')
+    expect((await add(parent.id, taskId, former, first)).status).toBe(201)
+    expect((await add(child.id, taskId, staff, reply)).status).toBe(201)
+    const oldNotice = (await inbox(staff))[0]!
+    const expiry = (await database.prepare('SELECT expires_at FROM mandates WHERE id = ?').bind(parent.id).first<number>('expires_at'))!
+    const transfer = await request(delegationPath(root.id) + '/mandates/' + parent.id + '/handover', {
+      ...manager, method: 'POST', body: { email: email('comment-transfer-next'), expectedExpiresAt: new Date(expiry * 1000).toISOString() },
+    })
+    expect(transfer.status).toBe(201)
+    const issued = delegatedInvitationIssued.parse(await transfer.json())
+    const jwt = await assertion('comment-transfer-next')
+    expect((await accept(jwt, issued.token)).status).toBe(204)
+    const successor = await credentials({ jwt })
+    expect((await request(commentsPath(parent.id, taskId), former)).status).toBe(404)
+    expect((await add(parent.id, taskId, former, draft('Mandat lama'))).status).toBe(404)
+    expect((await request(commentsPath(root.id, taskId), manager)).status).toBe(404)
+    expect((await list(issued.id, taskId, successor)).entries.map(({ id }) => id).sort()).toEqual([first.id, reply.id].sort())
+    expect(await inbox(successor)).toEqual([])
+    expect(await inbox(staff)).toEqual([])
+    expect((await request(ACCESS_NOTIFICATIONS_PATH + '/' + oldNotice.id + '/read', { ...staff, method: 'PATCH' })).status).toBe(404)
+    expect((await add(issued.id, taskId, successor, draft('Instruksi penerus'))).status).toBe(201)
+    expect((await inbox(staff))).toHaveLength(1)
+    await database.prepare('UPDATE mandates SET starts_at = unixepoch() - 60, expires_at = unixepoch() - 1 WHERE id = ?').bind(child.id).run()
+    expect((await list(issued.id, taskId, successor))).toMatchObject({ canComment: false })
+    expect((await add(issued.id, taskId, successor, draft('Anggota kedaluwarsa'))).status).toBe(409)
+  })
+
+  it('memaginasi komentar tanpa duplikasi pada waktu yang sama', async () => {
+    const root = await grant('comment-page-root', 'owner', { duration: 7200 })
+    const member = await grant('comment-page-pa', 'assistant', { parent: root.id, duration: 6000 })
+    const manager = await credentials(root), staff = await credentials(member)
+    const taskId = await makeTask(root.id, manager, member.id)
+    const drafts = Array.from({ length: 22 }, (_, index) => draft('Komentar sintetis ' + index))
+    for (const item of drafts) expect((await add(member.id, taskId, staff, item)).status).toBe(201)
+    await database.prepare('UPDATE team_task_comments SET created_at = unixepoch() WHERE task_id = ?').bind(taskId).run()
+    const first = await list(root.id, taskId, manager)
+    expect(first.entries).toHaveLength(20)
+    expect(first.next).not.toBeNull()
+    const next = first.next!
+    const second = await list(root.id, taskId, manager, '?' + new URLSearchParams({ beforeAt: next.at, beforeId: next.id }))
+    expect(second.entries).toHaveLength(2)
+    expect(second.next).toBeNull()
+    expect([...first.entries, ...second.entries].map(({ id }) => id).sort()).toEqual(drafts.map(({ id }) => id).sort())
+    expect((await request(commentsPath(root.id, taskId) + '?beforeAt=' + next.at, manager)).status).toBe(400)
   })
 })

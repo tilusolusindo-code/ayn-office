@@ -1,5 +1,10 @@
 # Changelog
 
+## V0.3 · Komentar tugas Team Office
+
+- Thread per tugas dengan teks append-only, pagination, identitas penulis berdasarkan mandat, dan riwayat baca setelah tugas selesai. Atasan/penerima aktif dapat berkomentar sebelum persetujuan tugas final.
+- Append idempoten menghasilkan audit dan notifikasi atomik tanpa mengubah version tugas; kotak masuk hanya menampilkan metadata tugas. Akses mengikuti hubungan tugas, notifikasi tidak dialihkan saat serah terima.
+
 ## V0.3 · Persetujuan administratif
 
 - Pengguna berwenang dapat mengajukan permintaan kepada atasan langsung yang ditetapkan server. Pemeriksa menyetujui/menolak, pengaju menarik permintaan tertunda. Keputusan memakai versi dan bersifat final; penolakan wajib alasan.

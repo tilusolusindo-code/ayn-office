@@ -29,3 +29,6 @@ Tes checklist Team Office memakai D1 workerd dan identitas sintetis untuk valida
 
 
 Tes persetujuan administratif menjalankan Hono, JWT dan D1 sintetis. Skenario memeriksa origin, penentuan reviewer server, penolakan persetujuan diri dan lintas mandat/workspace, replay pembuatan, keputusan paralel, terminal lock, alasan penolakan, pagination timestamp sama, audit/kejadian atomik, status baca lintas sesi, serah terima, pencabutan dan kedaluwarsa. Skenario Playwright Team Office memperluas alur ke pengajuan, notifikasi reviewer, persetujuan dan notifikasi pengaju pada desktop/mobile.
+
+
+Tes komentar menggunakan JWT sintetis, Hono dan D1 workerd untuk pemeriksaan origin, identitas pengarang server, replay paralel, panjang teks, isolasi lintas mandat/workspace, audit dan notifikasi atomik, pembacaan lintas sesi, persaingan append dengan persetujuan final, pencabutan, kedaluwarsa, serah terima, dan cursor waktu sama. Playwright memperluas alur Team Office dengan komentar dua arah dan notifikasi; smoke HTTP memastikan endpoint komentar dan persetujuan yang terdaftar menolak pengguna tanpa sesi.

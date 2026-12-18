@@ -2,6 +2,7 @@ import type { TeamMembersPage, TeamTaskCreate, TeamTasksPage, TeamTasksQuery, Te
 import type { D1Database } from '@cloudflare/workers-types'
 import type { AccessIdentity } from '../access/identity'
 import { checklistRepository } from './checklist-repository'
+import { commentRepository } from './comment-repository'
 import { teamPermissions } from './scope'
 
 const limit = 20
@@ -20,6 +21,7 @@ export function teamRepository(db: D1Database, identity: AccessIdentity, session
 
   return {
     ...checklistRepository(db, actor),
+    ...commentRepository(db, actor),
     async members(after?: string): Promise<TeamMembersPage | null> {
       const [permission, page] = await db.batch([
         query('SELECT id FROM actor').bind(...actor),

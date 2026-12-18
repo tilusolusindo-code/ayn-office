@@ -68,3 +68,22 @@ export type TeamTaskTransition = z.infer<typeof teamTaskTransition>
 
 export type TeamChecklistCreate = z.infer<typeof teamChecklistCreate>
 export type TeamChecklistChange = z.infer<typeof teamChecklistChange>
+
+export const teamCommentId = z.uuid()
+export const teamCommentCreate = z.strictObject({
+  id: teamCommentId, body: z.string().trim().min(1).max(2000),
+})
+export const teamCommentsQuery = z.strictObject({
+  beforeAt: instant.optional(), beforeId: teamCommentId.optional(),
+}).refine(({ beforeAt, beforeId }) => (beforeAt === undefined) === (beforeId === undefined))
+export const teamCommentsPage = z.object({
+  canComment: z.boolean(),
+  entries: z.array(teamCommentCreate.extend({
+    authorMandateId: delegationId, authorEmail: z.email(), authorRole: teamRole, createdAt: instant,
+  })).max(20),
+  next: cursor.nullable(),
+})
+
+export type TeamCommentCreate = z.infer<typeof teamCommentCreate>
+export type TeamCommentsQuery = z.infer<typeof teamCommentsQuery>
+export type TeamCommentsPage = z.infer<typeof teamCommentsPage>

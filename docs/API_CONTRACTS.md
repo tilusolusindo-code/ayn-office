@@ -41,7 +41,7 @@ Penerus memakai endpoint penerimaan undangan yang sama. Riwayat serah terima men
 | `GET /api/v1/access/notifications` | Mengembalikan hingga 20 notifikasi pengguna aktif dengan status baca. Gunakan `next.at` dan `next.id` sebagai `beforeAt` dan `beforeId`. Sesi yang tidak aktif menghasilkan 401. |
 | `PATCH /api/v1/access/notifications/:id/read` | Menandai notifikasi dibaca dan mengembalikan waktu `readAt` dari D1. Pengulangan memakai waktu baca pertama. Notifikasi yang tidak terlihat oleh pengguna menghasilkan 404. |
 
-Respons memuat ID buram, jenis, waktu kejadian, waktu baca, dan label cakupan jika akses terkait masih aktif. Pemberitahuan pencabutan memiliki `scope: null` dan hanya terlihat oleh penerima yang masih memiliki mandat aktif di workspace yang sama. Notifikasi tugas menggunakan ID buram berawalan `t`, jenis `task_assigned`, `task_started`, `task_submitted`, `task_returned`, `task_completed`, `task_due_soon`, atau `task_overdue`, serta objek `task: { title, dueAt }`. Status baca dan cursor memakai endpoint yang sama. Judul dan tenggat hanya dibaca dari tugas yang masih dapat diakses. Notifikasi persetujuan berawalan `a`, dengan jenis `approval_requested`, `approval_approved`, `approval_rejected`, atau `approval_withdrawn`, dan objek `approval: { title }`. Akses memerlukan pasangan mandat awal yang masih aktif dan hubungan induk langsung yang masih berlaku; daftar dan status baca memakai endpoint/cursor yang sama.
+Respons memuat ID buram, jenis, waktu kejadian, waktu baca, dan label cakupan jika akses terkait masih aktif. Pemberitahuan pencabutan memiliki `scope: null` dan hanya terlihat oleh penerima yang masih memiliki mandat aktif di workspace yang sama. Notifikasi tugas menggunakan ID buram berawalan `t`, jenis `task_assigned`, `task_started`, `task_submitted`, `task_returned`, `task_completed`, `task_due_soon`, atau `task_overdue`, serta objek `task: { title, dueAt }`. Status baca dan cursor memakai endpoint yang sama. Judul dan tenggat hanya dibaca dari tugas yang masih dapat diakses. Komentar baru memakai jenis `task_commented` dan ID berawalan `c`, dengan metadata tugas yang sama tanpa teks komentar. Kejadian hanya untuk peserta lain dengan hubungan aktif; notifikasi lama tidak ikut berpindah saat serah terima. Notifikasi persetujuan berawalan `a`, dengan jenis `approval_requested`, `approval_approved`, `approval_rejected`, atau `approval_withdrawn`, dan objek `approval: { title }`. Akses memerlukan pasangan mandat awal yang masih aktif dan hubungan induk langsung yang masih berlaku; daftar dan status baca memakai endpoint/cursor yang sama.
 
 ## Team Office
 
@@ -59,6 +59,15 @@ Gunakan `/api/v1/team/:mandateId` dengan JWT Access dan sesi aplikasi. Setiap op
 Checklist ditampilkan dalam urutan penambahan dengan bentuk `{id,label,completed}`. Pengelola langsung dapat menambah dan menghapus item pada tugas terbuka; penerima dapat mencentang/membuka kembali item saat tugas sedang dikerjakan. Semua item aktif harus selesai sebelum pengajuan; berlaku pula jika UI dilewati. Tugas tanpa checklist tetap dapat diajukan. Menghapus item menyembunyikannya dari daftar tanpa menghapus riwayat. Setiap perubahan memakai dan menaikkan versi tugas yang sama; setelah konflik atau respons hilang, baca ulang daftar sebelum mengulang.
 
 Cakupan di luar mandat menghasilkan 404. Versi yang berubah, perubahan yang tidak diizinkan, item pada tugas terlihat yang sudah hilang/dihapus, checklist belum lengkap atau melebihi batas, serta tenggat di luar masa mandat penerima menghasilkan 409.
+
+### Komentar tugas
+
+| Permintaan | Perilaku |
+| --- | --- |
+| `GET /tasks/:id/comments` | Mengembalikan `{canComment,entries,next}` dengan maksimal 20 komentar terbaru, memakai `beforeAt=next.at&beforeId=next.id` untuk komentar sebelumnya. |
+| `POST /tasks/:id/comments` | Body `{id,body}` (UUID klien, teks 1–2000 karakter setelah trim). Respons 201 untuk append baru dan 200 untuk replay identik pada tugas, pengirim dan ID yang sama. |
+
+Entri berisi ID, teks, `authorMandateId`, `authorEmail`, `authorRole` dan `createdAt`. Server mengambil identitas pengirim dari mandat aktif. Komentar bersifat append-only (belum ada edit/hapus/lampiran); teks dirender sebagai plain text. Hanya penerima dan pengelola langsung yang memiliki izin tugas dapat membaca, dan hanya selama kedua mandat masih aktif serta tugas belum selesai dapat menulis. Pengelola yang berwenang tetap dapat membaca riwayat tugas anggota yang aksesnya berakhir. Komentar tidak menaikkan versi tugas, dan persetujuan akhir mengunci append baru. ID/payload berbeda atau tugas yang tidak lagi dapat dikomentari menghasilkan 409; tugas di luar akses menghasilkan 404.
 
 ## Persetujuan administratif
 

@@ -51,6 +51,8 @@ V0.3 menyimpan kejadian aktivasi, perpanjangan, serah terima, dan pencabutan aks
 
 Team Office menghasilkan notifikasi penugasan dan transisi dari audit tugas. Cron lokal memeriksa tugas terbuka dan membuat pengingat mendekati tenggat (24 jam) serta terlambat, masing-masing maksimal satu per tugas dan mandat penerima. Kotak masuk menyaring pengingat ketika tugas sudah diajukan/disetujui atau akses berakhir. Pengiriman ke perangkat, subscription, preferensi kategori, jam tenang, dan payload layar kunci masuk tahap V0.7.
 
+Komentar tugas menghasilkan notifikasi untuk peserta lain dari hubungan penugasan aktif, tanpa teks komentar pada inbox. Audit dan kejadian disimpan bersama komentar; pembacaan/status baca mengecek pengarang, penerima dan penugasan terkini. Notifikasi tidak ditransfer saat serah terima.
+
 Persetujuan administratif menghasilkan notifikasi pengajuan baru dan penarikan kepada pemeriksa, serta keputusan setuju/tolak kepada pengaju. Audit dan notifikasi disimpan atomik dalam D1; detail judul dan status baca hanya tersedia selama pasangan mandat dan relasi asli masih aktif. Notifikasi tidak dialihkan saat serah terima. Belum ada Web Push atau eksekusi operasi domain dari keputusan tersebut.
 
 - Simpan subscription Web Push per perangkat di D1, terikat pada identitas terverifikasi. Minta izin hanya setelah aksi pengguna. Simpan kunci privat VAPID di Worker Secret dan bagikan kunci publik ke client. Validasi endpoint sebelum Worker mengirim data jaringan. Hapus subscription yang menjawab 404 atau 410. Perangkat lain dengan subscription aktif tetap dapat menerima.

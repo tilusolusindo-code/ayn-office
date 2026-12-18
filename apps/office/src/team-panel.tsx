@@ -5,6 +5,7 @@ import type { FormEvent } from 'react'
 import { mandateLabel, roleNames } from './access-labels'
 import type { AccessMandate } from './access-labels'
 import { TaskChecklist } from './team-checklist'
+import { TaskComments } from './team-comments'
 import type { ChecklistMutation } from './team-checklist'
 
 type Task = TeamTasksPage['entries'][number]
@@ -256,6 +257,7 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
                   <p>Tenggat <time dateTime={task.dueAt}>{dateTime.format(new Date(task.dueAt))}</time></p>
                   {task.description && <p className="agenda-notes">{task.description}</p>}
                   <TaskChecklist task={task} busy={busy} mutate={(mutation) => void updateChecklist(task, mutation)} />
+                  <TaskComments taskPath={base + '/tasks/' + task.id} taskTitle={task.title} />
                 </div>
                 <div className="agenda-actions">
                   {task.allowedStatuses.map((status) => (

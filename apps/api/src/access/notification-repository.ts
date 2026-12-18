@@ -69,6 +69,13 @@ export function notificationRepository(db: D1Database, identity: AccessIdentity,
           LEFT JOIN access_events AS e ON w.id = e.workspace_id AND e.id = n.event_id
           LEFT JOIN access_divisions AS d ON w.id = d.workspace_id AND d.event_id = n.event_id AND d.id = n.division_id
           WHERE n.recipient_subject = (SELECT subject FROM viewer)
+          UNION ALL
+          SELECT n.id, n.kind, n.created_at, n.read_at, w.name, e.name, d.name, n.task_title, n.task_due_at, NULL
+          FROM visible_team_comment_notifications AS n
+          JOIN workspaces AS w ON w.id = n.workspace_id
+          LEFT JOIN access_events AS e ON w.id = e.workspace_id AND e.id = n.event_id
+          LEFT JOIN access_divisions AS d ON w.id = d.workspace_id AND d.event_id = n.event_id AND d.id = n.division_id
+          WHERE n.recipient_subject = (SELECT subject FROM viewer)
           )
           SELECT * FROM inbox
           WHERE (?4 IS NULL OR (created_at, id) < (?4, ?5))
@@ -92,7 +99,14 @@ export function notificationRepository(db: D1Database, identity: AccessIdentity,
     },
 
     async markRead(id: string) {
-      const row = await query(id.startsWith('a') && id.length === 33 ? `
+      const row = await query(id.startsWith('c') && id.length === 33 ? `
+        UPDATE team_task_comment_notifications SET read_at = COALESCE(read_at, unixepoch())
+        WHERE id = (
+          SELECT id FROM visible_team_comment_notifications
+          WHERE id = ?4 AND recipient_subject = (SELECT subject FROM viewer)
+        )
+        RETURNING read_at
+      ` : id.startsWith('a') && id.length === 33 ? `
         UPDATE approval_notifications SET read_at = COALESCE(read_at, unixepoch())
         WHERE id = (
           SELECT id FROM visible_approval_notifications
