@@ -1,3 +1,4 @@
+import { inflateSync } from 'node:zlib'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { readFile } from 'node:fs/promises'
 import { ACCEPT_INVITATION_PATH, SESSION_PATH, committeeDivisionsPage, committeeHistoryPage, committeeMembersPage, delegatedInvitationIssued, poraPath, poraProgramsPage, poraEventsPage, delegationPath, delegationScopes } from '../../packages/contracts/src/index'
@@ -480,6 +481,9 @@ it('menyimpan LPJ event selesai, memisahkan pengesah dan memperbarui ringkasan p
       .bind(event.id,owner.id,owner.id,event.id,owner.id,owner.id,event.id,owner.id,owner.id,event.id,owner.id,owner.id,owner.id,owner.id),
   ])
   expect(await (await request(report(owner),owner)).json()).toMatchObject({finance:null})
+  const pdf = (actor:Actor,version:number)=>request(report(actor)+'/pdf',actor,'POST',{version})
+  expect((await pdf(owner,2)).status).toBe(409)
+
   expect((await request(report(owner)+'/approve',owner,'POST',{version:2})).status).toBe(204)
   expect((await request(report(secondPa),secondPa,'PUT',{...draft,version:3})).status).toBe(409)
   expect(await (await request(report(owner),owner)).json()).toMatchObject({
@@ -488,6 +492,30 @@ it('menyimpan LPJ event selesai, memisahkan pengesah dan memperbarui ringkasan p
   })
   expect(await (await request(report(secondPa),secondPa)).json()).toMatchObject({finance:null})
   expect((await request(report(other),other)).status).toBe(404)
+  expect((await pdf(other,3)).status).toBe(404)
+  expect((await pdf(pa,3)).status).toBe(404)
+  expect((await pdf(owner,2)).status).toBe(409)
+  const [financialPdf,narrativePdf] = await Promise.all([pdf(owner,3),pdf(secondPa,3)])
+  async function pageOperators(response:Response) {
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe('application/pdf')
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    const source = Buffer.from(await response.arrayBuffer()).toString('latin1')
+    expect(source.startsWith('%PDF-')).toBe(true)
+    return [...source.matchAll(/stream\n([\s\S]*?)\nendstream/g)]
+      .map(([,bytes])=>inflateSync(Buffer.from(bytes!,'latin1')).toString())
+      .join('\n').toLowerCase()
+  }
+  const label = (text:string)=>Buffer.from(text).toString('hex')
+  const financeText = await pageOperators(financialPdf)
+  const narrativeText = await pageOperators(narrativePdf)
+  expect(financeText).toContain(label('Anggaran disetujui Rp 1.000.000'))
+  expect(narrativeText).toContain(label(draft.results))
+  expect(narrativeText).not.toContain(label('Anggaran disetujui Rp 1.000.000'))
+  expect((await db.prepare('SELECT actor_mandate_id,includes_finance FROM pora_report_exports WHERE event_id=? ORDER BY includes_finance')
+    .bind(event.id).all()).results).toEqual([
+      {actor_mandate_id:secondPa.id,includes_finance:0},{actor_mandate_id:owner.id,includes_finance:1},
+    ])
   await db.prepare("UPDATE finance_entries SET status='reconciled', version=version+1 WHERE id='lpj-unreconciled'").run()
   expect(await (await request(report(owner),owner)).json()).toMatchObject({finance:{reconciledExpense:'300000'}})
   expect((await programPage(owner)).entries.find(({id})=>id===p.id)?.finalReports).toBe(1)

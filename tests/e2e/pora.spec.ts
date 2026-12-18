@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { startAccessHarness, testEmail } from '../support/access'
@@ -19,7 +20,7 @@ test('pimpinan dan PA mengelola kepanitiaan serta mengesahkan LPJ', async ({ pag
         const headers = new Headers(await incoming.allHeaders())
         headers.set('Cf-Access-Jwt-Assertion',jwt)
         const response = await harness.app.request(incoming.url(), { method:incoming.method(),headers,body:incoming.postData() },harness.bindings)
-        await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()})
+        await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())})
       })
     }
     await authenticate(page, 'pora-e2e-owner')
@@ -145,6 +146,13 @@ test('pimpinan dan PA mengelola kepanitiaan serta mengesahkan LPJ', async ({ pag
       await assistant.getByRole('button',{name:'Muat ulang LPJ'}).click()
       await expect(assistant.getByText('Disahkan · Versi 2')).toBeVisible()
       await expect(assistant.getByRole('region',{name:'Realisasi keuangan saat pengesahan'})).toHaveCount(0)
+
+      const [download] = await Promise.all([
+        page.waitForEvent('download',{timeout:12000}),
+        page.getByRole('button',{name:'Unduh PDF LPJ'}).click(),
+      ])
+      expect(download.suggestedFilename()).toBe('lpj-v2.pdf')
+      expect((await readFile(await download.path())).subarray(0,8).toString()).toBe('%PDF-1.7')
 
       await page.getByRole('button',{name:'Perbarui program'}).click()
       await expect(program.getByText('1 LPJ disahkan',{exact:false})).toBeVisible()

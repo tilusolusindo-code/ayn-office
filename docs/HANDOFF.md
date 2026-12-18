@@ -35,7 +35,7 @@ V0.5 · dokumen privat berversi, PDF final, dan realisasi anggaran LPJ di atas f
 
 - Register surat masuk/keluar, disposisi pimpinan ke mandat PA aktif, riwayat surat yang tetap terbaca setelah arsip, dan audit D1 tersedia. Surat disimpan sebagai teks administratif. Pengiriman eksternal, dokumen rahasia dan lampiran masih tertunda.
 
-- LPJ naratif untuk event berstatus selesai mencatat hasil, evaluasi dan tindak lanjut. PA aktif menyusun draf dan dapat mengambil alih draf dari mandat PA yang tidak efektif. Pimpinan dengan identitas berbeda mengesahkan satu kali. D1 mengaudit versi, dan ringkasan program menghitung LPJ final. Lampiran dan PDF LPJ PORA masih tertunda.
+- LPJ naratif untuk event berstatus selesai mencatat hasil, evaluasi dan tindak lanjut. PA aktif menyusun draf dan dapat mengambil alih draf dari mandat PA yang tidak efektif. Pimpinan dengan identitas berbeda mengesahkan satu kali. D1 mengaudit versi, dan ringkasan program menghitung LPJ final. Lampiran LPJ PORA masih tertunda. PDF LPJ yang disahkan dapat diunduh langsung oleh pimpinan dan PA. Hanya PDF yang diunduh dengan mandat pimpinan membawa snapshot keuangan; setiap unduhan lolos pemeriksaan ulang dan dicatat di D1.
 
 - Pusat Dokumen Sekretariat menyimpan dokumen teks dan template dengan versi append-only di D1. Pimpinan dapat membuat dokumen atau template rahasia dan memfinalisasi dokumen. PA bekerja pada arsip internal workspace. Dokumen dari template menyimpan salinan isi beserta versi sumber. PDF final dibuat sesuai permintaan, diperiksa izin kembali sebelum dikirim, dan dicatat di audit.
 
@@ -54,6 +54,8 @@ V0.5 · dokumen privat berversi, PDF final, dan realisasi anggaran LPJ di atas f
 - Pusat Dokumen: `0029_secretariat_documents.sql` dan `0030_secretariat_document_exports.sql`. D1 lokal 30 migrasi, integritas SQLite dan foreign key bersih. Vitest 68/68, Playwright Sekretariat 2/2, typecheck, lint dan build lulus. Modul PDF hasil build menghasilkan dua halaman di Workerd lokal dan teks halaman akhir terbaca. Batas CPU pada akun Workers Free belum diuji di staging.
 
 - Realisasi LPJ: `0031_pora_report_finance.sql`. D1 lokal 31 migrasi, integritas bersih, nol pelanggaran foreign key. Regresi Vitest 68/68, Playwright PORA 2/2, typecheck, lint dan build lulus.
+
+- PDF LPJ: `0032_pora_report_exports.sql`; Vitest 68/68, Playwright PORA 2/2, typecheck, lint dan build lulus. D1 lokal 32 migrasi dengan integritas bersih dan tanpa pelanggaran foreign key.
 
 Staging Cloudflare/Access nyata masih tertunda. Data kas, anggaran dan bukti uji sintetis. Rekonsiliasi saat ini menyimpan referensi manual. Unggah bukti, reimbursement, ekspor RAB, RAB program/divisi dan buku pribadi/merchandise/bantuan masih tertunda. GIS memakai katalog lokal, dengan pemetaan agenda di luar PORA serta subdivisi masih tertunda.
 

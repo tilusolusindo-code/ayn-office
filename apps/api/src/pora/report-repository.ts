@@ -16,10 +16,10 @@ export function poraReportRepository(db: D1Database, identity: AccessIdentity, s
   const eventVisible = (id: string) => query('SELECT 1 ' + completedEvent).bind(...actor,id).first()
 
   return {
-    async get(id: string): Promise<PoraReportView | null> {
+    async get(id: string): Promise<(PoraReportView & {eventName:string}) | null> {
       const [details, finance] = await db.batch([
         query(`
-          SELECT r.status, r.version, r.results, r.evaluation, r.follow_up AS followUp,
+          SELECT e.name AS eventName, r.status, r.version, r.results, r.evaluation, r.follow_up AS followUp,
             a.subject = author.subject AS isAuthor, a.role AS role,
             EXISTS(SELECT 1 FROM active_mandates WHERE id=r.author_mandate_id) AS authorActive
           FROM actor AS a JOIN pora_events AS e ON e.workspace_id = a.workspace_id
@@ -35,12 +35,13 @@ export function poraReportRepository(db: D1Database, identity: AccessIdentity, s
           WHERE a.can_manage=1 AND a.role='owner' AND s.event_id=?5
         `).bind(...actor,id),
       ])
-      type ReportRow = NonNullable<PoraReportView['report']> & {role:string;isAuthor:number|null;authorActive:number}
+      type ReportRow = NonNullable<PoraReportView['report']> & {role:string;isAuthor:number|null;authorActive:number;eventName:string}
       const row = details?.results[0] as ReportRow | undefined
       const snapshot = finance?.results[0] as SnapshotRow | undefined
       if (!row) return null
-      const { role, isAuthor, authorActive, ...report } = row
+      const { role, isAuthor, authorActive, eventName, ...report } = row
       return {
+        eventName,
         report: report.status ? report : null,
         finance: snapshot ? {...snapshot,capturedAt:new Date(snapshot.capturedAt*1000).toISOString()} : null,
         canEdit: role === 'assistant' && (!report.status || (report.status === 'draft' && (isAuthor === 1 || authorActive === 0))),
@@ -67,6 +68,21 @@ export function poraReportRepository(db: D1Database, identity: AccessIdentity, s
           `).bind(...values).first()
       if (result) return 'saved'
       return await eventVisible(id) ? 'conflict' : 'not_found'
+    },
+
+    async auditExport(id: string, version: number, includesFinance: boolean) {
+      return query(`
+        INSERT INTO pora_report_exports(id,workspace_id,event_id,report_version,actor_mandate_id,includes_finance,created_at)
+        SELECT ?8,a.workspace_id,e.id,r.version,a.id,?7,unixepoch()
+        FROM actor a JOIN pora_events e ON e.workspace_id=a.workspace_id
+        JOIN pora_event_reports r ON r.workspace_id=e.workspace_id AND r.event_id=e.id
+        WHERE a.can_manage=1 AND e.id=?5 AND e.status='completed' AND r.version=?6 AND r.status='final'
+          AND (?7=0 OR (a.role='owner' AND EXISTS (
+            SELECT 1 FROM pora_report_finance_snapshots s
+            WHERE s.workspace_id=e.workspace_id AND s.event_id=e.id AND s.report_version=r.version
+          )))
+        RETURNING id
+      `).bind(...actor,id,version,Number(includesFinance),crypto.randomUUID()).first()
     },
 
     async approve(id: string, version: number) {

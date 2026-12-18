@@ -1,5 +1,9 @@
 # Changelog
 
+## V0.5 · PDF LPJ PORA
+
+- LPJ final dapat diunduh sebagai PDF. Pimpinan menerima snapshot keuangan jika tersedia, sedangkan PDF PA memuat narasi. File dibuat sesuai permintaan dan unduhan diaudit.
+
 ## V0.5 · Realisasi anggaran LPJ
 
 - Pengesahan LPJ merekam angka anggaran dan buku kas event pada transaksi D1 yang sama. Hanya pimpinan yang dapat membaca snapshot. Arsip yang disahkan sebelum migrasi mempertahankan keadaan semula.

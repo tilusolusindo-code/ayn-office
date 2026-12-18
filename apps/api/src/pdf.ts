@@ -4,7 +4,7 @@ import { PDFDocument, rgb, StandardFonts } from 'pdf-lib'
 const pageSize = [595.28,841.89] as const
 const margin = 50
 
-export async function documentPdf(document:DocumentDetail) {
+export async function documentPdf(document:Pick<DocumentDetail,'title'|'version'|'confidentiality'|'content'>) {
   const pdf = await PDFDocument.create()
   const font = await pdf.embedFont(StandardFonts.Helvetica)
   const limit = pageSize[0] - 2*margin

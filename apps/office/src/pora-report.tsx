@@ -30,6 +30,27 @@ export function PoraReport({ endpoint }: { endpoint: string }) {
     }
   }
 
+  async function download(version:number) {
+    setBusy(true)
+    setFeedback('')
+    try {
+      const response = await fetch(endpoint+'/pdf',{
+        method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({version}),
+      })
+      if (!response.ok || response.headers.get('Content-Type')!=='application/pdf') {
+        setFeedback(response.status===422?'Font PDF belum mendukung beberapa karakter LPJ.':'Unduhan gagal. Periksa versi dan akses LPJ.')
+        return
+      }
+      const url = URL.createObjectURL(await response.blob())
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'lpj-v'+version+'.pdf'
+      link.click()
+      window.setTimeout(()=>URL.revokeObjectURL(url),1000)
+    } catch { setFeedback('Unduhan gagal. Coba lagi.') }
+    finally { setBusy(false) }
+  }
+
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const input = poraReportDraft.safeParse({ ...Object.fromEntries(new FormData(event.currentTarget)), version:report?.version ?? 0 })
@@ -69,6 +90,7 @@ export function PoraReport({ endpoint }: { endpoint: string }) {
           <dt>Sisa anggaran</dt><dd>{rupiah.format(BigInt(page.finance.approvedBudget)-BigInt(page.finance.acceptedExpense))}</dd>
         </dl>
       </section>}
+      {report?.status==='final' && <button type="button" disabled={busy} onClick={()=>void download(report.version)}>Unduh PDF LPJ</button>}
       {page.canApprove && report && (confirm
         ? <div className="agenda-actions">
           <p>Pengesahan mengunci LPJ dan menyimpan angka buku kas event pada saat ini.</p>
