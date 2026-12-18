@@ -211,3 +211,7 @@ Prefix `/api/v1/finance/:mandateId` berlaku bagi pimpinan dan bendahara workspac
 - `GET /api/v1/pora/:mandateId/events/:id/report` membaca laporan event selesai dan kemampuan edit/pengesahan. Event di luar workspace atau belum selesai memberi 404.
 - `PUT` pada path yang sama menyimpan hasil kegiatan, evaluasi, dan tindak lanjut. Gunakan versi 0 untuk draf baru dan versi terakhir untuk mengedit.
 - `POST /api/v1/pora/:mandateId/events/:id/report/approve` memakai versi terakhir untuk mengesahkan. Versi basi, laporan final, dan operasi tanpa kewenangan pada event yang terlihat memberi 409. Daftar program memuat `finalReports`.
+
+## Ekspor buku kas V0.5
+
+`POST /api/v1/finance/:mandateId/entries/export` menerima `eventId` (null untuk organisasi) dan interval inklusif `start`/`end` dalam format tanggal ISO. CSV hanya mencakup transaksi disetujui atau direkonsiliasi dalam buku terpilih. Respons lampiran memakai `no-store`. Lebih dari 1.000 baris memberi 422 tanpa data parsial. Mandat atau buku yang tidak dapat diakses memberi 404, dan ekspor yang disiapkan dicatat di D1.

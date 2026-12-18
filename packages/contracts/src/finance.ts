@@ -57,3 +57,7 @@ export const budgetPage = z.object({
 export type BudgetCreate = z.infer<typeof budgetCreate>
 export type BudgetDecision = z.infer<typeof budgetDecision>
 export type BudgetPage = z.infer<typeof budgetPage>
+
+export const cashExport = z.strictObject({ eventId: financeId.nullable(), start: z.iso.date(), end: z.iso.date() })
+  .refine(({start,end})=>start<=end)
+export type CashExport = z.infer<typeof cashExport>

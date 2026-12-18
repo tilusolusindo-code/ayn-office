@@ -1,4 +1,4 @@
-import type { BudgetCreate, BudgetDecision, BudgetPage, FinanceCreate, FinanceDecision, FinancePage } from '@ayn/contracts'
+import type { BudgetCreate, BudgetDecision, BudgetPage, CashExport, FinanceCreate, FinanceDecision, FinancePage } from '@ayn/contracts'
 import type { D1Database } from '@cloudflare/workers-types'
 import type { AccessIdentity } from '../access/identity'
 
@@ -59,6 +59,27 @@ export function financeRepository(db: D1Database, identity: AccessIdentity, sess
         ...row, allowedActions: own ? [] : row.status === 'pending' ? ['approve','reject'] : row.status === 'approved' ? ['reconcile'] : [],
       }))
       return { entries, next: rows.length > 20 ? entries[19]!.id : null, ...sums }
+    },
+
+    async exportCash(input: CashExport) {
+      const args = [...actor,input.eventId,input.start,input.end] as const
+      const matching = `
+        FROM (${book}) AS a JOIN finance_entries AS f ON f.workspace_id=a.workspace_id
+        WHERE f.event_id IS ?5 AND f.status IN ('approved','reconciled')
+          AND f.occurred_on BETWEEN ?6 AND ?7
+      `
+      type ExportRow = Pick<Row,'id'|'occurredOn'|'direction'|'amountIdr'|'memo'|'status'|'note'>
+      const [rows, audit] = await db.batch<ExportRow>([
+        query(`SELECT f.id,f.occurred_on AS occurredOn,f.direction,f.amount_idr AS amountIdr,f.memo,f.status,f.note
+          ${matching} ORDER BY f.occurred_on,f.id LIMIT 1001`).bind(...args),
+        query(`INSERT INTO finance_export_audit(id,workspace_id,event_id,actor_mandate_id,start_date,end_date,row_count,occurred_at)
+          SELECT ?8,a.workspace_id,?5,a.id,?6,?7,matched.n,unixepoch() FROM (${book}) AS a
+          CROSS JOIN (SELECT COUNT(*) AS n FROM (SELECT 1 ${matching} LIMIT 1001)) AS matched
+          WHERE matched.n<=1000`).bind(...args,crypto.randomUUID()),
+      ])
+      if (rows && rows.results.length > 1000) return { status:'too_many' } as const
+      if (!audit?.meta.changes || !rows) return { status:'not_found' } as const
+      return { status:'ready', rows:rows.results } as const
     },
 
     async create(input: FinanceCreate) {

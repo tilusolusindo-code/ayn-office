@@ -1,5 +1,9 @@
 # Changelog
 
+## V0.5 · Ekspor CSV buku kas
+
+- Pimpinan dan bendahara mengunduh transaksi yang disetujui atau direkonsiliasi per buku dan rentang tanggal. Unduhan terotorisasi, diaudit dan melindungi teks dari formula spreadsheet.
+
 ## V0.5 · LPJ event naratif
 
 - PA membuat draf hasil, evaluasi dan tindak lanjut event selesai. Pimpinan dengan identitas berbeda mengesahkan. Ringkasan program menghitung LPJ final.

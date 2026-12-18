@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
 import { startAccessHarness } from '../support/access'
 
 test('pengaju dan pemeriksa mencatat serta merekonsiliasi kas sintetis', async ({ page, browser, baseURL }) => {
@@ -61,6 +62,12 @@ test('pengaju dan pemeriksa mencatat serta merekonsiliasi kas sintetis', async (
     const reviewerBudget = review.getByRole('region',{name:'Rencana anggaran biaya'})
     await reviewerBudget.getByRole('button',{name:'Setujui baris RAB'}).click()
     await expect(reviewerBudget.getByText(/Anggaran disetujui Rp\s*500\.000 · Realisasi Rp\s*350\.000/)).toBeVisible()
+    await own.getByRole('button',{name:'Ekspor buku kas'}).click()
+    await own.getByLabel('Tanggal awal ekspor').fill('2027-01-01')
+    await own.getByLabel('Tanggal akhir ekspor').fill('2027-01-31')
+    const [download] = await Promise.all([page.waitForEvent('download'),own.getByRole('button',{name:'Unduh CSV'}).click()])
+    expect(download.suggestedFilename()).toBe('buku-kas-2027-01-01-2027-01-31.csv')
+    expect(await readFile(await download.path(),'utf8')).toContain('2027-01-02,expense,350000,"Penerimaan sintetis",reconciled,"Bukti sintetis 001"')
   } finally {
     await reviewer.close()
     await harness.runtime.dispose()

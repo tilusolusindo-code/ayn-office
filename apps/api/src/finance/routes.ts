@@ -1,4 +1,4 @@
-import { budgetCreate, budgetDecision, delegationId, financeCreate, financeDecision, financeId, financeQuery } from '@ayn/contracts'
+import { budgetCreate, budgetDecision, cashExport, delegationId, financeCreate, financeDecision, financeId, financeQuery } from '@ayn/contracts'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
@@ -11,6 +11,11 @@ type Env = AccessEnv & { Variables: { finance: ReturnType<typeof financeReposito
 const base = '/api/v1/finance/:mandateId'
 const invalid = { error: { code: 'invalid_request' } }
 const missing = { error: { code: 'not_found' } }
+
+function csvText(value: string) {
+  const safe = /^[\s\p{Cc}\p{Cf}]*[=+@\-＝＋＠－]|^[\t\r\n]/u.test(value) ? "'" + value : value
+  return '"' + safe.replaceAll('"','""') + '"'
+}
 
 export function financeRoutes(verify: AccessVerifier = createAccessVerifier()) {
   const router = new Hono<Env>()
@@ -41,6 +46,21 @@ export function financeRoutes(verify: AccessVerifier = createAccessVerifier()) {
     if (!input.success) return context.json(invalid, 400)
     const page = await context.var.finance.list(input.data.eventId,input.data.after)
     return page ? context.json(page) : context.json(missing, 404)
+  })
+  router.post(base + '/entries/export', authorize, limit, jsonOnly, async (context) => {
+    const input = cashExport.safeParse(await context.req.json().catch(() => null))
+    if (!input.success) return context.json(invalid,400)
+    const result = await context.var.finance.exportCash(input.data)
+    if (result.status === 'not_found') return context.json(missing,404)
+    if (result.status === 'too_many') return context.json({error:{code:'export_limit'}},422)
+    const lines = result.rows.map((row)=>[
+      row.id,row.occurredOn,row.direction,row.amountIdr,csvText(row.memo),row.status,csvText(row.note),
+    ].join(','))
+    return context.body('id,tanggal,arah,nominal_idr,keterangan,status,referensi\r\n' + lines.map((line)=>line+'\r\n').join(''),200,{
+      'Content-Type':'text/csv; charset=utf-8',
+      'Content-Disposition':'attachment; filename="buku-kas.csv"',
+      'Cache-Control':'private, no-store',
+    })
   })
   router.post(base + '/entries', authorize, limit, jsonOnly, async (context) => {
     const input = financeCreate.safeParse(await context.req.json().catch(() => null))

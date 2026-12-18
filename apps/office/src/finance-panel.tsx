@@ -1,4 +1,4 @@
-import { budgetCreate, budgetDecision, budgetPage, financeCreate, financeDecision, financeEvents, financePage, financePath } from '@ayn/contracts'
+import { budgetCreate, budgetDecision, budgetPage, cashExport, financeCreate, financeDecision, financeEvents, financePage, financePath } from '@ayn/contracts'
 import type { BudgetPage, FinancePage } from '@ayn/contracts'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
@@ -211,6 +211,7 @@ function CashBook({ endpoint, eventId }: { endpoint: string; eventId: string | n
     {page && !loading && <>
       <p className="agenda-caption">Pemasukan {rupiah.format(BigInt(page.income))} · Pengeluaran {rupiah.format(BigInt(page.expense))}
         {' · '}Saldo {rupiah.format(BigInt(page.income) - BigInt(page.expense))}</p>
+      <CashExportForm endpoint={endpoint + '/export'} eventId={eventId} />
       <form className="agenda-editor" onSubmit={submit}>
         <h4>Ajukan transaksi</h4>
         <fieldset className="agenda-fields" disabled={busy}>
@@ -244,4 +245,46 @@ function CashBook({ endpoint, eventId }: { endpoint: string; eventId: string | n
       {page.next && <button type="button" disabled={busy} onClick={() => { setAfter(page.next!); setReview(undefined); refresh() }}>Transaksi berikutnya</button>}
     </>}
   </div>
+}
+
+function CashExportForm({ endpoint, eventId }: { endpoint: string; eventId: string | null }) {
+  const [open,setOpen] = useState(false)
+  const [busy,setBusy] = useState(false)
+  const [failure,setFailure] = useState('')
+
+  async function download(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setFailure('')
+    const data = new FormData(event.currentTarget)
+    const input = cashExport.safeParse({ eventId,start:data.get('start'),end:data.get('end') })
+    if (!input.success) { setFailure('Periksa rentang tanggal ekspor.'); return }
+    setBusy(true)
+    try {
+      const response = await fetch(endpoint,{ method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input.data) })
+      if (!response.ok || !response.headers.get('Content-Type')?.startsWith('text/csv')) {
+        setFailure(response.status === 422 ? 'Ekspor melebihi 1.000 transaksi. Pilih rentang yang lebih pendek.' : 'Unduhan gagal. Periksa izin buku kas.')
+        return
+      }
+      const url = URL.createObjectURL(await response.blob())
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'buku-kas-' + input.data.start + '-' + input.data.end + '.csv'
+      link.click()
+      window.setTimeout(()=>URL.revokeObjectURL(url),1000)
+    } catch { setFailure('Unduhan gagal. Coba lagi.') }
+    finally { setBusy(false) }
+  }
+
+  return <>
+    <button type="button" aria-expanded={open} onClick={()=>setOpen(!open)} disabled={busy}>{open?'Tutup ekspor':'Ekspor buku kas'}</button>
+    {open && <form className="agenda-editor" onSubmit={download}>
+      <p>CSV memuat transaksi yang disetujui dan direkonsiliasi dalam buku kas ini.</p>
+      <fieldset className="agenda-fields" disabled={busy}>
+        <label>Tanggal awal ekspor<input name="start" type="date" required /></label>
+        <label>Tanggal akhir ekspor<input name="end" type="date" required /></label>
+      </fieldset>
+      <button type="submit" disabled={busy}>Unduh CSV</button>
+      {failure && <p role="alert">{failure}</p>}
+    </form>}
+  </>
 }

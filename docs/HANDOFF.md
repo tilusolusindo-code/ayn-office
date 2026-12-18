@@ -2,7 +2,7 @@
 
 ## Milestone aktif
 
-V0.5 · buku kas, RAB organisasi/event, register surat, dan LPJ naratif. Enam rincian V0.4 pada blueprint repo terverifikasi lokal di `3bf5be3`.
+V0.5 · buku kas dan RAB organisasi/event, register surat, LPJ naratif, serta ekspor CSV buku kas. Enam rincian V0.4 pada blueprint repo terverifikasi lokal di `3bf5be3`.
 
 ## Pekerjaan tersimpan
 
@@ -45,11 +45,13 @@ V0.5 · buku kas, RAB organisasi/event, register surat, dan LPJ naratif. Enam ri
 
 - LPJ: migrasi `0027_pora_event_reports.sql`, repository dan panel LPJ PORA. Vitest 68/68, Playwright PORA 2/2 (Chromium desktop dan emulasi ponsel), typecheck, lint dan build lulus. D1 lokal 27 migrasi, integritas bersih, nol pelanggaran foreign key.
 
-Staging Cloudflare/Access nyata masih tertunda. Data kas, anggaran dan bukti uji sintetis. Rekonsiliasi saat ini menyimpan referensi manual. Unggah bukti, reimbursement, export, RAB program/divisi dan buku pribadi/merchandise/bantuan masih tertunda. GIS memakai katalog lokal, dengan pemetaan agenda di luar PORA serta subdivisi masih tertunda.
+- Ekspor CSV buku kas berdasarkan tanggal inklusif memuat transaksi disetujui atau direkonsiliasi. Scope dan akses aktif diperiksa pada D1, hasil dibatasi 1.000 baris, dan ekspor dicatat atomik. Migrasi `0028_finance_exports.sql` menambah indeks dan tabel audit. D1 lokal 28 migrasi dan pemeriksaan integritas bersih. Vitest 68/68, Playwright Finance 2/2 termasuk unduh CSV, typecheck, lint dan build lulus.
+
+Staging Cloudflare/Access nyata masih tertunda. Data kas, anggaran dan bukti uji sintetis. Rekonsiliasi saat ini menyimpan referensi manual. Unggah bukti, reimbursement, ekspor RAB, RAB program/divisi dan buku pribadi/merchandise/bantuan masih tertunda. GIS memakai katalog lokal, dengan pemetaan agenda di luar PORA serta subdivisi masih tertunda.
 
 ## Commit dan backup
 
-Checkpoint akhir cakupan lokal V0.4 adalah `3bf5be3`, terverifikasi di GitHub. Register surat di `7693f08` terverifikasi di GitHub. Jalankan `git log -1 --oneline` untuk SHA checkpoint LPJ.
+Checkpoint akhir cakupan lokal V0.4 adalah `3bf5be3`, terverifikasi di GitHub. Register surat di `7693f08` terverifikasi di GitHub. LPJ di `76cec5c` terverifikasi di GitHub. Jalankan `git log -1 --oneline` untuk SHA checkpoint ekspor.
 
 Pada sesi sebelumnya, backup lokal checkpoint `48d2f21` dicatat tersedia di direktori sibling `../ayn-office-backup/`. `ayn-office-source.zip` memuat snapshot source. `ayn-office-full.bundle` memuat branch `main` beserta riwayatnya dan dapat dipulihkan dengan `git clone ../ayn-office-backup/ayn-office-full.bundle`. `SHA256SUMS` memuat checksum kedua arsip.
 
