@@ -438,3 +438,42 @@ it('upgrade mencabut akses event final lama tanpa mengubah event lain atau baris
     expect((await old.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
   } finally { await upgrade.runtime.dispose() }
 },15000)
+
+it('menyimpan LPJ event selesai, memisahkan pengesah dan memperbarui ringkasan program', async () => {
+  const owner = await grant('lpj-owner','owner',{duration:7200})
+  const pa = await grant('lpj-pa','assistant',{parent:owner.id,duration:6000})
+  const other = await grant('lpj-other','owner',{workspace:'other'})
+  const sameSubject = await grant('lpj-pa','owner',{duration:7200})
+  const secondPa = await grant('lpj-pa-next','assistant',{parent:owner.id,duration:6000})
+  const p = programInput()
+  const event = eventInput(p.id)
+  expect((await request(programs(owner),owner,'POST',p)).status).toBe(201)
+  expect((await request(events(owner),owner,'POST',event)).status).toBe(201)
+  const report = (actor:Actor) => events(actor)+'/'+event.id+'/report'
+  const draft = { version:0, results:'Kegiatan sintetis terlaksana', evaluation:'Evaluasi sintetis', followUp:'Tindak lanjut sintetis' }
+  expect((await request(report(pa),pa,'PUT',draft)).status).toBe(404)
+  expect((await request(events(owner)+'/'+event.id,owner,'PATCH',eventChange(event,1,'active'))).status).toBe(204)
+  expect((await request(events(owner)+'/'+event.id,owner,'PATCH',eventChange(event,2,'completed'))).status).toBe(204)
+  expect((await request(report(pa),pa,'PUT',draft,'https://other.example.invalid')).status).toBe(403)
+  expect((await request(report(other),other)).status).toBe(404)
+  expect((await request(report(owner),owner,'PUT',draft)).status).toBe(409)
+  expect((await request(report(pa),pa,'PUT',draft)).status).toBe(204)
+  expect((await request(report(pa),pa,'PUT',draft)).status).toBe(409)
+  expect((await request(report(secondPa),secondPa,'PUT',{...draft,version:1})).status).toBe(409)
+  expect((await request(report(sameSubject)+'/approve',sameSubject,'POST',{version:1})).status).toBe(409)
+  expect((await request(report(owner)+'/approve',owner,'POST',{version:2})).status).toBe(409)
+  expect((await programPage(owner)).entries.find(({id})=>id===p.id)?.finalReports).toBe(0)
+  await db.prepare('UPDATE mandates SET revoked_at=unixepoch() WHERE id=?').bind(pa.id).run()
+  expect((await request(report(pa),pa)).status).toBe(404)
+  expect((await request(report(secondPa),secondPa,'PUT',{...draft,version:1,followUp:'Diperbarui PA penerus'})).status).toBe(204)
+  expect((await request(report(owner)+'/approve',owner,'POST',{version:2})).status).toBe(204)
+  expect((await request(report(secondPa),secondPa,'PUT',{...draft,version:3})).status).toBe(409)
+  expect(await (await request(report(owner),owner)).json()).toMatchObject({
+    report:{ status:'final', version:3, followUp:'Diperbarui PA penerus' },canEdit:false,canApprove:false,
+  })
+  expect((await programPage(owner)).entries.find(({id})=>id===p.id)?.finalReports).toBe(1)
+  const audit = await db.prepare('SELECT status,actor_mandate_id FROM pora_event_report_audit WHERE event_id=? ORDER BY version').bind(event.id).all()
+  expect(audit.results).toEqual([
+    { status:'draft',actor_mandate_id:pa.id },{ status:'draft',actor_mandate_id:secondPa.id },{ status:'final',actor_mandate_id:owner.id },
+  ])
+})

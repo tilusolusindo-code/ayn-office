@@ -1,15 +1,17 @@
-import { committeeDivisionCreate, committeeDivisionUpdate, committeeDivisionsQuery, committeeInvitationCreate, committeeMembersQuery, delegationId, poraEventCreate, poraEventsQuery, poraEventUpdate, poraId, poraProgramCreate, poraProgramsQuery, poraProgramUpdate } from '@ayn/contracts'
+import { committeeDivisionCreate, committeeDivisionUpdate, committeeDivisionsQuery, committeeInvitationCreate, committeeMembersQuery, delegationId, poraEventCreate, poraEventsQuery, poraEventUpdate, poraId, poraProgramCreate, poraProgramsQuery, poraProgramUpdate, poraReportApproval, poraReportDraft } from '@ayn/contracts'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
 import { accessAuth, sameOrigin } from '../access/auth'
 import type { AccessEnv, AccessVerifier } from '../access/auth'
 import { createAccessVerifier } from '../access/identity'
+import { poraReportRepository } from './report-repository'
 import { poraRepository } from './repository'
 import { committeeRepository } from './committee-repository'
 import { delegationRepository } from '../access/delegation-repository'
 
 type PoraEnv = AccessEnv & { Variables: {
+  report: ReturnType<typeof poraReportRepository>
   pora: ReturnType<typeof poraRepository>
   committee: ReturnType<typeof committeeRepository>
   delegation: ReturnType<typeof delegationRepository>
@@ -28,6 +30,7 @@ export function poraRoutes(verify: AccessVerifier = createAccessVerifier()) {
     if (!access) return context.json({ error: { code: 'unauthorized' } }, 401)
     const mandate = delegationId.safeParse(context.req.param('mandateId'))
     if (!mandate.success) return context.json(invalid, 400)
+    context.set('report', poraReportRepository(access.db, access.identity, access.idHash, mandate.data))
     context.set('pora', poraRepository(access.db, access.identity, access.idHash, mandate.data))
     context.set('committee', committeeRepository(access.db, access.identity, access.idHash, mandate.data))
     context.set('delegation', delegationRepository(access.db, access.identity, access.idHash, mandate.data))
@@ -37,6 +40,28 @@ export function poraRoutes(verify: AccessVerifier = createAccessVerifier()) {
   const jsonOnly = createMiddleware<PoraEnv>(async (context, next) => {
     if (context.req.header('Content-Type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') return context.json(invalid, 415)
     await next()
+  })
+
+  const report = base + '/events/:id/report'
+  router.get(report, authorize, async (context) => {
+    const event = poraId.safeParse(context.req.param('id'))
+    if (!event.success) return context.json(invalid, 400)
+    const result = await context.var.report.get(event.data)
+    return result ? context.json(result) : context.json(missing, 404)
+  })
+  router.put(report, authorize, jsonLimit, jsonOnly, async (context) => {
+    const event = poraId.safeParse(context.req.param('id'))
+    const input = poraReportDraft.safeParse(await context.req.json().catch(() => null))
+    if (!event.success || !input.success) return context.json(invalid, 400)
+    const result = await context.var.report.save(event.data, input.data)
+    return result === 'saved' ? context.body(null, 204) : context.json({ error: { code: result } }, result === 'conflict' ? 409 : 404)
+  })
+  router.post(report + '/approve', authorize, jsonLimit, jsonOnly, async (context) => {
+    const event = poraId.safeParse(context.req.param('id'))
+    const input = poraReportApproval.safeParse(await context.req.json().catch(() => null))
+    if (!event.success || !input.success) return context.json(invalid, 400)
+    const result = await context.var.report.approve(event.data,input.data.version)
+    return result === 'saved' ? context.body(null, 204) : context.json({ error: { code: result } }, result === 'conflict' ? 409 : 404)
   })
 
   router.get(base + '/programs', authorize, async (context) => {

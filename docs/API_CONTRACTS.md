@@ -205,3 +205,9 @@ Prefix `/api/v1/finance/:mandateId` berlaku bagi pimpinan dan bendahara workspac
 - `GET /api/v1/secretariat/:mandateId/letters` membaca register berpaginasi. `POST` mencatat satu surat dengan UUID dan referensi unik per arah di workspace.
 - `GET /api/v1/secretariat/:mandateId/assignees` memberi pimpinan opsi PA aktif berpaginasi.
 - `POST /api/v1/secretariat/:mandateId/letters/:id/assign` dan `POST /api/v1/secretariat/:mandateId/letters/:id/archive` memakai versi terakhir. Disposisi membutuhkan mandat PA tujuan dan instruksi. Surat arsip bersifat read-only.
+
+## LPJ PORA V0.5
+
+- `GET /api/v1/pora/:mandateId/events/:id/report` membaca laporan event selesai dan kemampuan edit/pengesahan. Event di luar workspace atau belum selesai memberi 404.
+- `PUT` pada path yang sama menyimpan hasil kegiatan, evaluasi, dan tindak lanjut. Gunakan versi 0 untuk draf baru dan versi terakhir untuk mengedit.
+- `POST /api/v1/pora/:mandateId/events/:id/report/approve` memakai versi terakhir untuk mengesahkan. Versi basi, laporan final, dan operasi tanpa kewenangan pada event yang terlihat memberi 409. Daftar program memuat `finalReports`.

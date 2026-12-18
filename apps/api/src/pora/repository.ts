@@ -32,7 +32,11 @@ export function poraRepository(db: D1Database, identity: AccessIdentity, session
       const [permission, page] = await db.batch([
         query('SELECT 1 FROM actor WHERE can_manage = 1').bind(...actor),
         query(`
-          SELECT p.id, p.name, p.description, p.status, p.version
+          SELECT p.id, p.name, p.description, p.status, p.version, (
+            SELECT COUNT(*) FROM pora_events AS e JOIN pora_event_reports AS r
+              ON r.workspace_id=e.workspace_id AND r.event_id=e.id AND r.status='final'
+            WHERE e.workspace_id=p.workspace_id AND e.program_id=p.id
+          ) AS finalReports
           FROM actor AS a JOIN pora_programs AS p ON p.workspace_id = a.workspace_id
           WHERE a.can_manage = 1 AND (?5 IS NULL OR p.id > ?5)
           ORDER BY p.id LIMIT ?6

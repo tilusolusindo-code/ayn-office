@@ -1,0 +1,69 @@
+import { poraReportDraft, poraReportView } from '@ayn/contracts'
+import { useState } from 'react'
+import type { FormEvent } from 'react'
+import { useOfficePage } from './office-page'
+
+export function PoraReport({ endpoint }: { endpoint: string }) {
+  const { page, loading, error, refresh } = useOfficePage(endpoint, poraReportView)
+  const [busy,setBusy] = useState(false)
+  const [feedback,setFeedback] = useState('')
+  const [confirm,setConfirm] = useState(false)
+  const report = page?.report
+  async function send(path: string, method: 'PUT' | 'POST', body: object) {
+    setBusy(true)
+    setFeedback('')
+    try {
+      const response = await fetch(path,{ method, headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) })
+      if (response.ok) {
+        setFeedback(method === 'PUT' ? 'Draf LPJ tersimpan.' : 'LPJ disahkan.')
+        setConfirm(false)
+        refresh()
+      } else {
+        setFeedback('Perubahan belum tersimpan. Periksa versi dan kewenangan terkini.')
+      }
+    } catch {
+      setFeedback('Hasil belum dapat dikonfirmasi. Muat ulang LPJ untuk memeriksa.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const input = poraReportDraft.safeParse({ ...Object.fromEntries(new FormData(event.currentTarget)), version:report?.version ?? 0 })
+    if (input.success) void send(endpoint,'PUT',input.data)
+    else setFeedback('Isi hasil kegiatan dan evaluasi.')
+  }
+
+  return <section className="agenda-editor" aria-label="Laporan pertanggungjawaban">
+    <div className="agenda-heading"><h5>LPJ event</h5>
+      <button type="button" disabled={busy||loading} onClick={()=>{setConfirm(false);refresh()}}>Muat ulang LPJ</button>
+    </div>
+    {feedback && <p role="status">{feedback}</p>}
+    {error && <p role="alert">{error}</p>}
+    {loading && <p role="status">Memuat LPJ…</p>}
+    {!loading && page && <>
+      {!report && <p>Belum ada LPJ. PA dapat mencatat hasil dan evaluasi kegiatan.</p>}
+      {report && <p>{report.status === 'draft' ? 'Draf' : 'Disahkan'} · Versi {report.version}</p>}
+      {page.canEdit ? <form key={report?.version ?? 0} onSubmit={save}>
+        <fieldset className="agenda-fields" disabled={busy}>
+          <label className="agenda-span">Hasil kegiatan<textarea name="results" rows={2} required maxLength={1500} defaultValue={report?.results} /></label>
+          <label className="agenda-span">Evaluasi kegiatan<textarea name="evaluation" rows={2} required maxLength={1500} defaultValue={report?.evaluation} /></label>
+          <label className="agenda-span">Tindak lanjut<textarea name="followUp" rows={2} maxLength={1000} defaultValue={report?.followUp} /></label>
+        </fieldset>
+        <button type="submit" disabled={busy}>Simpan draf LPJ</button>
+      </form> : report && <dl>
+        <dt>Hasil kegiatan</dt><dd className="agenda-notes">{report.results}</dd>
+        <dt>Evaluasi kegiatan</dt><dd className="agenda-notes">{report.evaluation}</dd>
+        {report.followUp && <><dt>Tindak lanjut</dt><dd className="agenda-notes">{report.followUp}</dd></>}
+      </dl>}
+      {page.canApprove && report && (confirm
+        ? <div className="agenda-actions">
+          <p>LPJ yang disahkan dikunci dan dihitung dalam ringkasan program.</p>
+          <button type="button" disabled={busy} onClick={()=>void send(endpoint+'/approve','POST',{version:report.version})}>Ya, sahkan LPJ</button>
+          <button type="button" disabled={busy} onClick={()=>setConfirm(false)}>Batal</button>
+        </div>
+        : <button type="button" onClick={()=>setConfirm(true)}>Sahkan LPJ</button>)}
+    </>}
+  </section>
+}

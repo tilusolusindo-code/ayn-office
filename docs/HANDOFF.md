@@ -2,7 +2,7 @@
 
 ## Milestone aktif
 
-V0.5 · buku kas, RAB organisasi/event, dan register surat. Enam rincian V0.4 pada blueprint repo terverifikasi lokal di `3bf5be3`.
+V0.5 · buku kas, RAB organisasi/event, register surat, dan LPJ naratif. Enam rincian V0.4 pada blueprint repo terverifikasi lokal di `3bf5be3`.
 
 ## Pekerjaan tersimpan
 
@@ -35,17 +35,21 @@ V0.5 · buku kas, RAB organisasi/event, dan register surat. Enam rincian V0.4 pa
 
 - Register surat masuk/keluar, disposisi pimpinan ke mandat PA aktif, riwayat surat yang tetap terbaca setelah arsip, dan audit D1 tersedia. Surat disimpan sebagai teks administratif. Pengiriman eksternal, dokumen rahasia dan lampiran masih tertunda.
 
+- LPJ naratif untuk event berstatus selesai mencatat hasil, evaluasi dan tindak lanjut. PA aktif menyusun draf dan dapat mengambil alih draf dari mandat PA yang tidak efektif. Pimpinan dengan identitas berbeda mengesahkan satu kali. D1 mengaudit versi, dan ringkasan program menghitung LPJ final. Lampiran, PDF dan realisasi anggaran dalam LPJ masih tertunda.
+
 ## File, migrasi, dan verifikasi
 
 - Modul `apps/api/src/finance`, panel Finance, kontrak Finance, serta migrasi `0024_finance_cash_ledger.sql` dan `0025_finance_budget_lines.sql`.
 - V0.4 di `3bf5be3`: 65 Vitest, 28 Playwright, 23 migrasi lokal dan integritas SQLite lulus. Build MapLibre memakai chunk terpisah yang dimuat saat peta dibuka.
 - V0.5: buku kas dan RAB tersimpan di `d98327a`. Modul `apps/api/src/secretariat`, panel dan kontrak sekretariat, serta migrasi `0026_secretariat_correspondence.sql` menambah register surat dan disposisi. Typecheck, lint dan build lulus. Vitest 67/67, Playwright Finance 2/2 dan Sekretariat 2/2 pada desktop dan emulasi mobile. D1 lokal mencapai 26 migrasi dengan pemeriksaan integritas dan foreign key yang bersih.
 
+- LPJ: migrasi `0027_pora_event_reports.sql`, repository dan panel LPJ PORA. Vitest 68/68, Playwright PORA 2/2 (Chromium desktop dan emulasi ponsel), typecheck, lint dan build lulus. D1 lokal 27 migrasi, integritas bersih, nol pelanggaran foreign key.
+
 Staging Cloudflare/Access nyata masih tertunda. Data kas, anggaran dan bukti uji sintetis. Rekonsiliasi saat ini menyimpan referensi manual. Unggah bukti, reimbursement, export, RAB program/divisi dan buku pribadi/merchandise/bantuan masih tertunda. GIS memakai katalog lokal, dengan pemetaan agenda di luar PORA serta subdivisi masih tertunda.
 
 ## Commit dan backup
 
-Checkpoint akhir cakupan lokal V0.4 adalah `3bf5be3`, terverifikasi di GitHub. Jalankan `git log -1 --oneline` untuk SHA checkpoint V0.5.
+Checkpoint akhir cakupan lokal V0.4 adalah `3bf5be3`, terverifikasi di GitHub. Register surat di `7693f08` terverifikasi di GitHub. Jalankan `git log -1 --oneline` untuk SHA checkpoint LPJ.
 
 Pada sesi sebelumnya, backup lokal checkpoint `48d2f21` dicatat tersedia di direktori sibling `../ayn-office-backup/`. `ayn-office-source.zip` memuat snapshot source. `ayn-office-full.bundle` memuat branch `main` beserta riwayatnya dan dapat dipulihkan dengan `git clone ../ayn-office-backup/ayn-office-full.bundle`. `SHA256SUMS` memuat checksum kedua arsip.
 
@@ -55,5 +59,5 @@ Pemilik membuat repository privat [tilusolusindo-code/ayn-office](https://github
 
 ## Pekerjaan berikutnya
 
-1. Lanjutkan V0.5 dengan dokumen privat, versi dan template, serta LPJ, serta lengkapi cakupan keuangan yang tercatat di atas.
+1. Lanjutkan V0.5 dengan dokumen privat, versi dan template, serta lengkapi LPJ dan cakupan keuangan yang tercatat di atas.
 2. Sebelum penggunaan data nyata atau staging/production, periksa izin serta kebijakan dan biaya penyimpanan, akses dan retensi.

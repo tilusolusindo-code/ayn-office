@@ -1,5 +1,10 @@
 # Changelog
 
+## V0.5 · LPJ event naratif
+
+- PA membuat draf hasil, evaluasi dan tindak lanjut event selesai. Pimpinan dengan identitas berbeda mengesahkan. Ringkasan program menghitung LPJ final.
+- Vitest 68/68, Playwright PORA 2/2, typecheck, lint, build dan 27 migrasi D1 lokal lulus.
+
 ## V0.5 · Register surat dan disposisi
 
 - Pimpinan dan PA dapat mencatat surat masuk/keluar. Pimpinan mendisposisikan surat masuk kepada PA aktif. Arsip mempertahankan instruksi terakhir dan audit.

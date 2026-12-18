@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { startAccessHarness, testEmail } from '../support/access'
 
-test('pimpinan mengelola struktur dan PA mengundang ketua pelaksana', async ({ page, browser }) => {
+test('pimpinan dan PA mengelola kepanitiaan serta mengesahkan LPJ', async ({ page, browser }) => {
   test.setTimeout(60_000)
   const harness = await startAccessHarness()
   try {
@@ -106,14 +106,33 @@ test('pimpinan mengelola struktur dan PA mengundang ketua pelaksana', async ({ p
       await expect(panel.getByText(testEmail('pora-e2e-receiver'))).toBeVisible()
       const eventRow = page.getByRole('listitem').filter({has:page.getByRole('heading',{name:'Event uji PORA',exact:true})})
       await eventRow.getByRole('button',{name:'Ubah event'}).click()
-      await eventRow.getByRole('combobox',{name:'Status',exact:true}).selectOption('cancelled')
+      await eventRow.getByRole('combobox',{name:'Status',exact:true}).selectOption('active')
+      await eventRow.getByRole('button',{name:'Simpan event'}).click()
+      await expect(eventRow.getByText('Program uji PORA · Berjalan')).toBeVisible()
+      await eventRow.getByRole('button',{name:'Ubah event'}).click()
+      await eventRow.getByRole('combobox',{name:'Status',exact:true}).selectOption('completed')
       await eventRow.getByRole('checkbox',{name:/status akhir menutup akses/}).check()
       await eventRow.getByRole('button',{name:'Simpan event'}).click()
-      await expect(page.getByText('Program uji PORA · Dibatalkan')).toBeVisible()
+      await expect(page.getByText('Program uji PORA · Selesai')).toBeVisible()
       const history = page.getByRole('region',{name:'Riwayat kepanitiaan'})
       await expect(history.getByText(testEmail('pora-e2e-receiver'))).toBeVisible()
       await recipient.reload()
       await expect(recipient.getByRole('button',{name:'Masuk',exact:true})).toBeVisible()
+      await assistant.reload()
+      await assistant.getByRole('button',{name:'Buka PORA Office'}).click()
+      await assistant.getByRole('button',{name:'Buka LPJ'}).click()
+      await assistant.getByLabel('Hasil kegiatan').fill('Hasil LPJ sintetis')
+      await assistant.getByLabel('Evaluasi kegiatan').fill('Evaluasi LPJ sintetis')
+      await assistant.getByRole('button',{name:'Simpan draf LPJ'}).click()
+      await expect(assistant.getByText('Draf LPJ tersimpan.')).toBeVisible()
+      await page.getByRole('button',{name:'Buka LPJ'}).click()
+      await expect(page.getByText('Hasil LPJ sintetis')).toBeVisible()
+      await page.getByRole('button',{name:'Sahkan LPJ',exact:true}).click()
+      await page.getByRole('button',{name:'Ya, sahkan LPJ'}).click()
+      await expect(page.getByText('Disahkan · Versi 2')).toBeVisible()
+      await page.getByRole('button',{name:'Perbarui program'}).click()
+      await expect(program.getByText('1 LPJ disahkan',{exact:false})).toBeVisible()
+
     } finally {
       await assistant.close()
       await recipient.close()

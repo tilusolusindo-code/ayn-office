@@ -33,4 +33,4 @@ PWA installable di Android dan iPhone, Web Push dan integrasi Google Calendar wa
 
 ## Status V0.5
 
-Buku kas dan RAB organisasi/event tersedia lokal dengan persetujuan terpisah, rekonsiliasi manual dan ringkasan realisasi. Register surat masuk/keluar, disposisi internal dan pengarsipan surat tersedia lokal. RAB program/divisi, buku kas pribadi/merchandise/bantuan, reimbursement, bukti privat, export, template, dokumen privat, dan LPJ masih dikerjakan pada milestone ini.
+Buku kas dan RAB organisasi/event tersedia lokal dengan persetujuan terpisah, rekonsiliasi manual dan ringkasan realisasi. Register surat masuk/keluar, disposisi internal dan pengarsipan surat tersedia lokal. LPJ naratif tersedia untuk event berstatus selesai. PA membuat draf, pimpinan dengan identitas berbeda mengesahkan, dan program menghitung LPJ final. RAB program/divisi, buku kas pribadi/merchandise/bantuan, reimbursement, bukti privat, export, template, dokumen privat, dan pelengkapan LPJ dengan berkas serta realisasi anggaran masih dikerjakan pada milestone ini.

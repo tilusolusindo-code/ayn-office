@@ -74,3 +74,7 @@ Buku kas dan RAB organisasi/event hanya tersedia untuk pimpinan atau bendahara d
 ## Sekretariat
 
 Pimpinan dan PA dengan mandat workspace aktif dapat membaca dan mencatat surat administratif di workspace. Pimpinan dapat mendisposisikan surat masuk kepada PA aktif dan mengarsipkan surat. PA dapat mengarsipkan surat keluar dan surat masuk yang terdisposisi ke mandat PA pilihannya. Akses lintas workspace ditolak.
+
+## LPJ PORA
+
+Pimpinan dan PA dengan mandat workspace aktif dapat membaca LPJ event selesai. PA membuat draf dan mengedit drafnya. PA lain dapat melanjutkan draf saat mandat penulis sebelumnya sudah tidak efektif. Pimpinan mengesahkan laporan hanya jika identitasnya berbeda dari penulis. Laporan final terkunci, dan anggota dengan mandat event saja tidak memiliki akses.

@@ -4,6 +4,7 @@ import { lazy, Suspense, useState } from 'react'
 import type { FormEvent } from 'react'
 import { mandateLabel } from './access-labels'
 import type { AccessMandate } from './access-labels'
+import { PoraReport } from './pora-report'
 import { PoraCommittee } from './pora-committee'
 import { useOfficePage } from './office-page'
 
@@ -65,7 +66,7 @@ function Programs({ base }: { base:string }) {
         {page.entries.map((item) => <li key={item.id} className="agenda-item">
           <div className="w-full">
             <h4 className="font-semibold">{item.name}</h4>
-            <p>{statuses[item.status]}</p>
+            <p>{statuses[item.status]} · {item.finalReports} LPJ disahkan</p>
             {item.description && <p className="agenda-notes">{item.description}</p>}
             <div className="agenda-actions flex flex-wrap gap-2">
               <button type="button" aria-pressed={selected === item.id} onClick={() => setSelected(item.id)}>Lihat event program</button>
@@ -90,6 +91,7 @@ function Events({ base,program }: {base:string;program?:Program}) {
   const [after,setAfter] = useState<string>()
   const [editing,setEditing] = useState('')
   const [committee,setCommittee] = useState('')
+  const [report,setReport] = useState('')
   const [map,setMap] = useState('')
   const params = new URLSearchParams()
   if (program) params.set('programId',program.id)
@@ -124,6 +126,8 @@ function Events({ base,program }: {base:string;program?:Program}) {
             {item.venue && <p>{item.venue}</p>}
             {item.description && <p className="agenda-notes">{item.description}</p>}
             <div className="agenda-actions">
+              {page.canManage && item.status === 'completed' && <button type="button" aria-expanded={report === item.id}
+                onClick={() => setReport(report === item.id ? '' : item.id)}>{report === item.id ? 'Tutup LPJ' : 'Buka LPJ'}</button>}
               <button type="button" aria-expanded={committee === item.id} onClick={() => setCommittee(committee === item.id ? '' : item.id)}>
                 {committee === item.id ? 'Tutup kepanitiaan' : 'Lihat kepanitiaan'}
               </button>
@@ -133,6 +137,7 @@ function Events({ base,program }: {base:string;program?:Program}) {
               </button>}
             </div>
             {map === item.id && <Suspense fallback={<p role="status">Memuat peta…</p>}><PoraMap events={[item]} mini /></Suspense>}
+            {page.canManage && report === item.id && <PoraReport endpoint={endpoint + '/' + item.id + '/report'} />}
             {committee === item.id && <PoraCommittee endpoint={endpoint + '/' + item.id + '/committee'} history={page.canManage && !isOpen(item.status)} />}
             {editing === item.id && <EventEditor key={item.version} endpoint={endpoint + '/' + item.id} programId={item.programId} item={item}
               onSaved={() => { setEditing(''); refresh() }} />}

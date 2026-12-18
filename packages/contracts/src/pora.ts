@@ -19,7 +19,7 @@ export const poraEventCreate = z.strictObject({ id: poraId, programId: poraId, .
 export const poraEventUpdate = z.strictObject({ ...eventFields, version, status: poraStatus }).refine(validInterval)
 export const poraProgramsQuery = z.strictObject({ after: poraId.optional() })
 export const poraEventsQuery = z.strictObject({ after: poraId.optional(), programId: poraId.optional() })
-const programEntry = z.object({ id: poraId, ...programFields, status: poraStatus, version })
+const programEntry = z.object({ id: poraId, ...programFields, status: poraStatus, version, finalReports: z.number().int().nonnegative() })
 const eventEntry = z.object({
   id: poraId, programId: poraId, programName: z.string(), programStatus: poraStatus,
   ...eventFields, status: poraStatus, version,
@@ -33,3 +33,18 @@ export type PoraEventUpdate = z.infer<typeof poraEventUpdate>
 export type PoraProgramsPage = z.infer<typeof poraProgramsPage>
 export type PoraEventsPage = z.infer<typeof poraEventsPage>
 export type PoraEventsQuery = z.infer<typeof poraEventsQuery>
+
+const reportFields = {
+  results: z.string().trim().min(1).max(1500),
+  evaluation: z.string().trim().min(1).max(1500),
+  followUp: z.string().trim().max(1000),
+}
+export const poraReportDraft = z.strictObject({ ...reportFields, version: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER) })
+export const poraReportApproval = z.strictObject({ version })
+export const poraReportView = z.object({
+  report: z.object({ ...reportFields, version, status: z.enum(['draft','final']) }).nullable(),
+  canEdit: z.boolean(),
+  canApprove: z.boolean(),
+})
+export type PoraReportDraft = z.infer<typeof poraReportDraft>
+export type PoraReportView = z.infer<typeof poraReportView>
