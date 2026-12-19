@@ -80,3 +80,20 @@ Audit lampiran Team mencocokkan unggahan/unduhan pada generasi penugasan
 yang asli sebelum transfer. Dua notifikasi pencabutan IAM mempertahankan ID,
 status baca dan tautan audit yang dipetakan ke ID fisik baru. Ini membuktikan
 fixture tersebut, bukan importir lengkap histori produksi.
+
+## Bukti arsip terpisah (bukan replay operasional)
+
+- [Proposal arsip timestamp](../database/postgres/proposals/history_timestamp_archive.sql)
+  menyimpan audit surat dan checklist terpilih, ID/versi sumber, timestamp yang
+  sama termasuk versi dalam detik yang sama, serta relasi aktor yang dibatasi
+  workspace dan batch. Uji PGlite sintetis 2/2 lulus. Proposal tidak memberi
+  akses runtime dan tidak mengganti state/timestamp dari trigger operasional.
+  Sebelum penggunaan nyata perlu otorisasi isi instruksi disposisi, retensi,
+  akses, verifikasi digest ekstrak, dan pemulihan.
+- [Proyeksi histori Google](GOOGLE_LEGACY_ARCHIVE.md) mengklasifikasikan metadata
+  enam tabel dari SQLite sintetis; tes 2/2 lulus. Tidak menyalin kredensial,
+  ID provider, atau data eksekusi. Tidak menulis PostgreSQL atau memainkan
+  ulang antrean. Hubungan lama tidak diaktifkan hanya karena arsip tersedia.
+- Angka replay operasional tetap **48 terverifikasi dan 10 tertunda**.
+  Bukti arsip bukan izin cutover atau bukti dataset pengguna sudah aman
+  dipindahkan.

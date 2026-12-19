@@ -589,3 +589,15 @@ pintasan. Ikon layar utama membuka aplikasi standalone tanpa bilah alamat
 Chrome. Ini menutup pemasangan Android untuk kandidat staging tersebut,
 bukan iPhone, Push perangkat, atau regresi final kandidat terintegrasi.
 Storage Android sudah lulus dan tidak diuji ulang. Tidak ada deployment.
+
+### V1 · Lanjutan kontrol Storage dan pelestarian histori
+
+- Proposal tinjauan objek yatim lulus PGlite 1/1: tiga domain referensi
+  melindungi objek, RLS parsial menolak hasil tidak lengkap, dan prosedur
+  tidak menghapus/mengubah objek. Tidak ada uji ulang Storage staging.
+- Jalur arsip sintetis melindungi waktu dan versi audit surat/checklist
+  (2/2) serta menyaring enam relasi Google tanpa token/provider/sync replay
+  (2/2). Bukan migrasi operasional: 48 tabel teruji dan 10 masih terbuka.
+- [Rencana integrasi visual](V1_VISUAL_INTEGRATION.md) mencatat cabang Codex
+  yang benar, konflik manifest/dokumen dan sambungan GIS. Belum ada edit
+  desain, persetujuan visual, merge, atau deployment.

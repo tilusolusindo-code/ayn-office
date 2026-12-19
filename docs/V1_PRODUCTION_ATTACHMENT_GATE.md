@@ -87,3 +87,23 @@ daya serta jalur kesehatan yang diverifikasi. Cloudflare Containers berada
 pada [Workers Paid](https://developers.cloudflare.com/workers/platform/pricing/);
 tidak dipilih karena target Rp0. Jangan mengaktifkan upload sebelum ada
 layanan privat tanpa biaya tambahan dan seluruh kontrol lolos uji.
+
+## Inventaris kandidat objek yatim (hanya baca)
+
+[Proposal SQL](../database/postgres/proposals/production_attachment_orphan_review.sql)
+hanya menandai objek pada bucket privat yang cocok dengan provenance dan
+kebijakan yang dipilih, sudah melewati batas tinjau (minimal 24 jam dalam
+fixture), dan tidak punya referensi di tugas, keuangan, maupun arsip.
+Referensi di workspace mana pun mencegah penandaan, bahkan jika digest
+metadata berbeda. Fungsi menolak peran yang tidak melihat seluruh referensi
+karena RLS; tidak mengubah, menonaktifkan, atau menembus RLS. Tidak ada
+grant runtime, pengunduhan bytes, perubahan database cloud, atau penghapusan.
+Hasilnya bukan izin cleanup. Kunci dan metadata tidak boleh dicetak ke log
+umum. Uji PGlite sintetis 1/1 lulus dengan migrasi aplikasi.
+
+Sebelum cleanup nyata diperlukan kebijakan retensi/legal hold, IAM operator,
+verifikasi hasil komit/penulisan yang belum pasti, pemeriksaan ulang referensi
+dan versi objek sesaat sebelum tindakan, izin penghapusan, serta prosedur
+pemulihan. Jangan menghapus baris di `storage.objects`; gunakan
+[API Storage setelah otorisasi](https://supabase.com/docs/guides/storage/management/delete-objects).
+Yang tidak punya provenance tidak otomatis dianggap yatim atau boleh dihapus.

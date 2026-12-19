@@ -190,3 +190,9 @@ UAT fisik setelah hotfix: **Android lulus**. Pemilik mengonfirmasi instalasi
 PWA asli dan peluncuran standalone dari ikon tanpa bilah alamat Chrome.
 iPhone serta Push perangkat dan regresi final tetap terbuka. Tidak ada
 deployment production.
+
+Arsip sintetis dan tinjauan objek yatim lulus tes lokal, tanpa menutup
+paritas operasional atau izin cleanup. [Rencana integrasi Codex](V1_VISUAL_INTEGRATION.md)
+hanya perbandingan baca-saja; menunggu persetujuan visual. PWA iPhone,
+Google/Push nyata, konfigurasi scanner privat, dan regresi kandidat final
+tetap gerbang sebelum production.
