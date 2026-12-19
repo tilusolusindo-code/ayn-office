@@ -223,6 +223,11 @@
 .office-brand, .header-actions { display:flex; align-items:center; gap:8px; }
 .office-brand { min-height:44px; color:var(--office-ink); font-size:.97rem; letter-spacing:-.025em; }
 .office-wordmark { width:43px; height:34px; object-fit:contain; background:#fff; border-radius:4px; }
+.office-ink-filter { position:absolute; pointer-events:none; }
+[data-theme="dark"] .office-wordmark { background:transparent; filter:url(#office-brand-dark-ink); mix-blend-mode:screen; }
+@media (forced-colors:active) {
+  [data-theme="dark"] .office-wordmark { background:#fff; filter:none; mix-blend-mode:normal; }
+}
 .header-actions a { width:44px; height:44px; display:grid; place-items:center; border-radius:8px; }
 .header-actions a:hover { background:var(--office-soft); }
 .office-icon { flex:none; width:20px; height:20px; }

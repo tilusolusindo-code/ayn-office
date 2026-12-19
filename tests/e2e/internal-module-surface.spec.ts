@@ -64,7 +64,13 @@ test('surface modul internal memakai tema dan tetap terbaca pada mobile dan desk
         if (id==='peta') {
           const map=page.getByRole('region',{name:'Peta administratif sintetis'})
           await expect(map.getByText('Koordinasi wilayah Utara',{exact:true}).first()).toBeVisible()
-          await expect(map.getByRole('region',{name:'Peta wilayah dan lokasi sintetis',includeHidden:true})).toHaveAttribute('data-map-state',/ready|fallback/)
+          const canvas=map.getByRole('region',{name:'Peta wilayah dan lokasi sintetis',includeHidden:true})
+          await expect(canvas).toHaveAttribute('data-map-state',/ready|fallback/)
+          if (await canvas.getAttribute('data-map-state')==='ready') {
+            const zoom=canvas.locator('button.maplibregl-ctrl-zoom-in')
+            await expect(zoom).toHaveAccessibleName(/zoom in/i)
+            expect(await zoom.locator('.maplibregl-ctrl-icon').evaluate(e=>getComputedStyle(e,'::before').content)).toBe('"+"')
+          }
         }
         if (['persetujuan','keuangan','sekretariat','peta','profil'].includes(id)) {
           await page.mouse.move(1,1)

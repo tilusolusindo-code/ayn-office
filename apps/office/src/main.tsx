@@ -50,6 +50,13 @@ function App() {
   return (
     <div className="office-shell">
       <a className="skip-link" href="#main-content">Langsung ke konten</a>
+      <svg className="office-ink-filter" width="0" height="0" aria-hidden="true" focusable="false">
+        <defs>
+          <filter id="office-brand-dark-ink" colorInterpolationFilters="sRGB">
+            <feColorMatrix type="matrix" values="0 -1 0 0 1  -1 0 0 0 1  -1 0 0 0 1  0 0 0 1 0" />
+          </filter>
+        </defs>
+      </svg>
       <header className="office-header">
         <div className="page-width header-content">
           <a className="office-brand" href={window.location.pathname} aria-label={appName}>
