@@ -29,9 +29,10 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     for (const name of ['0001_iam_foundation','0003_iam_lifecycle','0004_pora_events',
       '0005_agenda','0006_google_oauth','0007_agenda_google_outbox','0008_google_reconciliation',
       '0009_staging_iam_agenda_role','0010_staging_google_role','0011_staging_delegation_role',
-      '0012_team_task_attachments','0013_staging_attachments_role','0014_team_core','0015_staging_team_core_role',
-      '0016_team_collaboration','0017_staging_team_collaboration_role',
-      '0018_pora_report_metadata','0019_staging_pora_role','0020_administrative_approvals','0021_staging_approvals_role']) {
+      '0012_team_task_attachments','0013_staging_attachments_role','0014_team_core',
+      '0016_team_collaboration',
+      '0018_pora_report_metadata','0020_administrative_approvals','0022_staging_request_scope','0023_staging_pora_scoped',
+      '0024_staging_approvals_scoped','0025_staging_team_scoped']) {
       await db.exec(await readFile(new URL('../../database/postgres/'+name+'.sql',import.meta.url),'utf8'))
     }
     const invite='a'.repeat(64), outsideInvite='b'.repeat(64), now=Math.floor(Date.now()/1000)

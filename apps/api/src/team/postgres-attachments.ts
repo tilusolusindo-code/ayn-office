@@ -92,9 +92,11 @@ export function postgresAttachments(
         return await access(taskId)?'conflict':'not_found'
       } catch {
         try {
-          const committed=uncertain&&(await db.query(
-            'SELECT 1 FROM ayn_office.team_task_attachments WHERE object_key=$1',[key])).rows.length
-          if (!committed) await bucket.delete(key)
+          // An invisible row is not proof of rollback after a transfer or a revoked mandate.
+          const state=uncertain ? await first<{committed:boolean}>(`
+            SELECT EXISTS(SELECT 1 FROM ayn_office.team_task_attachments WHERE object_key=$6) AS committed
+            FROM visible_task WHERE assignment_generation=$7`,[taskId,key,input.assignmentGeneration]) : null
+          if (!uncertain||state?.committed===false) await bucket.delete(key)
         } catch { /* Preserve bytes when the commit outcome cannot be verified. */ }
         return 'unavailable'
       }

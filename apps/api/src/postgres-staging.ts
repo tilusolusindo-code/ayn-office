@@ -2,6 +2,8 @@ import {HEALTH_PATH} from '@ayn/contracts'
 import {Hono} from 'hono'
 import type {ExecutionContext,ScheduledController} from '@cloudflare/workers-types'
 import {createAccessVerifier} from './access/identity'
+import {sessionId} from './access/auth'
+import {scopePostgres} from './postgres/request-scope'
 import {accessRoutes} from './access/routes'
 import {notificationRoutes} from './access/notification-routes'
 import {delegationRoutes} from './access/delegation-routes'
@@ -48,16 +50,23 @@ export function createPostgresStaging(
   storageFetch?:typeof fetch,
 ) {
   // Internal maps attach runtime objects to the binding snapshot of one request only.
-  const requests = new WeakMap<WorkerBindings,{client:Client;identity:NonNullable<Awaited<ReturnType<typeof verify>>>}>()
+  const requests = new WeakMap<WorkerBindings,{client:Client;sessionToken?:string;identity:NonNullable<Awaited<ReturnType<typeof verify>>>}>()
   function database(env:WorkerBindings) {
     const client = requests.get(env)?.client
     if (!client) throw new Error('PostgreSQL request binding is required')
     return client
   }
+  const scopedDatabase=(env:WorkerBindings,mandate?:string)=>{
+    const request=requests.get(env)
+    if (!request) throw new Error('PostgreSQL request binding is required')
+    return scopePostgres(request.client,request.identity.subject,request.sessionToken,mandate)
+  }
   const requestIdentity:typeof verify = async (_assertion,env)=>requests.get(env)?.identity
 
   const app = new Hono<{Bindings:WorkerBindings}>()
   app.use('*',async (context,next)=>{
+    const request=requests.get(context.env)
+    if (request) request.sessionToken=sessionId(context)
     for (const [name,value] of Object.entries(privateHeaders)) context.header(name,value)
     await next()
   })
@@ -67,7 +76,7 @@ export function createPostgresStaging(
     return {...postgresSessions(db),acceptInvitation:postgresInvitationAcceptance(db)}
   }))
   app.route('/',delegationRoutes(requestIdentity,(env,identity,hash,mandate)=>{
-    const repository=postgresDelegation(database(env),identity,hash,mandate)
+    const repository=postgresDelegation(scopedDatabase(env,mandate),identity,hash,mandate)
     return {...repository,revoke:repository.revokeInvitation,async issueHandover(id,input){
       const invitation=await repository.issueHandover(id,input)
       if (invitation) return {outcome:'issued',invitation}
@@ -75,7 +84,7 @@ export function createPostgresStaging(
     }}
   }))
   app.route('/',notificationRoutes(requestIdentity,(env,identity,hash)=>{
-    const inbox = postgresNotifications(database(env),identity,hash,true)
+    const inbox = postgresNotifications(scopedDatabase(env),identity,hash,true)
     return {list:inbox.list,async markRead(id){
       const readAt = await inbox.markRead(id)
       return readAt===null ? null : {readAt}
@@ -90,18 +99,18 @@ export function createPostgresStaging(
     access:(env,identity,hash,workspace)=>postgresAgendaSyncAccess(database(env),identity,hash,workspace),
     jobs:env=>postgresAgendaSyncJobs(database(env)),
   }))
-  app.route('/',teamCollaborationRoutes(requestIdentity,(env,identity,hash,mandate)=>postgresTeamCollaboration(database(env),identity,hash,mandate)))
-  app.route('/',approvalRoutes(requestIdentity,(env,identity,hash,mandate)=>postgresApprovals(database(env),identity,hash,mandate)))
+  app.route('/',teamCollaborationRoutes(requestIdentity,(env,identity,hash,mandate)=>postgresTeamCollaboration(scopedDatabase(env,mandate),identity,hash,mandate)))
+  app.route('/',approvalRoutes(requestIdentity,(env,identity,hash,mandate)=>postgresApprovals(scopedDatabase(env,mandate),identity,hash,mandate)))
   app.route('/',poraRoutes(requestIdentity,(env,identity,hash,mandate)=>{
-    const db=database(env)
+    const db=scopedDatabase(env,mandate)
     return {pora:postgresPoraEvents(db,identity,hash,mandate),committee:postgresCommittee(db,identity,hash,mandate),
       delegation:postgresDelegation(db,identity,hash,mandate)}
   }))
-  app.route('/',teamCoreRoutes(requestIdentity,(env,identity,hash,mandate)=>postgresTeamCore(database(env),identity,hash,mandate)))
+  app.route('/',teamCoreRoutes(requestIdentity,(env,identity,hash,mandate)=>postgresTeamCore(scopedDatabase(env,mandate),identity,hash,mandate)))
   app.route('/',teamAttachmentRoutes(requestIdentity,(env,identity,hash,mandate)=>{
     const bucket=env.ATTACHMENT_PROVIDER==='supabase'&&env.SUPABASE_STORAGE_SECRET_KEY
       ?attachmentStore(env,storageFetch):undefined
-    return postgresAttachments(database(env),[hash,identity.subject,identity.email,mandate],bucket)
+    return postgresAttachments(scopedDatabase(env,mandate),[hash,identity.subject,identity.email,mandate],bucket)
   }))
   app.notFound(()=>unavailable())
   app.onError(()=>unavailable())

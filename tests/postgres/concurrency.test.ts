@@ -5,6 +5,8 @@ import {afterAll,beforeAll,expect,it} from 'vitest'
 import {postgresAgenda} from '../../apps/api/src/agenda/postgres-agenda'
 import {postgresGoogleImport} from '../../apps/api/src/google/postgres-import'
 import {createPostgresClient} from '../../apps/api/src/postgres/client'
+import {scopePostgres} from '../../apps/api/src/postgres/request-scope'
+import {hashToken} from '../../apps/api/src/access/repository'
 import {postgresAgendaSyncJobs} from '../../apps/api/src/sync/postgres-outbox'
 import {postgresAttachments} from '../../apps/api/src/team/postgres-attachments'
 import {postgresTeamCore} from '../../apps/api/src/team/postgres-core'
@@ -93,6 +95,48 @@ afterAll(async()=>{
   if (created) await control`DROP DATABASE ${control(dbName)}`
   await control.end()
 })
+
+it('enforces SQL RLS for a selected mandate and clears the pooled scope on commit and rollback',async()=>{
+  const token='d'.repeat(64)
+  await left.query(`INSERT INTO ayn_office.sessions(id_hash,subject,started_at,expires_at) VALUES($1,$2,1,ayn_office.epoch_seconds()+1800)`,
+    [await hashToken(token),identity.subject])
+  await left.query(`INSERT INTO ayn_office.workspaces VALUES ('rls-other','Synthetic other workspace')`)
+  await left.query(`INSERT INTO ayn_office.mandates(id,subject,workspace_id,role,starts_at,expires_at) VALUES
+    ('rls-other-owner','owner','rls-other','owner',1,ayn_office.epoch_seconds()+1800)`)
+  await taskFixture('rls-office-task')
+  await left.query(`INSERT INTO ayn_office.team_tasks(id,assignee_mandate_id,created_by_mandate_id,updated_by_mandate_id,
+    title,description,due_at,created_at) VALUES ('rls-other-task','rls-other-owner','rls-other-owner','rls-other-owner',
+    'Other fixture','',ayn_office.epoch_seconds()+300,ayn_office.epoch_seconds())`)
+  await left.query(`INSERT INTO ayn_office.pora_programs(workspace_id,id,name,description,created_by_mandate_id,updated_by_mandate_id,created_at,updated_at)
+    VALUES ('office','rls-shared-program','Office','Fixture','owner','owner',1,1),
+    ('rls-other','rls-shared-program','Other','Fixture','rls-other-owner','rls-other-owner',1,1)`)
+  await left.query('SET ROLE ayn_staging_iam_agenda')
+  try {
+    const office=scopePostgres(left,'owner',token,'owner')
+    const other=scopePostgres(left,'owner',token,'rls-other-owner')
+    const rogue=scopePostgres(left,'owner',await hashToken(token),'rls-other-owner')
+    const list='SELECT id FROM ayn_office.team_tasks WHERE id LIKE \'rls-%\' ORDER BY id'
+    expect((await left.query(list)).rows).toEqual([])
+    expect((await office.query(list)).rows).toEqual([{id:'rls-office-task'}])
+    expect((await other.query(list)).rows).toEqual([{id:'rls-other-task'}])
+    expect((await rogue.query(list)).rows).toEqual([])
+    expect((await office.query(`SELECT name FROM ayn_office.pora_programs WHERE id='rls-shared-program'`)).rows).toEqual([{name:'Office'}])
+    expect((await office.query(`UPDATE ayn_office.team_tasks SET status='in_progress',updated_by_mandate_id='owner'
+      WHERE id='rls-other-task' RETURNING id`)).rows).toEqual([])
+    await expect(office.query(`INSERT INTO ayn_office.pora_programs(workspace_id,id,name,description,created_by_mandate_id,updated_by_mandate_id,created_at,updated_at)
+      VALUES ('rls-other','rls-forbidden','Other','Fixture','owner','owner',1,1)`)).rejects.toMatchObject({code:'42501'})
+    await expect(office.query(`INSERT INTO ayn_office.team_task_audit(task_id,version,actor_mandate_id,status,occurred_at)
+      VALUES ('rls-office-task',99,'owner','completed',1)`)).rejects.toMatchObject({code:'42501'})
+    await expect(office.transaction(async tx=>{
+      expect((await tx.query(list)).rows).toEqual([{id:'rls-office-task'}])
+      throw new Error('Fixture rollback')
+    })).rejects.toThrow('Fixture rollback')
+    expect((await left.query(list)).rows).toEqual([])
+  } finally {
+    await left.query('RESET ROLE')
+  }
+  expect((await left.query(`SELECT status FROM ayn_office.team_tasks WHERE id='rls-other-task'`)).rows).toEqual([{status:'assigned'}])
+},15000)
 
 it('serializes checklist changes with the task version and writes one audit for competing edits',async()=>{
   await left.query(`INSERT INTO ayn_office.identities VALUES ('team-assistant','team-assistant@example.invalid',1)`)

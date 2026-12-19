@@ -235,6 +235,14 @@ Migrasi skema cloud yang diterapkan adalah `0014_team_core.sql`, `0016_team_coll
 
 Uji edge guard dan staging lokal setelah perubahan terakhir lulus 3/3 serta typecheck dan lint lulus. Regresi terakhir 101/101, PostgreSQL native 9/9, Playwright Team/IAM 8/8 dan PORA 2/2 pada simulator D1/R2.
 
+## Checkpoint 22 · RLS workspace dan mandat
+
+Baseline D1/R2 dibekukan sebagai rollback. Modul staging sekarang membawa subjek Access, sesi, dan mandat ke transaksi PostgreSQL. PostgreSQL memverifikasi digest token sesi, masa aktif sesi, dan mandat. Scope lokal hilang saat commit atau rollback. Team Office, lampiran, PORA, dan persetujuan memakai kebijakan berdasarkan scope, grant kolom, serta trigger audit tanpa grant tulis langsung ke tabel audit. Kompensasi bucket mempertahankan objek ketika pergantian mandat membuat hasil commit tidak dapat dibuktikan.
+
+Baseline Supabase menerima migrasi skema hingga `0020` saja. `0015`, `0017`, `0019`, dan `0021` disimpan dalam `database/postgres/held-superseded` dan digantikan oleh `0022`–`0025`. Aktivasi cloud memerlukan persetujuan konektor atas empat migrasi kebijakan baru dan verifikasi role setelah apply. Tidak perlu Secret baru atau perubahan paket untuk konfigurasi staging yang ada. Cron produksi dan URLs tetap tertutup. Asumsi batas keamanan adalah Worker dan kredensial database IAM tetap dipercaya. Uji SQL membuktikan penolakan baris di luar konteks yang sah.
+
+Regresi serial 101/101, PostgreSQL native 10/10, typecheck, lint, build Office dan build staging lulus. Uji native memakai role staging, satu identitas dengan dua mandat, dan query tanpa filter workspace. Uji menolak token berupa digest sesi, tulis lintas workspace dan penulisan audit langsung, serta memastikan scope hilang usai commit dan rollback.
+
 ## Pekerjaan berikutnya
 
 1. Ganti grant staging yang ditahan dengan kebijakan RLS berlingkup workspace dan mandat. Uji dua workspace sintetis, write lintas workspace, dan audit yang tetap atomik sebelum mengaktifkan Team Office, PORA dan persetujuan pada Worker cloud.
