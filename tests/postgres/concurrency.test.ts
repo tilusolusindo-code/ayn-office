@@ -7,6 +7,7 @@ import {postgresGoogleImport} from '../../apps/api/src/google/postgres-import'
 import {createPostgresClient} from '../../apps/api/src/postgres/client'
 import {postgresAgendaSyncJobs} from '../../apps/api/src/sync/postgres-outbox'
 import {postgresAttachments} from '../../apps/api/src/team/postgres-attachments'
+import {postgresTeamCore} from '../../apps/api/src/team/postgres-core'
 import type {AttachmentBucket} from '../../apps/api/src/env'
 
 const requireApi = createRequire(new URL('../../apps/api/package.json',import.meta.url))
@@ -90,6 +91,22 @@ afterAll(async()=>{
   if (created) await control`DROP DATABASE ${control(dbName)}`
   await control.end()
 })
+
+it('serializes checklist changes with the task version and writes one audit for competing edits',async()=>{
+  await left.query(`INSERT INTO ayn_office.identities VALUES ('team-assistant','team-assistant@example.invalid',1)`)
+  await left.query(`INSERT INTO ayn_office.mandates(id,subject,workspace_id,role,parent_id,starts_at,expires_at)
+    VALUES ('team-assistant','team-assistant','office','assistant','owner',1,ayn_office.epoch_seconds()+1800)`)
+  const teams=[left,right].map(client=>postgresTeamCore(client,identity,session,'owner'))
+  const task={id:'checklist-race',assigneeMandateId:'team-assistant',title:'Synthetic task',description:'',
+    dueAt:new Date(Date.now()+600000).toISOString()}
+  expect(await teams[0]!.create(task)).toBe('created')
+  const outcomes=await Promise.all(teams.map((repository,index)=>repository.addChecklistItem(task.id,{
+    id:'line-'+index,label:'Synthetic checklist item',version:1,
+  })))
+  expect(outcomes.sort()).toEqual(['conflict','created'])
+  expect((await left.query('SELECT version,state FROM ayn_office.team_checklist_audit WHERE task_id=$1',[task.id])).rows)
+    .toEqual([{version:2,state:'open'}])
+},15000)
 
 it('serializes the attachment quota across two connections and removes the losing object',async()=>{
   const id='quota-fixture'

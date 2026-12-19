@@ -29,7 +29,7 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     for (const name of ['0001_iam_foundation','0003_iam_lifecycle','0004_pora_events',
       '0005_agenda','0006_google_oauth','0007_agenda_google_outbox','0008_google_reconciliation',
       '0009_staging_iam_agenda_role','0010_staging_google_role','0011_staging_delegation_role',
-      '0012_team_task_attachments','0013_staging_attachments_role']) {
+      '0012_team_task_attachments','0013_staging_attachments_role','0014_team_core','0015_staging_team_core_role']) {
       await db.exec(await readFile(new URL('../../database/postgres/'+name+'.sql',import.meta.url),'utf8'))
     }
     const invite='a'.repeat(64), outsideInvite='b'.repeat(64), now=Math.floor(Date.now()/1000)
@@ -122,6 +122,39 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     const member=delegation+'/mandates/'+invitation.id
     expect((await send(member,{method:'PATCH',body:renew})).status).toBe(204)
     expect((await send(member,{method:'PATCH',body:renew})).status).toBe(409)
+    const ownerTasks='/api/v1/team/owner-invite/tasks'
+    const assistantTasks='/api/v1/team/'+invitation.id+'/tasks'
+    const taskDraft={id:crypto.randomUUID(),assigneeMandateId:invitation.id,title:'Synthetic checklist task',
+      description:'Fixture',dueAt:new Date((now+500)*1000).toISOString()}
+    expect(await (await send('/api/v1/team/owner-invite/members')).json()).toMatchObject({entries:[{mandateId:invitation.id}],next:null})
+    expect((await send(ownerTasks,{method:'POST',body:taskDraft})).status).toBe(201)
+    expect((await send(ownerTasks,{method:'POST',body:taskDraft})).status).toBe(200)
+    expect((await send(ownerTasks,{method:'POST',body:{...taskDraft,title:'Conflict'}})).status).toBe(409)
+    expect((await send(ownerTasks,{method:'POST',body:{...taskDraft,id:crypto.randomUUID(),assigneeMandateId:'owner-invite'}})).status).toBe(404)
+    const item={id:crypto.randomUUID(),label:'Pack synthetic documents',version:1}
+    const ownerTask=ownerTasks+'/'+taskDraft.id
+    expect((await send(ownerTask+'/checklist',{method:'POST',body:item})).status).toBe(201)
+    expect((await send(ownerTask+'/checklist',{method:'POST',body:{...item,id:crypto.randomUUID()}})).status).toBe(409)
+    const managingCookie=cookie
+    const assistantSession=await send(SESSION_PATH,{token:evil,method:'POST'})
+    expect(assistantSession.status).toBe(204)
+    cookie=assistantSession.headers.get('Set-Cookie')!.split(';')[0]!
+    const assistantTask=assistantTasks+'/'+taskDraft.id
+    const assignedInbox=await (await send(ACCESS_NOTIFICATIONS_PATH,{token:evil})).json() as {entries:{id:string;kind:string;task?:{title:string}}[]}
+    const assignedNotice=assignedInbox.entries.find(entry=>entry.kind==='task_assigned')!
+    expect(assignedNotice.task?.title).toBe(taskDraft.title)
+    expect(await (await send(ACCESS_NOTIFICATIONS_PATH+'/'+assignedNotice.id+'/read',{token:evil,method:'PATCH'})).json())
+      .toMatchObject({readAt:expect.any(String)})
+    expect((await send(ownerTasks,{token:evil})).status).toBe(404)
+    expect((await send(assistantTask,{token:evil,method:'PATCH',body:{version:2,status:'in_progress'}})).status).toBe(204)
+    expect((await send(assistantTask,{token:evil,method:'PATCH',body:{version:3,status:'submitted'}})).status).toBe(409)
+    expect((await send(assistantTask+'/checklist/'+item.id,{token:evil,method:'PATCH',body:{version:3,action:'complete'}})).status).toBe(204)
+    expect((await send(assistantTask,{token:evil,method:'PATCH',body:{version:4,status:'submitted'}})).status).toBe(204)
+    cookie=managingCookie
+    expect((await send(ACCESS_NOTIFICATIONS_PATH+'/'+assignedNotice.id+'/read',{method:'PATCH'})).status).toBe(404)
+    expect(await (await send(ownerTasks)).json()).toMatchObject({entries:[{id:taskDraft.id,status:'submitted',version:5,
+      checklist:[{id:item.id,completed:true}],allowedStatuses:['in_progress','completed']}]})
+    expect((await send(ownerTask,{method:'PATCH',body:{version:5,status:'completed'}})).status).toBe(204)
     const handover=await send(member+'/handover',{method:'POST',body:{email:'successor@example.invalid',expectedExpiresAt:renew.expiresAt}})
     expect(handover.status).toBe(201)
     const transfer=await handover.json() as {id:string;token:string}
@@ -221,5 +254,7 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     expect((await db.query('SELECT action FROM ayn_office.agenda_audit ORDER BY version')).rows).toEqual([{action:'created'},{action:'created'},{action:'updated'}])
     expect((await db.query('SELECT action FROM ayn_office.team_task_attachment_audit ORDER BY id')).rows)
       .toEqual([{action:'uploaded'},{action:'downloaded'}])
+    expect((await db.query('SELECT state FROM ayn_office.team_checklist_audit ORDER BY version')).rows)
+      .toEqual([{state:'open'},{state:'done'}])
   } finally {await db.close()}
 },25000)

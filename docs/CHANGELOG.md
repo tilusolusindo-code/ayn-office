@@ -1,5 +1,9 @@
 # Changelog
 
+## Migrasi PostgreSQL dan Storage · tugas inti staging
+
+- Memindahkan anggota, tugas, transisi, checklist, dan inbox aktivitas tugas ke PostgreSQL staging. Checklist dan transisi memakai versi tugas yang sama dengan lock PostgreSQL saat melakukan perubahan.
+
 ## Migrasi PostgreSQL dan Storage · lampiran staging
 
 - Menghubungkan metadata dan audit lampiran tugas ke PostgreSQL serta byte file ke bucket privat Supabase melalui rute bersama. PostgreSQL menyelaraskan kuota, percobaan ulang, dan generation penugasan dengan penguncian tugas.

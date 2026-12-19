@@ -197,6 +197,14 @@ Worker API staging tertutup memakai versi `7201e510-5105-45d4-ab28-3969d4bd250b`
 
 Persiapan integrasi Dot dilakukan lewat perbandingan GitHub baca-saja dengan titik bersama `11c8bca`. Titik temu yang perlu diperiksa setelah persetujuan integrasi adalah komposisi rute dan jadwal (`apps/api/src/index.ts` dan `env.ts`), kontrak bersama, lockfile, serta urutan skema. Branch Dot membawa migrasi D1 `0038`–`0044` untuk CMS, commerce, demo dan push yang memerlukan port PostgreSQL tersendiri. Worker publik tetap membaca snapshot dengan kontrak terpisah dari database privat. Kedua branch dipertahankan terpisah.
 
+## Checkpoint 17 · Tugas inti dan checklist PostgreSQL
+
+Audit Dot [`9fd4a92`](https://github.com/tilusolusindo-code/ayn-office/blob/9fd4a92e873ccaf415fc48cc71a2b9d51c829ad8/docs/V08_INTEGRATION_READINESS.md) telah dibaca dari GitHub. Audit menempatkan UAT sintetis setelah kesiapan Access sebagai P0 dan menetapkan paritas per modul, satu origin, serta latihan pemulihan sebagai gerbang cutover. Snapshot audit `c0fa117` mendahului port delegasi dan lampiran. Branch Dot tetap terpisah. Gerbang aset/PWA, Google live, Push, CMS/commerce, keuangan, LPJ dan restore tetap terbuka.
+
+Runtime staging lokal kini memakai PostgreSQL untuk daftar anggota, daftar tugas berpaginasi, pembuatan idempotent, transisi, checklist, dan inbox aktivitas tugas. Transisi dan checklist memeriksa mandat serta versi di bawah lock tugas. PostgreSQL mencatat audit dan notifikasi satu transaksi. Migrasi repo `0014_team_core.sql` dan `0015_staging_team_core_role.sql` belum diterapkan di Supabase pada checkpoint ini. Komentar, reassignment, dan reminder Cron masih di jalur D1. Rute API kantor tetap memakai D1/R2.
+
+Uji terfokus 23/23, regresi serial 100/100, PostgreSQL native 7/7, typecheck, lint serta build Office dan staging lulus. Hanya regresi lokal dijalankan untuk submilestone tugas ini. Smoke lampiran edge sedang dijadwalkan pada Worker staging tertutup dengan versi sementara `2b3454c4-bb1e-4c3c-a9cf-dc0bc9375928` dan target rollback yang menyimpan Secret `fe8cbc34-5f09-4f9b-a13e-5065988faccf`. Cron pada 19 Desember 2026 pukul 13.24 UTC, berakhir 13.26 UTC. Setelah uji, kosongkan schedule, pulihkan deployment dan observability, serta bersihkan fixture identitas `edge-storage-owner` dan `edge-storage-outsider` serta task `b77daf20-11ab-4f76-8190-6cba3156a7bb`.
+
 ## Pekerjaan berikutnya
 
 1. Verifikasi binding Secret pada Worker staging setelah pemilik memasangnya. Jalankan alur lampiran dari edge dengan fixture sintetis dan cleanup. Port tim inti, lalu PORA, keuangan, dokumen dan LPJ. Latih impor serta rekonsiliasi data dan objek.

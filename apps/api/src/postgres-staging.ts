@@ -19,6 +19,8 @@ import {postgresGoogleImport} from './google/postgres-import'
 import {agendaSyncRoutes} from './sync/routes'
 import {postgresAgendaSyncAccess,postgresAgendaSyncJobs} from './sync/postgres-outbox'
 import {attachmentStore} from './attachment-store'
+import {teamCoreRoutes} from './team/core-routes'
+import {postgresTeamCore} from './team/postgres-core'
 import {teamAttachmentRoutes} from './team/attachment-routes'
 import {postgresAttachments} from './team/postgres-attachments'
 
@@ -65,7 +67,7 @@ export function createPostgresStaging(
     }}
   }))
   app.route('/',notificationRoutes(requestIdentity,(env,identity,hash)=>{
-    const inbox = postgresNotifications(database(env),identity,hash)
+    const inbox = postgresNotifications(database(env),identity,hash,true)
     return {list:inbox.list,async markRead(id){
       const readAt = await inbox.markRead(id)
       return readAt===null ? null : {readAt}
@@ -80,6 +82,7 @@ export function createPostgresStaging(
     access:(env,identity,hash,workspace)=>postgresAgendaSyncAccess(database(env),identity,hash,workspace),
     jobs:env=>postgresAgendaSyncJobs(database(env)),
   }))
+  app.route('/',teamCoreRoutes(requestIdentity,(env,identity,hash,mandate)=>postgresTeamCore(database(env),identity,hash,mandate)))
   app.route('/',teamAttachmentRoutes(requestIdentity,(env,identity,hash,mandate)=>{
     const bucket=env.ATTACHMENT_PROVIDER==='supabase'&&env.SUPABASE_STORAGE_SECRET_KEY
       ?attachmentStore(env,storageFetch):undefined
