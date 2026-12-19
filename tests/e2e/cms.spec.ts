@@ -25,9 +25,8 @@ test('PA dan pimpinan menguji CMS serta checkout sintetis',async({page,browser,b
         const result=await h.app.request(request.url(),{method:request.method(),headers,body:sent?new Uint8Array(sent):undefined},{...h.bindings,ENABLE_DEMO:'true'})
         await route.fulfill({status:result.status,headers:Object.fromEntries(result.headers),body:Buffer.from(await result.arrayBuffer())})
       })
-      await target.goto(baseURL!)
+      await target.goto(new URL('/#cms-title',baseURL).href)
       await target.getByRole('button',{name:'Masuk',exact:true}).click()
-      await target.getByRole('link',{name:'CMS',exact:true}).click()
       await target.getByRole('button',{name:'Buka CMS',exact:true}).click()
       return target.getByRole('region',{name:'CMS Website'})
     }

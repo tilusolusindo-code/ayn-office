@@ -1,5 +1,14 @@
 # Changelog
 
+
+## V1.0 · Persiapan kandidat UAT (belum production)
+
+- Dashboard Modern Office Native memakai API, dengan logo asli, tema terang/gelap, kalender ringkas, navigasi bawah dan sidebar desktop.
+- MapLibre yang sudah ada menampilkan lokasi katalog Agenda dan filter status PORA; alamat bebas tidak meninggalkan aplikasi.
+- PostgreSQL menyiapkan scheduler Google dan opsi provider Push staging yang tetap nonaktif secara default.
+- Fixture UAT tidak membuat akun/mandat. Latihan histori sintetis ditambah hingga 24 tabel dan empat objek.
+- Profil build production lokal tidak mempunyai rute, demo, atau provider aktif. [Lihat gerbang rilis dan rollback](V1_RELEASE_GATE.md).
+
 ## Migrasi PostgreSQL dan Storage · bukti edge dan gerbang RLS
 
 - Menyimpan runner Cron tertutup, guard penjadwalan dan pengujian rollback lampiran. Upload serta download sintetis tercatat dari edge dan Worker dipulihkan dengan Secret terjaga.

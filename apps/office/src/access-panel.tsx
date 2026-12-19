@@ -67,6 +67,18 @@ export function AccessPanel({connectionProblem,retrying,retryConnection}:AccessP
     return () => {active=false;window.clearTimeout(timer);controller.abort()}
   }, [])
 
+  useEffect(() => {
+    function showAccount() {
+      if (['#workspace-account','#access-title'].includes(window.location.hash)) {
+        const account = document.querySelector<HTMLDetailsElement>('#workspace-account')
+        if (account) account.open = true
+      }
+    }
+    showAccount()
+    window.addEventListener('hashchange',showAccount)
+    return () => window.removeEventListener('hashchange',showAccount)
+  },[session])
+
   async function signIn() {
     setBusy(true)
     setMessage('')
@@ -162,8 +174,8 @@ export function AccessPanel({connectionProblem,retrying,retryConnection}:AccessP
           </Suspense>
         </WorkspaceBoundary>
       )}
-      <details className="workspace-account" hidden={!session}>
-        <summary>Akun &amp; pemasangan</summary>
+      <details id="workspace-account" className="workspace-account" hidden={!session}>
+        <summary id="access-title">Akun &amp; pemasangan</summary>
         {session&&<div className="account-body">
             <p>{session.email}</p>
             <ul>

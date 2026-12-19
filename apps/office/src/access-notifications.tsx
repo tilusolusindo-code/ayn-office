@@ -2,7 +2,7 @@ import { ACCESS_NOTIFICATIONS_PATH, accessNotificationRead, accessNotificationsP
 import type { AccessNotificationsPage } from '@ayn/contracts'
 import { useEffect, useState } from 'react'
 
-const labels = {
+export const notificationLabels = {
   granted: 'Akses baru aktif',
   renewed: 'Mandat diperpanjang',
   handover: 'Serah terima diterima',
@@ -111,7 +111,7 @@ function AccessNotificationList() {
           {page.entries.map(({ id, kind, scope, task, approval, createdAt, readAt }) => (
             <li className="agenda-item" key={id}>
               <div>
-                <h3>{labels[kind]}</h3>
+                <h3>{notificationLabels[kind]}</h3>
                 <p><time dateTime={createdAt}>{dateTime.format(new Date(createdAt))}</time> · {readAt ? 'Dibaca' : 'Belum dibaca'}</p>
                 {task && <p>{task.title} · Tenggat <time dateTime={task.dueAt}>{dateTime.format(new Date(task.dueAt))}</time></p>}
                 {approval && <p>{approval.title}</p>}

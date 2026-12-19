@@ -16,7 +16,7 @@ async function installFixture(page:Page) {
 
 async function enterOffice(page:Page) {
   await page.getByRole('button',{name:'Masuk',exact:true}).click()
-  await page.getByText('Akun & pemasangan',{exact:true}).click()
+  await page.locator('#access-title').click()
   await expect(page.getByRole('button',{name:'Akhiri sesi aplikasi'})).toBeVisible()
 }
 

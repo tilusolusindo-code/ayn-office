@@ -49,7 +49,7 @@ function App() {
       <a className="skip-link" href="#main-content">Langsung ke konten</a>
       <header className="office-header">
         <div className="page-width header-content">
-          <span className="monogram" aria-hidden="true">A</span>
+          <img className="office-wordmark" src="/brand/adiyoga-nusjirwan.webp" alt="Adiyoga Nusjirwan" width="76" height="54" />
           <span>{appName}</span>
         </div>
       </header>

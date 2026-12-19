@@ -1,13 +1,14 @@
 /// <reference types="vite/client" />
-import { poraLocations, poraRegions } from '@ayn/contracts'
-import type { PoraEventsPage, PoraLocationId } from '@ayn/contracts'
+import { poraLocations, poraRegions, poraStatus } from '@ayn/contracts'
+import type { PoraLocationId, PoraStatus } from '@ayn/contracts'
 import { Map, NavigationControl, setWorkerUrl } from 'maplibre-gl'
 import type { GeoJSONSource, GeoJSONSourceSpecification } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-csp-worker.js?url'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
-type Event = PoraEventsPage['entries'][number]
+type Event = { id: string; name: string; locationId?: PoraLocationId | null; status?: PoraStatus }
+const statusLabels = { planned: 'Direncanakan', active: 'Berjalan', completed: 'Selesai', cancelled: 'Dibatalkan' } satisfies Record<PoraStatus, string>
 type Region = keyof typeof poraRegions
 type SourceData = Exclude<GeoJSONSourceSpecification['data'], string>
 
@@ -15,15 +16,18 @@ const regions = Object.entries(poraRegions) as [Region, (typeof poraRegions)[Reg
 const venues = Object.entries(poraLocations) as [PoraLocationId, (typeof poraLocations)[PoraLocationId]][]
 const syntheticBounds: [[number, number], [number, number]] = [[107.49, -6.985], [107.59, -6.866]]
 
-export default function PoraMap({ events, mini = false }: { events: Event[]; mini?: boolean }) {
+export default function PoraMap({ events, mini = false, agenda = false }: { events: Event[]; mini?: boolean; agenda?: boolean }) {
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<Map>(null)
   const [mode, setMode] = useState<'loading' | 'ready' | 'fallback'>('loading')
   const [region, setRegion] = useState<Region | ''>(() => mini && events[0]?.locationId ? poraLocations[events[0].locationId].region : '')
   const [showRegions, setShowRegions] = useState(true)
   const [showVenues, setShowVenues] = useState(true)
-  const visibleVenues = venues.filter(([id, item]) => (!region || item.region === region) &&
-    (!mini || events.some((event) => event.locationId === id)))
+  const [status, setStatus] = useState<PoraStatus | ''>('')
+  const visibleEvents = useMemo(() => status ? events.filter((event) => event.status === status) : events, [events, status])
+  const onlyLinked = mini || agenda || Boolean(status)
+  const visibleVenues = useMemo(() => venues.filter(([id, item]) => (!region || item.region === region) &&
+    (!onlyLinked || visibleEvents.some((event) => event.locationId === id))), [onlyLinked, region, visibleEvents])
 
   useEffect(() => {
     if (!container.current) return
@@ -69,23 +73,30 @@ export default function PoraMap({ events, mini = false }: { events: Event[]; min
     }
     const venueData: SourceData = {
       type: 'FeatureCollection',
-      features: showVenues ? venues.filter(([id, item]) => (!region || item.region === region) &&
-        (!mini || events.some((event) => event.locationId === id))).map(([id, item]) => ({
+      features: showVenues ? visibleVenues.map(([id, item]) => ({
         type: 'Feature', properties: { id }, geometry: { type: 'Point', coordinates: item.coordinates },
       })) : [],
     }
     map.getSource<GeoJSONSource>('regions')?.setData(boundaryData)
     map.getSource<GeoJSONSource>('venues')?.setData(venueData)
     map.fitBounds(region ? poraRegions[region].bounds : syntheticBounds, { padding: 24, duration: 0 })
-  }, [mode, region, showRegions, showVenues, events, mini])
+  }, [mode, region, showRegions, showVenues, visibleVenues])
 
-  return <section className="mandate-panel" aria-label={mini ? 'Peta lokasi event' : 'Peta administratif sintetis'}>
-    <h4 className="font-semibold">{mini ? 'Lokasi event (sintetis)' : 'Peta administratif (sintetis)'}</h4>
+  return <section className="mandate-panel" aria-label={agenda ? 'Peta agenda sintetis' : mini ? 'Peta lokasi event' : 'Peta administratif sintetis'}>
+    <h4 className="font-semibold">{agenda ? 'Peta agenda (sintetis)' : mini ? 'Lokasi event (sintetis)' : 'Peta administratif (sintetis)'}</h4>
+    {!mini && <p>Peta mencakup {agenda ? 'agenda terjadwal' : 'kegiatan PORA'} yang sudah dimuat dan memiliki lokasi katalog. Ini bukan peta navigasi.</p>}
     {!mini && <div className="agenda-fields">
       <label>Wilayah sintetis<select value={region} onChange={(event) => setRegion(event.target.value as Region | '')}>
         <option value="">Semua wilayah</option>
         {regions.map(([id, item]) => <option key={id} value={id}>{item.name}</option>)}
       </select></label>
+      {!agenda && <label>Status kegiatan<select value={status} onChange={(event) => {
+        const value = poraStatus.safeParse(event.target.value)
+        setStatus(value.success ? value.data : '')
+      }}>
+        <option value="">Semua status</option>
+        {poraStatus.options.map((value) => <option key={value} value={value}>{statusLabels[value]}</option>)}
+      </select></label>}
       <div className="agenda-actions">
         <button type="button" aria-pressed={showRegions} onClick={() => setShowRegions(!showRegions)}>Batas wilayah</button>
         <button type="button" aria-pressed={showVenues} onClick={() => setShowVenues(!showVenues)}>Titik lokasi</button>
@@ -95,11 +106,12 @@ export default function PoraMap({ events, mini = false }: { events: Event[]; min
       className={mode === 'fallback' ? 'hidden' : 'h-64 w-full border border-[#e4dbde]'} />
     {mode === 'loading' && <p role="status">Memuat peta…</p>}
     {mode === 'fallback' && <p role="status">Peta interaktif tidak tersedia di perangkat ini. Gunakan daftar lokasi.</p>}
+    {!visibleVenues.length && <p>Tidak ada lokasi pada filter ini.</p>}
     <ul className="agenda-list mt-3">
       {visibleVenues.map(([id, item]) => <li key={id} className="agenda-item"><div>
         <strong>{item.name}</strong>
         <p>{poraRegions[item.region].name} · {item.coordinates[1]}, {item.coordinates[0]}</p>
-        {events.filter((event) => event.locationId === id).map((event) => <p key={event.id}>{event.name}</p>)}
+        {visibleEvents.filter((event) => event.locationId === id).map((event) => <p key={event.id}>{event.name}</p>)}
       </div></li>)}
     </ul>
   </section>

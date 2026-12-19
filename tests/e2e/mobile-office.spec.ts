@@ -13,7 +13,7 @@ async function setup(page:Page) {
         VALUES ('w-owner','owner','screen','owner',unixepoch()-1,unixepoch()+7200)`),
     ])
     const jwt=await h.assertion('owner')
-    await page.route(/\/api\/v1\/(auth\/(?:session|invitations\/accept)|push-demo\/|access\/notifications)/,async route=>{
+    await page.route(/\/api\/v1\/(auth\/(?:session|invitations\/accept)|push-demo\/|access\/notifications|workspaces\/|team\/|approvals\/|finance\/)/,async route=>{
       const input=route.request()
       const headers=new Headers(await input.allHeaders())
       headers.set('Cf-Access-Jwt-Assertion',jwt)
@@ -36,10 +36,10 @@ test('workspace dapat dinavigasi dengan keyboard dan muat pada 320px tanpa gulir
     await expect(skip).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(page.getByRole('main')).toBeFocused()
-    await expect(page.getByRole('navigation',{name:'Ruang kerja'})).toHaveCount(0)
+    await expect(page.getByRole('navigation',{name:'Navigasi utama mobile'})).toHaveCount(0)
     await page.getByRole('button',{name:'Masuk',exact:true}).click()
-    const nav=page.getByRole('navigation',{name:'Ruang kerja'})
-    await expect(nav.getByRole('heading',{name:'Ruang kerja'})).toBeFocused()
+    const nav=page.getByRole('navigation',{name:'Navigasi utama mobile'})
+    await expect(page.getByRole('heading',{name:'Ringkasan kantor'})).toBeFocused()
     const shortcut=nav.getByRole('link',{name:'Agenda',exact:true})
     await shortcut.focus()
     await page.keyboard.press('Enter')
@@ -49,7 +49,17 @@ test('workspace dapat dinavigasi dengan keyboard dan muat pada 320px tanpa gulir
     await expect(page.getByRole('navigation',{name:'Navigasi modul'})).toBeVisible()
     await expect(page.getByRole('heading',{name:'Team Office'})).toHaveCount(0)
     await page.getByRole('link',{name:'Kembali ke ruang kerja'}).click()
-    await expect(nav.getByRole('link',{name:'Pengaturan notifikasi',exact:true})).toHaveCount(0)
+    await nav.getByRole('link',{name:'Menu',exact:true}).click()
+    await expect(page.getByRole('navigation',{name:'Ruang kerja'}).getByRole('link',{name:'Pengaturan notifikasi',exact:true})).toHaveCount(0)
+    await nav.getByRole('link',{name:'Beranda',exact:true}).click()
+    for (const scheme of ['light','dark'] as const) {
+      await page.emulateMedia({colorScheme:scheme})
+      const heading=page.getByRole('heading',{name:'Ringkasan kantor'})
+      await expect(heading).toHaveCSS('color',scheme==='dark'?'rgb(241, 241, 244)':'rgb(23, 23, 23)')
+      await expect(heading).toHaveCSS('background-color',scheme==='dark'?'rgb(21, 22, 25)':'rgb(245, 246, 248)')
+    }
+    await expect(page.getByRole('img',{name:'Adiyoga Nusjirwan'})).toHaveJSProperty('naturalWidth',1536)
+    await expect(page.getByRole('region',{name:'Jadwal Anda'}).getByText('Tidak ada agenda aktif di halaman ini.')).toBeVisible()
     for (const width of [320,375,768]) {
       await page.setViewportSize({width,height:720})
       const pageWidth=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,client:document.documentElement.clientWidth}))
@@ -57,7 +67,7 @@ test('workspace dapat dinavigasi dengan keyboard dan muat pada 320px tanpa gulir
     }
     const target=await shortcut.boundingBox()
     expect(target?.height).toBeGreaterThanOrEqual(44)
-    await page.getByText('Akun & pemasangan',{exact:true}).click()
+    await page.locator('#access-title').click()
     await page.getByRole('button',{name:'Akhiri sesi aplikasi'}).click()
     await expect(page.getByRole('button',{name:'Masuk',exact:true})).toBeFocused()
     await expect(nav).toHaveCount(0)
@@ -73,7 +83,7 @@ test('kegagalan memuat modul tidak menghilangkan kontrol sesi',async({page})=>{
     await page.getByRole('button',{name:'Masuk',exact:true}).click()
     await expect(page.getByRole('region',{name:'Pemulihan ruang kerja'})).toBeVisible()
     await expect(page.getByRole('button',{name:'Muat ulang ruang kerja'})).toBeVisible()
-    await page.getByText('Akun & pemasangan',{exact:true}).click()
+    await page.locator('#access-title').click()
     await expect(page.getByRole('button',{name:'Akhiri sesi aplikasi'})).toBeEnabled()
   } finally {await h.runtime.dispose()}
 })
@@ -95,9 +105,9 @@ test('undangan mobile langsung menampilkan aksi utama dan membuka ruang kerja',a
     await expect(page.getByText('Koneksi aplikasi',{exact:true})).toHaveCount(0)
     await expect(page.getByText('Cara memasang aplikasi')).toHaveCount(0)
     await accept.click()
-    await expect(page.getByRole('navigation',{name:'Ruang kerja'})).toBeVisible()
+    await expect(page.getByRole('navigation',{name:'Navigasi utama mobile'})).toBeVisible()
     await expect(page.getByText('Cara memasang aplikasi')).toBeHidden()
-    await page.getByText('Akun & pemasangan',{exact:true}).click()
+    await page.locator('#access-title').click()
     await expect(page.getByText('Cara memasang aplikasi')).toBeVisible()
     expect((await h.database.prepare("SELECT accepted_at FROM invitations WHERE id='w-invite'").first<{accepted_at:number}>())?.accepted_at).toBeGreaterThan(0)
   } finally {await h.runtime.dispose()}

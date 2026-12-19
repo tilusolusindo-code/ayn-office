@@ -3,6 +3,7 @@ import type { AgendaEntry } from '@ayn/contracts'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { dateTimeInput } from './agenda-period'
+import { agendaMapLocations } from './agenda-map-locations'
 
 interface EditorProps {
   entry?: AgendaEntry
@@ -73,7 +74,11 @@ export function AgendaEditor({ entry, date, workspace, principal, onClose, onSav
           <label className="agenda-span">Judul<input name="title" required maxLength={160} defaultValue={entry?.title} /></label>
           <label>Mulai<input name="startsAt" type="datetime-local" step="1" required defaultValue={entry ? dateTimeInput(entry.startsAt) : `${date}T09:00`} /></label>
           <label>Selesai<input name="endsAt" type="datetime-local" step="1" required defaultValue={entry ? dateTimeInput(entry.endsAt) : `${date}T10:00`} /></label>
-          <label className="agenda-span">Lokasi<input name="location" maxLength={160} defaultValue={entry?.location} /></label>
+          <div className="agenda-span">
+            <label>Lokasi<input name="location" list="agenda-map-locations" maxLength={160} defaultValue={entry?.location} aria-describedby="agenda-map-location-hint" /></label>
+            <datalist id="agenda-map-locations">{agendaMapLocations.map(([id, venue]) => <option key={id} value={venue.name} />)}</datalist>
+            <small id="agenda-map-location-hint">Opsional: pilih lokasi dari katalog sintetis untuk tampil di peta. Alamat bebas tetap berupa teks.</small>
+          </div>
           <label className="agenda-span">Catatan<textarea name="notes" rows={3} maxLength={2000} defaultValue={entry?.notes} /></label>
           {principal && !entry && (
             <label className="agenda-span">

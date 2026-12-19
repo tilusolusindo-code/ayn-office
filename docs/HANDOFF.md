@@ -2,7 +2,12 @@
 
 ## Milestone aktif
 
-Migrasi penyimpanan · branch `migration/supabase-postgres-storage`. V0.5 selesai secara lokal. V0.6 dilanjutkan setelah checkpoint migrasi dan staging sesuai persetujuan.
+V1.0 · persiapan kandidat UAT pada `feat/v1-release-candidate`. Baseline
+`6191430` sudah memuat HEAD Codex `a6804df`; tidak perlu merge ulang ke branch
+integrasi, dan jangan mengubah main/Codex. Sumber status berikutnya:
+[gerbang rilis V1](V1_RELEASE_GATE.md), [UAT privat](V1_STAGING_UAT.md),
+[UAT provider](STAGING_PROVIDER_UAT.md) dan [profil production lokal](V1_PRODUCTION_BUILD.md).
+Checkpoint `6b16e71` adalah bukti historis Access; bukan baseline untuk reset.
 
 ## Pekerjaan tersimpan
 
@@ -358,3 +363,27 @@ Dashboard `5646701` dideploy 100% ke staging privat sebagai versi `d14e56ff-28f2
 1. Lengkapi paritas histori dan status yang belum tercakup sebelum cutover; latihan impor terarah dengan fixture sintetis sudah lulus. Pertahankan D1/R2 sebagai rollback.
 2. Pemilik membuka URL privat, menyelesaikan Access + TOTP, lalu menerima undangan workspace sintetis. Jalankan UAT terautentikasi sebelum mengaktifkan Cron; rollback Worker dan penutupan hostname tetap tersedia.
 3. Sebelum menyatakan V1 siap rilis, buktikan UAT Cloudflare Access dan MFA dalam staging tertutup; verifikasi Google OAuth/Calendar, PWA dan Web Push di Android/iPhone sungguhan. Tidak ada cutover atau deployment production tanpa izin pemilik.
+
+
+## V1 · Integrasi Modern Office Native dan latihan UAT
+
+Cabang V1 memindahkan ringkasan ke API, menambahkan navigasi HP/sidebar,
+tema terang/gelap dan WebP Adiyoga Nusjirwan asli. PNG launcher menggunakan
+artwork yang sama pada kanvas ikon; file WebP sumber tidak diubah. Kalender,
+formulir, izin server, dan alur domain tetap memakai kontrak modul yang ada.
+Peta Agenda memakai katalog geografis sintetis yang sama dengan PORA; tidak
+ada geocoding eksternal, rute nyata, atau perubahan skema GIS.
+
+Jalur Google Cron PostgreSQL memakai antrean lama dengan batas empat job,
+dengan opt-in eksplisit. Push tetap memakai runner terpisah; aktifkan provider
+hanya untuk UAT yang disepakati. Build production tanpa rute memakai mode
+production dan PostgreSQL, tanpa demo, Storage, Google, Push, atau Cron.
+Tidak ada deployment production. Cakupan attachment/pengiriman production
+dan identitas uji merupakan gerbang terbuka, bukan fitur lulus.
+
+Latihan histori hanya data sintetis: 24 tabel dan empat objek. Scope baru
+mencakup bukti penggantian biaya yang direkonsiliasi, lampiran LPJ, snapshot
+kas dan audit terpilih. Seed UAT tidak menyentuh identitas atau konfigurasi;
+di staging, latihan transaksi rollback mengembalikan nol agenda fixture.
+Lihat gerbang rilis untuk cek yang masih harus dibuktikan di perangkat fisik,
+setelah login, dan sebelum cutover resmi.

@@ -1,12 +1,15 @@
 import { agendaPage, agendaPath } from '@ayn/contracts'
 import type { AgendaEntry, sessionResponse } from '@ayn/contracts'
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { AgendaEditor } from './agenda-editor'
 import { AgendaBriefing } from './agenda-briefing'
 import { AgendaGoogle } from './agenda-google'
 import { GoogleCalendarPanel } from './google-calendar'
 import { agendaPeriod, dateInput } from './agenda-period'
 import type { AgendaPeriod } from './agenda-period'
+import { agendaMapLocationId } from './agenda-map-locations'
+
+const PoraMap = lazy(() => import('./pora-map'))
 
 type Session = ReturnType<typeof sessionResponse.parse>
 type AgendaPage = ReturnType<typeof agendaPage.parse>
@@ -123,6 +126,11 @@ function AgendaList({ endpoint, from, to, onEdit, onCancelled }: {
   const [cancelling, setCancelling] = useState<string>()
   const [feedback, setFeedback] = useState('')
   const [loadError, setLoadError] = useState('')
+  const [mapOpen, setMapOpen] = useState(false)
+  const mapEntries = (page?.entries ?? []).flatMap((entry) => {
+    const locationId = agendaMapLocationId(entry.location)
+    return entry.status === 'scheduled' && locationId ? [{ id: entry.id, name: entry.title, locationId }] : []
+  })
 
   useEffect(() => {
     const controller = new AbortController()
@@ -201,6 +209,14 @@ function AgendaList({ endpoint, from, to, onEdit, onCancelled }: {
       {loadError && <p role="alert">{loadError} <button type="button" onClick={reload}>Coba lagi</button></p>}
       {loading && <p aria-live="polite">Memuat agenda…</p>}
       {!loading && page?.entries.length === 0 && <p>Belum ada agenda pada periode ini.</p>}
+      {!loadError && mapEntries.length > 0 && <div className="agenda-actions">
+        <button type="button" aria-expanded={mapOpen} onClick={() => setMapOpen((open) => !open)}>
+          {mapOpen ? 'Tutup peta agenda' : 'Lihat peta agenda'}
+        </button>
+      </div>}
+      {!loadError && mapOpen && mapEntries.length > 0 && <Suspense fallback={<p role="status">Memuat peta…</p>}>
+        <PoraMap events={mapEntries} agenda />
+      </Suspense>}
       {page?.entries.map((entry) => (
         <article key={entry.id} className="agenda-item" aria-label={entry.title}>
           <div>

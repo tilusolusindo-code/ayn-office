@@ -1,0 +1,100 @@
+# AYN Office V1.0 · Kandidat rilis privat
+
+Status: **persiapan UAT, belum persetujuan production**. Halaman ini memisahkan bukti
+lokal dari bukti cloud dan perangkat fisik. Jangan menganggap staging sebagai
+production atau mengubah guard untuk membuat demo terlihat lengkap.
+
+## Baseline dan batasan
+
+- Branch integrasi: `feat/v1-release-candidate` dari `6191430`. Riwayat ini sudah
+  mencakup HEAD Codex `a6804df`; 0001–0030 cocok byte demi byte. 0031–0036 adalah
+  tambahan Dot yang sudah diterapkan hanya pada staging. Tidak ada cherry-pick
+  ulang, migrasi ulang, cutover data, atau perubahan ke main/Codex.
+- Gunakan Worker staging privat yang ada, Supabase PostgreSQL/Storage privat
+  yang terisolasi dan runner Push Hyperdrive terpisah. Jangan membuat ulang
+  Zero Trust, memakai vendor berbayar, atau menghapus D1/R2 sebelum cutover.
+- Lingkungan, identitas uji, kalender, dokumen dan transaksi hanya sintetis,
+  kecuali identitas Access pemilik yang sudah digunakan untuk autentikasi.
+  Jangan menyalin rahasia maupun hasil identifikasi pengguna ke repo.
+
+## Perubahan dan cara mencoba
+
+- **Beranda:** ringkasan agenda, persetujuan, tugas, kas organisasi, dan
+  notifikasi memakai API yang sama dengan modul terkait; kosong, gagal, dan
+  sedang dimuat berbeda. Kas bukan angka estimasi atau pagu. Angka bertanda
+  `+` hanya batas bawah dari halaman pertama. Agenda memakai zona perangkat
+  seperti kalender yang ada. Kotak aktivitas memakai pemberitahuan akun.
+- **Navigasi:** gunakan Beranda, Agenda, Tugas, Persetujuan, dan Menu di HP.
+  Di desktop gunakan sidebar. Tombol kembali tidak mengakhiri sesi. Pilih
+  Akun & pemasangan untuk memasang PWA atau mengakhiri sesi aplikasi.
+- **Identitas visual:** logo menggunakan file WebP asli tanpa digambar ulang.
+  Judul Ringkasan kantor dan pasangan warna teks/latar ditetapkan untuk mode
+  terang dan gelap. Modul internal memakai tema, kontrol, dan struktur yang
+  konsisten tanpa mengubah aturan persetujuan/transaksi.
+- **GIS:** Agenda memakai lokasi katalog yang dipilih, bukan lat/lon yang
+  diterka dari alamat. PORA memakai peta lokal, wilayah, status, dan fallback
+  daftar. Geometri dan titik adalah sintetis, bukan batas administrasi resmi,
+  lokasi kantor aktual, atau layanan petunjuk arah. Tidak ada pengiriman
+  lokasi privat ke penyedia tile/geocoding. Data aktual dan kedalaman
+  kecamatan/kelurahan memerlukan sumber berlisensi yang disetujui.
+- **Provider & perangkat:** lihat [langkah aktivasi dan pengujian terpisah](STAGING_PROVIDER_UAT.md).
+  Data staging hanya melalui [fixture dan matriks UAT terarah](V1_STAGING_UAT.md);
+  identitas kedua tidak dibuat otomatis dan tidak boleh menyetujui pengajuan
+  atas nama pemilik yang sama.
+- **Histori:** latihan tambahan mencakup 24 tabel dan empat objek sintetis,
+  antara lain bukti keuangan rekonsiliasi, lampiran LPJ, snapshot keuangan,
+  dan audit terkait. Ini bukan importir umum/live. Sebelum cutover: setujui
+  cakupan domain, inventaris, urutan lintas event, rekonsiliasi dan pemulihan.
+
+## Peta cakupan roadmap
+
+| Cakupan blueprint | Ada pada kandidat | Batas bukti atau pekerjaan tersisa |
+| --- | --- | --- |
+| V0.1 · Access, undangan, PWA | Gating Access yang ada, sesi dan mandat PostgreSQL, manifest dan service worker privat | UAT pada versi staging yang sama dan pemasangan perangkat fisik. |
+| V0.2 · Executive, PA, kalender | Ringkasan dan agenda hidup, OAuth/Meet, antrean sync PostgreSQL dan peninjauan konflik | Tes provider tiruan, bukan consent Google sungguhan atau Cron aktif. |
+| V0.3 · Tim, mandat, notifikasi | Tugas, delegasi, checklist, komentar, persetujuan, sejarah mandat dan notifikasi berlingkup | UAT lintas identitas memerlukan PA/pemeriksa sintetis kedua; satu pemilik tidak boleh memainkan kedua sisi persetujuan. |
+| V0.4 · PORA dan GIS | Program, event, kepanitiaan, pencabutan saat event ditutup, peta lokal dan filter | Katalog serta batas wilayah sintetis; alamat bebas tidak dipetakan tanpa koordinat yang sah. |
+| V0.5 · Keuangan, sekretariat, LPJ | Jalur buku kas/RAB/penggantian, register surat, dokumen berversi, PDF/CSV, lampiran privat pada staging | UAT byte/izin Storage dan kontrol upload production masih terbuka. |
+| V0.6 · CMS dan demo | Draf, tinjauan lintas identitas, ekspor snapshot privat, saldo/order sintetis | Tidak ada publikasi live, voucher/uang nyata, atau situs resmi yang disentuh. |
+| V0.7 · Operasi data dan Push | Latihan sintetis lokal D1/R2 dipertahankan; latihan rekonsiliasi PostgreSQL dan seed UAT; runner Push terpisah | Belum membuktikan pemulihan histori penuh, provider nyata, atau aktivasi produksi. |
+| V0.8 · Mobile/a11y/performa | Tema terang/gelap, kontrol keyboard/sentuh, penanganan gagal, modul privat dan GIS dimuat terpisah | Perangkat nyata tetap dibutuhkan untuk bukti PWA. |
+| V0.9/V1.0 · Integrasi, release | Branch V1 mengandung kedua riwayat; ada uji PostgreSQL dan profil build produksi tertutup | Kandidat UAT bukan persetujuan atau kesiapan production. |
+
+Audit append-only dan riwayat domain yang sudah ada dipertahankan.
+Tidak ada endpoint audit lintas-workspace baru dan tidak ada perubahan
+retensi data operasional tanpa persetujuan.
+
+## Gerbang menuju persetujuan final
+
+- [ ] UAT terautentikasi pada versi staging yang diperiksa: MFA, isolasi
+      workspace/mandat, seluruh alur inti dan upload/download byte sintetis.
+- [ ] Consent Google Calendar identitas dan kalender uji, sync/Meet, perubahan
+      konflik, pencabutan dan Cron PostgreSQL. Tidak memakai kalender kerja.
+- [ ] PWA terpasang di Android/iPhone nyata. Uji Push dua perangkat,
+      layar terkunci, jam tenang, tidak ganda dan pencabutan akses.
+- [ ] Keputusan cakupan data historis dan rekonsiliasi penuh sebelum peralihan.
+- [ ] Build runtime PostgreSQL production tanpa demo/fallback dan tanpa rute
+      aktif; konfirmasi isolasi secret dan runner. Upload production harus
+      mempunyai deteksi berkas berbahaya, retensi dan pembatasan yang disetujui
+      sebelum diaktifkan. Pembukaan Push production harus terpisah dari mode
+      demo dan diuji.
+- [ ] Uji rollback staging dan catat versi yang dipulihkan beserta bukti Access.
+      Konfirmasi arsitektur, perkiraan biaya tambahan Rp0, strategi pemulihan,
+      dan barulah minta persetujuan eksplisit untuk merge/deploy production.
+
+## Deployment dan rollback
+
+Hanya setelah bukti terarah lulus, publikasikan versi staging pada Worker
+yang sudah ada dan pastikan kebijakan satu pemilik dengan MFA, URL preview
+tertutup dan provider/Cron mati sampai jendela uji disetujui. Jangan
+mengekspor nilai secret. Periksa audience dan Hyperdrive per target,
+role API dan pemroses terpisah, dan Storage privat. Verifikasi root,
+aset logo, manifest, service worker, dan API ditolak sebelum autentikasi.
+
+Simpan deployment dan versi Worker aktif sebelum setiap perpindahan.
+Jika ada regresi, hentikan Cron uji atau tutup rute yang terdampak sebelum
+mengembalikan versi lama. Verifikasi kembali Access dan rute privat.
+Rollback Worker tidak membatalkan penulisan PostgreSQL, objek Storage,
+atau Google Calendar. Hentikan penulisan dan rekonsiliasi perubahan sejak
+snapshot sebelum mengarahkan ulang lalu lintas ke penyimpanan lama.
+Jangan hapus resource rollback atau jalankan migrasi balik destruktif.

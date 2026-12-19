@@ -1,13 +1,23 @@
 @import "tailwindcss";
 
-@theme {
-  --color-burgundy: #641d31;
-  --color-charcoal: #211d1e;
+@theme inline {
+  --color-burgundy: var(--office-accent);
+  --color-charcoal: var(--office-ink);
+  --color-office-base: var(--office-base);
+  --color-office-surface: var(--office-surface);
+  --color-office-muted: var(--office-muted);
+  --color-office-line: var(--office-line);
+  --color-office-control: var(--office-control);
+  --color-office-soft: var(--office-soft);
+  --color-office-hover: var(--office-hover);
+  --color-office-action: var(--office-action);
+  --color-office-action-hover: var(--office-action-hover);
+  --color-office-disabled: var(--office-disabled);
 }
 
 @layer base {
   body {
-    @apply min-w-0 bg-[#f7f5f3] font-sans text-charcoal antialiased;
+    @apply min-w-0 bg-office-base font-sans text-charcoal antialiased;
   }
 
   button:focus-visible, summary:focus-visible {
@@ -17,87 +27,72 @@
 
 @layer components {
   .install-guide, .install-button { @apply mt-5 mb-8 text-sm; }
-  .install-guide { @apply border border-[#e4dbde] bg-white px-6 sm:px-8; }
+  .install-guide { @apply border border-office-line bg-office-surface px-6 sm:px-8; }
   .install-guide summary { @apply cursor-pointer py-4 font-semibold text-burgundy; }
-  .install-guide p { @apply pb-4 leading-relaxed text-[#5b5255]; }
-  .install-button { @apply min-h-11 rounded-sm bg-burgundy px-4 font-semibold text-white hover:bg-[#491321]; }
+  .install-guide p { @apply pb-4 leading-relaxed text-office-muted; }
+  .install-button { @apply min-h-11 rounded-sm bg-office-action px-4 font-semibold text-white hover:bg-office-action-hover; }
   .office-shell { @apply min-h-dvh; }
   .page-width { @apply mx-auto w-full max-w-5xl px-5 sm:px-10 lg:px-14; }
-  .office-header { @apply border-b border-[#e4dbde] bg-white; }
+  .office-header { @apply border-b border-office-line bg-office-surface; }
   .header-content { @apply flex min-h-16 items-center gap-3 text-sm font-semibold tracking-wide; }
-  .monogram { @apply grid size-8 place-items-center rounded-sm bg-burgundy font-serif text-lg text-white; }
   .entry-card {
-    @apply mx-auto mt-8 max-w-md overflow-hidden rounded-2xl border border-[#e5d9dd] border-t-4 border-t-burgundy bg-white p-6 sm:mt-20 sm:p-9;
+    @apply mx-auto mt-8 max-w-md overflow-hidden rounded-2xl border border-office-line border-t-4 border-t-burgundy bg-office-surface p-6 sm:mt-20 sm:p-9;
     box-shadow: 0 18px 40px -30px #641d3160;
   }
-  .entry-card h1 { @apply font-serif text-[2rem] leading-tight tracking-tight sm:text-4xl; }
-  .entry-description { @apply mt-2 text-sm leading-relaxed text-[#5b5255]; }
-  .entry-primary { @apply mt-6 flex min-h-12 w-full items-center justify-center rounded-lg bg-burgundy px-4 py-3 text-base font-semibold text-white hover:bg-[#491321] disabled:bg-[#6f5860]; }
-  .entry-message:not(:empty) { @apply mt-3 rounded border border-[#e5d9dd] bg-[#faf6f7] px-3 py-2 text-sm leading-relaxed text-[#631d30]; }
-  .entry-help { @apply mt-4 border-t border-[#eee5e8] text-sm text-[#5b5255]; }
+  .entry-card h1 { @apply text-[2rem] leading-tight tracking-tight sm:text-4xl; }
+  .entry-description { @apply mt-2 text-sm leading-relaxed text-office-muted; }
+  .entry-primary { @apply mt-6 flex min-h-12 w-full items-center justify-center rounded-lg bg-office-action px-4 py-3 text-base font-semibold text-white hover:bg-office-action-hover disabled:bg-office-disabled; }
+  .entry-message:not(:empty) { @apply mt-3 rounded border border-office-line bg-office-soft px-3 py-2 text-sm leading-relaxed text-burgundy; }
+  .entry-help { @apply mt-4 border-t border-office-line text-sm text-office-muted; }
   .entry-help summary { @apply min-h-11 cursor-pointer py-3 font-medium text-burgundy; }
   .entry-help p { @apply leading-relaxed; }
-  .entry-connection { @apply mt-4 flex flex-wrap items-center justify-between gap-x-2 rounded-lg bg-[#faf6f7] px-3 py-1 text-sm text-[#631d30]; }
+  .entry-connection { @apply mt-4 flex flex-wrap items-center justify-between gap-x-2 rounded-lg bg-office-soft px-3 py-1 text-sm text-burgundy; }
   .entry-connection button { @apply min-h-11 font-semibold underline underline-offset-3 disabled:opacity-60; }
-  .intro { @apply mt-10 border-l-4 border-burgundy bg-white px-6 py-10 sm:mt-20 sm:px-10 sm:py-14; }
-  .eyebrow { @apply text-xs font-semibold tracking-wider text-burgundy uppercase; }
-  .intro h1 { @apply mt-3 font-serif text-5xl leading-none tracking-tight sm:text-7xl; }
-  .intro p:last-child { @apply mt-5 max-w-prose text-base leading-relaxed text-[#5b5255]; }
-  .connection-panel { @apply mt-5 flex flex-wrap items-center justify-between gap-5 border border-[#e4dbde] bg-white px-6 py-5 sm:px-8; }
-  .connection-panel h2 { @apply text-base font-semibold; }
-  .connection-status { @apply mt-2 flex items-center gap-2 text-sm text-[#5b5255]; }
-  .connection-status span { @apply size-2 rounded-full bg-[#7b7175]; }
-  .connection-status[data-state="ready"] span { @apply bg-[#246749]; }
-  .connection-status[data-state="error"] span { @apply bg-burgundy; }
-  .access-panel { @apply mt-5 border border-[#e4dbde] bg-white px-6 py-5 sm:px-8; }
-  .access-panel h2 { @apply text-base font-semibold; }
-  .access-panel p, .access-panel li { @apply mt-2 text-sm text-[#5b5255]; }
-  .access-panel button { @apply mt-4 mr-2 min-h-11 rounded-sm border border-[#ddcbd1] px-4 text-sm font-semibold text-burgundy hover:bg-[#f7eff1] disabled:opacity-50; }
-  .connection-panel button { @apply min-h-11 rounded-sm border border-[#ddcbd1] px-4 text-sm font-semibold text-burgundy hover:bg-[#f7eff1] disabled:opacity-50; }
+
 }
 
 @layer components {
-  .agenda-panel { @apply mt-5 border border-[#e4dbde] bg-white px-5 py-6 sm:px-8; }
+  .agenda-panel { @apply mt-5 border border-office-line bg-office-surface px-5 py-6 sm:px-8; }
   .agenda-heading { @apply flex flex-wrap items-end justify-between gap-3; }
-  .agenda-heading h2 { @apply font-serif text-2xl font-semibold; }
-  .agenda-panel label { @apply grid gap-1 text-sm font-medium text-[#544650]; }
-  .agenda-panel :is(input, select, textarea) { @apply min-h-10 w-full min-w-0 rounded-sm border border-[#ddcbd1] bg-white px-2 py-1 text-sm font-normal text-charcoal; }
+  .agenda-heading h2 { @apply text-2xl font-semibold; }
+  .agenda-panel label { @apply grid gap-1 text-sm font-medium text-office-muted; }
+  .agenda-panel :is(input, select, textarea) { @apply min-h-10 w-full min-w-0 rounded-sm border border-office-control bg-office-surface px-2 py-1 text-sm font-normal text-charcoal; }
   .agenda-panel :is(input, select, textarea):focus-visible { @apply outline-2 outline-offset-2 outline-burgundy; }
-  .agenda-panel button { @apply min-h-10 rounded-sm border border-[#ddcbd1] px-3 text-sm font-semibold text-burgundy hover:bg-[#f7eff1] disabled:opacity-50; }
-  .agenda-panel .agenda-primary { @apply border-burgundy bg-burgundy text-white hover:bg-[#491321]; }
+  .agenda-panel button { @apply min-h-10 rounded-sm border border-office-control px-3 text-sm font-semibold text-burgundy hover:bg-office-hover disabled:opacity-50; }
+  .agenda-panel .agenda-primary { @apply border-burgundy bg-office-action text-white hover:bg-office-action-hover; }
   .agenda-toolbar { @apply mt-4 flex flex-wrap items-end gap-2; }
-  .agenda-caption { @apply my-3 text-sm text-[#5b5255]; }
-  .agenda-editor { @apply my-4 border border-[#ddcbd1] bg-[#faf6f7] p-4; }
+  .agenda-caption { @apply my-3 text-sm text-office-muted; }
+  .agenda-editor { @apply my-4 border border-office-control bg-office-soft p-4; }
   .agenda-editor h3, .agenda-item h3 { @apply font-semibold text-charcoal; }
   .agenda-fields { @apply my-3 grid min-w-0 gap-3 sm:grid-cols-2; }
   .agenda-span { @apply sm:col-span-2; }
   .agenda-actions { @apply mt-3 flex flex-wrap items-start gap-2; }
-  .agenda-item { @apply flex flex-wrap items-start justify-between gap-x-4 border-t border-[#e4dbde] py-3; }
+  .agenda-item { @apply flex flex-wrap items-start justify-between gap-x-4 border-t border-office-line py-3; }
   .agenda-item > div:first-child { @apply min-w-0 wrap-anywhere; }
   .agenda-item .agenda-actions { @apply mt-2 sm:mt-0; }
-  .agenda-list p, .agenda-editor p { @apply mt-1 text-sm text-[#5b5255]; }
+  .agenda-list p, .agenda-editor p { @apply mt-1 text-sm text-office-muted; }
   .agenda-list .agenda-conflict { @apply font-medium text-burgundy; }
   .agenda-notes { @apply whitespace-pre-wrap; }
 }
 
 @layer components {
-  .google-calendar { @apply mt-5 border-t border-[#e4dbde] pt-4; }
+  .google-calendar { @apply mt-5 border-t border-office-line pt-4; }
   .google-calendar h3 { @apply mb-2 font-semibold text-charcoal; }
-  .google-calendar p { @apply mt-1 break-words text-sm text-[#5b5255]; }
+  .google-calendar p { @apply mt-1 break-words text-sm text-office-muted; }
   .google-calendar .agenda-actions { @apply items-end; }
 }
 
 @layer components {
-  .agenda-briefing { @apply my-4 border border-[#e4dbde] bg-[#faf6f7] p-4; }
+  .agenda-briefing { @apply my-4 border border-office-line bg-office-soft p-4; }
   .agenda-briefing h3 { @apply mb-3 font-semibold text-charcoal; }
   .agenda-briefing dl { @apply mb-3 grid grid-cols-3 gap-2; }
-  .agenda-briefing dt, .agenda-briefing p { @apply text-sm text-[#5b5255]; }
-  .agenda-briefing dd { @apply font-serif text-xl font-semibold tabular-nums; }
+  .agenda-briefing dt, .agenda-briefing p { @apply text-sm text-office-muted; }
+  .agenda-briefing dd { @apply text-xl font-semibold tabular-nums; }
   .agenda-briefing ul { @apply grid gap-1 text-sm; }
   .agenda-briefing li { @apply flex gap-3 wrap-anywhere; }
-  .agenda-briefing time { @apply tabular-nums text-[#5b5255]; }
+  .agenda-briefing time { @apply tabular-nums text-office-muted; }
   .agenda-google { @apply mt-2 w-full text-sm; }
-  .agenda-google summary, .agenda-google a { @apply text-burgundy underline decoration-[#ddcbd1] underline-offset-3; }
+  .agenda-google summary, .agenda-google a { @apply text-burgundy underline decoration-office-control underline-offset-3; }
   .agenda-google summary { @apply cursor-pointer py-1; }
   .agenda-google label { @apply my-2 flex items-center gap-2; }
   .agenda-google input[type="checkbox"] { @apply min-h-0 w-4 accent-burgundy; }
@@ -108,9 +103,9 @@
   .invitation-content { @apply mt-4; }
   .invitations .agenda-list h3, .invitations .agenda-item h4 { @apply font-semibold text-charcoal; }
   .invitations .agenda-list ul { @apply mt-3; }
-  .mandate-panel { @apply mt-5 border-t border-[#e4dbde] pt-4; }
+  .mandate-panel { @apply mt-5 border-t border-office-line pt-4; }
   .mandate-panel h3 { @apply font-semibold text-charcoal; }
-  .mandate-panel p { @apply mt-1 text-sm text-[#5b5255]; }
+  .mandate-panel p { @apply mt-1 text-sm text-office-muted; }
 }
 
 /* Office workspace: keyboard and touch share the same visible controls. */
@@ -124,22 +119,12 @@
 }
 @layer components {
   .skip-link {
-    @apply fixed left-4 top-4 z-50 rounded bg-burgundy px-4 py-3 font-semibold text-white;
+    @apply fixed left-4 top-4 z-50 rounded bg-office-action px-4 py-3 font-semibold text-white;
     transform: translateY(calc(-100% - 1.25rem));
   }
   .skip-link:focus { transform: none; outline-color: #211d1e; }
   .workspace-modules,.workspace-content { @apply min-w-0; }
-  .workspace-nav {
-    @apply mt-5 rounded-lg border border-[#e4dbde] bg-white p-4 sm:p-6;
-  }
-  .workspace-nav h2 { @apply font-serif text-2xl font-semibold; }
-  .workspace-nav p,.workspace-loading { @apply mt-2 text-sm leading-relaxed text-[#5b5255]; }
-  .workspace-shortcuts { @apply mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap; }
-  .workspace-shortcuts li { @apply min-w-0; }
-  .workspace-shortcuts a {
-    @apply flex min-h-11 items-center rounded border border-[#e4dbde] bg-[#faf6f7] px-3 py-2 text-sm font-semibold text-burgundy hover:bg-[#f7eff1];
-    overflow-wrap: anywhere;
-  }
+  .workspace-loading { @apply mt-2 text-sm leading-relaxed text-office-muted; }
   .agenda-panel,.access-panel,.connection-panel,.install-guide { @apply min-w-0 rounded-lg; }
   .agenda-panel,.access-panel { overflow-wrap: anywhere; }
   .office-shell main { padding-bottom: max(1.5rem,env(safe-area-inset-bottom)); }
@@ -154,8 +139,6 @@
   .access-message:empty { margin: 0; }
   @media (max-width: 639px) {
     .page-width { @apply px-4; }
-    .intro { @apply mt-5 px-4 py-6; }
-    .intro h1 { font-size: clamp(2rem,10vw,3rem); overflow-wrap: anywhere; }
     .agenda-panel,.access-panel,.connection-panel,.install-guide { @apply px-4; }
     .agenda-panel :is(input,select,textarea):not([type="checkbox"],[type="radio"]) { font-size: 1rem; }
     .agenda-heading,.agenda-item { align-items: flex-start; }
@@ -177,36 +160,72 @@
 
 @layer components {
   .workspace-hub { @apply mx-auto max-w-4xl; }
-  .hub-hero { @apply mt-4 rounded-2xl bg-burgundy px-5 py-5 text-white sm:mt-8 sm:px-8 sm:py-8; }
-  .hub-kicker { @apply text-[0.65rem] font-semibold tracking-widest text-[#f1d9df]; }
-  .hub-hero h2 { @apply mt-1 text-3xl leading-tight font-semibold tracking-tight sm:text-4xl; }
-  .hub-hero h2:focus-visible { outline-color: white; }
-  .hub-hero p { @apply mt-2 text-sm leading-relaxed text-[#f1d9df]; overflow-wrap: anywhere; }
-  .hub-group { @apply mt-5 sm:mt-7; }
-  .hub-group h3 { @apply text-lg font-semibold tracking-tight; }
-  .hub-group > p { @apply mt-0.5 text-xs leading-relaxed text-[#62585b]; }
-  .hub-grid { @apply mt-2.5 grid grid-cols-2 gap-2.5 sm:gap-3; }
-  .hub-grid li { @apply min-w-0; }
-  .hub-grid a {
-    @apply flex h-full min-h-18 min-w-0 items-center justify-between gap-1.5 rounded-xl border border-[#e8dde0] bg-white px-3 py-2.5 text-charcoal hover:border-burgundy hover:bg-[#fbf6f7] sm:px-4;
-  }
-  .hub-grid a > span:first-child { @apply min-w-0; overflow-wrap:anywhere; }
-  .hub-grid strong { @apply block text-[0.9rem] font-semibold leading-tight; }
-  .hub-grid small { @apply mt-1 block text-[0.72rem] leading-snug text-[#62585b] sm:text-xs; }
-  .hub-chevron { @apply shrink-0 text-xl leading-none text-burgundy; }
   .workspace-return { @apply mt-3; }
   .workspace-return a { @apply inline-flex min-h-11 items-center gap-2 font-semibold text-burgundy; }
   .workspace-return + .workspace-content .agenda-panel:first-child { @apply mt-1; }
-  .workspace-account { @apply mx-auto mt-5 max-w-4xl rounded-xl border border-[#e8dde0] bg-white px-4 sm:px-5; }
+  .workspace-account { @apply mx-auto mt-5 max-w-4xl rounded-xl border border-office-line bg-office-surface px-4 sm:px-5; }
   .workspace-account summary { @apply min-h-11 cursor-pointer py-3 text-sm font-semibold text-burgundy; }
-  .account-body { @apply pb-3 text-sm text-[#62585b]; overflow-wrap:anywhere; }
-  .account-body button { @apply mt-2 min-h-11 rounded border border-[#ddcbd1] px-3 font-semibold text-burgundy hover:bg-[#f7eff1]; }
+  .account-body { @apply pb-3 text-sm text-office-muted; overflow-wrap:anywhere; }
+  .account-body button { @apply mt-2 min-h-11 rounded border border-office-control px-3 font-semibold text-burgundy hover:bg-office-hover; }
   .account-body li { @apply mt-1; }
   .push-settings h2 { @apply text-xl font-semibold tracking-tight; }
-  .push-intro { @apply mt-2 mb-3 text-sm leading-relaxed text-[#62585b]; }
-  .push-settings fieldset { @apply mt-4 grid min-w-0 gap-2 border-t border-[#e8dde0] pt-2; }
+  .push-intro { @apply mt-2 mb-3 text-sm leading-relaxed text-office-muted; }
+  .push-settings fieldset { @apply mt-4 grid min-w-0 gap-2 border-t border-office-line pt-2; }
   .push-settings legend { @apply font-semibold; }
   .push-settings label { @apply min-w-0; overflow-wrap:anywhere; }
   .push-settings input[type="time"] { @apply max-w-full min-w-0; }
   .push-settings form button { @apply mt-2 justify-self-start; }
 }
+
+/* Modern Office Native: explicit foreground/surface pairs in both themes. */
+:root {
+  color-scheme: light;
+  --office-ink: #171717;
+  --office-muted: #525862;
+  --office-base: #f5f6f8;
+  --office-surface: #ffffff;
+  --office-line: #dcdee3;
+  --office-control: #a8adb8;
+  --office-soft: #f4f4f6;
+  --office-hover: #f9e9eb;
+  --office-accent: #a21d2b;
+  --office-action: #a21d2b;
+  --office-action-hover: #86101e;
+  --office-disabled: #67545b;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --office-ink: #f1f1f4;
+    --office-muted: #bbc0ca;
+    --office-base: #151619;
+    --office-surface: #1c1e22;
+    --office-line: #424650;
+    --office-control: #757c8a;
+    --office-soft: #26282f;
+    --office-hover: #38252b;
+    --office-accent: #ff9ca7;
+    --office-action: #b42538;
+    --office-action-hover: #9c1a2c;
+    --office-disabled: #67545b;
+  }
+}
+.office-wordmark { width:76px; height:54px; object-fit:cover; display:block; background:#fff; border-radius:6px; }
+.header-content { font-size:1rem; letter-spacing:-.025em; padding-block:4px; }
+.office-shell main:has(.executive-layout), .header-content { max-width:82rem; }
+.office-shell main:has(.executive-layout) { padding-bottom:calc(5rem + env(safe-area-inset-bottom)); }
+.entry-card h1 { font-size:1.7rem; color:var(--office-ink); }
+.agenda-panel { border-radius:12px; }
+.agenda-heading h2 { font-size:1.35rem; line-height:1.3; letter-spacing:-.025em; color:var(--office-ink); }
+.agenda-panel label, .agenda-panel option { overflow-wrap:anywhere; }
+.agenda-panel :is(input,textarea,select) { color:var(--office-ink); background:var(--office-surface); border-radius:7px; }
+.agenda-panel :is(input,textarea)::placeholder { color:var(--office-muted); opacity:1; }
+.agenda-panel :is(button,input,textarea,select):focus-visible { outline-color:var(--office-accent); }
+.agenda-panel button { border-radius:7px; }
+.agenda-panel .agenda-editor { border-radius:9px; }
+.agenda-panel :is(table, fieldset, details) { max-width:100%; }
+.agenda-panel table { border-collapse:collapse; color:var(--office-ink); }
+.agenda-panel :is(td,th) { border-bottom:1px solid var(--office-line); padding:0.5rem; text-align:start; }
+.agenda-panel th { color:var(--office-muted); background:var(--office-soft); }
+.agenda-panel [role="status"] { color:var(--office-muted); }
+.agenda-panel [role="alert"] { color:var(--office-accent); }

@@ -25,7 +25,7 @@ test('PA mengarsipkan surat dan pimpinan memfinalisasi dokumen dari template',as
         const result = await harness.app.request(incoming.url(),{method:incoming.method(),headers,body:sent?new Uint8Array(sent):undefined},harness.bindings)
         await route.fulfill({status:result.status,headers:Object.fromEntries(result.headers),body:Buffer.from(await result.arrayBuffer())})
       })
-      await target.goto(baseURL!)
+      await target.goto(new URL('/#secretariat-title',baseURL).href)
       await target.getByRole('button',{name:'Masuk',exact:true}).click()
       await target.getByRole('button',{name:'Buka register surat'}).click()
       return target.getByRole('region',{name:'Sekretariat'})

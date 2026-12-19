@@ -40,7 +40,7 @@ test('pengelola mengalihkan tugas dan penerima lama kehilangan akses', async ({ 
         },harness.bindings)
         await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())})
       })
-      await target.goto('/')
+      await target.goto('/#team-office-title')
       await target.getByRole('button',{name:'Masuk',exact:true}).click()
       await target.getByRole('button',{name:'Buka Team Office'}).click()
     }
@@ -70,6 +70,7 @@ test('pengelola mengalihkan tugas dan penerima lama kehilangan akses', async ({ 
     const nextTask = next.getByRole('listitem').filter({hasText:'Tugas pengalihan sintetis'})
     await nextTask.getByRole('button',{name:'Buka lampiran'}).click()
     await expect(nextTask.getByRole('link',{name:'bukti.txt'})).toHaveAttribute('href', /generation=2$/)
+    await next.evaluate(()=>{window.location.hash='access-notifications-title'})
     await next.getByRole('button',{name:'Lihat notifikasi'}).click()
     const notification = next.getByRole('region',{name:'Notifikasi akses, tugas dan persetujuan'})
       .getByRole('listitem').filter({hasText:'Tugas dialihkan kepada Anda'})
