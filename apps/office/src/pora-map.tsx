@@ -103,7 +103,7 @@ export default function PoraMap({ events, mini = false, agenda = false }: { even
       </div>
     </div>}
     <div ref={container} role="img" aria-label="Peta wilayah dan lokasi sintetis" data-map-state={mode}
-      className={mode === 'fallback' ? 'hidden' : 'h-64 w-full border border-[#e4dbde]'} />
+      className={mode === 'fallback' ? 'hidden' : 'h-64 w-full border border-office-line'} />
     {mode === 'loading' && <p role="status">Memuat peta…</p>}
     {mode === 'fallback' && <p role="status">Peta interaktif tidak tersedia di perangkat ini. Gunakan daftar lokasi.</p>}
     {!visibleVenues.length && <p>Tidak ada lokasi pada filter ini.</p>}

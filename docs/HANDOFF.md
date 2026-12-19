@@ -387,3 +387,18 @@ kas dan audit terpilih. Seed UAT tidak menyentuh identitas atau konfigurasi;
 di staging, latihan transaksi rollback mengembalikan nol agenda fixture.
 Lihat gerbang rilis untuk cek yang masih harus dibuktikan di perangkat fisik,
 setelah login, dan sebelum cutover resmi.
+
+### Bukti regresi kandidat UAT
+
+- Regresi otomatis: Vitest 120 skenario terverifikasi (116 lulus pada run
+  gabungan; empat timeout 5 detik lulus saat hanya tiga berkas yang tertunda
+  dijalankan ulang dengan batas 30 detik). PostgreSQL 17.12 lokal 12/12,
+  termasuk konkurensi dan rollback. Unit fixture/paritas lampiran 15/15.
+- Regresi browser desktop dan emulasi ponsel: 48/50 pada run menyeluruh.
+  Dua pengujian desktop menunggu kontrol yang kini berada di modul lain;
+  fixture diarahkan ke modul yang tepat dan kedua pengujian ulang lulus.
+  Skenario Google Calendar pada kedua profil memakai provider tiruan.
+- Seed sintetis staging dijalankan setelah uji transaksi rollback tanpa row
+  tersisa. Setelah commit, dua agenda dan dua event PORA fixture terkonfirmasi
+  pada workspace sintetis. Tidak dibuat akun, mandat, kredensial, atau objek
+  Storage; bagian lintas peran memerlukan identitas uji kedua.

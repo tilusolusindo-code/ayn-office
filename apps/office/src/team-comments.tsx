@@ -9,7 +9,7 @@ const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeSty
 export function TaskComments({ taskPath, taskTitle, assignmentGeneration }: { taskPath: string; taskTitle: string; assignmentGeneration: number }) {
   const [open, setOpen] = useState(false)
   return (
-    <section className="mt-3 border-t border-[#e4dbde] pt-3" aria-label={'Komentar ' + taskTitle}>
+    <section className="mt-3 border-t border-office-line pt-3" aria-label={'Komentar ' + taskTitle}>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? 'Tutup komentar' : 'Buka komentar'}
       </button>
@@ -100,7 +100,7 @@ function CommentThread({ endpoint, assignmentGeneration }: { endpoint: string; a
           {page.entries.length > 0 ? (
             <ul className="mt-3 grid gap-3">
               {page.entries.map((comment) => (
-                <li key={comment.id} className="min-w-0 border-b border-[#e4dbde] pb-2">
+                <li key={comment.id} className="min-w-0 border-b border-office-line pb-2">
                   <h5 className="text-sm font-semibold break-words">{comment.authorEmail} · {roleNames[comment.authorRole]}</h5>
                   <p><time dateTime={comment.createdAt}>{dateTime.format(new Date(comment.createdAt))}</time></p>
                   <p className="agenda-notes break-words">{comment.body}</p>

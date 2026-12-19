@@ -5,7 +5,7 @@ import type { FormEvent } from 'react'
 
 export function TaskAttachments({ taskPath, taskTitle, assignmentGeneration }: { taskPath: string; taskTitle: string; assignmentGeneration: number }) {
   const [open, setOpen] = useState(false)
-  return <section className="mt-3 border-t border-[#e4dbde] pt-3" aria-label={'Lampiran ' + taskTitle}>
+  return <section className="mt-3 border-t border-office-line pt-3" aria-label={'Lampiran ' + taskTitle}>
     <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Tutup lampiran' : 'Buka lampiran'}</button>
     {open && <AttachmentList endpoint={taskPath + '/attachments'} assignmentGeneration={assignmentGeneration} />}
   </section>
@@ -88,7 +88,7 @@ function AttachmentList({ endpoint, assignmentGeneration }: { endpoint: string; 
       : <>
         <p>{page.entries.length}/{teamAttachmentMaxFiles} lampiran</p>
         <ul className="grid gap-2">
-          {page.entries.map((item) => <li key={item.id} className="min-w-0 border-b border-[#e4dbde] pb-2">
+          {page.entries.map((item) => <li key={item.id} className="min-w-0 border-b border-office-line pb-2">
             <a className="break-all underline" download={item.name} href={endpoint + '/' + item.id + '/download?generation=' + assignmentGeneration}>{item.name}</a>
             <p>{Math.ceil(item.size / 1024)} KiB · {item.authorEmail}</p>
           </li>)}

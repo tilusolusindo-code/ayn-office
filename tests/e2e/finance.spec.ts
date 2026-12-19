@@ -103,6 +103,7 @@ test('pengaju dan pemeriksa mencatat serta merekonsiliasi kas sintetis', async (
     await expect(claimLedger).toContainText('Dibayar 2025-03-06')
     await reimbursement.getByRole('button',{name:'Perbarui pengajuan saya'}).click()
     await expect(claim).toContainText('Pembayaran tercatat')
+    await reviewer.evaluate(()=>{window.location.hash='finance-title'})
     const program = crypto.randomUUID()
     const event = crypto.randomUUID()
     await harness.database.batch([

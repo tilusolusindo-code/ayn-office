@@ -180,6 +180,8 @@ test('mengelola undangan tim dan akses penerima di perangkat lain', async ({ pag
     await recipientTask.getByRole('button', { name: 'Mulai tugas' }).click()
     await expect(recipientTask.getByRole('button', { name: 'Ajukan pemeriksaan' })).toHaveCount(0)
     await recipientTask.getByRole('button', { name: 'Centang Lengkapi daftar panitia' }).click()
+    await recipientPage.emulateMedia({colorScheme:'dark'})
+    await expect(recipientTask.getByText('✓ Lengkapi daftar panitia',{exact:true})).toHaveCSS('color','rgb(187, 192, 202)')
     await expect(recipientTask).toContainText('1/1 selesai')
     await recipientTask.getByRole('button', { name: 'Ajukan pemeriksaan' }).click()
     await expect(recipientTask).toContainText('Menunggu pemeriksaan')
