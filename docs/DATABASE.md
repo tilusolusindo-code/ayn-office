@@ -57,3 +57,4 @@ Pemetaan tertaut menyimpan fingerprint yang disetujui pengguna agar perubahan be
 - `0038_cms_draft_revisions.sql`: revisi append-only (workspace, ID, versi), slug unik per workspace, status editorial, serta mandat aktor.
 - `0039_cms_snapshot_exports.sql`: jejak ekspor versi persetujuan, scoped ke workspace, tanpa duplikasi teks snapshot di audit.
 - `0040_commerce_simulation.sql`: gift card dan pesanan sintetis terpisah dari Finance. Saldo berasal dari kredit awal dikurangi penjumlahan order. Trigger memeriksa saldo kartu dalam statement insert yang sama; FK komposit dan index redemption mengikuti workspace yang sama. Pesanan menyimpan label SKU, kuantitas, harga yang dipatok server, total, dan mandat.
+- `0041_demo_scenario_catalog.sql`: metadata asal batch seed sintetis dan audit operator lokal. CLI memakai simulator terpisah; tidak menyalin data Office yang sudah digunakan dan tidak menyimpan token/kredensial.

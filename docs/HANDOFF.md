@@ -2,7 +2,7 @@
 
 ## Milestone aktif
 
-V0.6 · cakupan lokal selesai: editorial privat, snapshot Website demo, gift card dan pesanan sintetis. Staging autentikasi aplikasi belum terverifikasi.
+V0.7 aktif. Pengelola demo dan latihan pemulihan lokal tersedia; Web Push pada checkpoint berikutnya. Staging autentikasi aplikasi belum terverifikasi.
 
 ## Pekerjaan tersimpan
 
@@ -67,6 +67,12 @@ V0.6 · cakupan lokal selesai: editorial privat, snapshot Website demo, gift car
 - Panel ada di CMS hanya jika demo aktif; API gagal tertutup dalam mode production atau non-demo. Scope workspace dan mandat diperiksa setiap permintaan. Tidak ada gateway, transaksi komersial, data asli, perubahan Rekhastha, atau perubahan branch migrasi.
 - `0040_commerce_simulation.sql`, modul `apps/api/src/commerce-demo`, kontrak `packages/contracts/src/commerce-demo.ts`, serta panel `apps/office/src/commerce-demo.tsx`. Ledger demo tidak terhubung ke Finance atau Public Web. Regresi lokal 72/72 Vitest dan 34/34 Playwright (desktop/emulasi ponsel). Typecheck, lint, dan build kedua Worker lulus. Sebanyak 40 migrasi D1 lokal terverifikasi dan cek SQLite independen menemukan nol pelanggaran foreign key.
 
+## V0.7 · pengelola demo dan latihan pemulihan
+
+- Perintah `pnpm demo:local plan|seed|status|backup|restore|clean|rehearse` memakai storage simulator terpisah dan batch tunggal yang asalnya tercatat. Tidak ada akses ke D1/R2 produksi, kredensial, atau undangan nyata. Rujukan operator: [Demo Data](DEMO_DATA.md).
+- Latihan melintasi dua simulator terpisah, membandingkan snapshot yang dipulihkan, kemudian memastikan cleanup. Cek terarah D1/R2 2/2, regresi Vitest 74/74, typecheck, lint, build, dan perintah `pnpm demo:local rehearse` lulus. Penolakan konflik dan data yang telah berubah sengaja melindungi state operator.
+- Backup dan pemulihan hanya berlaku untuk resep tetap sintetis. Tidak ada klaim bahwa backup aplikasi biasa atau public snapshot sudah didukung.
+
 ## File, migrasi, dan verifikasi
 
 - Modul `apps/api/src/finance`, panel Finance, kontrak Finance, serta migrasi `0024_finance_cash_ledger.sql` dan `0025_finance_budget_lines.sql`.
@@ -107,5 +113,5 @@ Pemilik membuat repository privat [tilusolusindo-code/ayn-office](https://github
 
 ## Pekerjaan berikutnya
 
-1. Berikutnya V0.7: pengelolaan data demo dan latihan pemulihan, lalu Web Push lokal dengan deduplikasi. Integrasi Google dan push nyata, staging multi-perangkat, serta publikasi live tetap memerlukan verifikasi/otorisasi terpisah. Branch migrasi tidak dicampur ke branch CMS.
+1. Lanjutkan V0.7 dengan Web Push lokal yang terdeduplikasi, preferensi dan alarm agenda. Integrasi Google dan push nyata, staging multi-perangkat, serta publikasi live tetap memerlukan verifikasi/otorisasi terpisah. Branch migrasi tidak dicampur ke branch CMS.
 2. Sebelum penggunaan data nyata atau staging/production, periksa izin serta kebijakan dan biaya penyimpanan, akses dan retensi.

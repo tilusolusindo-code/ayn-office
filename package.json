@@ -15,7 +15,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "db:migrate:local": "node database/local.mjs migrate",
-    "db:invite:local": "node database/local.mjs invite-owner"
+    "db:invite:local": "node database/local.mjs invite-owner",
+    "demo:local": "node database/demo/local.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261214.1",
