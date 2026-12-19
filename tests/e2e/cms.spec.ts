@@ -27,6 +27,7 @@ test('PA dan pimpinan menguji CMS serta checkout sintetis',async({page,browser,b
       })
       await target.goto(baseURL!)
       await target.getByRole('button',{name:'Masuk',exact:true}).click()
+      await target.getByRole('link',{name:'CMS',exact:true}).click()
       await target.getByRole('button',{name:'Buka CMS',exact:true}).click()
       return target.getByRole('region',{name:'CMS Website'})
     }

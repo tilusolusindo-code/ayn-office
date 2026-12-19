@@ -46,6 +46,9 @@ test('workspace dapat dinavigasi dengan keyboard dan muat pada 320px tanpa gulir
     await expect(page.getByRole('heading',{name:'Agenda pimpinan'})).toBeFocused()
     await expect(page).toHaveURL(/#agenda-title$/)
     // A role-conditional panel may not become a dead link when hidden.
+    await expect(page.getByRole('navigation',{name:'Navigasi modul'})).toBeVisible()
+    await expect(page.getByRole('heading',{name:'Team Office'})).toHaveCount(0)
+    await page.getByRole('link',{name:'Kembali ke ruang kerja'}).click()
     await expect(nav.getByRole('link',{name:'Pengaturan notifikasi',exact:true})).toHaveCount(0)
     for (const width of [320,375,768]) {
       await page.setViewportSize({width,height:720})
@@ -54,6 +57,7 @@ test('workspace dapat dinavigasi dengan keyboard dan muat pada 320px tanpa gulir
     }
     const target=await shortcut.boundingBox()
     expect(target?.height).toBeGreaterThanOrEqual(44)
+    await page.getByText('Akun & pemasangan',{exact:true}).click()
     await page.getByRole('button',{name:'Akhiri sesi aplikasi'}).click()
     await expect(page.getByRole('button',{name:'Masuk',exact:true})).toBeFocused()
     await expect(nav).toHaveCount(0)
@@ -69,6 +73,7 @@ test('kegagalan memuat modul tidak menghilangkan kontrol sesi',async({page})=>{
     await page.getByRole('button',{name:'Masuk',exact:true}).click()
     await expect(page.getByRole('region',{name:'Pemulihan ruang kerja'})).toBeVisible()
     await expect(page.getByRole('button',{name:'Muat ulang ruang kerja'})).toBeVisible()
+    await page.getByText('Akun & pemasangan',{exact:true}).click()
     await expect(page.getByRole('button',{name:'Akhiri sesi aplikasi'})).toBeEnabled()
   } finally {await h.runtime.dispose()}
 })
@@ -91,6 +96,8 @@ test('undangan mobile langsung menampilkan aksi utama dan membuka ruang kerja',a
     await expect(page.getByText('Cara memasang aplikasi')).toHaveCount(0)
     await accept.click()
     await expect(page.getByRole('navigation',{name:'Ruang kerja'})).toBeVisible()
+    await expect(page.getByText('Cara memasang aplikasi')).toBeHidden()
+    await page.getByText('Akun & pemasangan',{exact:true}).click()
     await expect(page.getByText('Cara memasang aplikasi')).toBeVisible()
     expect((await h.database.prepare("SELECT accepted_at FROM invitations WHERE id='w-invite'").first<{accepted_at:number}>())?.accepted_at).toBeGreaterThan(0)
   } finally {await h.runtime.dispose()}

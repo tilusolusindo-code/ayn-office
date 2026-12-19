@@ -24,6 +24,7 @@ test('notifikasi demo memerlukan tindakan pengguna dan tidak meminta permission 
     })
     await page.goto(baseURL!)
     await page.getByRole('button',{name:'Masuk',exact:true}).click()
+    await page.getByRole('link',{name:'Pengaturan notifikasi',exact:true}).click()
     const region=page.getByRole('region',{name:'Pengaturan notifikasi simulasi'})
     await expect(region.getByText('Perangkat simulasi belum aktif.')).toBeVisible()
     await expect(region.getByRole('button',{name:'Izinkan push browser untuk uji'})).toHaveCount(0)

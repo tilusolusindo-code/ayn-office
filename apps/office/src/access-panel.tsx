@@ -1,6 +1,5 @@
 import { ACCEPT_INVITATION_PATH, SESSION_PATH, invitationClaim, sessionResponse } from '@ayn/contracts'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
 import { InstallApp } from './install-app'
 import { mandateLabel } from './access-labels'
 import type { AccessSession } from './access-labels'
@@ -21,10 +20,9 @@ interface AccessPanelProps {
   connectionProblem:boolean
   retrying:boolean
   retryConnection:()=>void
-  workspaceOverview:ReactNode
 }
 
-export function AccessPanel({connectionProblem,retrying,retryConnection,workspaceOverview}:AccessPanelProps) {
+export function AccessPanel({connectionProblem,retrying,retryConnection}:AccessPanelProps) {
   const [invitation, setInvitation] = useState<string>()
   const [session, setSession] = useState<AccessSession>()
   const [busy, setBusy] = useState(true)
@@ -156,11 +154,17 @@ export function AccessPanel({connectionProblem,retrying,retryConnection,workspac
             </div>
           )}
         </section>
-      ) : (
-        <>
-          {workspaceOverview}
-          <section className="access-panel" aria-labelledby="access-title">
-            <h2 id="access-title">Akses ruang kerja</h2>
+      ) : null}
+      {session && (
+        <WorkspaceBoundary key={session.email}>
+          <Suspense fallback={<p className="workspace-loading" role="status">Memuat ruang kerja…</p>}>
+            <WorkspaceModules session={session} focusOnMount={focusWorkspace} />
+          </Suspense>
+        </WorkspaceBoundary>
+      )}
+      <details className="workspace-account" hidden={!session}>
+        <summary>Akun &amp; pemasangan</summary>
+        {session&&<div className="account-body">
             <p>{session.email}</p>
             <ul>
               {session.mandates.map((mandate) => (
@@ -173,17 +177,9 @@ export function AccessPanel({connectionProblem,retrying,retryConnection,workspac
               <button disabled={busy} type="button" onClick={signIn}>Terima undangan</button>
             )}
             <button disabled={busy} type="button" onClick={signOut}>Akhiri sesi aplikasi</button>
-          </section>
-        </>
-      )}
-      {session && (
-        <WorkspaceBoundary key={session.email}>
-          <Suspense fallback={<p className="workspace-loading" role="status">Memuat ruang kerja…</p>}>
-            <WorkspaceModules session={session} focusOnMount={focusWorkspace} />
-          </Suspense>
-        </WorkspaceBoundary>
-      )}
-      <InstallApp visible={Boolean(session)} />
+        </div>}
+        <InstallApp visible={Boolean(session)} />
+      </details>
     </>
   )
 }

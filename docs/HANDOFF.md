@@ -345,6 +345,12 @@ Playwright 24/24 pada Chromium desktop dan emulasi HP, termasuk penerimaan undan
 
 Kandidat tampilan ini (`3e4814e`) dideploy 100% ke staging privat, versi `236245d3-c753-459d-8617-022bbeaffc4c`, deployment `86188d80-172a-4df1-a491-2b0f856fc29b`. Rollback: `3d82e5a4-a52d-4089-b684-16fd5a84042e`. Kebijakan satu pemilik, TOTP, staging URL, database, preview nonaktif, dan Cron kosong dipertahankan. Tidak ada perubahan production, `main`, atau branch Codex.
 
+## V0.9 · Dashboard mobile beranda dan modul terpisah
+
+Ruang kerja menampilkan Harian, Operasional, dan Pengelolaan. Membuka satu modul menyembunyikan modul lain, tanpa membuang draf atau state di halaman. Navigasi keyboard, browser Back, dan tautan dari notifikasi tetap didukung; fragmen Push tidak mengubah halaman sebelum lolos pemeriksaan yang sudah ada. Akun dan pemasangan dipindahkan ke panel ringkas. Tidak ada perubahan otorisasi server, data, atau skema.
+
+Playwright desktop/emulasi HP: 23/24 pada run pertama; satu tes Push desktop sempat gagal karena berpindah halaman sebelum tag ditolak, diperbaiki dan tes Push 2/2 lulus saat diulang. Build staging, typecheck, lint terarah, dan budget gzip awal (101.146 byte JS, 5.974 byte CSS) lulus. Tampilan 375 px diperiksa dengan fixture sintetis lokal.
+
 ## Pekerjaan berikutnya
 
 1. Lengkapi paritas histori dan status yang belum tercakup sebelum cutover; latihan impor terarah dengan fixture sintetis sudah lulus. Pertahankan D1/R2 sebagai rollback.

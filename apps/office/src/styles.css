@@ -174,3 +174,39 @@
     }
   }
 }
+
+@layer components {
+  .workspace-hub { @apply mx-auto max-w-4xl; }
+  .hub-hero { @apply mt-4 rounded-2xl bg-burgundy px-5 py-5 text-white sm:mt-8 sm:px-8 sm:py-8; }
+  .hub-kicker { @apply text-[0.65rem] font-semibold tracking-widest text-[#f1d9df]; }
+  .hub-hero h2 { @apply mt-1 text-3xl leading-tight font-semibold tracking-tight sm:text-4xl; }
+  .hub-hero h2:focus-visible { outline-color: white; }
+  .hub-hero p { @apply mt-2 text-sm leading-relaxed text-[#f1d9df]; overflow-wrap: anywhere; }
+  .hub-group { @apply mt-5 sm:mt-7; }
+  .hub-group h3 { @apply text-lg font-semibold tracking-tight; }
+  .hub-group > p { @apply mt-0.5 text-xs leading-relaxed text-[#62585b]; }
+  .hub-grid { @apply mt-2.5 grid grid-cols-2 gap-2.5 sm:gap-3; }
+  .hub-grid li { @apply min-w-0; }
+  .hub-grid a {
+    @apply flex h-full min-h-18 min-w-0 items-center justify-between gap-1.5 rounded-xl border border-[#e8dde0] bg-white px-3 py-2.5 text-charcoal hover:border-burgundy hover:bg-[#fbf6f7] sm:px-4;
+  }
+  .hub-grid a > span:first-child { @apply min-w-0; overflow-wrap:anywhere; }
+  .hub-grid strong { @apply block text-[0.9rem] font-semibold leading-tight; }
+  .hub-grid small { @apply mt-1 block text-[0.72rem] leading-snug text-[#62585b] sm:text-xs; }
+  .hub-chevron { @apply shrink-0 text-xl leading-none text-burgundy; }
+  .workspace-return { @apply mt-3; }
+  .workspace-return a { @apply inline-flex min-h-11 items-center gap-2 font-semibold text-burgundy; }
+  .workspace-return + .workspace-content .agenda-panel:first-child { @apply mt-1; }
+  .workspace-account { @apply mx-auto mt-5 max-w-4xl rounded-xl border border-[#e8dde0] bg-white px-4 sm:px-5; }
+  .workspace-account summary { @apply min-h-11 cursor-pointer py-3 text-sm font-semibold text-burgundy; }
+  .account-body { @apply pb-3 text-sm text-[#62585b]; overflow-wrap:anywhere; }
+  .account-body button { @apply mt-2 min-h-11 rounded border border-[#ddcbd1] px-3 font-semibold text-burgundy hover:bg-[#f7eff1]; }
+  .account-body li { @apply mt-1; }
+  .push-settings h2 { @apply text-xl font-semibold tracking-tight; }
+  .push-intro { @apply mt-2 mb-3 text-sm leading-relaxed text-[#62585b]; }
+  .push-settings fieldset { @apply mt-4 grid min-w-0 gap-2 border-t border-[#e8dde0] pt-2; }
+  .push-settings legend { @apply font-semibold; }
+  .push-settings label { @apply min-w-0; overflow-wrap:anywhere; }
+  .push-settings input[type="time"] { @apply max-w-full min-w-0; }
+  .push-settings form button { @apply mt-2 justify-self-start; }
+}

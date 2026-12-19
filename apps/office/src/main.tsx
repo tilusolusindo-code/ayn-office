@@ -44,12 +44,6 @@ function App() {
     setAttempt((previous) => previous + 1)
   }
 
-  const status = {
-    loading: 'Memeriksa koneksi',
-    ready: 'Terhubung',
-    error: 'API tidak tersedia',
-  }[connection.state]
-
   return (
     <div className="office-shell">
       <a className="skip-link" href="#main-content">Langsung ke konten</a>
@@ -64,28 +58,6 @@ function App() {
           connectionProblem={connection.state==='error'||(attempt>0&&connection.state==='loading')}
           retrying={connection.state==='loading'}
           retryConnection={retryHealth}
-          workspaceOverview={<>
-            <section className="intro" aria-labelledby="office-title">
-              <p className="eyebrow">V0.8 · Lingkungan pengembangan</p>
-              <h1 id="office-title">{appName}</h1>
-              <p>Ruang kerja privat untuk administrasi pimpinan dan tim.</p>
-            </section>
-            <section className="connection-panel" aria-labelledby="connection-title">
-              <div>
-                <h2 id="connection-title">Koneksi aplikasi</h2>
-                <p role="status" className="connection-status" data-state={connection.state}>
-                  <span aria-hidden="true" />{status}
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={connection.state === 'loading'}
-                onClick={retryHealth}
-              >
-                Periksa ulang
-              </button>
-            </section>
-          </>}
         />
       </main>
     </div>

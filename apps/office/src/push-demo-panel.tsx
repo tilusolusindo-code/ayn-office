@@ -52,7 +52,10 @@ export function PushDemoPanel() {
         if (response.ok) {
           const {section}=pushClickResult.parse(await response.json())
           if (controller.signal.aborted||window.location.hash!==hash) return
-          document.getElementById(section==='agenda'?'agenda-title':'access-notifications-title')?.scrollIntoView()
+          window.history.replaceState(null,'',window.location.pathname+window.location.search+
+            (section==='agenda'?'#agenda-title':'#access-notifications-title'))
+          window.dispatchEvent(new HashChangeEvent('hashchange'))
+          return
         } else if (response.status!==404) return
         window.history.replaceState(null,'',window.location.pathname+window.location.search)
       } catch { /* Preserve the fragment if the private route cannot be checked. */ }
@@ -135,9 +138,9 @@ export function PushDemoPanel() {
     await subscription?.unsubscribe().catch(()=>false)
     setMessage('Pengiriman ke browser ini sudah dinonaktifkan di AYN.')
   }
-  return <section className="agenda-panel" aria-labelledby="push-demo-title">
+  return <section className="agenda-panel push-settings" aria-labelledby="push-demo-title">
     <h2 id="push-demo-title">Pengaturan notifikasi simulasi</h2>
-    <p>Mode development. Perangkat simulasi tidak meminta izin sistem. Opsi push khusus uji memerlukan persetujuan eksplisit.</p>
+    <p className="push-intro">Simulasi untuk staging. Izin browser hanya diminta jika Anda memilih mengaktifkan push browser.</p>
     <p>{status.enabled?'Perangkat simulasi aktif.':'Perangkat simulasi belum aktif.'}</p>
     <button type="button" disabled={busy} onClick={async()=>{
       if (status.enabled) {
