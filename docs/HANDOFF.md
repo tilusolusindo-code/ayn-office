@@ -2,7 +2,7 @@
 
 ## Milestone aktif
 
-V0.6 aktif · alur editorial CMS privat tersedia secara lokal. Staging autentikasi aplikasi dan snapshot publik masih tertunda.
+V0.6 aktif · alur editorial privat dan snapshot Website demo tersedia secara lokal. Staging autentikasi aplikasi serta commerce demo masih tertunda.
 
 ## Pekerjaan tersimpan
 
@@ -56,6 +56,11 @@ V0.6 aktif · alur editorial CMS privat tersedia secara lokal. Staging autentika
 - Verifikasi 19 Des 2026: Vitest 69/69, regresi Playwright 34/34 termasuk CMS 2/2 (desktop dan emulasi ponsel dengan Chromium lokal), typecheck, lint, dan build lulus. `pnpm db:migrate:local` menerapkan 38 migrasi; cek SQLite terisolasi menunjukkan integritas OK dan nol pelanggaran foreign key.
 - Jalur koordinasi: branch `feat/cms-private-editorial` berbasis main D1/R2; jangan mencampur dengan `migration/supabase-postgres-storage`. Checkpoint migrasi [07fe21e](https://github.com/tilusolusindo-code/ayn-office/commit/07fe21e760923553bc92d432e82e168b8cbfa9f9) dan log edge memverifikasi probe tertutup Hyperdrive/Postgres dan operasi Storage sintetis. Probe lolos, tetapi UAT aplikasi melalui Access belum berjalan dan bukan cutover aplikasi.
 
+## CMS V0.6 · checkpoint snapshot demo terisolasi
+
+- Endpoint Pimpinan untuk unduh JSON versi terakhir disetujui hanya aktif di development dan demo. Ekspor mencatat mandat dan versi melalui `0039_cms_snapshot_exports.sql`; tidak memindahkan data. Snapshot terdiri dari empat field yang diizinkan, tanpa workspace, mandat, catatan revisi, atau metadata internal.
+- Operator mengimpor/mencabut snapshot sintetis melalui CLI lokal pada [Public Web](../apps/public-web/README.md). Worker yang terpisah tidak mempunyai binding database atau akses ke API privat, gagal tertutup di hostname selain loopback, dan menyajikan teks yang sudah di-escape dengan kebijakan tanpa skrip. Smoke Worker lokal: import → HTTP 200, remove → 404. Regresi 71/71 Vitest, 34/34 Playwright; typecheck, lint, dan build Office/Public Web lulus. SQLite: 39 migrasi, integritas OK, nol pelanggaran foreign key. Tidak ada deployment, pembukaan rute, atau data pengguna asli.
+
 ## File, migrasi, dan verifikasi
 
 - Modul `apps/api/src/finance`, panel Finance, kontrak Finance, serta migrasi `0024_finance_cash_ledger.sql` dan `0025_finance_budget_lines.sql`.
@@ -96,5 +101,5 @@ Pemilik membuat repository privat [tilusolusindo-code/ayn-office](https://github
 
 ## Pekerjaan berikutnya
 
-1. Lanjutkan V0.6 dari snapshot terisolasi untuk Worker public-web. Tetapkan allowlist field dan binding terpisah (jangan beri Worker publik akses ke D1 privat). Gunakan data sintetis untuk tes publikasi dan pencabutan; tidak ada deployment/aktivasi publik tanpa persetujuan. Lanjutkan gift card sintetis dan perdagangan demo setelah alur publikasi teruji.
+1. Lanjutkan V0.6 ke gift card dan perdagangan simulasi. Pertahankan pemisahan data, nominal sintetis, tidak ada payment gateway, voucher riil, transaksi aktual, atau deployment. Publikasi live tetap memerlukan otorisasi terpisah.
 2. Sebelum penggunaan data nyata atau staging/production, periksa izin serta kebijakan dan biaya penyimpanan, akses dan retensi.

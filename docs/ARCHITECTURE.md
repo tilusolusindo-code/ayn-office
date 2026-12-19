@@ -8,4 +8,4 @@ Arah dependensi berjalan dari aplikasi ke paket. Layanan domain menerima antarmu
 
 Struktur kepanitiaan PORA dibaca dari event administratif dan scope IAM yang sama, melalui repository di modul PORA. Divisi berasal dari `access_divisions`, sedangkan jabatan dan masa penugasan berasal dari `active_mandates`. Hak baca mengikuti mandat pilihan dan batas workspace, event, serta divisi di D1.
 
-Website demo kelak dibangun di `apps/public-web` sebagai Worker mandiri yang membaca snapshot yang disetujui. Worker tersebut tidak memiliki binding penyimpanan privat.
+`apps/public-web` adalah Worker demo localhost tanpa binding D1/R2 atau modul Office. Operator mengimpor JSON allowlist hasil ekspor versi CMS yang disetujui; hanya snapshot sintetis lokal yang dibundel. Persetujuan tidak menerbitkan konten, dan pencabutan demo berarti menghapus snapshot lalu membangun ulang. Jalur penerbitan live dengan outbox dan rekonsiliasi belum tersedia.

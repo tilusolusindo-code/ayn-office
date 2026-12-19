@@ -1,4 +1,4 @@
-import { cmsCreate, cmsDecision, cmsEdit, cmsPage, cmsPath } from '@ayn/contracts'
+import { cmsCreate, cmsDecision, cmsEdit, cmsPage, cmsPath, publicSnapshot } from '@ayn/contracts'
 import type { CmsPage } from '@ayn/contracts'
 import { useRef, useState } from 'react'
 import { mandateLabel } from './access-labels'
@@ -73,6 +73,35 @@ function Drafts({endpoint}:{endpoint:string}) {
     if (await save(endpoint+'/'+item.id+'/decision','POST',{version:item.version,decision:'approve'})) move(after)
   }
 
+  async function exportDemo(item:Draft) {
+    if (pending.current) return
+    pending.current=true
+    setBusy(true)
+    setMessage('')
+    let link:string|undefined
+    try {
+      const response=await fetch(endpoint+'/'+item.id+'/export-demo',{method:'POST',
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({version:item.version})})
+      if (!response.ok) throw new Error('Export unavailable')
+      const result=publicSnapshot.parse(await response.json())
+      link=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}))
+      const anchor=document.createElement('a')
+      anchor.href=link
+      anchor.download='ayn-snapshot-'+result.slug+'.json'
+      anchor.click()
+      setMessage('Snapshot demo diunduh. Belum ada publikasi.')
+    } catch {
+      setMessage('Snapshot demo tidak dapat diunduh. Periksa status konten dan izin.')
+    } finally {
+      if (link) {
+        const url=link
+        window.setTimeout(()=>URL.revokeObjectURL(url),1000)
+      }
+      pending.current=false
+      setBusy(false)
+    }
+  }
+
   return <>
     <p role="status">{message}</p>
     {loading && <p>Memuat draf…</p>}
@@ -95,6 +124,7 @@ function Drafts({endpoint}:{endpoint:string}) {
       <p><strong>{labels[item.status]}</strong> · {item.slug} · Versi {item.version}</p>
       <details><summary>Baca isi</summary><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{item.content}</p></details>
       {item.reason && <p>Catatan revisi: {item.reason}</p>}
+      {page?.canExport && item.status==='approved' && <button type="button" disabled={busy} onClick={()=>void exportDemo(item)}>Unduh snapshot demo</button>}
       {item.canEdit && <button type="button" disabled={busy} onClick={()=>{setEditing(item.id);setReturning(undefined)}}>Ubah draf</button>}
       {item.canSubmit && editing!==item.id && <button type="button" disabled={busy} onClick={async()=>{
         if (await save(endpoint+'/'+item.id+'/submit','POST',{version:item.version})) move(after)

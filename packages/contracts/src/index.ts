@@ -60,3 +60,4 @@ export * from './secretariat'
 export * from './archive'
 
 export * from './cms'
+export * from './public-snapshot'

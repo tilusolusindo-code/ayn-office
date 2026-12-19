@@ -1,4 +1,5 @@
 import { expect,test } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { startAccessHarness } from '../support/access'
 
@@ -21,7 +22,7 @@ test('PA mengajukan draf dan pimpinan menyetujui tanpa menerbitkan',async({page,
         const headers=new Headers(await request.allHeaders())
         headers.set('Cf-Access-Jwt-Assertion',jwt)
         const sent=request.postDataBuffer()
-        const result=await h.app.request(request.url(),{method:request.method(),headers,body:sent?new Uint8Array(sent):undefined},h.bindings)
+        const result=await h.app.request(request.url(),{method:request.method(),headers,body:sent?new Uint8Array(sent):undefined},{...h.bindings,ENABLE_DEMO:'true'})
         await route.fulfill({status:result.status,headers:Object.fromEntries(result.headers),body:Buffer.from(await result.arrayBuffer())})
       })
       await target.goto(baseURL!)
@@ -41,5 +42,11 @@ test('PA mengajukan draf dan pimpinan menyetujui tanpa menerbitkan',async({page,
     await chief.getByRole('button',{name:'Setujui tanpa menerbitkan'}).click()
     await expect(chief.getByText('Disetujui, belum terbit',{exact:true})).toBeVisible()
     await expect(chief.getByRole('button',{name:'Simpan draf CMS'})).toHaveCount(0)
+    const [file]=await Promise.all([owner.waitForEvent('download'),chief.getByRole('button',{name:'Unduh snapshot demo'}).click()])
+    expect(file.suggestedFilename()).toBe('ayn-snapshot-berita-demo.json')
+    expect(JSON.parse(await readFile(await file.path(),'utf8'))).toEqual({
+      schema:1,slug:'berita-demo',title:'Berita sintetis',content:'Konten untuk ditinjau, bukan diterbitkan.',
+    })
+
   } finally { await owner.close();await h.runtime.dispose() }
 })

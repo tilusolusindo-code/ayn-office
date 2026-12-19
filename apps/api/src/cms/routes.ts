@@ -1,4 +1,4 @@
-import { cmsCreate, cmsDecision, cmsEdit, cmsId, cmsQuery, cmsSubmit, delegationId } from '@ayn/contracts'
+import { cmsCreate, cmsDecision, cmsEdit, cmsId, cmsQuery, cmsSubmit, delegationId, publicSnapshot } from '@ayn/contracts'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
@@ -6,6 +6,8 @@ import { accessAuth, sameOrigin } from '../access/auth'
 import type { AccessEnv, AccessVerifier } from '../access/auth'
 import { createAccessVerifier } from '../access/identity'
 import { cmsRepository } from './repository'
+
+const demoAllowed=(env:AccessEnv['Bindings'])=>env.APP_MODE==='development'&&env.ENABLE_DEMO==='true'
 
 type Env = AccessEnv & {Variables:{cms:ReturnType<typeof cmsRepository>}}
 const base = '/api/v1/cms/:mandateId/drafts'
@@ -32,7 +34,7 @@ export function cmsRoutes(verify:AccessVerifier=createAccessVerifier()) {
   router.get(base,authorize,async context=>{
     const input=cmsQuery.safeParse(context.req.query())
     if (!input.success) return context.json(invalid,400)
-    const page=await context.var.cms.list(input.data.after)
+    const page=await context.var.cms.list(input.data.after,demoAllowed(context.env))
     return page?context.json(page):context.json(missing,404)
   })
   router.post(base,authorize,limit,jsonOnly,async context=>{
@@ -62,6 +64,20 @@ export function cmsRoutes(verify:AccessVerifier=createAccessVerifier()) {
     if (!id.success||!input.success) return context.json(invalid,400)
     const result=await context.var.cms.change(id.data,{kind:'decide',input:input.data})
     return result==='updated'?context.body(null,204):context.json({error:{code:result}},result==='conflict'?409:404)
+  })
+  const demoOnly=createMiddleware<Env>(async (context,next)=>{
+    if (!demoAllowed(context.env)) return context.json(missing,404)
+    await next()
+  })
+  router.post(base+'/:id/export-demo',demoOnly,authorize,limit,jsonOnly,async context=>{
+    const id=cmsId.safeParse(context.req.param('id'))
+    const input=cmsSubmit.safeParse(await context.req.json().catch(()=>null))
+    if (!id.success||!input.success) return context.json(invalid,400)
+    const row=await context.var.cms.exportSnapshot(id.data,input.data.version)
+    if (!row) return context.json(missing,404)
+    const snapshot=publicSnapshot.parse({schema:1,...row})
+    context.header('Content-Disposition',`attachment; filename="ayn-snapshot-${snapshot.slug}.json"`)
+    return context.json(snapshot)
   })
   return router
 }

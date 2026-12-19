@@ -1,5 +1,6 @@
 import { expect,it } from 'vitest'
 import { SESSION_PATH,cmsPage,cmsPath } from '../../packages/contracts/src/index'
+import { publicWeb } from '../../apps/public-web/worker'
 import { startAccessHarness } from '../support/access'
 
 it('menjaga draf dan keputusan CMS privat, berversi, dan terpisah antar workspace',async()=>{
@@ -7,11 +8,11 @@ it('menjaga draf dan keputusan CMS privat, berversi, dan terpisah antar workspac
   const db=h.database
   const site='https://office.example.invalid'
   type Actor={jwt:string;cookie?:string}
-  async function request(path:string,a?:Actor,method='GET',body?:object,origin=site) {
+  async function request(path:string,a?:Actor,method='GET',body?:object,origin=site, mode:'off'|'on'|'production'='off') {
     const headers=new Headers({Origin:origin,'Content-Type':'application/json'})
     if (a) headers.set('Cf-Access-Jwt-Assertion',a.jwt)
     if (a?.cookie) headers.set('Cookie',a.cookie)
-    return h.app.request(site+path,{method,headers,body:body?JSON.stringify(body):undefined},h.bindings)
+    return h.app.request(site+path,{method,headers,body:body?JSON.stringify(body):undefined},{...h.bindings,APP_MODE:mode==='production'?'production':'development',ENABLE_DEMO:mode==='off'?'false':'true'})
   }
   async function login(subject:string) {
     const jwt=await h.assertion(subject)
@@ -66,6 +67,24 @@ it('menjaga draf dan keputusan CMS privat, berversi, dan terpisah antar workspac
     expect(await status(change(path),pa,'PATCH',{version:6,title:'Ubah',content:'Ubah'})).toBe(409)
     expect(await status(change(chief)+'/publish',owner,'POST',{version:6})).toBe(404)
     expect(await status('/berita-sintetis')).toBe(404)
+    const exportPath=change(chief)+'/export-demo'
+    expect(await status(exportPath,owner,'POST',{version:6})).toBe(404)
+    expect(await status(exportPath,owner,'POST',{version:6},site,'production')).toBe(404)
+    expect(await status(exportPath,owner,'POST',{version:5},site,'on')).toBe(404)
+    expect(await status(change(path)+'/export-demo',pa,'POST',{version:6},site,'on')).toBe(404)
+    expect(await status(change(cmsPath('other'))+'/export-demo',other,'POST',{version:6},site,'on')).toBe(404)
+    expect(await status(exportPath,owner,'POST',{version:6},'https://outside.example.invalid','on')).toBe(403)
+    const exported=await request(exportPath,owner,'POST',{version:6},site,'on')
+    expect(exported.status).toBe(200)
+    expect(exported.headers.get('Content-Disposition')).toBe('attachment; filename="ayn-snapshot-berita-sintetis.json"')
+    const snapshot=await exported.json()
+    expect(snapshot).toEqual({schema:1,slug:'berita-sintetis',title:'CMS sintetis',content:'Konten revisi'})
+    const url=new Request('http://127.0.0.1/artikel/berita-sintetis')
+    expect(await (await publicWeb([snapshot])(url,{PUBLIC_WEB_MODE:'demo'})).text()).toContain('Konten revisi')
+    expect((await publicWeb([])(url,{PUBLIC_WEB_MODE:'demo'})).status).toBe(404)
+    expect((await db.prepare('SELECT workspace_id,draft_id,version,actor_mandate_id FROM cms_snapshot_exports').all()).results)
+      .toEqual([{workspace_id:'cms-a',draft_id:id,version:6,actor_mandate_id:'chief'}])
+
     expect((await db.prepare('SELECT version,status,actor_mandate_id FROM cms_draft_revisions WHERE id=? ORDER BY version').bind(id).all()).results).toEqual(
       ['draft','in_review','changes_requested','draft','in_review','approved'].map((state,i)=>({version:i+1,status:state,actor_mandate_id:[2,5].includes(i)?'chief':'pa'})),
     )

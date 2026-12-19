@@ -35,4 +35,4 @@ Personal Assistant kini dapat meninjau perubahan atau pembatalan Google terhadap
 
 PORA Office V0.4 memiliki fondasi program dan event administratif lokal, terintegrasi dengan cakupan IAM dan audit versi. Panel kepanitiaan menampilkan divisi dan mandat efektif sesuai jabatan pengguna. Pengelola yang berwenang dapat membuat dan mengganti nama divisi serta menerbitkan undangan jabatan berjenjang pada event terbuka. Siklus akses historis, GIS, adapter persetujuan dan pengaitan agenda mengikuti checkpoint selanjutnya.
 
-Website Management memiliki panel CMS privat: siklus PA → peninjauan Pimpinan → persetujuan atau revisi. Publikasi, snapshot terisolasi dan commerce demo tetap tertunda.
+Website Management memiliki panel CMS privat: siklus PA → peninjauan Pimpinan → persetujuan atau revisi. Ekspor snapshot dan Worker demo terisolasi tersedia di lokal; publikasi live serta commerce demo tetap tertunda.

@@ -28,7 +28,7 @@ export function cmsRepository(db:D1Database,identity:AccessIdentity,sessionHash:
   const mayCreate = () => query("SELECT 1 FROM actor WHERE role='assistant'").bind(...actor).first()
   const visible = (id:string) => query(`SELECT 1 ${records} WHERE r.id=?5`).bind(...actor,id).first()
   return {
-    async list(after?:string):Promise<CmsPage|null> {
+    async list(after:string|undefined,demo:boolean):Promise<CmsPage|null> {
       const [allowed,result] = await db.batch([
         query('SELECT role FROM actor').bind(...actor),
         query(`SELECT r.id,r.slug,r.title,r.content,r.version,r.status,r.reason,
@@ -38,7 +38,8 @@ export function cmsRepository(db:D1Database,identity:AccessIdentity,sessionHash:
       if (!allowed?.results.length || !result) return null
       const rows = result.results as Row[]
       return {entries:rows.slice(0,20).map(r=>({...r,canEdit:!!r.canEdit,canSubmit:!!r.canSubmit,canDecide:!!r.canDecide})),
-        next:rows.length>20 ? rows[19]!.id : null,canCreate:(allowed.results[0] as {role:string}|undefined)?.role==='assistant'}
+        next:rows.length>20 ? rows[19]!.id : null,canCreate:(allowed.results[0] as {role:string}|undefined)?.role==='assistant',
+        canExport:demo&&(allowed.results[0] as {role:string}|undefined)?.role==='owner'}
     },
     async create(input:CmsCreate) {
       const args = [...actor,input.id,input.slug,input.title,input.content] as const
@@ -52,6 +53,18 @@ export function cmsRepository(db:D1Database,identity:AccessIdentity,sessionHash:
         .bind(...args).first()
       if (replay) return 'replayed'
       return await mayCreate()?'conflict':'not_found'
+    },
+    async exportSnapshot(id:string,version:number) {
+      const args=[...actor,id,version,crypto.randomUUID()] as const
+      const scope=`${records} WHERE a.role='owner' AND r.id=?5 AND r.version=?6 AND r.status='approved'`
+      const [write,read] = await db.batch([
+        query(`INSERT INTO cms_snapshot_exports (workspace_id,export_id,draft_id,version,actor_mandate_id,occurred_at)
+          SELECT r.workspace_id,?7,r.id,r.version,a.id,unixepoch() ${scope}`).bind(...args),
+        query(`SELECT r.slug,r.title,r.content ${scope}
+          AND EXISTS (SELECT 1 FROM cms_snapshot_exports e WHERE e.workspace_id=a.workspace_id AND e.export_id=?7)`)
+          .bind(...args),
+      ])
+      return write?.meta.changes===1 ? read?.results[0] : undefined
     },
     async change(id:string,action:Action) {
       const version=action.kind==='submit'?action.version:action.input.version
