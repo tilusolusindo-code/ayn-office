@@ -108,3 +108,11 @@ Rollback Worker tidak membatalkan penulisan PostgreSQL, objek Storage,
 atau Google Calendar. Hentikan penulisan dan rekonsiliasi perubahan sejak
 snapshot sebelum mengarahkan ulang lalu lintas ke penyimpanan lama.
 Jangan hapus resource rollback atau jalankan migrasi balik destruktif.
+
+## Bukti lanjutan setelah deployment UAT
+
+- Rollback versi Worker staging dan pemulihan 100% ke kandidat telah diuji.
+  Health tanpa autentikasi tetap diarahkan ke Access setelah pemulihan.
+  Ini tidak membuktikan rollback data atau profil produksi.
+- Bucket privat dan RLS objek diperiksa tanpa membaca isi. Uji browser
+  aktual harus memakai [checklist pemilik](V1_OWNER_UAT.md).

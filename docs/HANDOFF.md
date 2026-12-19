@@ -422,3 +422,22 @@ setelah login, dan sebelum cutover resmi.
   ada. Login pada kandidat ini, Storage autentik, skenario lintas identitas,
   provider nyata dan PWA pada perangkat fisik belum diverifikasi. Jangan
   menandai siap production. Lihat [gerbang V1](V1_RELEASE_GATE.md).
+
+### Uji rollback cloud dan baseline Storage · 19 Desember 2026 WIB
+
+- Hanya Worker staging: portal Cloudflare mengonfirmasi pindah 100% ke versi
+  `d14e56ff-28f2-4a8b-9006-fa79a3e58938` pada deployment
+  `8af3913b-c4c2-4804-8b35-e531d8e6e9d9`, lalu mengembalikan versi UAT
+  `cfb3a44a-fce8-415a-bb69-dd21e039bc46` 100% pada
+  `5e1e0729-28b2-4dad-a74f-37013c539326`. Tidak ada simulasi rollback
+  database, perubahan kebijakan Access, URL preview, atau Cron. GET health
+  anonim setelah dipulihkan tetap 302 ke Access tim.
+- Pemeriksaan Supabase staging hanya metadata: satu bucket
+  `ayn-office-private` terkonfirmasi tidak publik, RLS tabel objek aktif,
+  nol objek, dan nol lampiran pada dokumen UAT yang dipilih sebelum tes.
+  Tidak ada isi berkas yang dibaca. Ini bukan verifikasi upload/download
+  cloud setelah MFA.
+- Langkah yang benar-benar membutuhkan pemilik dikonsolidasikan di
+  [satu checklist UAT](V1_OWNER_UAT.md). Berkas fixture teks 55 byte tulen
+  untuk tes dapat diunduh dari percakapan. Google, Web Push dan Cron belum
+  diaktifkan. Tidak ada merge atau deployment production.
