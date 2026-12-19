@@ -1,6 +1,6 @@
 # Kesiapan staging privat V0.9
 
-**Status: staging cloud sudah menerima kandidat, tetapi UAT masih tertutup menunggu MFA.** Perubahan dilakukan hanya pada Worker staging dan proyek Supabase Free khusus AYN Office. Production, Rekhastha, branch Codex, URL publik, Cron, dan provider Push tidak disentuh.
+**Status: URL staging privat sudah tersedia untuk UAT pemilik; pengujian setelah login masih tertunda.** Perubahan dilakukan hanya pada Worker staging dan proyek Supabase Free khusus AYN Office. Production, Rekhastha, branch Codex, URL publik, Cron, dan provider Push tidak disentuh.
 
 ## Bukti lokal
 
@@ -27,3 +27,9 @@
 - Supabase Free menerapkan `0031–0036`; 14 tabel baru memiliki RLS. Login runner hanya anggota role pemroses, bukan role API. Koneksi Hyperdrive runner terpisah dengan cache nonaktif. Bucket privat dengan nol objek; Secret Storage diwarisi. Tidak ada panggilan byte end-to-end pada versi baru yang tervalidasi.
 - Hostname workers.dev dan preview dinonaktifkan; Cron kosong. HTTP anonim GET health mendapat 404. Tidak ada klaim login, MFA, UI cloud atau pengiriman perangkat yang sudah lolos.
 - Aplikasi Access staging hanya mengizinkan pemilik. Prasyarat Independent MFA belum aktif pada akun. Pemilik perlu mengizinkan TOTP di **Zero Trust → Access controls → Access settings**, tanpa memilih penerapan global untuk semua aplikasi. Setelah prasyarat itu terverifikasi, wajibkan MFA pada aplikasi **AYN Office PostgreSQL Staging** saja, lalu uji login/MFA sebelum menyatakan UAT siap. Lihat [prasyarat Cloudflare](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/mfa-requirements/#prerequisites) dan [pendaftaran authenticator](https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/independent-mfa/#enroll-authenticators).
+
+## Handoff UAT privat
+
+- [Buka staging AYN Office](https://ayn-office-postgres-staging.adityaluthfifatih.workers.dev/). Access hanya mengizinkan identitas pemilik dan mewajibkan Authenticator TOTP khusus aplikasi ini. Audience dan kebijakan Allow tidak berubah. Jangan tambahkan bypass atau tautan preview.
+- Verifikasi anonim dari cloud: halaman utama, health API, manifest, dan service worker mengembalikan HTTP 302 ke login Cloudflare Access. Setelah login, pemilik membuka tautan undangan yang diberikan secara privat di browser yang sama dan memilih **Terima undangan**. Jangan simpan kode authenticator, undangan, atau cookie sesi di repo/log.
+- Data kerja hanya workspace sintetis. UAT terautentikasi untuk UI/API dan smoke PostgreSQL/Storage, Google, PWA serta Push perangkat nyata masih harus dilakukan. Cron kosong. Jika Access tidak berfungsi, tutup hostname sebelum mengubah kebijakan atau deployment.

@@ -327,8 +327,14 @@ Supabase Free AYN Office menerapkan `0031–0036` dalam satu transaksi. Empat be
 
 Aplikasi Access staging sudah hanya mengizinkan satu pemilik. Independent MFA di organisasi Cloudflare belum dikonfigurasi; tidak diubah karena izin terbatas pada staging. Gerbang bersama ini memerlukan pemilik mengizinkan authenticator TOTP tanpa memberlakukan MFA ke seluruh aplikasi. Baru setelah itu set MFA wajib pada aplikasi staging, buktikan login, UI/API dari akun yang diizinkan, dan lakukan smoke PostgreSQL/Storage memakai data sintetis. Jangan buka URL sebelum kebijakan staging diperiksa ulang. [Laporan staging](STAGING_V09_READINESS.md) mencatat langkah dan batasan.
 
+## V0.9 · URL staging privat dibuka untuk UAT
+
+TOTP diaktifkan organisasi oleh pemilik tanpa penerapan global. Cloudflare Access mewajibkan TOTP hanya pada `AYN Office PostgreSQL Staging` setiap login Access, tanpa mengubah AUD dan dengan satu kebijakan Allow khusus pemilik. URL [staging privat](https://ayn-office-postgres-staging.adityaluthfifatih.workers.dev/) aktif; preview nonaktif dan Cron kosong. Permintaan anonim ke `/`, `/api/v1/health`, `/manifest.webmanifest`, dan `/sw.js` menerima redirect 302 ke Cloudflare Access, bukan aset atau respons API.
+
+Workspace `AYN Office UAT Synthetic` dan satu undangan owner terikat alamat Access yang sudah diizinkan disiapkan untuk UAT. Token hanya disimpan sebagai hash di Supabase dan dikirim ke pemilik secara privat, tidak di GitHub. Undangan berlaku 24 jam, mandat uji berlaku sampai 26 Desember 2026 sekitar 22.28 WIB. Tidak ada klaim login/TOTP pengguna, UI/API terautentikasi, atau byte Storage/Push live sudah lulus. Deployment staging tetap `7a46fa60`, tidak ada deployment production, perubahan layanan berbayar, atau merge.
+
 ## Pekerjaan berikutnya
 
 1. Lengkapi paritas histori dan status yang belum tercakup sebelum cutover; latihan impor terarah dengan fixture sintetis sudah lulus. Pertahankan D1/R2 sebagai rollback.
-2. Kandidat dan binding staging sudah terpasang dengan ingress tertutup. Selesaikan prasyarat Independent MFA, kebijakan aplikasi staging, dan UAT terautentikasi. Jangan menyalakan Cron sebelum fixture lolos.
+2. Pemilik membuka URL privat, menyelesaikan Access + TOTP, lalu menerima undangan workspace sintetis. Jalankan UAT terautentikasi sebelum mengaktifkan Cron; rollback Worker dan penutupan hostname tetap tersedia.
 3. Sebelum menyatakan V1 siap rilis, buktikan UAT Cloudflare Access dan MFA dalam staging tertutup; verifikasi Google OAuth/Calendar, PWA dan Web Push di Android/iPhone sungguhan. Tidak ada cutover atau deployment production tanpa izin pemilik.
