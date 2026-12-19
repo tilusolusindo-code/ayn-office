@@ -1,5 +1,10 @@
 # Changelog
 
+## Migrasi PostgreSQL dan Storage · bukti edge dan gerbang RLS
+
+- Menyimpan runner Cron tertutup, guard penjadwalan dan pengujian rollback lampiran. Upload serta download sintetis tercatat dari edge dan Worker dipulihkan dengan Secret terjaga.
+- Menerapkan skema Team Office, PORA dan persetujuan pada Supabase pribadi. Aktivasi role staging modul baru tertahan sampai kebijakan RLS berlingkup workspace diuji.
+
 ## Migrasi PostgreSQL dan Storage · persetujuan administratif staging
 
 - Memindahkan persetujuan administratif, audit, dan inbox reviewer ke PostgreSQL. Keputusan mengunci workspace untuk menyelaraskan penugasan dan perubahan reviewer.

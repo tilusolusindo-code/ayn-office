@@ -71,7 +71,8 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
       }
       return objects.has(key)?new Response(objects.get(key)):new Response(null,{status:404})
     })
-    const worker=createPostgresStaging(createAccessVerifier(()=>keys),connect,google.provider,storage)
+    const verifier=createAccessVerifier(()=>keys)
+    const worker=createPostgresStaging(verifier,connect,google.provider,storage)
     const assertion=(who:string,aud=audience)=>new SignJWT({email:who+'@example.invalid'})
       .setProtectedHeader({alg:'RS256',kid:'test'}).setIssuer('https://'+team).setSubject(who)
       .setAudience(aud).setIssuedAt().setExpirationTime('5m').sign(pair.privateKey)
@@ -286,6 +287,23 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     expect(content.headers.get('Content-Disposition')).toContain('attachment;')
     expect(content.headers.get('Cache-Control')).toBe('no-store')
     expect(await content.text()).toBe('synthetic attachment')
+    const rollbackFileId=crypto.randomUUID()
+    const rollbackForm=new FormData()
+    rollbackForm.set('id',rollbackFileId)
+    rollbackForm.set('assignmentGeneration','1')
+    rollbackForm.set('file',new File(['synthetic rollback'],'rollback.txt',{type:'text/plain'}))
+    const rollbackWorker=createPostgresStaging(verifier,()=>({query:db.query.bind(db),close:async()=>{},
+      transaction:operation=>db.transaction(async tx=>{
+        await operation(tx)
+        throw new Error('Synthetic forced rollback')
+      }),
+    }),google.provider,storage)
+    const rolledBack=await rollbackWorker.fetch(new Request(origin+files,{method:'POST',body:rollbackForm,headers:{
+      Origin:origin,'Cf-Access-Jwt-Assertion':owner,Cookie:cookie,
+    }}),{...env,...storageBindings})
+    expect(rolledBack.status).toBe(503)
+    expect(objects.size).toBe(1)
+    expect((await db.query('SELECT id FROM ayn_office.team_task_attachments WHERE id=$1',[rollbackFileId])).rows).toEqual([])
     expect((await send(download.replace('generation=1','generation=2'))).status).toBe(409)
     expect((await send(download.replace('owner-invite','wrong'))).status).toBe(404)
     const ownerCookie=cookie, outsideToken=await assertion('outside')

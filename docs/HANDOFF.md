@@ -223,8 +223,18 @@ Checkpoint PORA `85f6cc1` terverifikasi di GitHub. Persetujuan administratif sta
 
 Uji HTTP terfokus 20/20, regresi serial 101/101, PostgreSQL native 9/9, typecheck, lint dan build kedua Worker lulus. Migrasi belum diterapkan pada proyek cloud saat checkpoint ini karena retest Storage tertutup sedang berlangsung. Uji edge telah membuktikan penolakan sesi anonim, AUD salah, origin asing dan workspace asing, serta unggahan sah HTTP 201. Rangkaian terhenti pada replay akibat SQLSTATE `58000` setelah berganti koneksi dalam satu invokasi Cron. Objek uji dibersihkan, dengan metadata sintetis dipertahankan sampai reset percobaan. Retest berikutnya memakai satu koneksi dalam probe dan tetap menjalankan repository aplikasi asli.
 
+## Checkpoint 21 · Bukti Storage edge, rollback Worker dan gerbang RLS
+
+Checkpoint persetujuan `c8b9463` terverifikasi di GitHub. Retest menggunakan satu koneksi per rangkaian sintetis dan jendela Cron terbatas. Cron tercatat berjalan. PostgreSQL Supabase mencatat satu metadata dengan audit `uploaded` dan `downloaded` pada fixture, dan bucket privat AYN Office kembali berisi nol objek. Kontrol anonim, AUD salah, origin asing dan lintas workspace terbukti pada retest edge sebelumnya. Rollback paksa transaksi metadata dan pembersihan objek kompensasi dibuktikan pada tes HTTP lokal. Log edge yang dihimpun terpisah belum membuktikan langkah rollback paksa transaksi, jadi statusnya tetap terpisah dari rollback deployment.
+
+Cloudflare memulihkan versi `fe8cbc34-5f09-4f9b-a13e-5065988faccf` melalui deployment `6f0d3508-955b-4e6f-9cf3-d9c612ce4e42`. Pemeriksaan versi aktif memastikan Secret tetap ada, variabel probe absen dan observability nonaktif. Cron kosong, hostname dan preview nonaktif, dan GET anonim 404. Pembersihan SQL permanen fixture dibatalkan oleh konektor. Dua workspace sintetis, satu metadata dan audit tetap tersimpan untuk pemeriksaan. Pemeriksaan akhir mengonfirmasi nol mandat aktif, nol sesi aktif, dan nol objek Storage. Tidak ada workspace selain dua fixture pada pemeriksaan Supabase.
+
+Migrasi skema cloud yang diterapkan adalah `0014_team_core.sql`, `0016_team_collaboration.sql`, `0018_pora_report_metadata.sql`, dan `0020_administrative_approvals.sql`. Auto-review menolak `0015_staging_team_core_role.sql` karena kebijakan write memakai `USING/WITH CHECK true` dan bergantung pada filter workspace Worker. Jangan menerapkan `0015`, `0017`, `0019`, atau `0021` sebelum RLS yang membatasi workspace dan tindakan fixture diterapkan serta diuji. Pemeriksaan cloud memastikan role `ayn_app_staging` tidak bisa menulis transfer atau persetujuan baru, dan tidak bisa membaca isi LPJ. Worker aktif tetap pada komposisi pra-Team/PORA. Source, build dan tes modul PostgreSQL tersedia lokal dengan konfigurasi role simulasi.
+
+Uji edge guard dan staging lokal setelah perubahan terakhir lulus 3/3 serta typecheck dan lint lulus. Regresi terakhir 101/101, PostgreSQL native 9/9, Playwright Team/IAM 8/8 dan PORA 2/2 pada simulator D1/R2.
+
 ## Pekerjaan berikutnya
 
-1. Verifikasi binding Secret pada Worker staging setelah pemilik memasangnya. Jalankan alur lampiran dari edge dengan fixture sintetis dan cleanup. Port tim inti, lalu PORA, keuangan, dokumen dan LPJ. Latih impor serta rekonsiliasi data dan objek.
-2. Setelah UI dan alur staging siap, verifikasi Access pada hostname tertutup sebelum sesi penguji digunakan. Pertahankan D1/R2 sampai cutover yang disetujui dan terverifikasi.
+1. Ganti grant staging yang ditahan dengan kebijakan RLS berlingkup workspace dan mandat. Uji dua workspace sintetis, write lintas workspace, dan audit yang tetap atomik sebelum mengaktifkan Team Office, PORA dan persetujuan pada Worker cloud.
+2. Port buku kas, RAB, bukti dan penggantian biaya sebelum LPJ dengan snapshot realisasi. Lanjutkan dokumen, latihan impor, rekonsiliasi data/objek dan UAT yang dilindungi Access. D1/R2 tetap jalur rollback.
 3. Tinjau kontrak repository yang menyentuh CMS setelah Dot menyelesaikan `feat/cms-private-editorial` dan pemilik mengizinkan integrasi.
