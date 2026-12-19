@@ -143,8 +143,19 @@ Worker terpisah ayn-office-runtime-probe dibangun tanpa rute publik, URL preview
 
 Cloudflare mengonfirmasi nol konfigurasi Hyperdrive, Access belum diaktifkan (403), dan daftar langganan tidak dapat diakses tanpa Billing Read. Hyperdrive tersedia pada Workers Free secara produk, sedangkan paket akun harus dikonfirmasi di dashboard. Tidak ada resource cloud yang dibuat pada checkpoint ini. E2E cloud tertunda sampai role PostgreSQL/Hyperdrive, secret Storage, dan Access siap. Detail dan rollback ada di [Deployment](DEPLOYMENT.md). Runtime tetap D1/R2.
 
+## Checkpoint 10 · Provisioning probe cloud tertutup
+
+Konektor Cloudflare mengonfirmasi akun pribadi, organisasi Access aktif, dan kebijakan aplikasi yang hanya mengizinkan email pemilik. Informasi dashboard pengguna menunjukkan batas Workers 100.000 request per hari dan Cloudflare One 50 pengguna. API langganan tetap menolak pembacaan karena izin Billing Read belum diberikan. Tidak ada perubahan paket atau langganan.
+
+- Aplikasi Access `AYN Office Runtime Probe` dibuat untuk hostname probe, dengan kebijakan Allow satu email dan tanpa kebijakan bypass. ID aplikasi `4b7a723b-49a1-40fb-97c8-9ab0bd4150df`. Konektor membaca ulang hostname dan kebijakan tersebut.
+- Role `ayn_runtime_probe` dibuat pada Supabase pribadi `nscbitmsewmixfcojaka`, dengan batas lima koneksi, tanpa keanggotaan role lain, tanpa izin schema privat dan tanpa BYPASSRLS. Login berakhir pada 26 Desember 2026 pukul 04.40 UTC. Kredensial dibuat sementara dalam PostgreSQL dan diteruskan ke konfigurasi Hyperdrive melalui field write-only, tanpa ditulis ke Git atau laporan.
+- Hyperdrive `62a2c0b759734c7c8bb42d648a3f8228` berhasil dibuat dengan origin Direct connection proyek AYN Office, TLS `require` menggunakan WebPKI bawaan Cloudflare, cache nonaktif, dan batas lima koneksi. Verifikasi origin di tahap pembuatan konfigurasi tidak mencakup eksekusi probe dari Worker.
+- Worker `ayn-office-runtime-probe` aktif pada versi `dded7314-c0dd-4362-aba5-66523efd9548` dengan deployment tertutup `0fb36eee-b45a-4964-b306-c8706b253483`. API mengonfirmasi `workers.dev=false`, preview nonaktif, binding Hyperdrive tersedia, dan belum ada Secret. POST anonim ke hostname mengembalikan HTTP 404. Bundle Worker, uji terfokus serial 16/16, typecheck, dan lint lulus. Worker aplikasi dan D1/R2 tetap pada jalur sebelumnya.
+
+Tindakan manual pertama hanya memasang `SUPABASE_STORAGE_SECRET_KEY` dari Supabase AYN Office ke Worker diagnostik melalui dashboard. Konektor Supabase menyediakan publishable key, tanpa operasi pembuatan secret key. Setelah pengguna mengonfirmasi pemasangan, verifikasi nama binding melalui API. Perlindungan Access dan hasil HTTPS anonim harus diverifikasi sebelum menjalankan probe dari sesi terautentikasi. Jangan membuka URL preview. Tidak ada fixture Storage atau workspace yang tersisa saat pemeriksaan.
+
 ## Pekerjaan berikutnya
 
-1. Konfirmasi Workers Free dan aktifkan Access Free. Daftarkan koneksi Hyperdrive dengan role diagnostik, tetapkan Worker Secret Storage dan jalankan probe privat terhadap Supabase AYN Office. Verifikasi cleanup sebelum perubahan runtime.
+1. Tunggu konfirmasi bahwa Secret Storage sudah dipasang di Worker diagnostik. Verifikasi binding, perlindungan Access, dan probe privat PostgreSQL/Storage, termasuk cleanup, sebelum perubahan runtime.
 2. Port daftar program dengan jumlah LPJ final, tim, keuangan, dokumen dan LPJ. Latih impor skema penuh dan rekonsiliasi lampiran sebelum mengganti runtime.
 3. Lanjutkan V0.6 dari draf/persetujuan CMS dan snapshot publik terisolasi, kemudian gift card sintetis dan perdagangan demo.

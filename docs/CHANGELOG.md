@@ -1,5 +1,10 @@
 # Changelog
 
+## Migrasi PostgreSQL dan Storage · checkpoint 10
+
+- Menyiapkan Access satu pengguna, role diagnostik PostgreSQL yang dibatasi, Hyperdrive tanpa cache, dan deployment Worker probe tertutup pada akun Cloudflare pribadi.
+- API memverifikasi binding dan rute nonaktif. Secret Storage harus dipasang melalui dashboard sebelum uji edge. Runtime D1/R2 tidak beralih.
+
 ## Migrasi PostgreSQL dan Storage · checkpoint 9
 
 - Menambahkan transport Hyperdrive pada probe Worker privat dan dukungan secret Storage modern tanpa menyertakan nilainya dalam build.
