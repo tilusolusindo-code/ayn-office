@@ -2,24 +2,30 @@ import { pushBrowserSubscription,pushClickQuery,pushDemoDevice,pushDemoPath,push
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
-import { accessAuth,sameOrigin } from '../access/auth'
+import { accessIdentityAuth,requireD1,sameOrigin } from '../access/auth'
 import type { AccessEnv,AccessVerifier } from '../access/auth'
 import { createAccessVerifier } from '../access/identity'
+import type { AccessIdentity } from '../access/identity'
+import type { WorkerBindings } from '../env'
 import { approvedPushEndpoint,webPushKeys } from './web-transport'
 import { pushDemoRepository,pushSimulationEnabled } from './repository'
 
 type Env=AccessEnv&{Variables:{store:ReturnType<typeof pushDemoRepository>}}
 const invalid={error:{code:'invalid_request'}}
 const missing={error:{code:'not_found'}}
-export function pushDemoRoutes(verify:AccessVerifier=createAccessVerifier()) {
+export function pushDemoRoutes(
+  verify:AccessVerifier=createAccessVerifier(),
+  repository:(env:WorkerBindings,identity:AccessIdentity,hash:string)=>ReturnType<typeof pushDemoRepository> =
+    (env,identity,hash)=>pushDemoRepository(requireD1(env),identity,hash),
+) {
   const router=new Hono<Env>()
-  const {session}=accessAuth(verify)
+  const {session}=accessIdentityAuth(verify)
   const guard=createMiddleware<Env>(async(context,next)=>{
     if (!pushSimulationEnabled(context.env)) return context.json(missing,404)
     if (context.req.method!=='GET'&&!sameOrigin(context)) return context.json({error:{code:'forbidden'}},403)
     const current=await session(context)
     if (!current) return context.json({error:{code:'unauthorized'}},401)
-    context.set('store',pushDemoRepository(current.db,current.identity,current.idHash))
+    context.set('store',repository(context.env,current.identity,current.idHash))
     await next()
   })
   const limit=bodyLimit({maxSize:2048,onError:context=>context.json(invalid,413)})

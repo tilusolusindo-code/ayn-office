@@ -11,6 +11,13 @@ if (!id || !/^[a-f0-9]{32}$/.test(id) || id==='62a2c0b759734c7c8bb42d648a3f8228'
   throw new Error('Set separate staging Hyperdrive and Cloudflare Access bindings')
 }
 
+const pushId = process.env.AYN_STAGING_PUSH_HYPERDRIVE_ID
+const pushSimulation = process.env.AYN_STAGING_PUSH_SIMULATION === 'true'
+if ((pushId && (!/^[a-f0-9]{32}$/.test(pushId) || pushId===id || pushId==='62a2c0b759734c7c8bb42d648a3f8228')) ||
+    (pushSimulation && !pushId)) {
+  throw new Error('Push simulation needs a separate staging-only Hyperdrive role')
+}
+
 export default defineConfig({
   accountId:'13e2dfb297f8a9691e35439e594d731d',
   worker:{
@@ -25,6 +32,11 @@ export default defineConfig({
       ACCESS_TEAM_DOMAIN:bindings.text(team),
       ACCESS_AUDIENCE:bindings.text(audience),
       AYN_HYPERDRIVE:bindings.hyperdrive({id}),
+      ...(pushSimulation && pushId ? {
+        ENABLE_DEMO:bindings.text('true'),
+        ENABLE_PUSH_SIMULATION:bindings.text('true'),
+        AYN_PUSH_HYPERDRIVE:bindings.hyperdrive({id:pushId}),
+      } : {}),
       ATTACHMENT_PROVIDER:bindings.text('supabase'),
       SUPABASE_PROJECT_REF:bindings.text('nscbitmsewmixfcojaka'),
       SUPABASE_STORAGE_SECRET_KEY:bindings.secret(),

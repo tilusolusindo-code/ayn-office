@@ -21,6 +21,10 @@ import { cmsRoutes } from './cms/routes'
 import { postgresCms } from './cms/postgres-cms'
 import { commerceDemoRoutes } from './commerce-demo/routes'
 import { postgresCommerce } from './commerce-demo/postgres-commerce'
+import { pushDemoRoutes } from './push/routes'
+import { pushSimulationEnabled } from './push/repository'
+import { postgresPushRepository } from './push/postgres-repository'
+import { runPostgresPushSimulation } from './push/postgres-service'
 import {postgresApprovals} from './approvals/postgres-approvals'
 import {poraReportRoutes} from './pora/report-routes'
 import {postgresPoraReport} from './pora/postgres-report'
@@ -56,6 +60,7 @@ import {postgresAttachments} from './team/postgres-attachments'
 type Client = ReturnType<typeof openHyperdrivePostgres>
 export interface PostgresStagingBindings extends WorkerBindings {
   AYN_HYPERDRIVE?: {connectionString:string}
+  AYN_PUSH_HYPERDRIVE?: {connectionString:string}
 }
 
 const privateHeaders = {'Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow','X-Content-Type-Options':'nosniff'}
@@ -149,6 +154,7 @@ export function createPostgresStaging(
   }))
   app.route('/',cmsRoutes(requestIdentity,(env,_identity,_hash,mandate)=>postgresCms(scopedDatabase(env,mandate))))
   app.route('/',commerceDemoRoutes(requestIdentity,(env,_identity,_hash,mandate)=>postgresCommerce(scopedDatabase(env,mandate))))
+  app.route('/',pushDemoRoutes(requestIdentity,env=>postgresPushRepository(scopedDatabase(env))))
   app.notFound(()=>unavailable())
   app.onError(()=>unavailable())
 
@@ -158,6 +164,11 @@ export function createPostgresStaging(
       validateEnv(env)
       const db=connect(env.AYN_HYPERDRIVE)
       context.waitUntil(runPostgresTeamReminders(db).finally(()=>db.close()))
+      if (pushSimulationEnabled(env) && env.AYN_PUSH_HYPERDRIVE
+        && env.AYN_PUSH_HYPERDRIVE.connectionString!==env.AYN_HYPERDRIVE.connectionString) {
+        const runner=connect(env.AYN_PUSH_HYPERDRIVE)
+        context.waitUntil(runPostgresPushSimulation(runner,env).finally(()=>runner.close()))
+      }
     },
     async fetch(request:Request,env:PostgresStagingBindings,context?:ExecutionContext):Promise<Response> {
       if (env.APP_MODE!=='development' || env.DB || env.TASK_ATTACHMENTS || !env.AYN_HYPERDRIVE) return unavailable()

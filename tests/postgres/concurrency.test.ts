@@ -11,6 +11,8 @@ import {postgresAgendaSyncJobs} from '../../apps/api/src/sync/postgres-outbox'
 import {postgresAttachments} from '../../apps/api/src/team/postgres-attachments'
 import {postgresTeamCore} from '../../apps/api/src/team/postgres-core'
 import {runPostgresTeamReminders} from '../../apps/api/src/team/postgres-reminders'
+import {runPostgresPushSimulation} from '../../apps/api/src/push/postgres-service'
+import {postgresPushRepository} from '../../apps/api/src/push/postgres-repository'
 import {postgresCommerce} from '../../apps/api/src/commerce-demo/postgres-commerce'
 import {postgresApprovals} from '../../apps/api/src/approvals/postgres-approvals'
 import type {AttachmentBucket} from '../../apps/api/src/env'
@@ -352,4 +354,71 @@ it('debits a synthetic gift only once across two concurrent PostgreSQL connectio
   } finally {
     await Promise.all([left.query('RESET ROLE'),right.query('RESET ROLE')])
   }
+},15000)
+
+
+it('leases Push once across separate runners and denies Push reads after session revocation',async()=>{
+  const token='f'.repeat(64), id=crypto.randomUUID()
+  const hash=await hashToken(token)
+  await left.query('INSERT INTO ayn_office.sessions(id_hash,subject,started_at,expires_at) VALUES($1,$2,1,ayn_office.epoch_seconds()+1800)',
+    [hash,identity.subject])
+  const api=()=>postgresPushRepository(scopePostgres(left,identity.subject,token))
+  const env={APP_MODE:'development',ENABLE_DEMO:'true',ENABLE_PUSH_SIMULATION:'true'}
+  await left.query('SET ROLE ayn_staging_iam_agenda')
+  try {
+    expect(await api().enable(id)).toBe('created')
+    expect(await api().enable(id)).toBe('existing')
+    expect(await api().preferences({access:true,tasks:false,approvals:false,agenda:false,briefing:false,briefingAt:480,
+      quietStart:null,quietEnd:null,offsetMinutes:0})).toBe(true)
+    const subscription={deviceId:id,endpoint:'https://web.push.apple.com/fixture',expirationTime:null,
+      keys:{p256dh:'A'.repeat(87),auth:'B'.repeat(22)}}
+    expect(await api().browserSubscribe(subscription)).toBe(true)
+    expect(await api().browserSubscribe(subscription)).toBe(true)
+    expect(await api().browserLinked(id)).toBe(true)
+    await expect(left.query('SELECT auth_key FROM ayn_office.push_browser_subscriptions')).rejects.toMatchObject({code:'42501'})
+    expect(await api().browserDisable(id)).toBe(true)
+    await expect(left.query('SELECT tag FROM ayn_office.push_demo_deliveries')).rejects.toMatchObject({code:'42501'})
+  } finally {await left.query('RESET ROLE')}
+  await left.query(`INSERT INTO ayn_office.access_audit(action,actor_subject,target_id,occurred_at)
+    VALUES ('mandate.renewed','owner','owner',ayn_office.epoch_seconds())`)
+  const delivered:{deviceId:string;tag:string}[]=[]
+  const transport=async (deviceId:string,body:{id:string})=>{delivered.push({deviceId,tag:body.id});return 202}
+  await Promise.all([left.query('SET ROLE ayn_staging_push_runner'),right.query('SET ROLE ayn_staging_push_runner')])
+  try {
+    await expect(left.query('SELECT id_hash FROM ayn_office.sessions')).rejects.toMatchObject({code:'42501'})
+    await Promise.all([runPostgresPushSimulation(left,env,transport),runPostgresPushSimulation(right,env,transport)])
+    expect(delivered).toHaveLength(1)
+    expect(delivered[0]).toEqual({deviceId:id,tag:expect.stringMatching(/^[a-f0-9]{32}$/)})
+    expect((await right.query("SELECT state,receiver,attempts FROM ayn_office.push_demo_deliveries WHERE device_id=$1",[id])).rows)
+      .toEqual([{state:'accepted',receiver:'fixture',attempts:1}])
+  } finally {await Promise.all([left.query('RESET ROLE'),right.query('RESET ROLE')])}
+  await left.query('SET ROLE ayn_staging_iam_agenda')
+  try {
+    expect(await api().resolveClick(delivered[0]!.tag)).toEqual({section:'inbox'})
+    expect(await postgresPushRepository(scopePostgres(left,identity.subject,await hashToken(token)))
+      .resolveClick(delivered[0]!.tag)).toBeNull()
+  } finally {await left.query('RESET ROLE')}
+  const minute=Math.floor(Date.now()/60000)%1440
+  await left.query('SET ROLE ayn_staging_iam_agenda')
+  try {
+    expect(await api().preferences({access:true,tasks:false,approvals:false,agenda:false,briefing:false,briefingAt:480,
+      quietStart:(minute+1410)%1440,quietEnd:(minute+30)%1440,offsetMinutes:0})).toBe(true)
+  } finally {await left.query('RESET ROLE')}
+  await left.query(`INSERT INTO ayn_office.access_audit(action,actor_subject,target_id,occurred_at)
+    VALUES ('mandate.renewed','owner','owner',ayn_office.epoch_seconds())`)
+  await left.query('SET ROLE ayn_staging_push_runner')
+  try {
+    await runPostgresPushSimulation(left,env,transport)
+    expect((await left.query("SELECT attempts FROM ayn_office.push_demo_deliveries WHERE device_id=$1 AND state='pending'",[id])).rows)
+      .toEqual([{attempts:0}])
+  } finally {await left.query('RESET ROLE')}
+  await left.query('UPDATE ayn_office.sessions SET revoked_at=ayn_office.epoch_seconds() WHERE id_hash=$1',[hash])
+  await left.query('SET ROLE ayn_staging_iam_agenda')
+  try {expect(await api().resolveClick(delivered[0]!.tag)).toBeNull()} finally {await left.query('RESET ROLE')}
+  await left.query('SET ROLE ayn_staging_push_runner')
+  try {
+    await runPostgresPushSimulation(left,env,transport)
+    expect((await left.query('SELECT id FROM ayn_office.push_demo_devices WHERE id=$1',[id])).rows).toEqual([])
+  } finally {await left.query('RESET ROLE')}
+  expect(delivered).toHaveLength(1)
 },15000)

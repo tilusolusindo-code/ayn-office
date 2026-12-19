@@ -301,8 +301,14 @@ Uji terarah 3/3 lulus pada runtime PostgreSQL sintetis dan baseline CMS D1, term
 
 Uji HTTP terarah 3/3 (PostgreSQL dan baseline D1), typecheck, lint, dan build PostgreSQL staging lulus. Uji terfokus PostgreSQL 17.12 dengan dua koneksi independen membuktikan transaksi kedua benar-benar menunggu kunci saldo, mendapat konflik setelah transaksi pertama commit, lalu replay saldo tetap 10 dari 50 kredit. Rollback paksa tidak meninggalkan pesanan dan saldo tetap 50. Harness native menerima Unix socket privat atau `AYN_TEST_PG_HOST=127.0.0.1` khusus klaster uji terisolasi. Tidak ada apply SQL ke cloud atau deployment. Saat latihan impor commerce, terbitkan saldo awal dahulu, muat pesanan sintetis, lalu cocokkan saldo dengan kredit awal dikurangi total pesanan valid per gift.
 
+## V0.9 · Antrean Push PostgreSQL
+
+`0036_push_queue.sql` dan Worker staging lokal menyimpan preferensi, perangkat per sesi, langganan browser dan antrean PostgreSQL. Pemroses menggunakan binding `AYN_PUSH_HYPERDRIVE` terpisah, role `ayn_staging_push_runner` tanpa login/BYPASSRLS, klaim terbatas `SKIP LOCKED`, retry berbatas, jam tenang, dan pemeriksaan eligibility sebelum pengiriman serta sebelum membuka notifikasi. Role HTTP tidak dapat membaca antrean maupun kunci langganan. Browser transport tetap opt-in; konfigurasi build staging hanya menyiapkan simulasi dan tidak mengaktifkan provider atau Cron.
+
+Uji HTTP dan regresi D1 terkait 5/5, typecheck, lint, dan build staging lulus. Satu uji PostgreSQL 17.12 dengan dua koneksi membuktikan satu klaim saat dua worker bersaing, jam tenang, pencabutan sesi, dan pembatasan role. Penerimaan 202 hanya fixture lokal. Tidak ada pengiriman perangkat nyata, apply SQL cloud, atau deployment.
+
 ## Pekerjaan berikutnya
 
 1. Jalankan latihan impor lengkap, rekonsiliasi data/objek dan rollback dengan fixture sintetis. Pertahankan D1/R2 sebagai rollback.
-2. Port antrean Push ke PostgreSQL; demo pemulihan lokal D1/R2 belum menggantikan latihan impor/rollback PostgreSQL. Siapkan penyajian UI same-origin untuk staging tertutup.
+2. Siapkan penyajian UI same-origin untuk staging tertutup dan binding pemroses Push terpisah sebelum uji edge; tanpa binding ini Cron Push sengaja tidak berjalan.
 3. Sebelum menyatakan V1 siap rilis, buktikan UAT Cloudflare Access dan MFA dalam staging tertutup; verifikasi Google OAuth/Calendar, PWA dan Web Push di Android/iPhone sungguhan. Tidak ada cutover atau deployment production tanpa izin pemilik.

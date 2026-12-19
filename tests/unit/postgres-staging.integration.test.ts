@@ -34,7 +34,7 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
       '0016_team_collaboration',
       '0018_pora_report_metadata','0020_administrative_approvals','0022_staging_request_scope','0023_staging_pora_scoped',
       '0024_staging_approvals_scoped','0025_staging_team_scoped','0026_finance_cash_ledger','0027_finance_budgets','0028_pora_finance_snapshot',
-      '0029_finance_reimbursements','0030_finance_proofs','0031_secretariat_letters','0032_secretariat_documents','0033_archive_attachments','0034_cms_editorial','0035_commerce_demo']) {
+      '0029_finance_reimbursements','0030_finance_proofs','0031_secretariat_letters','0032_secretariat_documents','0033_archive_attachments','0034_cms_editorial','0035_commerce_demo','0036_push_queue']) {
       await db.exec(await readFile(new URL('../../database/postgres/'+name+'.sql',import.meta.url),'utf8'))
     }
     const invite='a'.repeat(64), outsideInvite='b'.repeat(64), now=Math.floor(Date.now()/1000)
@@ -287,6 +287,18 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     expect(await (await send(assistantCommerce,{token:evil,bindings:cmsDemoBindings})).json()).toMatchObject({
       canIssue:false,cards:[{id:card.id,balance:10}],orders:[{id:checkout.id,total:40}],
     })
+    const deviceId=crypto.randomUUID()
+    const devicePath='/api/v1/push-demo/device'
+    const simulatedPush={...env,ENABLE_DEMO:'true',ENABLE_PUSH_SIMULATION:'true'}
+    expect((await send(devicePath+'?deviceId='+deviceId,{token:evil})).status).toBe(404)
+    expect((await send(devicePath,{token:evil,method:'PUT',body:{deviceId},bindings:simulatedPush})).status).toBe(204)
+    expect(await (await send(devicePath+'?deviceId='+deviceId,{token:evil,bindings:simulatedPush})).json()).toMatchObject({enabled:true})
+    expect((await send('/api/v1/push-demo/preferences',{token:evil,method:'PUT',bindings:simulatedPush,
+      body:{access:true,tasks:false,approvals:false,quietStart:null,quietEnd:null,offsetMinutes:0}})).status).toBe(204)
+    cookie=managingCookie
+    expect(await (await send(devicePath+'?deviceId='+deviceId,{bindings:simulatedPush})).json()).toMatchObject({enabled:false})
+    expect((await send(devicePath,{method:'DELETE',body:{deviceId},bindings:simulatedPush})).status).toBe(404)
+    cookie=assistantCookie
     const approval={id:crypto.randomUUID(),title:'Synthetic administrative decision',description:'Synthetic request'}
     const assistantApprovals='/api/v1/approvals/'+invitation.id
     const ownerApprovals='/api/v1/approvals/owner-invite'
