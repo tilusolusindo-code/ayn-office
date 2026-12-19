@@ -12,6 +12,11 @@ import {postgresAgenda} from './agenda/postgres-agenda'
 import {validateEnv} from './env'
 import type {WorkerBindings} from './env'
 import {openHyperdrivePostgres} from './postgres/client'
+import {googleRoutes} from './google/routes'
+import {postgresGoogle} from './google/postgres-oauth'
+import {postgresGoogleImport} from './google/postgres-import'
+import {agendaSyncRoutes} from './sync/routes'
+import {postgresAgendaSyncAccess,postgresAgendaSyncJobs} from './sync/postgres-outbox'
 
 type Client = ReturnType<typeof openHyperdrivePostgres>
 export interface PostgresStagingBindings extends WorkerBindings {
@@ -25,6 +30,7 @@ const unavailable = () => Response.json({error:{code:'unavailable'}},{status:503
 export function createPostgresStaging(
   verify = createAccessVerifier(),
   connect = openHyperdrivePostgres,
+  googleFetch:typeof fetch = fetch,
 ) {
   // Internal maps attach runtime objects to the binding snapshot of one request only.
   const requests = new WeakMap<WorkerBindings,{client:Client;identity:NonNullable<Awaited<ReturnType<typeof verify>>>}>()
@@ -53,6 +59,14 @@ export function createPostgresStaging(
     }}
   }))
   app.route('/',agendaRoutes(requestIdentity,(env,identity,hash,workspace)=>postgresAgenda(database(env),identity,hash,workspace)))
+  app.route('/',googleRoutes(requestIdentity,googleFetch,{
+    connection:(env,identity,hash)=>postgresGoogle(database(env),identity,hash),
+    imports:(env,identity,hash,workspace)=>postgresGoogleImport(database(env),identity,hash,workspace),
+  }))
+  app.route('/',agendaSyncRoutes(requestIdentity,googleFetch,{
+    access:(env,identity,hash,workspace)=>postgresAgendaSyncAccess(database(env),identity,hash,workspace),
+    jobs:env=>postgresAgendaSyncJobs(database(env)),
+  }))
   app.notFound(()=>unavailable())
   app.onError(()=>unavailable())
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## Migrasi PostgreSQL dan Storage · staging Google Calendar
+
+- Menghubungkan rute OAuth Google, impor, rekonsiliasi dan sinkronisasi per agenda ke PostgreSQL dalam Worker staging. Cron kantor dan runtime utamanya tetap pada D1/R2.
+- Memasang Hyperdrive aplikasi dengan role terbatas serta aplikasi Access khusus satu pemilik. Worker staging dipasang dalam kondisi hostname dan preview nonaktif.
+
 ## Migrasi PostgreSQL dan Storage · runtime staging IAM dan agenda
 
 - Menambahkan Worker API staging terpisah untuk penerimaan undangan, sesi Access, inbox IAM, agenda, dan briefing melalui PostgreSQL. Rute yang belum dipindah mengembalikan 503 setelah pemeriksaan Access.

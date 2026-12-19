@@ -11,7 +11,7 @@ const calendarResponse = (calendar: typeof ownedCalendar | typeof sharedCalendar
   id: calendar.id, summary: calendar.name, timeZone: calendar.timeZone, accessRole,
 })
 
-export async function startGoogleHarness(origin = 'https://ayn-office.example.invalid') {
+export function googleFixture(origin: string, user = 'assistant', email = testEmail(user)) {
   const challenges = new Map<string, string>()
   const completed: string[] = []
   const revoked: string[] = []
@@ -53,8 +53,8 @@ export async function startGoogleHarness(origin = 'https://ayn-office.example.in
     }
     if (url.href === 'https://openidconnect.googleapis.com/v1/userinfo') {
       const code = request.headers.get('Authorization')?.slice('Bearer exchanged-'.length)
-      const subject = code === 'mismatch' ? 'other-owner' : 'assistant'
-      return Response.json({ sub: `google-${subject}`, email: testEmail(subject), email_verified: code !== 'unverified' })
+      const subject = code === 'mismatch' ? 'other-owner' : user
+      return Response.json({ sub: `google-${subject}`, email: code === 'mismatch' ? testEmail(subject) : email, email_verified: code !== 'unverified' })
     }
     if (url.origin === 'https://www.googleapis.com' && url.pathname.startsWith('/calendar/v3/users/me/calendarList')
       && request.headers.get('Authorization') === 'Bearer refreshed') {
@@ -116,9 +116,7 @@ export async function startGoogleHarness(origin = 'https://ayn-office.example.in
     throw new Error(`Unexpected Google request: ${url.origin}${url.pathname}`)
   }
 
-  const harness = await startAgendaHarness(provider)
   const bindings = {
-    ...harness.bindings,
     GOOGLE_CLIENT_ID: 'client-synthetic', GOOGLE_CLIENT_SECRET: 'secret-synthetic',
     GOOGLE_TOKEN_KEY: base64url.encode(new Uint8Array(32).fill(7)), GOOGLE_REDIRECT_URI: origin + '/',
   }
@@ -133,7 +131,6 @@ export async function startGoogleHarness(origin = 'https://ayn-office.example.in
   }
 
   return {
-    ...harness,
     origin,
     bindings,
     consent,
@@ -156,4 +153,10 @@ export async function startGoogleHarness(origin = 'https://ayn-office.example.in
     outage: (value: boolean) => { outage = value },
     expireRefresh: () => { expiredRefresh = true },
   }
+}
+
+export async function startGoogleHarness(origin = 'https://ayn-office.example.invalid') {
+  const google = googleFixture(origin)
+  const harness = await startAgendaHarness(google.provider)
+  return {...harness,...google,bindings:{...harness.bindings,...google.bindings}}
 }

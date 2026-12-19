@@ -174,8 +174,15 @@ Branch `migration/supabase-postgres-storage` melanjutkan `07fe21e`. Worker `ayn-
 
 Migrasi `database/postgres/0009_staging_iam_agenda_role.sql` menyiapkan role grup NOLOGIN dengan RLS dan grant khusus cakupan ini. Uji HTTP lokal memakai database sintetis dengan role tersebut, mencakup sesi, scope, CSRF, audit, dan isolasi workspace. Regresi serial lulus 99/99, typecheck, lint, build aplikasi dan build Worker staging lulus. Staging terintegrasi membutuhkan Hyperdrive dan AUD khusus. Login Access live dan alur browser staging belum diuji pada checkpoint kode ini.
 
+## Checkpoint 14 · Worker staging tertutup dan runtime Google Calendar
+
+- Checkpoint IAM dan agenda `076ab51` terverifikasi pada branch migrasi. Migrasi `0009` dan `0010_staging_google_role.sql` diterapkan di Supabase pribadi `nscbitmsewmixfcojaka`. Role `ayn_app_staging` memiliki maksimal lima koneksi, tanpa BYPASSRLS, tanpa baca tabel Storage atau audit Google, dan masa login hingga 26 Desember 2026 pukul 12.42 UTC. Smoke SQL Supabase dengan role staging berhasil menulis dan mengubah agenda, membuat dua audit, lalu rollback fixture dan grant sesi pengujian.
+- Hyperdrive khusus aplikasi `150d76123c9341019f239602b89a05c0` memakai koneksi langsung TLS dan cache nonaktif. Access aplikasi `47723fbc-7f3d-4d1a-be21-3b5d8dcf880e` punya satu kebijakan Allow untuk pemilik. Worker API `ayn-office-postgres-staging` terpasang pada versi `883da47e-0ba3-47e5-97a3-9ef60b4eeb1e`, deployment `263a207f-f39a-4769-8feb-432db711aa4b`. Versi rollback tertutup `aeb29fd5-cc18-4b7d-b361-d0a699c2485b`. Hostname dan preview nonaktif, tanpa domain kustom atau Cron. GET health anonim mengembalikan 404.
+- Rute Google OAuth, sinkronisasi per agenda, impor, dan rekonsiliasi memakai repository PostgreSQL. HTTP sintetis menguji OAuth satu kali, percobaan lintas workspace, permintaan Meet, impor idempotent, perubahan sumber, keputusan berulang dan pencabutan. Transport Google menolak respons redirect tanpa mengikuti lokasi. Regresi serial 100/100, Playwright desktop dan mobile lokal 32/32, typecheck, lint, build kantor dan build staging lulus. Playwright memakai runtime D1/R2 lokal. Login HTTP Access live, secret provider Google, dan aset UI staging belum disiapkan.
+- Worker diagnostik terpisah sudah membuktikan transport PostgreSQL dan Supabase Storage dari edge pada checkpoint 12. Metadata dan otorisasi lampiran PostgreSQL serta secret Storage untuk Worker aplikasi masih tertunda. Tidak ada cutover atau perubahan pada branch Dot.
+
 ## Pekerjaan berikutnya
 
-1. Siapkan Hyperdrive dan aplikasi Access staging khusus dengan hostname tetap tertutup sampai perlindungannya terverifikasi. Pertahankan D1/R2 sampai cakupan modul, impor, dan rekonsiliasi lulus.
-2. Hubungkan repository PostgreSQL Google Calendar yang tersedia ke rute, lalu lanjutkan delegasi IAM, PORA, tim, keuangan, dokumen, dan LPJ. Latih impor dan rekonsiliasi metadata serta objek lampiran.
+1. Lanjutkan delegasi IAM, PORA, tim, keuangan, dokumen dan LPJ. Port metadata lampiran dan audit sebelum memasang secret Storage khusus Worker aplikasi. Latih impor serta rekonsiliasi data dan objek.
+2. Setelah UI dan alur staging siap, verifikasi Access pada hostname tertutup sebelum sesi penguji digunakan. Pertahankan D1/R2 sampai cutover yang disetujui dan terverifikasi.
 3. Tinjau kontrak repository yang menyentuh CMS setelah Dot menyelesaikan `feat/cms-private-editorial` dan pemilik mengizinkan integrasi.

@@ -1,4 +1,3 @@
-import type { D1Database } from '@cloudflare/workers-types'
 import { opaqueToken } from '../access/repository'
 import type { WorkerBindings } from '../env'
 import { GoogleEventConflict, GoogleProviderError, googleClient, googleSettings } from '../google/client'
@@ -82,10 +81,9 @@ async function push(
 }
 
 async function processAgendaSync(
-  db: D1Database, settings: GoogleSettings, client: ReturnType<typeof googleClient>,
+  jobs: ReturnType<typeof agendaSyncJobs>, settings: GoogleSettings, client: ReturnType<typeof googleClient>,
   target?: { workspace: string; agenda: string; subject: string },
 ) {
-  const jobs = agendaSyncJobs(db)
   const lease = opaqueToken()
   const claimed = await jobs.claim(lease, target)
   if (!claimed) return 'idle'
@@ -117,10 +115,10 @@ async function processAgendaSync(
 }
 
 export function runAgendaSync(
-  db: D1Database, settings: GoogleSettings, request: typeof fetch,
+  jobs: ReturnType<typeof agendaSyncJobs>, settings: GoogleSettings, request: typeof fetch,
   target?: { workspace: string; agenda: string; subject: string },
 ) {
-  return processAgendaSync(db, settings, googleClient(settings, request), target)
+  return processAgendaSync(jobs, settings, googleClient(settings, request), target)
 }
 
 export async function runScheduledAgendaSync(env: WorkerBindings, request: typeof fetch = fetch) {
@@ -135,7 +133,8 @@ export async function runScheduledAgendaSync(env: WorkerBindings, request: typeo
   if (!settings) return
   // Tokens are reused only within this bounded invocation and never persisted.
   const client = googleClient(settings, request)
+  const jobs = agendaSyncJobs(env.DB)
   for (let processed = 0; processed < 4; processed += 1) {
-    if (await processAgendaSync(env.DB, settings, client) !== 'processed') break
+    if (await processAgendaSync(jobs, settings, client) !== 'processed') break
   }
 }

@@ -4,7 +4,9 @@ import {
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
-import { accessAuth, sameOrigin } from '../access/auth'
+import { accessIdentityAuth, requireD1, sameOrigin } from '../access/auth'
+import type {AccessIdentity} from '../access/identity'
+import type {WorkerBindings} from '../env'
 import type { AccessEnv, AccessVerifier } from '../access/auth'
 import { createAccessVerifier } from '../access/identity'
 import { hashToken, opaqueToken } from '../access/repository'
@@ -15,14 +17,28 @@ import { googleImportRepository } from './import-repository'
 import { pullGoogleCalendar } from './import-service'
 
 type GoogleEnv = AccessEnv & {
-  Variables: { access: NonNullable<Awaited<ReturnType<ReturnType<typeof accessAuth>['session']>>>; workspace: string }
+  Variables: { access: NonNullable<Awaited<ReturnType<ReturnType<typeof accessIdentityAuth>['session']>>>; workspace: string }
 }
 const base = `${API_V1}/workspaces/:workspaceId/integrations/google`
 const refreshBinding = (subject: string, workspace: string) => ['google-refresh', subject, workspace] as const
 
-export function googleRoutes(verifyAccess: AccessVerifier = createAccessVerifier(), request: typeof fetch = fetch) {
+interface GoogleRepositories {
+  connection(env:WorkerBindings, identity:AccessIdentity, hash:string):ReturnType<typeof googleRepository>
+  imports(env:WorkerBindings, identity:AccessIdentity, hash:string, workspace:string):ReturnType<typeof googleImportRepository>
+}
+
+const d1Repositories:GoogleRepositories = {
+  connection:(env,identity,hash)=>googleRepository(requireD1(env),identity,hash),
+  imports:(env,identity,hash,workspace)=>googleImportRepository(requireD1(env),identity,hash,workspace),
+}
+
+export function googleRoutes(
+  verifyAccess: AccessVerifier = createAccessVerifier(),
+  request: typeof fetch = fetch,
+  repositories:GoogleRepositories = d1Repositories,
+) {
   const router = new Hono<GoogleEnv>()
-  const { session } = accessAuth(verifyAccess)
+  const { session } = accessIdentityAuth(verifyAccess)
   const authorized = createMiddleware<GoogleEnv>(async (context, next) => {
     const access = await session(context)
     if (!access) return context.json({ error: { code: 'unauthorized' } }, 401)
@@ -67,8 +83,8 @@ export function googleRoutes(verifyAccess: AccessVerifier = createAccessVerifier
   })
 
   router.get(base, authorized, workspaceParam, async (context) => {
-    const { access: { db, identity, idHash }, workspace } = context.var
-    const connection = await googleRepository(db, identity, idHash).status(workspace)
+    const { access: { identity, idHash }, workspace } = context.var
+    const connection = await repositories.connection(context.env, identity, idHash).status(workspace)
     if (!connection) return context.json({ error: { code: 'not_found' } }, 404)
     if (!googleSettings(context.env, new URL(context.req.url).origin)) return context.json({ status: 'unavailable' })
     if (connection.workspace_id === null) return context.json({ status: 'disconnected' })
@@ -84,10 +100,10 @@ export function googleRoutes(verifyAccess: AccessVerifier = createAccessVerifier
   })
 
   router.post(`${base}/start`, origin, authorized, workspaceParam, async (context) => {
-    const { access: { db, identity, idHash }, workspace } = context.var
+    const { access: { identity, idHash }, workspace } = context.var
     const settings = googleSettings(context.env, new URL(context.req.url).origin)
     if (!settings) return context.json({ error: { code: 'unavailable' } }, 503)
-    const repository = googleRepository(db, identity, idHash)
+    const repository = repositories.connection(context.env, identity, idHash)
     const status = await repository.status(workspace)
     if (!status) return context.json({ error: { code: 'not_found' } }, 404)
     if (status.workspace_id) return context.json({ error: { code: 'conflict' } }, 409)
@@ -104,13 +120,13 @@ export function googleRoutes(verifyAccess: AccessVerifier = createAccessVerifier
   })
 
   router.post(GOOGLE_COMPLETE_PATH, origin, authorized, json, limit, async (context) => {
-    const { db, identity, idHash } = context.var.access
+    const { identity, idHash } = context.var.access
     const input = googleOAuthComplete.safeParse(await context.req.json().catch(() => null))
     if (!input.success) return context.json({ error: { code: 'invalid_request' } }, 400)
     const settings = googleSettings(context.env, new URL(context.req.url).origin)
     if (!settings) return context.json({ error: { code: 'unavailable' } }, 503)
 
-    const repository = googleRepository(db, identity, idHash)
+    const repository = repositories.connection(context.env, identity, idHash)
     const stateHash = await hashToken(input.data.state)
     const state = await repository.claim(stateHash, settings.redirect)
     if (!state) return context.json({ error: { code: 'invalid_request' } }, 400)
@@ -130,12 +146,12 @@ export function googleRoutes(verifyAccess: AccessVerifier = createAccessVerifier
   })
 
   router.get(`${base}/calendars`, authorized, workspaceParam, async (context) => {
-    const { access: { db, identity, idHash }, workspace } = context.var
+    const { access: { identity, idHash }, workspace } = context.var
     const page = googleCalendarPage.safeParse(context.req.query())
     if (!page.success) return context.json({ error: { code: 'invalid_request' } }, 400)
     const settings = googleSettings(context.env, new URL(context.req.url).origin)
     if (!settings) return context.json({ error: { code: 'unavailable' } }, 503)
-    const repository = googleRepository(db, identity, idHash)
+    const repository = repositories.connection(context.env, identity, idHash)
     const grant = await repository.grant(workspace)
     if (!grant) return context.json({ error: { code: 'not_found' } }, 404)
     const vault = await googleTokenVault(settings.tokenKey)
@@ -149,12 +165,12 @@ export function googleRoutes(verifyAccess: AccessVerifier = createAccessVerifier
   })
 
   router.put(`${base}/calendar`, origin, authorized, workspaceParam, json, limit, async (context) => {
-    const { access: { db, identity, idHash }, workspace } = context.var
+    const { access: { identity, idHash }, workspace } = context.var
     const input = googleCalendarSelection.safeParse(await context.req.json().catch(() => null))
     if (!input.success) return context.json({ error: { code: 'invalid_request' } }, 400)
     const settings = googleSettings(context.env, new URL(context.req.url).origin)
     if (!settings) return context.json({ error: { code: 'unavailable' } }, 503)
-    const repository = googleRepository(db, identity, idHash)
+    const repository = repositories.connection(context.env, identity, idHash)
     const grant = await repository.grant(workspace)
     if (!grant) return context.json({ error: { code: 'not_found' } }, 404)
     const vault = await googleTokenVault(settings.tokenKey)
@@ -168,19 +184,19 @@ export function googleRoutes(verifyAccess: AccessVerifier = createAccessVerifier
   })
 
   router.get(`${base}/changes`, authorized, workspaceParam, async (context) => {
-    const { access: { db, identity, idHash }, workspace } = context.var
+    const { access: { identity, idHash }, workspace } = context.var
     const cursor = googleImportQuery.safeParse(context.req.query())
     if (!cursor.success) return context.json({ error: { code: 'invalid_request' } }, 400)
-    const page = await googleImportRepository(db, identity, idHash, workspace).list(cursor.data)
+    const page = await repositories.imports(context.env, identity, idHash, workspace).list(cursor.data)
     if (!page) return context.json({ error: { code: 'not_found' } }, 404)
     return context.json(page)
   })
 
   router.post(`${base}/changes/pull`, origin, authorized, workspaceParam, async (context) => {
-    const { access: { db, identity, idHash }, workspace } = context.var
+    const { access: { identity, idHash }, workspace } = context.var
     const settings = googleSettings(context.env, new URL(context.req.url).origin)
     if (!settings) return context.json({ error: { code: 'unavailable' } }, 503)
-    const repository = googleImportRepository(db, identity, idHash, workspace)
+    const repository = repositories.imports(context.env, identity, idHash, workspace)
     const result = await pullGoogleCalendar(repository, settings, request, { subject: identity.subject, workspace })
     if (result.status === 'hidden') return context.json({ error: { code: 'not_found' } }, 404)
     if (result.status === 'limited') {
@@ -191,30 +207,30 @@ export function googleRoutes(verifyAccess: AccessVerifier = createAccessVerifier
   })
 
   router.post(`${base}/changes/import`, origin, authorized, workspaceParam, json, limit, async (context) => {
-    const { access: { db, identity, idHash }, workspace } = context.var
+    const { access: { identity, idHash }, workspace } = context.var
     const choice = googleImportSelection.safeParse(await context.req.json().catch(() => null))
     if (!choice.success) return context.json({ error: { code: 'invalid_request' } }, 400)
-    const repository = googleImportRepository(db, identity, idHash, workspace)
+    const repository = repositories.imports(context.env, identity, idHash, workspace)
     const saved = await repository.importEvent(choice.data.id, choice.data.etag, crypto.randomUUID())
     if (!saved) return context.json({ error: { code: 'conflict' } }, 409)
     return context.json({ agendaId: saved.agendaId }, saved.created ? 201 : 200)
   })
 
   router.post(`${base}/changes/reconcile`, origin, authorized, workspaceParam, json, limit, async (context) => {
-    const { access: { db, identity, idHash }, workspace } = context.var
+    const { access: { identity, idHash }, workspace } = context.var
     const choice = googleAgendaDecision.safeParse(await context.req.json().catch(() => null))
     if (!choice.success) return context.json({ error: { code: 'invalid_request' } }, 400)
-    const repository = googleImportRepository(db, identity, idHash, workspace)
+    const repository = repositories.imports(context.env, identity, idHash, workspace)
     const result = await repository.decide(choice.data)
     if (!result) return context.json({ error: { code: 'conflict' } }, 409)
     return context.json({ agendaId: result.agenda_id })
   })
 
   router.delete(base, origin, authorized, workspaceParam, async (context) => {
-    const { access: { db, identity, idHash }, workspace } = context.var
+    const { access: { identity, idHash }, workspace } = context.var
     const settings = googleSettings(context.env, new URL(context.req.url).origin)
     if (!settings) return context.json({ error: { code: 'unavailable' } }, 503)
-    const repository = googleRepository(db, identity, idHash)
+    const repository = repositories.connection(context.env, identity, idHash)
     const grant = await repository.claimRevocation(workspace)
     if (!grant) {
       const status = await repository.status(workspace)

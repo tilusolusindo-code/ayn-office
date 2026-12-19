@@ -57,7 +57,8 @@ export function googleClient(settings: GoogleSettings, request: typeof fetch) {
   const refreshed = new Map<string, { token: string; expiresAt: number }>()
 
   async function send(url: string, init: RequestInit = {}) {
-    const response = await request(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(7_000) })
+    const response = await request(url, { ...init, redirect: 'manual', signal: AbortSignal.timeout(7_000) })
+    if (response.status >= 300 && response.status < 400) throw new GoogleProviderError('unavailable')
     await checkQuota(response)
     return response
   }
