@@ -86,6 +86,11 @@ V0.8 · mobile, aksesibilitas, instalasi PWA dan performa frontend selesai dalam
 - Pasang PWA hanya setelah aksi pengguna; status terpasang menunggu konfirmasi browser, penolakan/error memberi panduan manual, mode standalone tidak meminta pemasangan ulang. Tidak ada cache konten privat atau izin OS otomatis. Uji perangkat Android/iPhone asli masih tertunda.
 - Pengambilan data modul dibatasi waktu, membatalkan request lama dan tidak menyajikan hasil endpoint/mandat sebelumnya saat pengguna berpindah. Tidak ada penambahan D1/R2, migrasi skema atau perubahan kontrak API pada V0.8.
 
+### Penutupan QA dan audit kesiapan integrasi
+
+- Regresi selesai lintas percobaan: Vitest 73/79 di full run + 6/6 timeout lulus pada pengulangan serial; Playwright 42/46 di full run + 4/4 timeout lulus pada pengulangan serial. Uji terarah V0.8 16/16; budget build, typecheck, lint, dan build lulus. Ini bukan satu full run tanpa timeout.
+- [Audit integrasi V0.8](V08_INTEGRATION_READINESS.md) membandingkan UI `33a31f8` dengan migrasi Codex `c0fa117`: rute IAM, Agenda dan Google dengan fixture PostgreSQL tersedia dalam cakupan staging, tetapi login Access/browser live, konfigurasi Google dan aset UI staging, Cron, Storage aplikasi serta migrasi modul lain belum membuktikan paritas. Tidak ada perubahan backend, merge, atau deployment dalam penutupan audit.
+
 ## File, migrasi, dan verifikasi
 
 - Modul `apps/api/src/finance`, panel Finance, kontrak Finance, serta migrasi `0024_finance_cash_ledger.sql` dan `0025_finance_budget_lines.sql`.
@@ -126,5 +131,5 @@ Pemilik membuat repository privat [tilusolusindo-code/ayn-office](https://github
 
 ## Pekerjaan berikutnya
 
-1. Berikutnya V0.9: kesiapan integrasi migrasi, uji Google, Web Push nyata pada Android/iPhone dan login Cloudflare Access di staging. Branch migrasi tetap terpisah.
+1. Berikutnya V0.9: ikuti urutan dan gerbang pada [audit integrasi](V08_INTEGRATION_READINESS.md). Mulai dari staging sintetis IAM/Agenda, validasi Google dan Web Push pada perangkat nyata setelah ada kesiapan dan izin; jangan cutover sebelum seluruh paritas dan recovery dibuktikan. Branch migrasi tetap terpisah.
 2. Sebelum penggunaan data nyata atau staging/production, periksa izin serta kebijakan dan biaya penyimpanan, akses dan retensi.
