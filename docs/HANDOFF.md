@@ -333,6 +333,10 @@ TOTP diaktifkan organisasi oleh pemilik tanpa penerapan global. Cloudflare Acces
 
 Workspace `AYN Office UAT Synthetic` dan satu undangan owner terikat alamat Access yang sudah diizinkan disiapkan untuk UAT. Token hanya disimpan sebagai hash di Supabase dan dikirim ke pemilik secara privat, tidak di GitHub. Undangan berlaku 24 jam, mandat uji berlaku sampai 26 Desember 2026 sekitar 22.28 WIB. Tidak ada klaim login/TOTP pengguna, UI/API terautentikasi, atau byte Storage/Push live sudah lulus. Deployment staging tetap `7a46fa60`, tidak ada deployment production, perubahan layanan berbayar, atau merge.
 
+## V0.9 · Pemulihan pendaftaran MFA staging
+
+Login UAT terhenti karena organisasi belum memiliki Access App Launcher. App Launcher diaktifkan dengan satu kebijakan Allow yang terikat identitas pemilik dan IdP Cloudflare yang sudah ada. Kebijakan Access staging, audience dan TOTP wajib tidak berubah. Link `/AddMfaDevice` kini mencapai halaman App Launcher tanpa pesan belum diaktifkan. Jika masuk ke beranda, pemilik dapat memilih Account → MFA devices → Add an MFA device. Verifikasi setelah pendaftaran, redirect terautentikasi, dan dashboard menunggu sesi pemilik. Tidak ada deployment ulang atau perubahan database.
+
 ## Pekerjaan berikutnya
 
 1. Lengkapi paritas histori dan status yang belum tercakup sebelum cutover; latihan impor terarah dengan fixture sintetis sudah lulus. Pertahankan D1/R2 sebagai rollback.
