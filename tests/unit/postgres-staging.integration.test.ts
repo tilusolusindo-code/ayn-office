@@ -34,7 +34,7 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
       '0016_team_collaboration',
       '0018_pora_report_metadata','0020_administrative_approvals','0022_staging_request_scope','0023_staging_pora_scoped',
       '0024_staging_approvals_scoped','0025_staging_team_scoped','0026_finance_cash_ledger','0027_finance_budgets','0028_pora_finance_snapshot',
-      '0029_finance_reimbursements','0030_finance_proofs']) {
+      '0029_finance_reimbursements','0030_finance_proofs','0031_secretariat_letters']) {
       await db.exec(await readFile(new URL('../../database/postgres/'+name+'.sql',import.meta.url),'utf8'))
     }
     const invite='a'.repeat(64), outsideInvite='b'.repeat(64), now=Math.floor(Date.now()/1000)
@@ -146,6 +146,35 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     const assistantSession=await send(SESSION_PATH,{token:evil,method:'POST'})
     expect(assistantSession.status).toBe(204)
     cookie=assistantSession.headers.get('Set-Cookie')!.split(';')[0]!
+    const assistantCookie=cookie
+    const officeLetters='/api/v1/secretariat/owner-invite'
+    const assistantLetters='/api/v1/secretariat/'+invitation.id
+    const letter={id:crypto.randomUUID(),direction:'incoming',reference:'YN-FIXTURE-01',letterDate:'2026-01-10',
+      counterparty:'Synthetic sender',subject:'Synthetic letter',summary:'Synthetic summary'}
+    const assignLetter={version:1,assigneeId:invitation.id,instruction:'Review the synthetic letter'}
+    expect((await send(assistantLetters+'/letters',{token:evil,method:'POST',body:letter})).status).toBe(201)
+    expect((await send(assistantLetters+'/letters',{token:evil,method:'POST',body:letter})).status).toBe(200)
+    expect((await send(assistantLetters+'/letters',{token:evil,method:'POST',body:{...letter,id:crypto.randomUUID()}})).status).toBe(409)
+    expect((await send(assistantLetters+'/letters/'+letter.id+'/archive',{token:evil,method:'POST',body:{version:1}})).status).toBe(409)
+    expect((await send(assistantLetters+'/assignees',{token:evil})).status).toBe(404)
+    expect((await send(officeLetters+'/letters',{token:evil})).status).toBe(404)
+    cookie=managingCookie
+    expect(await (await send(officeLetters+'/assignees')).json()).toMatchObject({entries:[{id:invitation.id,email:assistant.email}],next:null})
+    expect((await send(officeLetters+'/letters/'+letter.id+'/assign',{method:'POST',body:{...assignLetter,assigneeId:'outside-invite'}})).status).toBe(409)
+    expect((await send(officeLetters+'/letters/'+letter.id+'/assign',{method:'POST',body:assignLetter,from:'https://foreign.example.invalid'})).status).toBe(403)
+    expect((await send(officeLetters+'/letters/'+letter.id+'/assign',{method:'POST',body:assignLetter})).status).toBe(204)
+    expect((await send(officeLetters+'/letters/'+letter.id+'/assign',{method:'POST',body:assignLetter})).status).toBe(409)
+    expect((await send(officeLetters+'/documents')).status).toBe(503)
+    expect((await db.query('SELECT id FROM ayn_office.secretariat_letters')).rows).toEqual([])
+    await expect(db.query('SELECT status FROM ayn_office.secretariat_letter_audit')).rejects.toMatchObject({code:'42501'})
+    cookie=assistantCookie
+    expect(await (await send(assistantLetters+'/letters',{token:evil})).json()).toMatchObject({
+      entries:[{id:letter.id,version:2,status:'assigned',canAssign:false,canArchive:true,assigneeEmail:assistant.email}],next:null,
+    })
+    expect((await send(assistantLetters+'/letters/'+letter.id+'/archive',{token:evil,method:'POST',body:{version:2}})).status).toBe(204)
+    expect(await (await send(assistantLetters+'/letters',{token:evil})).json()).toMatchObject({
+      entries:[{id:letter.id,version:3,status:'archived',canArchive:false}],next:null,
+    })
     const approval={id:crypto.randomUUID(),title:'Synthetic administrative decision',description:'Synthetic request'}
     const assistantApprovals='/api/v1/approvals/'+invitation.id
     const ownerApprovals='/api/v1/approvals/owner-invite'
@@ -318,6 +347,9 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     expect((await send(download.replace('owner-invite','outside-invite'),{token:outsideToken})).status).toBe(404)
     expect(storage).toHaveBeenCalledTimes(beforeDenied)
     expect((await send('/api/v1/approvals/outside-invite/'+approval.id,{token:outsideToken,method:'PATCH',body:approve})).status).toBe(404)
+    const outsideLetters='/api/v1/secretariat/outside-invite/letters'
+    expect(await (await send(outsideLetters,{token:outsideToken})).json()).toEqual({entries:[],next:null})
+    expect((await send(outsideLetters+'/'+letter.id+'/archive',{token:outsideToken,method:'POST',body:{version:3}})).status).toBe(404)
     const outsidePora='/api/v1/pora/outside-invite'
     const ownerPora='/api/v1/pora/owner-invite'
     const program={id:crypto.randomUUID(),name:'PORA synthetic',description:'Fixture'}
@@ -478,6 +510,8 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
       .toEqual([{state:'open'},{state:'done'}])
     expect((await db.query('SELECT assignment_generation FROM ayn_office.team_task_transfers')).rows)
       .toEqual([{assignment_generation:2}])
+    expect((await db.query('SELECT status FROM ayn_office.secretariat_letter_audit ORDER BY version')).rows)
+      .toEqual([{status:'registered'},{status:'assigned'},{status:'archived'}])
     expect((await db.query('SELECT status FROM ayn_office.approval_audit ORDER BY version')).rows)
       .toEqual([{status:'pending'},{status:'approved'}])
     expect((await db.query('SELECT row_count FROM ayn_office.finance_export_audit')).rows).toEqual([{row_count:1}])

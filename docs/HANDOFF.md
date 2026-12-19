@@ -265,7 +265,13 @@ Uji terfokus PostgreSQL staging 2/2 dan baseline Finance 1/1, PostgreSQL native 
 
 Branch finalisasi terpisah dibangun dari checkpoint Codex `a6804df` tanpa merge. Pemeriksa lokal membandingkan identitas dan metadata lampiran Team serta bukti Finance antara dua snapshot, lalu memverifikasi ukuran dan SHA-256 byte pada masing-masing sisi. Data yang hilang, orphan, berubah, duplikat dan snapshot kosong tidak dianggap lulus. Semua 11 tes sintetis lulus dengan `node --test tests/postgres/private-asset-parity.test.mjs`. Belum dijalankan terhadap staging. Lihat [prosedur latihan](../database/postgres/PRIVATE_ASSET_REHEARSAL.md).
 
+## V0.9 · Register surat PostgreSQL
+
+Register surat, disposisi PA dan pengarsipan dipindahkan ke runtime staging PostgreSQL melalui `0031_secretariat_letters.sql`. Kontrak HTTP dipakai bersama jalur D1 yang tetap menjadi rollback. SQL membatasi akses ke workspace dan mandat pimpinan/PA aktif, menyimpan audit atomik, serta tidak memberi role staging akses tulis langsung ke audit. Dokumen, versi, arsip privat, dan lampiran Sekretariat tetap belum dipindahkan pada checkpoint ini.
+
+Uji HTTP PostgreSQL 2/2 dan regresi D1 Sekretariat 1/1 lulus. Cakupan meliputi replay, konflik versi, disposisi, pengarsipan, origin asing, isolasi lintas workspace, dan histori audit. Pemeriksa paritas 11/11, typecheck, lint, build Office dan build Worker staging dengan binding sintetis lulus. Migrasi hanya dijalankan di PostgreSQL lokal sintetis; Supabase, Worker cloud, `main`, dan branch Codex tidak diubah.
+
 ## Pekerjaan berikutnya
 
-1. Port surat, versi dokumen dan arsip privat sekretariat. Lanjutkan latihan impor, rekonsiliasi data/objek dan UAT Access.
+1. Port versi dokumen, ekspor PDF dan arsip privat sekretariat. Lanjutkan latihan impor, rekonsiliasi data/objek dan UAT Access.
 2. Tinjau kontrak repository CMS setelah Dot menyelesaikan `feat/cms-private-editorial` dan pemilik mengizinkan integrasi.

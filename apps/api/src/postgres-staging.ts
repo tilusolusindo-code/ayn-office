@@ -11,6 +11,8 @@ import {postgresDelegation,postgresInvitationAcceptance} from './access/postgres
 import {postgresNotifications} from './access/postgres-notifications'
 import {postgresSessions} from './access/postgres-sessions'
 import {approvalRoutes} from './approvals/routes'
+import { secretariatLetterRoutes } from './secretariat/letter-routes'
+import { postgresLetters } from './secretariat/postgres-letters'
 import {postgresApprovals} from './approvals/postgres-approvals'
 import {poraReportRoutes} from './pora/report-routes'
 import {postgresPoraReport} from './pora/postgres-report'
@@ -110,6 +112,7 @@ export function createPostgresStaging(
   }))
   app.route('/',teamCollaborationRoutes(requestIdentity,(env,identity,hash,mandate)=>postgresTeamCollaboration(scopedDatabase(env,mandate),identity,hash,mandate)))
   app.route('/',approvalRoutes(requestIdentity,(env,identity,hash,mandate)=>postgresApprovals(scopedDatabase(env,mandate),identity,hash,mandate)))
+  app.route('/',secretariatLetterRoutes(requestIdentity,(env,identity,hash,mandate)=>postgresLetters(scopedDatabase(env,mandate),identity,hash,mandate)))
   app.route('/',poraReportRoutes(requestIdentity,(env,_identity,_hash,mandate)=>postgresPoraReport(scopedDatabase(env,mandate))))
   app.route('/',poraRoutes(requestIdentity,(env,identity,hash,mandate)=>{
     const db=scopedDatabase(env,mandate)

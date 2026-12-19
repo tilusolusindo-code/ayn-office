@@ -1,3 +1,5 @@
+import console from 'node:console'
+import process from 'node:process'
 import { createHash } from 'node:crypto'
 import { constants, createReadStream } from 'node:fs'
 import { lstat, readdir, readFile } from 'node:fs/promises'
