@@ -14,13 +14,20 @@ export function useOfficePage<T>(endpoint:string,schema:{parse(value:unknown):T}
     void (async()=>{
       try {
         const response=await fetch(endpoint,{cache:'no-store',signal:controller.signal})
-        if (!response.ok) throw new Error('Data unavailable')
+        if (!response.ok) {
+          const error=response.status===401 ? 'Sesi berakhir. Masuk kembali untuk melanjutkan.'
+            : response.status===403 ? 'Mandat ini tidak memiliki akses ke data tersebut.'
+            : response.status===404 ? 'Data tidak tersedia pada cakupan aktif.'
+            : 'Layanan belum dapat memuat data. Coba lagi.'
+          if (active) setResult({endpoint,version:revision,error})
+          return
+        }
         const page=schema.parse(await response.json())
         if (active) setResult({endpoint,version:revision,page,error:''})
       } catch {
         if (active) setResult({endpoint,version:revision,error:controller.signal.aborted
           ? 'Koneksi terlalu lama. Coba muat ulang bagian ini.'
-          : 'Data tidak dapat dimuat. Periksa akses mandat.'})
+          : 'Data belum dapat dimuat. Periksa koneksi lalu coba lagi.'})
       } finally {
         window.clearTimeout(timer)
       }

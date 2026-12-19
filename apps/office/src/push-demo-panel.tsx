@@ -19,6 +19,8 @@ export function PushDemoPanel() {
   const [status,setStatus]=useState<{enabled:boolean;preferences:PushDemoPreferences}>()
   const [browser,setBrowser]=useState<{publicKey:string;linked:boolean}>()
   const [message,setMessage]=useState('')
+  const [loadError,setLoadError]=useState('')
+  const [availability,setAvailability]=useState<'loading'|'hidden'|'ready'|'retrying'>('loading')
   const [busy,setBusy]=useState(false)
   const [tick,setTick]=useState(0)
   useEffect(()=>{
@@ -30,13 +32,18 @@ export function PushDemoPanel() {
         const result=await fetch(pushDemoPath+'/device?deviceId='+encodeURIComponent(device),{cache:'no-store',signal:abort.signal})
         if (result.ok) {
           const parsed=pushDemoStatus.parse(await result.json())
-          if (!abort.signal.aborted) setStatus(parsed)
+          if (!abort.signal.aborted) {setStatus(parsed);setAvailability('ready');setLoadError('')}
           if (parsed.enabled&&'Notification' in window&&'serviceWorker' in navigator&&'PushManager' in window) {
             const config=await fetch(pushDemoPath+'/browser?deviceId='+encodeURIComponent(device),{cache:'no-store',signal:abort.signal})
             if (!abort.signal.aborted) setBrowser(config.ok?pushBrowserConfig.parse(await config.json()):undefined)
           } else if (!abort.signal.aborted) setBrowser(undefined)
+        } else if (!abort.signal.aborted) {
+          if ([401,403,404].includes(result.status)) {setStatus(undefined);setAvailability('hidden');setLoadError('')}
+          else setLoadError('Preferensi tidak dapat dimuat. Periksa koneksi dan coba lagi.')
         }
-      } catch { /* No demo UI before an authenticated, valid response. */ }
+      } catch {
+        if (!abort.signal.aborted) setLoadError('Preferensi tidak dapat dimuat. Periksa koneksi dan coba lagi.')
+      }
     })()
     return ()=>abort.abort()
   },[device,tick])
@@ -64,7 +71,11 @@ export function PushDemoPanel() {
     window.addEventListener('hashchange',follow)
     return ()=>{controller.abort();window.removeEventListener('hashchange',follow)}
   },[])
-  if (!status) return null
+  if (!status) return availability!=='hidden'&&(loadError||availability==='retrying')?<section className="agenda-panel office-module push-settings" aria-labelledby="push-demo-title">
+    <h2 id="push-demo-title">Pengaturan notifikasi simulasi</h2>
+    {loadError?<p role="alert">{loadError} <button type="button" onClick={()=>{setAvailability('retrying');setLoadError('');setTick(n=>n+1)}}>Coba lagi</button></p>
+      :<p role="status">Memuat preferensi perangkat…</p>}
+  </section>:null
 
   async function save(path:string,method:string,body:object) {
     setBusy(true)
@@ -169,6 +180,7 @@ export function PushDemoPanel() {
         <button>Simpan preferensi simulasi</button>
       </fieldset>
     </form>
-    <p role="status">{message}</p>
+    {loadError&&<p role="alert">{loadError} <button type="button" onClick={()=>{setLoadError('');setTick(n=>n+1)}}>Muat ulang preferensi</button></p>}
+    {message&&<p role="status">{message}</p>}
   </section>
 }

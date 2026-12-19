@@ -6,6 +6,7 @@ import { mandateLabel } from './access-labels'
 import type { AccessMandate } from './access-labels'
 import { DocumentsPanel } from './documents-panel'
 import { useOfficePage } from './office-page'
+import './office-register.css'
 
 type Letter = LettersPage['entries'][number]
 const labels = {registered:'Tercatat',assigned:'Didisposisikan',archived:'Diarsipkan'}
@@ -17,9 +18,9 @@ export function SecretariatPanel({ mandates }: { mandates: AccessMandate[] }) {
   const available = mandates.filter(({role})=>role==='owner'||role==='assistant')
   const mandate = available.find(({id})=>id===selected) ?? available[0]
   if (!mandate) return null
-  return <section className="agenda-panel office-module" aria-labelledby="secretariat-title">
+  return <section className="agenda-panel office-module office-register" aria-labelledby="secretariat-title">
     <div className="agenda-heading">
-      <h2 id="secretariat-title">Sekretariat</h2>
+      <div><h2 id="secretariat-title">Sekretariat</h2><p className="register-intro">Surat masuk, surat keluar, dan tindak lanjut disposisi.</p></div>
       <button type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?'Tutup register surat':'Buka register surat'}</button>
     </div>
     {open && <div className="mt-4">
@@ -73,28 +74,35 @@ function Register({ endpoint }: { endpoint:string }) {
     if (await save(path + '/' + letter.id + '/archive',{version:letter.version})) move(after)
   }
 
-  return <>
-    <button type="button" disabled={busy||loading} onClick={()=>move()}>Perbarui register</button>
-    {(failure||error) && <p role="alert">{failure||error}</p>}
-    {loading && <p role="status">Memuat register surat…</p>}
+  const ordered = (page?.entries??[]).toSorted((left,right)=>right.letterDate.localeCompare(left.letterDate))
+  const incoming = ordered.filter(letter=>letter.direction==='incoming').length
+  const assigned = ordered.filter(letter=>letter.status==='assigned').length
+  return <div className="register-section" aria-busy={loading}>
+    <div className="agenda-heading">
+      <h3>Ringkasan persuratan</h3>
+      <button type="button" disabled={busy||loading} onClick={()=>move()}>Perbarui register</button>
+    </div>
+    {failure && <p role="alert" className="register-state">{failure}</p>}
+    {error && <p role="alert" className="register-state">Register belum dapat dimuat. {error}</p>}
+    {loading && <p role="status" className="register-state">Memuat surat masuk, surat keluar, dan disposisi…</p>}
     {page && !loading && <>
-      <form className="agenda-editor" onSubmit={register}>
-        <h3>Catat surat</h3>
-        <fieldset className="agenda-fields" disabled={busy}>
-          <label>Arah surat<select name="direction"><option value="incoming">Surat masuk</option><option value="outgoing">Surat keluar</option></select></label>
-          <label>Nomor surat<input name="reference" required maxLength={100} /></label>
-          <label>Tanggal surat<input name="letterDate" type="date" required /></label>
-          <label>Instansi pengirim atau tujuan<input name="counterparty" required maxLength={160} /></label>
-          <label className="agenda-span">Perihal surat<input name="subject" required maxLength={160} /></label>
-          <label className="agenda-span">Ringkasan surat<textarea name="summary" maxLength={2000} rows={2} /></label>
-        </fieldset>
-        <button type="submit" className="agenda-primary" disabled={busy}>Simpan surat</button>
-      </form>
-      {page.entries.length===0 && <p>Belum ada surat pada register.</p>}
-      <ul className="agenda-list">{page.entries.map((letter)=><li className="agenda-item" key={letter.id}><div className="w-full">
-        <h4 className="font-semibold">{letter.subject}</h4>
-        <p>{letter.direction==='incoming'?'Surat masuk':'Surat keluar'} · {letter.reference} · {letter.letterDate} · {labels[letter.status]}</p>
-        <p>{letter.counterparty}</p>
+      <dl className="register-totals" aria-label="Rekap surat pada halaman ini">
+        <div className="register-stat register-primary" data-tone="assigned"><dt>Disposisi aktif</dt><dd>{assigned}</dd></div>
+        <div className="register-stat"><dt>Surat masuk</dt><dd>{incoming}</dd></div>
+        <div className="register-stat"><dt>Surat keluar</dt><dd>{ordered.length-incoming}</dd></div>
+      </dl>
+      <p className="register-intro">Rekap berdasarkan surat yang terlihat pada halaman ini.</p>
+      <a className="register-entry-label" href="#letter-entry-editor" onClick={event=>{event.preventDefault(); const form=document.getElementById('letter-entry-editor'); form?.scrollIntoView({block:'start'}); form?.querySelector('select')?.focus({preventScroll:true})}}>Ke formulir surat</a>
+      <section className="register-section" aria-labelledby="letter-recent-title">
+        <h3 id="letter-recent-title">Aktivitas register</h3>
+        <p className="register-meta">Diurutkan menurut tanggal surat, dengan status disposisi atau arsip saat ini.</p>
+      {ordered.length===0 && <p className="register-state">Belum ada surat pada register ini. Catat surat masuk atau keluar untuk memulai.</p>}
+      <ul className="agenda-list register-list">{ordered.map((letter)=><li className="agenda-item" key={letter.id}><div className="w-full">
+        <div className="register-row"><strong>{letter.subject}</strong>
+          <span className="workspace-status" data-status={letter.status==='assigned'?'pending':undefined}>{labels[letter.status]}</span>
+        </div>
+        <p className="register-meta">{letter.direction==='incoming'?'Surat masuk':'Surat keluar'} · {letter.reference} · <time dateTime={letter.letterDate}>{letter.letterDate}</time></p>
+        <p className="register-meta">{letter.counterparty}</p>
         {letter.summary && <p className="agenda-notes">{letter.summary}</p>}
         {letter.assigneeEmail && <p>Disposisi untuk {letter.assigneeEmail} · {letter.instruction}</p>}
         <div className="agenda-actions">
@@ -112,9 +120,22 @@ function Register({ endpoint }: { endpoint:string }) {
             </div>
           </form>)}
       </div></li>)}</ul>
-      {page.next && <button type="button" disabled={busy} onClick={()=>move(page.next!)}>Surat berikutnya</button>}
+        {page.next && <button type="button" disabled={busy} onClick={()=>move(page.next!)}>Surat berikutnya</button>}
+      </section>
+      <form id="letter-entry-editor" className="agenda-editor register-editor" onSubmit={register}>
+        <h3>Catat surat</h3>
+        <fieldset className="agenda-fields" disabled={busy}>
+          <label>Arah surat<select name="direction"><option value="incoming">Surat masuk</option><option value="outgoing">Surat keluar</option></select></label>
+          <label>Nomor surat<input name="reference" required maxLength={100} /></label>
+          <label>Tanggal surat<input name="letterDate" type="date" required /></label>
+          <label>Instansi pengirim atau tujuan<input name="counterparty" required maxLength={160} /></label>
+          <label className="agenda-span">Perihal surat<input name="subject" required maxLength={160} /></label>
+          <label className="agenda-span">Ringkasan surat<textarea name="summary" maxLength={2000} rows={2} /></label>
+        </fieldset>
+        <button type="submit" className="agenda-primary" disabled={busy}>Simpan surat</button>
+      </form>
     </>}
-  </>
+  </div>
 }
 
 function AssignmentForm({endpoint,version,busy,onSave,onCancel}: {
@@ -129,7 +150,8 @@ function AssignmentForm({endpoint,version,busy,onSave,onCancel}: {
   }
   return <form className="agenda-editor" onSubmit={submit}>
     {loading && <p role="status">Memuat pilihan PA…</p>}
-    {error && <p role="alert">{error}</p>}
+    {error && <div className="register-state"><p role="alert">{error}</p><button type="button" onClick={refresh}>Muat ulang pilihan PA</button></div>}
+    {page && !loading && page.entries.length===0 && <p className="register-state">Tidak ada PA yang tersedia pada mandat ini.</p>}
     <fieldset className="agenda-fields" disabled={busy||loading}>
       <label>PA penerima<select name="assigneeId" required defaultValue=""><option value="" disabled>Pilih PA</option>
         {page?.entries.map((item)=><option key={item.id} value={item.id}>{item.email}</option>)}

@@ -45,6 +45,16 @@ export async function startExecutiveFixture() {
       db.prepare(`INSERT INTO finance_entries(workspace_id,id,direction,amount_idr,occurred_on,memo,
         submitted_by,updated_by,status,updated_at) VALUES ('ui-visual',?,'income',3750000,date('now'),
         'Penerimaan kegiatan sintetis','ui-pa','ui-owner','approved',unixepoch())`).bind(crypto.randomUUID()),
+      db.prepare(`INSERT INTO finance_entries(workspace_id,id,direction,amount_idr,occurred_on,memo,
+        submitted_by,updated_by,status,updated_at) VALUES ('ui-visual',?,'expense',850000,?,
+        'Logistik rapat sintetis','ui-pa','ui-owner','approved',unixepoch())`).bind(crypto.randomUUID(),today),
+      db.prepare(`INSERT INTO secretariat_letters(workspace_id,id,direction,reference,letter_date,counterparty,
+        subject,summary,status,assigned_to,instruction,created_by,updated_by,updated_at) VALUES
+        ('ui-visual',?,'incoming','SYN/IN/001',?,'Mitra Wilayah Sintetis','Permohonan koordinasi wilayah',
+         'Surat uji untuk agenda koordinasi.','assigned','ui-pa','Siapkan bahan rapat.','ui-owner','ui-owner',unixepoch()),
+        ('ui-visual',?,'outgoing','SYN/OUT/001',?,'Tim Kegiatan Sintetis','Konfirmasi rapat persiapan',
+         'Contoh surat keluar.','registered',NULL,'','ui-owner','ui-owner',unixepoch())`)
+        .bind(crypto.randomUUID(),today,crypto.randomUUID(),shiftDay(today,-1)),
       db.prepare(`INSERT INTO pora_programs(workspace_id,id,name,description,created_by_mandate_id,updated_by_mandate_id,created_at,updated_at)
         VALUES ('ui-visual',?,'Program wilayah sintetis','','ui-owner','ui-owner',unixepoch(),unixepoch())`).bind(program),
       db.prepare(`INSERT INTO pora_events(workspace_id,id,program_id,name,description,venue,starts_at_ms,ends_at_ms,

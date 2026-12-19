@@ -1,5 +1,7 @@
 # AYN Office V1 · Preview UI untuk persetujuan
 
+> Referensi historis `b1151fe`. Untuk hasil penyempurnaan setelah persetujuan arah staging, lihat [UI V1.0](V1_UI_POLISH.md).
+
 **Preview build lokal, data sintetis; belum ditayangkan pada staging.**
 Render desktop dan mobile terang/gelap dikirim sebagai gambar, bukan mockup
 yang digambar ulang. Preview ini berangkat dari vertical slice Codex

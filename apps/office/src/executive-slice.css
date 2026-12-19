@@ -13,15 +13,22 @@
 .executive-masthead a,.slice-section-head a { display:inline-flex; align-items:center; min-height:44px; gap:5px; font-size:.82rem; font-weight:670; }
 .executive-masthead a:hover,.slice-section-head a:hover { text-decoration:underline; }
 .executive-masthead a svg,.slice-section-head a svg { width:16px; height:16px; }
-.executive-focus { padding:16px; border-radius:12px; background:var(--office-surface); box-shadow:0 2px 9px -8px #0009; }
-.executive-focus h2 { font-size:.87rem; font-weight:700; }
-.executive-focus>div { margin-top:8px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-.executive-focus a { display:flex; min-height:54px; align-items:center; gap:8px; }
+.executive-focus { padding:14px 16px; border:1px solid var(--office-line); border-radius:12px; background:var(--office-surface); }
+.executive-focus header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:4px 10px; }
+.executive-focus h2 { font-size:1rem; font-weight:710; }
+.executive-focus>div { margin-top:8px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0; }
+.executive-focus a { display:flex; flex-wrap:wrap; min-height:70px; align-content:center; align-items:center; gap:5px 8px; padding:4px 7px; }
+.executive-focus a:first-child { padding-inline-start:0; }
+.executive-focus a+a { border-inline-start:1px solid var(--office-line); padding-inline-start:10px; }
+.executive-focus a[data-tone="danger"] :is(.focus-icon,strong) { color:var(--office-danger); }
+.executive-focus a[data-tone="attention"] :is(.focus-icon,strong) { color:var(--office-warning); }
+.summary-retry { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; }
+.summary-retry button { font-weight:650; color:var(--office-accent); }
 .executive-focus a:hover strong { color:var(--office-accent); }
 .executive-focus .focus-icon { display:grid; place-items:center; border-radius:8px; background:var(--office-soft); width:32px; height:32px; flex:none; }
 .executive-focus .focus-icon svg { width:17px; height:17px; }
 .executive-focus strong { display:block; font-variant-numeric:tabular-nums; font-size:1.4rem; line-height:1.1; font-weight:730; }
-.executive-focus small { display:block; font-size:.75rem; line-height:1.25; color:var(--office-muted); margin-top:4px; }
+.executive-focus small { display:block; font-size:.79rem; line-height:1.25; color:var(--office-muted); margin-top:4px; }
 .executive-daily-grid { display:grid; gap:16px; margin-block:24px; }
 .executive-section { min-width:0; padding-block:6px; }
 .executive-schedule { background:var(--office-surface); border-radius:12px; padding:12px 16px; }
@@ -33,11 +40,12 @@
 .briefing-timeline,.briefing-list { margin-block:8px; }
 .briefing-timeline li { display:grid; grid-template-columns:48px minmax(0,1fr); align-items:baseline; gap:8px; min-height:58px; }
 .briefing-timeline li>div { border-inline-start:2px solid var(--office-line); padding:8px 12px; min-width:0; }
-.briefing-timeline li:first-child>div { border-inline-start-color:var(--office-active-mark); }
+.briefing-timeline li[data-current]>div { border-inline-start-color:var(--office-active-mark); }
 .briefing-timeline time { color:var(--office-muted); font-size:.85rem; font-variant-numeric:tabular-nums; font-weight:650; }
 :is(.briefing-list,.briefing-timeline) strong { display:block; font-weight:660; overflow-wrap:anywhere; }
-:is(.briefing-list,.briefing-timeline) small { display:block; color:var(--office-muted); font-size:.79rem; overflow-wrap:anywhere; margin-top:2px; }
-.briefing-list li { padding-block:7px; }
+:is(.briefing-list,.briefing-timeline) small { display:block; color:var(--office-muted); font-size:.82rem; line-height:1.4; overflow-wrap:anywhere; margin-top:3px; }
+.briefing-list li { padding-block:8px; }
+.briefing-list li+li { border-top:1px solid var(--office-line); }
 .executive-operations { border-top:1px solid var(--office-line); display:grid; gap:16px; padding-top:12px; }
 .executive-finance { display:flex; gap:12px 24px; flex-wrap:wrap; padding-block:8px; }
 .executive-finance dt { color:var(--office-muted); font-size:.8rem; }
@@ -105,6 +113,7 @@
 .slice-directory li { overflow-wrap:anywhere; }
 .slice-directory small { color:var(--office-muted); display:block; }
 @media (max-width:480px) {
+  .executive-focus a { display:grid; justify-items:start; align-content:start; gap:5px; }
   .slice-actions { align-items:start; }
   .slice-agenda .slice-actions { flex-direction:column; }
 }

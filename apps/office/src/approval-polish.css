@@ -1,0 +1,26 @@
+.approval-workspace,.approval-results,.approval-fields { display:grid; gap:.85rem; min-inline-size:0; }
+.approval-muted { color:var(--office-muted); font-size:.875rem; line-height:1.5; }
+.approval-scope { max-inline-size:22rem; }
+.approval-scope,.approval-fields label { display:grid; gap:.3rem; min-inline-size:0; font-size:.875rem; font-weight:600; }
+.approval-toolbar,.approval-record-header { display:flex; flex-wrap:wrap; gap:.65rem 1rem; justify-content:space-between; align-items:start; }
+.approval-workspace h3 { font-size:1rem; line-height:1.35; font-weight:680; }
+.approval-list { list-style:none; padding:0; margin:0; border-block:1px solid var(--office-line); }
+.approval-record { display:grid; gap:.7rem; padding:.9rem clamp(.65rem,2vw,1.1rem); min-inline-size:0; overflow-wrap:anywhere; }
+.approval-record[data-needs-decision="true"] { box-shadow:inset 3px 0 var(--office-accent); background:var(--office-soft); }
+.approval-record+.approval-record { border-top:1px solid var(--office-line); }
+.approval-record h4 { margin-top:.25rem; font-weight:680; line-height:1.35; }
+.approval-record time { font-variant-numeric:tabular-nums; }
+.approval-notes { white-space:pre-wrap; }
+.approval-people { display:flex; flex-wrap:wrap; gap:.45rem 1.25rem; margin:0; }
+.approval-people div { min-inline-size:0; }
+.approval-people dt { color:var(--office-muted); font-size:.82rem; }
+.approval-people dd { margin:0; font-size:.875rem; }
+.approval-decision,.approval-composer { padding:.85rem; background:var(--office-surface); border:1px solid var(--office-line); border-radius:9px; }
+.approval-composer { display:grid; gap:.8rem; background:var(--office-soft); }
+.approval-decision button,.approval-composer button,.approval-results > button { justify-self:start; }
+.approval-state { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem; background:var(--office-soft); padding:.75rem; border-radius:8px; overflow-wrap:anywhere; }
+.approval-state .office-icon { inline-size:1.2rem; block-size:1.2rem; }
+@media (min-width:740px) {
+  .approval-decision { grid-template-columns:minmax(12rem,1fr) minmax(0,2fr); align-items:start; }
+  .approval-decision :is(button,[role=alert]) { grid-column:1/-1; }
+}

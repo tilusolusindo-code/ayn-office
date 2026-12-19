@@ -6,6 +6,7 @@ import type { FormEvent } from 'react'
 import { mandateLabel } from './access-labels'
 import type { AccessMandate } from './access-labels'
 import { useOfficePage } from './office-page'
+import './office-register.css'
 
 const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 })
 const statuses = { pending: 'Menunggu persetujuan', approved: 'Disetujui', rejected: 'Ditolak', reconciled: 'Direkonsiliasi' }
@@ -19,9 +20,9 @@ export function FinancePanel({ mandates }: { mandates: AccessMandate[] }) {
   const [selected, setSelected] = useState('')
   const active = allowed.find(({ id }) => id === selected) ?? allowed[0]
   if (!active) return null
-  return <section className="agenda-panel office-module" aria-labelledby="finance-title">
+  return <section className="agenda-panel office-module office-register" aria-labelledby="finance-title">
     <div className="agenda-heading">
-      <h2 id="finance-title">Keuangan</h2>
+      <div><h2 id="finance-title">Keuangan</h2><p className="register-intro">Saldo, arus kas, dan transaksi sesuai mandat.</p></div>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Tutup buku kas' : 'Buka buku kas'}</button>
     </div>
     {open && <div className="mt-4">
@@ -41,6 +42,7 @@ function FinanceBooks({endpoint,canUsePersonal}:{endpoint:string;canUsePersonal:
   const { page, loading, error, refresh } = useOfficePage(endpoint + '/events' + (after ? '?' + new URLSearchParams({ after }) : ''), financeEvents)
   const organization = book==='organization'
   return <>
+    <div className="register-toolbar">
     <label>Jenis buku kas<select value={book} onChange={(event)=>{
       const next=financeBook.safeParse(event.target.value)
       if (next.success) {setBook(next.data);setSelected('');setBudgetOpen(false)}
@@ -53,10 +55,12 @@ function FinanceBooks({endpoint,canUsePersonal}:{endpoint:string;canUsePersonal:
       <option value="">Organisasi</option>
       {page?.entries.map((entry) => <option value={entry.id} key={entry.id}>{entry.name}</option>)}
     </select></label>
-    {error && <p role="alert">{error} <button type="button" onClick={refresh}>Muat ulang event</button></p>}
+    {loading && <p role="status" className="register-meta">Memuat pilihan event…</p>}
+    {error && <div className="register-state"><p role="alert">Pilihan event tidak dapat dimuat. Buku kas organisasi tetap dapat dibuka.</p><button type="button" onClick={refresh}>Muat ulang event</button></div>}
     {page?.next && <button type="button" disabled={loading} onClick={() => { setSelected(''); setAfter(page.next!); refresh() }}>Event berikutnya</button>}
     {after && <button type="button" disabled={loading} onClick={() => { setSelected(''); setAfter(undefined); refresh() }}>Event halaman awal</button>}
     </>}
+    </div>
     <CashBook key={book+':'+selected} base={endpoint} eventId={selected||null} book={book} />
     {organization && <section className="mandate-panel" aria-label="Rencana anggaran biaya">
       <div className="agenda-heading">
@@ -88,7 +92,8 @@ function ScopePicker({base,eventId,label,empty,selected,onSelect}: {
     </select></label>
     {after && <button type="button" disabled={loading} onClick={()=>move()}>Pilihan halaman awal</button>}
     {page?.next && <button type="button" disabled={loading} onClick={()=>move(page.next!)}>Pilihan berikutnya</button>}
-    {error && <p role="alert">{error} <button type="button" onClick={refresh}>Coba lagi</button></p>}
+    {loading && <p role="status" className="register-meta">Memuat pilihan lingkup…</p>}
+    {error && <div className="register-state"><p role="alert">{error}</p><button type="button" onClick={refresh}>Coba lagi</button></div>}
   </div>
 }
 
@@ -188,7 +193,7 @@ function BudgetBook({ endpoint,scope }: { endpoint:string;scope:BudgetScope }) {
         </fieldset>
         <button type="submit" className="agenda-primary" disabled={busy}>Ajukan baris RAB</button>
       </form>
-      {page.entries.length === 0 && <p>Belum ada baris RAB.</p>}
+      {page.entries.length === 0 && <p className="register-state">Belum ada baris RAB pada lingkup ini. Ajukan baris pertama saat rincian biaya sudah tersedia.</p>}
       <ul className="agenda-list">{page.entries.map((entry) => <li className="agenda-item" key={entry.id}><div>
         <h4 className="font-semibold">{entry.label}</h4>
         <p>{entry.quantity} × {rupiah.format(entry.unitPriceIdr)} · {rupiah.format(entry.totalIdr)} · {statuses[entry.status]}</p>
@@ -275,35 +280,41 @@ function CashBook({base,eventId,book}:{base:string;eventId:string|null;book:Fina
     }
   }
 
-  return <div className="mt-4">
+  const income = BigInt(page?.income??0)
+  const expense = BigInt(page?.expense??0)
+  const balance = income - expense
+  const ordered = (page?.entries??[]).toSorted((left,right)=>right.occurredOn.localeCompare(left.occurredOn))
+
+  return <div className="register-section" aria-busy={loading}>
     <div className="agenda-heading">
-      <h3 className="font-semibold">Transaksi buku kas</h3>
+      <h3>Ringkasan kas</h3>
       <button type="button" disabled={busy || loading} onClick={() => { setReview(undefined); setAfter(undefined); refresh() }}>Perbarui buku kas</button>
     </div>
-    {loading && <p role="status">Memuat buku kas…</p>}
+    {loading && <p role="status" className="register-state">Memuat saldo dan transaksi buku kas…</p>}
     {message && <p role="status">{message}</p>}
-    {(failure || error) && <p role="alert">{failure || error}</p>}
+    {failure && <p role="alert" className="register-state">{failure}</p>}
+    {error && <div className="register-state"><p role="alert">Ringkasan kas dan transaksi belum dapat dimuat. {error}</p></div>}
     {page && !loading && <>
-      <p className="agenda-caption">Pemasukan {rupiah.format(BigInt(page.income))} · Pengeluaran {rupiah.format(BigInt(page.expense))}
-        {' · '}Saldo {rupiah.format(BigInt(page.income) - BigInt(page.expense))}</p>
-      <CashExportForm endpoint={endpoint + '/export'} eventId={eventId} book={book} />
-      <form className="agenda-editor" onSubmit={submit}>
-        <h4>{book==='personal'?'Catat transaksi pribadi':'Ajukan transaksi'}</h4>
-        <fieldset className="agenda-fields" disabled={busy}>
-          <label>Jenis transaksi<select value={direction} onChange={(event)=>{setDirection(event.target.value==='expense'?'expense':'income');setDivisionId('')}}><option value="income">Pemasukan</option><option value="expense">Pengeluaran</option></select></label>
-          {eventId && direction==='expense' && <ScopePicker base={base} eventId={eventId} selected={divisionId}
-            onSelect={setDivisionId} label="Divisi pengeluaran" empty="Tanpa divisi" />}
-          <label>Jumlah rupiah<input name="amount" type="number" required min={1} max={1_000_000_000_000} step={1} /></label>
-          <label>Tanggal transaksi<input name="occurredOn" type="date" required /></label>
-          <label>Keterangan transaksi<input name="memo" required maxLength={200} /></label>
-        </fieldset>
-        <button type="submit" className="agenda-primary" disabled={busy}>{book==='personal'?'Simpan catatan pribadi':'Ajukan transaksi'}</button>
-      </form>
-      {page.entries.length === 0 && <p>Belum ada transaksi pada buku kas ini.</p>}
-      <ul className="agenda-list">
-        {page.entries.map((entry) => <li className="agenda-item" key={entry.id}><div className="w-full">
-          <h4 className="font-semibold">{entry.memo}</h4>
-          <p>{entry.occurredOn} · {entry.direction === 'income' ? 'Pemasukan' : 'Pengeluaran'} · {rupiah.format(entry.amountIdr)} · {entry.book==='personal'?'Tercatat':statuses[entry.status]}</p>
+      <dl className="register-totals" aria-label="Saldo dan arus kas">
+        <div className="register-stat register-primary" data-tone={balance<0n?'negative':undefined}><dt>Saldo buku kas</dt><dd>{rupiah.format(balance)}</dd></div>
+        <div className="register-stat" data-tone="income"><dt>Pemasukan</dt><dd>{rupiah.format(income)}</dd></div>
+        <div className="register-stat"><dt>Pengeluaran</dt><dd>{rupiah.format(expense)}</dd></div>
+      </dl>
+      <p className="register-intro">Saldo berdasarkan transaksi yang sudah dibukukan pada buku kas ini. Pengajuan yang belum dibukukan tampil di daftar, tetapi tidak menambah saldo.</p>
+      <div className="register-actions">
+        <a className="register-entry-label" href="#cash-entry-editor" onClick={event=>{event.preventDefault(); const form=document.getElementById('cash-entry-editor'); form?.scrollIntoView({block:'start'}); form?.querySelector('select')?.focus({preventScroll:true})}}>Ke formulir transaksi</a>
+        <CashExportForm endpoint={endpoint + '/export'} eventId={eventId} book={book} />
+      </div>
+      <section className="register-section" aria-labelledby="cash-recent-title">
+        <h3 id="cash-recent-title">{after||page.next?'Transaksi di halaman ini':'Transaksi terbaru'}</h3>
+        {(after||page.next) && <p className="register-meta">Urutan terbaru berlaku untuk transaksi pada halaman yang ditampilkan.</p>}
+        {ordered.length === 0 && <p className="register-state">Belum ada transaksi pada buku kas ini. Gunakan formulir untuk mencatat transaksi pertama.</p>}
+      <ul className="agenda-list register-list">
+        {ordered.map((entry) => <li className="agenda-item" key={entry.id}><div className="w-full">
+          <div className="register-row"><strong>{entry.memo}</strong>
+            <strong className="register-money" data-tone={entry.direction}>{entry.direction==='income'?'+':'−'}{rupiah.format(entry.amountIdr)}</strong>
+          </div>
+          <p className="register-meta"><time dateTime={entry.occurredOn}>{entry.occurredOn}</time> · {entry.direction==='income'?'Pemasukan':'Pengeluaran'} <span className="workspace-status" data-status={entry.status}>{entry.book==='personal'?'Tercatat':statuses[entry.status]}</span></p>
           {entry.kind==='reimbursement' && <p>Penggantian biaya{entry.paidOn?' · Dibayar '+entry.paidOn:entry.status==='approved'?' · Menunggu pembayaran':''}</p>}
           {entry.note && <p>{entry.note}</p>}
           {entry.direction==='expense' && <FinanceProofPanel endpoint={endpoint+'/'+entry.id+'/proof'} />}
@@ -324,7 +335,20 @@ function CashBook({base,eventId,book}:{base:string;eventId:string|null;book:Fina
           </form>}
         </div></li>)}
       </ul>
-      {page.next && <button type="button" disabled={busy} onClick={() => { setAfter(page.next!); setReview(undefined); refresh() }}>Transaksi berikutnya</button>}
+        {page.next && <button type="button" disabled={busy} onClick={() => { setAfter(page.next!); setReview(undefined); refresh() }}>Transaksi berikutnya</button>}
+      </section>
+      <form id="cash-entry-editor" className="agenda-editor register-editor" onSubmit={submit}>
+        <h4>{book==='personal'?'Catat transaksi pribadi':'Ajukan transaksi'}</h4>
+        <fieldset className="agenda-fields" disabled={busy}>
+          <label>Jenis transaksi<select value={direction} onChange={(event)=>{setDirection(event.target.value==='expense'?'expense':'income');setDivisionId('')}}><option value="income">Pemasukan</option><option value="expense">Pengeluaran</option></select></label>
+          {eventId && direction==='expense' && <ScopePicker base={base} eventId={eventId} selected={divisionId}
+            onSelect={setDivisionId} label="Divisi pengeluaran" empty="Tanpa divisi" />}
+          <label>Jumlah rupiah<input name="amount" type="number" required min={1} max={1_000_000_000_000} step={1} /></label>
+          <label>Tanggal transaksi<input name="occurredOn" type="date" required /></label>
+          <label>Keterangan transaksi<input name="memo" required maxLength={200} /></label>
+        </fieldset>
+        <button type="submit" className="agenda-primary" disabled={busy}>{book==='personal'?'Simpan catatan pribadi':'Ajukan transaksi'}</button>
+      </form>
     </>}
   </div>
 }

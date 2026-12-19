@@ -15,3 +15,7 @@
   .agenda-panel.office-module { padding:.875rem; border-radius:12px; }
   .office-module .agenda-item .agenda-actions { width:100%; }
 }
+.office-module :is(.agenda-caption,.push-intro,.paragraph-meta) { font-size:.875rem; line-height:1.5; }
+.office-module :is(p[role="status"],p[role="alert"]) { line-height:1.5; margin-block:.5rem; }
+.office-module [role="alert"] { color:var(--office-danger); overflow-wrap:anywhere; }
+.office-module :is(p[role="status"],p[role="alert"]) button { margin-inline-start:.35rem; }

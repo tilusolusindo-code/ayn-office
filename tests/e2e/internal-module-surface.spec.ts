@@ -49,6 +49,18 @@ test('surface modul internal memakai tema dan tetap terbaca pada mobile dan desk
           expect(styles,id).toBe(scheme==='dark'?'rgb(25, 27, 31)':'rgb(255, 255, 255)')
         }
         await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1)).toBe(true)
+        if (id==='keuangan') {
+          const open=page.getByRole('button',{name:'Buka buku kas',exact:true})
+          if (await open.isVisible()) await open.click()
+          await expect(page.getByRole('term').filter({hasText:'Saldo buku kas'})).toBeVisible()
+          await expect(page.getByText('Logistik rapat sintetis',{exact:true})).toBeVisible()
+        }
+        if (id==='sekretariat') {
+          const open=page.getByRole('button',{name:'Buka register surat',exact:true})
+          if (await open.isVisible()) await open.click()
+          await expect(page.getByRole('heading',{name:'Ringkasan persuratan'})).toBeVisible()
+          await expect(page.getByText('Permohonan koordinasi wilayah',{exact:true})).toBeVisible()
+        }
         if (id==='peta') {
           const map=page.getByRole('region',{name:'Peta administratif sintetis'})
           await expect(map.getByText('Koordinasi wilayah Utara',{exact:true}).first()).toBeVisible()

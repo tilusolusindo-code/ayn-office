@@ -1,0 +1,24 @@
+.gis-workspace { display:grid; gap:1rem; min-inline-size:0; }
+.gis-overview { display:flex; flex-wrap:wrap; align-items:start; justify-content:space-between; gap:.75rem 1rem; }
+.gis-context { display:flex; align-items:start; gap:.65rem; flex:1 1 21rem; min-inline-size:0; }
+.gis-context .office-icon { flex:none; inline-size:1.3rem; block-size:1.3rem; color:var(--office-accent); }
+.gis-context h3 { font-size:1rem; line-height:1.35; font-weight:680; }
+.gis-context p,.gis-workspace .gis-map>p { color:var(--office-muted); font-size:.875rem; line-height:1.5; }
+.gis-workspace .gis-scope { margin:0; min-inline-size:0; max-inline-size:100%; }
+.gis-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding-block:.7rem; margin:0; border-block:1px solid var(--office-line); }
+.gis-stats div { padding-inline:clamp(.35rem,1.5vw,.8rem); display:flex; flex-direction:column-reverse; min-inline-size:0; }
+.gis-stats div+div { border-inline-start:1px solid var(--office-line); }
+.gis-stats dt { color:var(--office-muted); font-size:.8rem; line-height:1.3; overflow-wrap:anywhere; }
+.gis-stats dd { margin:0; color:var(--office-ink); font-size:1.4rem; font-weight:680; font-variant-numeric:tabular-nums; }
+.gis-state { padding:.75rem; border-radius:8px; background:var(--office-soft); color:var(--office-muted); }
+.gis-state button { margin-block-start:.5rem; }
+.gis-legend,.gis-paging { display:flex; flex-wrap:wrap; gap:.5rem 1rem; }
+.gis-legend { color:var(--office-muted); font-size:.8rem; }
+.gis-legend span { display:inline-flex; align-items:center; gap:.4rem; }
+.gis-legend i { inline-size:.85rem; block-size:.65rem; border:2px solid var(--office-map-line); border-radius:2px; }
+.gis-legend span+span i { inline-size:.65rem; border-color:var(--office-map-marker); border-radius:50%; background:var(--office-map-marker); }
+.gis-workspace .gis-map { margin:0; min-inline-size:0; padding:0; border:none; background:transparent; }
+.gis-workspace .gis-map .agenda-fields { margin-block:.65rem .9rem; }
+.gis-workspace .gis-map .gis-canvas { height:clamp(16rem,45vh,30rem); }
+.gis-workspace .gis-map .agenda-list { border-block:1px solid var(--office-line); }
+.gis-workspace .gis-map .agenda-item { border-radius:0; }

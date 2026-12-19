@@ -31,6 +31,9 @@ test('pengaju dan pemeriksa mencatat serta merekonsiliasi kas sintetis', async (
       return target.getByRole('region',{name:'Keuangan'})
     }
     const own = await open(page,'finance-owner')
+    const ownerCash = own.locator('dl[aria-label="Saldo dan arus kas"]')
+    await expect(ownerCash.getByText('Saldo buku kas')).toBeVisible()
+    await expect(own.getByText(/Belum ada transaksi pada buku kas ini/)).toBeVisible()
     await own.getByRole('combobox',{name:'Jenis transaksi'}).selectOption('expense')
     await own.getByLabel('Jumlah rupiah').fill('350000')
     await own.getByLabel('Tanggal transaksi').fill('2027-01-02')
@@ -65,6 +68,8 @@ test('pengaju dan pemeriksa mencatat serta merekonsiliasi kas sintetis', async (
     await own.getByRole('button',{name:'Perbarui buku kas'}).click()
     await expect(ownRow).toContainText('Direkonsiliasi')
     await expect(ownRow).toContainText('Bukti sintetis 001')
+    await expect(ownerCash.getByText(/^-Rp\s*350\.000$/)).toBeVisible()
+    await expect(ownerCash.getByText(/^Rp\s*350\.000$/)).toBeVisible()
     await own.getByRole('button',{name:'Buka RAB'}).click()
     const ownerBudget = own.getByRole('region',{name:'Rencana anggaran biaya'})
     await ownerBudget.getByLabel('Uraian anggaran').fill('RAB sintetis')

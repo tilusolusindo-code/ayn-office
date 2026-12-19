@@ -105,7 +105,7 @@ function Drafts({endpoint,commerceEndpoint}:{endpoint:string;commerceEndpoint:st
 
   return <>
     <p role="status">{message}</p>
-    {loading && <p>Memuat draf…</p>}
+    {loading && <p role="status">Memuat draf…</p>}
     {error && <p role="alert">{error}</p>}
     {!loading && page?.canCreate && <form onSubmit={async e=>{
       e.preventDefault()

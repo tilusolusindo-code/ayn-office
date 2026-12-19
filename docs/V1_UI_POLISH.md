@@ -1,0 +1,21 @@
+# UI V1.0 · Penyempurnaan kandidat UAT privat
+
+Persetujuan 20 Desember 2026 WIB: arah `b1151fe` boleh untuk **uji staging**, bukan persetujuan desain final, merge, atau production. Branch kerja `feat/v1-ui-finalization`; `main` dan branch Codex tidak diubah. Implementasi tetap meneruskan vertical slice Codex, bukan redesign.
+
+- **Beranda:** pisahkan terlambat, jatuh tempo hari ini (WIB), dan persetujuan yang memang dapat diputuskan pengguna. Penanda agenda sedang berlangsung, berikutnya, dan bentrok memakai waktu serta status yang ada. Ringkasan tidak memperlakukan halaman parsial atau request gagal sebagai nol.
+- **Persetujuan:** rapikan antrean, pemilihan mandat, status, detail dan aksi. Aksi tetap berasal dari `allowedActions` server; tidak ada perubahan workflow.
+- **Keuangan:** saldo = pemasukan dibukukan − pengeluaran dibukukan pada buku/mandat aktif. Pengajuan belum dibukukan tidak menambah saldo. Daftar diurutkan berdasarkan tanggal dalam halaman API, bukan klaim urutan global.
+- **Sekretariat:** rekap surat masuk/keluar dan disposisi aktif pada halaman API; aktivitas register memakai tanggal surat dan status. Pusat dokumen dan aturan disposisi tetap.
+- **Peta Wilayah:** ringkasan hanya dari hasil yang diizinkan dan dimuat; pertahankan peta katalog sintetis, filter, daftar lokasi dan fallback WebGL. Lokasi teks bebas tidak dikirim ke penyedia peta.
+- **Keterbacaan dan status:** gunakan token light/dark yang ada, label nonwarna, status kosong dan pesan pemulihan. Pertahankan logo asli dari aset Codex, navigasi, Agenda dan Tugas, serta manifest PWA dengan kredensial.
+- Tidak ada perubahan API, hak akses, konfigurasi Zero Trust, data nyata atau logika buku kas. Pengujian dan gambar browser menggunakan fixture sintetis terisolasi, bukan data staging. Fixture lokal tidak boleh diterbitkan.
+
+## Bukti kandidat
+
+Build profil PostgreSQL staging, typecheck, dan ESLint file yang berubah lulus. Anggaran awal gzip: JS 102629 / 115000 byte, CSS 6157 / 6500 byte. Chromium desktop dan mobile: 10/10 uji terfokus (Beranda, kondisi kosong/gagal/coba lagi, tema/pergeseran seluruh modul, akses dan transaksi kas serta persuratan sintetis). Tidak mengulang UAT fisik PWA atau Storage. Lihat spesifikasi `final-ui-polish`, `internal-module-surface`, `finance`, dan `secretariat`.
+
+## Prasyarat dan batas rilis
+
+PostgreSQL `0037_agenda_catalog_location` diterapkan pada **staging AYN Office saja**. Kolom nullable, constraint katalog dan hak UPDATE terbatas untuk role staging terverifikasi. Migrasi bersifat kompatibel mundur; pertahankan kolom jika melakukan rollback Worker. Versi rollback staging yang sudah aktif sebelum promosi: `0a148d94-0dd1-4cde-906b-c2cab733f70a` (sumber `40d484b8`), versi yang sudah membawa perbaikan kredensial manifest.
+
+Staging mempertahankan Access owner-only dengan TOTP, private bucket, Hyperdrive HTTP/runner terpisah, tanpa URL preview publik. Jangan infer izin Google OAuth atau Push nyata dari persetujuan desain. [Checklist pemilik](V1_OWNER_UAT.md) dan [runbook](V1_RELEASE_RUNBOOK.md) tetap berlaku: Google consent pada identitas kalender sintetis yang diizinkan; Push nyata pada perangkat yang sudah terpasang; scanner privat Rp0; scope, backup dan restore histori; regresi kandidat terintegrasi, persetujuan desain final, dan izin production terpisah.

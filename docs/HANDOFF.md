@@ -1,5 +1,9 @@
 # Development Handoff
 
+## UI V1 — kandidat penyempurnaan staging
+
+Pemilik menyetujui arah `b1151fe` hanya untuk pengujian staging pada 20 Desember 2026 WIB. Lanjutkan dari `feat/v1-ui-finalization` dan baca [penyempurnaan UI, bukti dan batas UAT](V1_UI_POLISH.md). Bagian lain di bawah mencatat baseline backend dan histori, bukan versi frontend aktif. Production dan persetujuan visual final tetap terpisah.
+
 ## Milestone aktif
 
 V1.0 · persiapan kandidat UAT pada `feat/v1-release-candidate`. Baseline
