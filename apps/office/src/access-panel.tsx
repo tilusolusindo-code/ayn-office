@@ -10,6 +10,7 @@ import { PoraPanel } from './pora-panel'
 import { FinancePanel } from './finance-panel'
 import { ReimbursementPanel } from './reimbursement-panel'
 import { SecretariatPanel } from './secretariat-panel'
+import { CmsPanel } from './cms-panel'
 import { ApprovalPanel } from './approval-panel'
 
 export function AccessPanel() {
@@ -134,6 +135,7 @@ export function AccessPanel() {
           <FinancePanel key={'finance:' + session.email} mandates={session.mandates} />
           <ReimbursementPanel key={'reimbursement:' + session.email} mandates={session.mandates} />
           <SecretariatPanel key={'secretariat:' + session.email} mandates={session.mandates} />
+          <CmsPanel key={'cms:' + session.email} mandates={session.mandates} />
           <AgendaPanel session={session} />
         </>
       )}

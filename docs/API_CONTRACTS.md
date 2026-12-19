@@ -248,3 +248,9 @@ Pengesahan LPJ baru mengisi `finance` untuk pembaca dengan mandat pimpinan aktif
 ## Pemisahan buku kas V0.5
 
 Daftar transaksi, pembuatan transaksi, dan ekspor buku kas menerima `book` dengan nilai `organization` (default), `personal`, `merchandise`, atau `aid`. Hanya organisasi menerima event atau divisi. Jurnal pribadi langsung tercatat bagi subjek pimpinan yang membuatnya. Merchandise dan dana bantuan mengikuti persetujuan serta rekonsiliasi buku kas bersama. Ekspor menyimpan jenis buku pada audit.
+
+## CMS privat V0.6
+
+`GET/POST /api/v1/cms/:mandateId/drafts`, `PATCH /drafts/:id`, `POST /drafts/:id/submit`, dan `POST /drafts/:id/decision` di bawah prefix CMS. Mandat workspace aktif milik Pimpinan/PA dapat melihat draf workspace-nya; mandat event/divisi dan peran lain tidak dapat membaca. PA membuat draf (UUID, slug unik per workspace, judul maksimal 120, teks maksimal 4000) dan hanya subjek pembuat yang mengubah atau mengajukan. Pimpinan dengan subjek berbeda memutuskan; alasan maksimal 500 dan wajib untuk permintaan revisi. PUT/DELETE, publikasi dan rute public-web tidak disediakan.
+
+Daftar memakai cursor UUID dengan maksimal 20 entri. Pembuatan menghasilkan 201, replay identik oleh mandat asal pada versi pertama 200, mutasi 204. Body bukan JSON ditolak 415; validasi 400, ukuran 413, tidak terautentikasi 401, asal mutasi salah 403, scope tersembunyi 404, versi/status/slug bentrok 409. Setiap perubahan menambah revisi dan menyimpan mandat aktor dalam transaksi yang sama. Persetujuan mengunci draf; status internal `approved` bukan terbit. Teks dirender sebagai teks biasa.

@@ -58,3 +58,5 @@ export * from './pora-gis'
 export * from './finance'
 export * from './secretariat'
 export * from './archive'
+
+export * from './cms'

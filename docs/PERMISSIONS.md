@@ -100,3 +100,7 @@ Hak baca mengikuti dokumen atau LPJ yang menaungi file. Penulis PA aktif dapat m
 ## Pemisahan buku kas
 
 Buku merchandise dan dana bantuan hanya dapat dipakai oleh pimpinan atau bendahara dengan mandat aktif dan keputusan berdasarkan identitas berbeda. Buku pribadi berupa jurnal manual yang hanya dapat dibuat, dibaca, diekspor, dan dilampiri bukti oleh subjek pimpinan pemilik jurnal. Pimpinan lain dalam workspace yang sama dan bendahara tidak memperoleh akses ke catatan pribadi tersebut.
+
+### CMS Website (V0.6, lokal)
+
+Pimpinan dan PA dengan mandat workspace aktif boleh melihat draf hanya di workspace tersebut; UI menyaring mandat lain dan server memeriksa ulang sesi serta mandat yang dipilih. PA membuat draf dan hanya identitas pembuat yang mengubah serta mengajukan. Pimpinan berbeda identitas menyetujui atau meminta revisi. Persetujuan internal tidak memberi hak terbit, tidak memanggil Worker publik dan tidak mengekspos teks draf ke situs.

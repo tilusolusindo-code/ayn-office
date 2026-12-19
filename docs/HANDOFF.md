@@ -2,7 +2,7 @@
 
 ## Milestone aktif
 
-V0.6 berikutnya · cakupan fitur V0.5 selesai secara lokal. Staging Cloudflare belum dijalankan.
+V0.6 aktif · alur editorial CMS privat tersedia secara lokal. Staging autentikasi aplikasi dan snapshot publik masih tertunda.
 
 ## Pekerjaan tersimpan
 
@@ -49,6 +49,13 @@ V0.6 berikutnya · cakupan fitur V0.5 selesai secara lokal. Staging Cloudflare b
 
 - Buku kas mempunyai kategori organisasi/event, pribadi, merchandise dan dana bantuan. Buku pribadi berupa jurnal manual untuk subjek pimpinan yang mencatat. Saldo, ekspor dan bukti pribadi mengikuti subjek tersebut. Buku merchandise dan bantuan masih administratif dan mengikuti persetujuan dari subjek lain.
 
+## CMS V0.6 · checkpoint editorial
+
+- Panel CMS Website memakai sesi dan mandat yang sudah ada. PA membuat draf teks dan mengajukan untuk peninjauan; Pimpinan dapat menyetujui atau mengembalikan dengan alasan. Hanya pembuat dapat merevisi dan mengajukan ulang. Versi optimistik, histori append-only dengan mandat aktor, slug unik per workspace, dan pemeriksaan scope server. Draf disetujui tetap privat.
+- `0038_cms_draft_revisions.sql`, kontrak `packages/contracts/src/cms.ts`, modul `apps/api/src/cms`, dan panel `apps/office/src/cms-panel.tsx`. Tidak ada preview/deployment production, penulisan layanan live, atau integrasi public-web pada checkpoint ini.
+- Verifikasi 19 Des 2026: Vitest 69/69, regresi Playwright 34/34 termasuk CMS 2/2 (desktop dan emulasi ponsel dengan Chromium lokal), typecheck, lint, dan build lulus. `pnpm db:migrate:local` menerapkan 38 migrasi; cek SQLite terisolasi menunjukkan integritas OK dan nol pelanggaran foreign key.
+- Jalur koordinasi: branch `feat/cms-private-editorial` berbasis main D1/R2; jangan mencampur dengan `migration/supabase-postgres-storage`. Checkpoint migrasi [07fe21e](https://github.com/tilusolusindo-code/ayn-office/commit/07fe21e760923553bc92d432e82e168b8cbfa9f9) dan log edge memverifikasi probe tertutup Hyperdrive/Postgres dan operasi Storage sintetis. Probe lolos, tetapi UAT aplikasi melalui Access belum berjalan dan bukan cutover aplikasi.
+
 ## File, migrasi, dan verifikasi
 
 - Modul `apps/api/src/finance`, panel Finance, kontrak Finance, serta migrasi `0024_finance_cash_ledger.sql` dan `0025_finance_budget_lines.sql`.
@@ -89,5 +96,5 @@ Pemilik membuat repository privat [tilusolusindo-code/ayn-office](https://github
 
 ## Pekerjaan berikutnya
 
-1. Mulai V0.6 dari draf dan persetujuan CMS, lalu snapshot terpublikasi untuk Worker public-web dengan scope terpisah. Lanjutkan gift card sintetis dan perdagangan demo setelah alur publikasi teruji. Template saat ini menyalin teks secara utuh. PDF memakai karakter Latin/WinAnsi, dan bentuk dinamis serta jenis file lain masih tertunda.
+1. Lanjutkan V0.6 dari snapshot terisolasi untuk Worker public-web. Tetapkan allowlist field dan binding terpisah (jangan beri Worker publik akses ke D1 privat). Gunakan data sintetis untuk tes publikasi dan pencabutan; tidak ada deployment/aktivasi publik tanpa persetujuan. Lanjutkan gift card sintetis dan perdagangan demo setelah alur publikasi teruji.
 2. Sebelum penggunaan data nyata atau staging/production, periksa izin serta kebijakan dan biaya penyimpanan, akses dan retensi.

@@ -1,0 +1,45 @@
+import { expect,test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { startAccessHarness } from '../support/access'
+
+test('PA mengajukan draf dan pimpinan menyetujui tanpa menerbitkan',async({page,browser,baseURL})=>{
+  test.setTimeout(60_000)
+  const h=await startAccessHarness()
+  const owner=await browser.newPage({viewport:page.viewportSize()??undefined})
+  try {
+    await h.database.batch([
+      h.database.prepare("INSERT INTO workspaces VALUES ('cms-ui','Website sintetis')"),
+      h.database.prepare("INSERT INTO identities VALUES ('chief','chief@example.invalid',unixepoch()),('pa','pa@example.invalid',unixepoch())"),
+      h.database.prepare(`INSERT INTO mandates(id,subject,workspace_id,role,parent_id,starts_at,expires_at) VALUES
+        ('chief','chief','cms-ui','owner',NULL,unixepoch(),unixepoch()+7200),
+        ('pa','pa','cms-ui','assistant','chief',unixepoch(),unixepoch()+3600)`),
+    ])
+    async function open(target:Page,subject:string) {
+      const jwt=await h.assertion(subject)
+      await target.route(/\/api\/v1\/(auth\/session|cms\/)/,async route=>{
+        const request=route.request()
+        const headers=new Headers(await request.allHeaders())
+        headers.set('Cf-Access-Jwt-Assertion',jwt)
+        const sent=request.postDataBuffer()
+        const result=await h.app.request(request.url(),{method:request.method(),headers,body:sent?new Uint8Array(sent):undefined},h.bindings)
+        await route.fulfill({status:result.status,headers:Object.fromEntries(result.headers),body:Buffer.from(await result.arrayBuffer())})
+      })
+      await target.goto(baseURL!)
+      await target.getByRole('button',{name:'Masuk',exact:true}).click()
+      await target.getByRole('button',{name:'Buka CMS',exact:true}).click()
+      return target.getByRole('region',{name:'CMS Website'})
+    }
+    const pa=await open(page,'pa')
+    await pa.getByLabel('Slug',{exact:true}).fill('berita-demo')
+    await pa.getByLabel('Judul',{exact:true}).fill('Berita sintetis')
+    await pa.getByLabel('Isi konten',{exact:true}).fill('Konten untuk ditinjau, bukan diterbitkan.')
+    await pa.getByRole('button',{name:'Simpan draf CMS'}).click()
+    await pa.getByRole('button',{name:'Ajukan peninjauan'}).click()
+    await expect(pa.getByText('Menunggu persetujuan',{exact:true})).toBeVisible()
+    await expect(pa.getByRole('button',{name:'Setujui tanpa menerbitkan'})).toHaveCount(0)
+    const chief=await open(owner,'chief')
+    await chief.getByRole('button',{name:'Setujui tanpa menerbitkan'}).click()
+    await expect(chief.getByText('Disetujui, belum terbit',{exact:true})).toBeVisible()
+    await expect(chief.getByRole('button',{name:'Simpan draf CMS'})).toHaveCount(0)
+  } finally { await owner.close();await h.runtime.dispose() }
+})
