@@ -4,6 +4,8 @@
 
 Manifest menyediakan mode standalone, ikon aplikasi dan start URL origin kantor. Service worker dapat terdaftar di HTTPS atau localhost untuk pengembangan. Ia tidak memasang fetch handler, membuka Cache Storage atau menyimpan konten. Halaman privat dan API tetap melalui pemeriksaan server pada setiap permintaan. Uji iklan instalasi browser dan peluncuran dari Home Screen pada perangkat nyata sebelum rilis.
 
+V0.8 menyediakan prompt Chromium hanya setelah interaksi pengguna. Tombol menolak klik ganda saat menunggu; hasil prompt diterima belum dihitung terpasang sampai sinyal `appinstalled` atau mode standalone terdeteksi. Jika ditolak atau gagal, panduan dibuka tanpa memasang ulang secara otomatis. Tidak ada perubahan cache data privat, start URL, atau scope manifest.
+
 ### Memasang di ponsel
 
 - **Android.** Buka AYN Office di Chrome. Pilih **Instal aplikasi** jika tersedia, atau buka menu Chrome dan pilih **Tambahkan ke layar utama**. Buka AYN Office dari ikon yang baru muncul.

@@ -49,3 +49,8 @@ Operator dapat membuat, meninjau, membackup dan memulihkan satu batch tetap data
 
 
 V0.7 juga mempunyai preferensi lokal, D1/Cron dengan deduplikasi per perangkat, retry, pengingat agenda AYN dan briefing harian. Adaptor Web Push development tersedia dalam keadaan off. Perangkat nyata, penerimaan provider, konfigurasi staging dan rilis tidak disimpulkan dari tes sintetis.
+
+
+## Status V0.8
+
+Cakupan lokal mencakup navigasi cepat yang sadar panel/mandat, reflow mobile, fokus keyboard, pemulihan kegagalan modul, pemasangan PWA dengan fallback manual, serta pemuatan chunk privat hanya sesudah login. Tidak ada migrasi baru atau perubahan backend. Instalasi native, staging, dan Web Push pada ponsel nyata tetap menjadi gerbang V0.9.

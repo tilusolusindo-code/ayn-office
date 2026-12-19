@@ -1,7 +1,22 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+
+interface InstallChoice {
+  outcome: 'accepted' | 'dismissed'
+}
 
 interface InstallPromptEvent extends Event {
-  prompt(): Promise<{ outcome: 'accepted' | 'dismissed' }>
+  prompt(): Promise<InstallChoice | undefined>
+  userChoice?: Promise<InstallChoice>
+}
+
+type InstallState = 'idle' | 'waiting' | 'accepted' | 'dismissed' | 'error'
+
+const messages: Record<InstallState, string> = {
+  idle: '',
+  waiting: 'Menunggu pilihan Anda di dialog browser…',
+  accepted: 'Permintaan diterima. Tunggu browser menyelesaikan pemasangan.',
+  dismissed: 'Pemasangan dibatalkan. Anda tetap bisa memakai AYN Office di browser.',
+  error: 'Dialog pemasangan tidak dapat dibuka. Ikuti panduan di bawah.',
 }
 
 function isInstalled() {
@@ -12,7 +27,8 @@ function isInstalled() {
 export function InstallApp() {
   const [installed, setInstalled] = useState(isInstalled)
   const [prompt, setPrompt] = useState<InstallPromptEvent>()
-  const [manual, setManual] = useState(false)
+  const [state, setState] = useState<InstallState>('idle')
+  const busy = useRef(false)
   const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent)
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
@@ -21,12 +37,14 @@ export function InstallApp() {
     const onInstall = () => {
       setInstalled(true)
       setPrompt(undefined)
+      setState('idle')
     }
     const onDisplayModeChange = () => setInstalled(isInstalled())
     const onPrompt = (event: Event) => {
+      const candidate = event as InstallPromptEvent
+      if (typeof candidate.prompt !== 'function') return
       event.preventDefault()
-      setPrompt(event as InstallPromptEvent)
-      setManual(false)
+      setPrompt(candidate)
     }
 
     window.addEventListener('appinstalled', onInstall)
@@ -39,32 +57,48 @@ export function InstallApp() {
     }
   }, [])
 
-  if (installed || !window.isSecureContext || !('serviceWorker' in navigator)) return null
+  if (!window.isSecureContext || !('serviceWorker' in navigator)) return null
 
-  if (prompt) {
-    return (
-      <button className="install-button" type="button" onClick={async () => {
-        setPrompt(undefined)
-        try {
-          const result = await prompt.prompt()
-          if (result.outcome === 'accepted') setInstalled(true)
-        } catch {
-          setManual(true)
-        }
-      }}>
-        Instal aplikasi
-      </button>
-    )
+  const waiting = state === 'waiting'
+  const fallback = state === 'dismissed' || state === 'error'
+
+  const install = async () => {
+    if (!prompt || busy.current) return
+    busy.current = true
+    setPrompt(undefined)
+    setState('waiting')
+    try {
+      const result = await prompt.prompt() ?? await prompt.userChoice
+      setState(result?.outcome === 'accepted' ? 'accepted' : result?.outcome === 'dismissed' ? 'dismissed' : 'error')
+    } catch {
+      setState('error')
+    } finally {
+      busy.current = false
+    }
   }
 
   return (
-    <details className="install-guide" open={manual || undefined}>
-      <summary>Cara memasang aplikasi</summary>
-      {appleMobile ? (
-        <p>Buka di Safari. Pilih <strong>Bagikan</strong>, lalu <strong>Tambahkan ke Layar Utama</strong>. Aktifkan <strong>Buka sebagai App Web</strong> jika opsi tersedia, lalu pilih <strong>Tambah</strong>.</p>
-      ) : (
-        <p>Di menu Chrome, pilih <strong>Tambahkan ke layar utama</strong> atau <strong>Instal aplikasi</strong>, lalu ikuti petunjuk.</p>
+    <>
+      <p className={installed || state !== 'idle' ? 'text-sm' : 'sr-only'} aria-live="polite" aria-atomic="true">
+        {installed ? 'AYN Office terpasang.' : messages[state]}
+      </p>
+      {!installed && (
+        <>
+          {(prompt || waiting) && (
+            <button className="install-button" type="button" aria-disabled={waiting} onClick={install}>
+              {waiting ? 'Menunggu pilihan browser…' : 'Instal aplikasi'}
+            </button>
+          )}
+          <details className="install-guide" open={fallback || undefined}>
+            <summary>Cara memasang aplikasi</summary>
+            {appleMobile ? (
+              <p>Buka di Safari. Pilih <strong>Bagikan</strong>, lalu <strong>Tambahkan ke Layar Utama</strong>. Aktifkan <strong>Buka sebagai App Web</strong> jika opsi tersedia, lalu pilih <strong>Tambah</strong>.</p>
+            ) : (
+              <p>Di Chrome atau Edge, buka menu browser dan cari <strong>Instal aplikasi</strong> atau <strong>Tambahkan ke layar utama</strong>. Jika opsi belum tersedia, Anda tetap bisa memakai AYN Office di browser.</p>
+            )}
+          </details>
+        </>
       )}
-    </details>
+    </>
   )
 }

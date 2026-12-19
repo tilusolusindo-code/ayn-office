@@ -8,6 +8,7 @@ test('manifest dan ikon tersedia serta service worker aktif tanpa cache aplikasi
   const response = await request.get('/manifest.webmanifest')
   expect(response.ok()).toBe(true)
   expect(await response.json()).toMatchObject({
+    lang: 'id', description: expect.stringContaining('AYN Office'),
     id: '/', start_url: '/', scope: '/', display: 'standalone',
     icons: [
       { src: '/icons/ayn-192.png', sizes: '192x192', type: 'image/png' },
@@ -36,20 +37,59 @@ test('manifest dan ikon tersedia serta service worker aktif tanpa cache aplikasi
   await cdp.detach()
 })
 
-test('tombol instalasi memanggil prompt browser saat tersedia', async ({ page }) => {
+test('prompt menunggu klik, tidak ganda, dan hanya melaporkan terpasang setelah konfirmasi browser', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('status')).toHaveText('Terhubung')
   await page.evaluate(() => {
-    const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
-      async prompt() {
+    window.dispatchEvent(Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+      prompt() {
         document.documentElement.dataset.installPrompt = 'shown'
-        return { outcome: 'accepted' }
+        return new Promise<{ outcome: 'accepted' }>((resolve) => {
+          window.addEventListener('test-install-choice', () => resolve({ outcome: 'accepted' }), { once: true })
+        })
       },
-    })
-    window.dispatchEvent(event)
+    }))
   })
-  await page.getByRole('button', { name: 'Instal aplikasi' }).click()
+  await expect(page.locator('html')).not.toHaveAttribute('data-install-prompt', 'shown')
+  const installButton = page.getByRole('button', { name: 'Instal aplikasi' })
+  await installButton.focus()
+  await installButton.press('Enter')
   await expect(page.locator('html')).toHaveAttribute('data-install-prompt', 'shown')
+  await expect(page.getByRole('button', { name: 'Menunggu pilihan browser…' })).toBeDisabled()
+  await expect(page.getByText('Menunggu pilihan Anda di dialog browser…')).toBeVisible()
+  await page.evaluate(() => window.dispatchEvent(new Event('test-install-choice')))
+  await expect(page.getByText('Permintaan diterima.', { exact: false })).toBeVisible()
+  await expect(page.getByText('AYN Office terpasang.', { exact: true })).toHaveCount(0)
+  await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')))
+  await expect(page.getByText('AYN Office terpasang.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Cara memasang aplikasi')).toHaveCount(0)
+})
+
+for (const outcome of ['dismissed', 'error'] as const) {
+  test(`panduan terbuka otomatis ketika prompt ${outcome}`, async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByRole('status')).toHaveText('Terhubung')
+    await page.evaluate((outcome) => {
+      window.dispatchEvent(Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+        async prompt() {
+          if (outcome === 'error') throw new Error('Synthetic failure')
+        },
+        userChoice: Promise.resolve({ outcome: 'dismissed' }),
+      }))
+    }, outcome)
+    await page.getByRole('button', { name: 'Instal aplikasi' }).click()
+    await expect(page.getByText(outcome === 'error' ? 'Dialog pemasangan tidak dapat dibuka.' : 'Pemasangan dibatalkan.', { exact: false })).toBeVisible()
+    await expect(page.getByText('Tambahkan ke layar utama', { exact: true })).toBeVisible()
+  })
+}
+
+test('mode standalone iOS menampilkan status tanpa ajakan memasang ulang', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'standalone', { get: () => true })
+  })
+  await page.goto('/')
+  await expect(page.getByText('AYN Office terpasang.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Cara memasang aplikasi')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Instal aplikasi' })).toHaveCount(0)
 })
 

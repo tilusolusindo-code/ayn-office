@@ -1,23 +1,33 @@
-import { useEffect, useState } from 'react'
+import { useEffect,useState } from 'react'
 
-export function useOfficePage<T>(endpoint: string, schema: { parse(value: unknown): T }) {
-  const [page,setPage] = useState<T>()
-  const [loading,setLoading] = useState(true)
-  const [error,setError] = useState('')
-  const [revision,setRevision] = useState(0)
-  useEffect(() => {
-    const controller = new AbortController()
-    void (async () => {
+type Result<T>={endpoint:string;version:number;page?:T;error:string}
+const timeout=12_000
+
+export function useOfficePage<T>(endpoint:string,schema:{parse(value:unknown):T}) {
+  const [result,setResult]=useState<Result<T>>()
+  const [revision,setRevision]=useState(0)
+  const current=result?.endpoint===endpoint?result:undefined
+  useEffect(()=>{
+    const controller=new AbortController()
+    const timer=window.setTimeout(()=>controller.abort(),timeout)
+    let active=true
+    void (async()=>{
       try {
-        const response = await fetch(endpoint,{cache:'no-store',signal:controller.signal})
-        if (!response.ok) throw new Error('PORA unavailable')
-        const result = schema.parse(await response.json())
-        if (!controller.signal.aborted) { setPage(result); setError('') }
+        const response=await fetch(endpoint,{cache:'no-store',signal:controller.signal})
+        if (!response.ok) throw new Error('Data unavailable')
+        const page=schema.parse(await response.json())
+        if (active) setResult({endpoint,version:revision,page,error:''})
       } catch {
-        if (!controller.signal.aborted) { setPage(undefined); setError('Data tidak dapat dimuat. Periksa akses mandat.') }
-      } finally { if (!controller.signal.aborted) setLoading(false) }
+        if (active) setResult({endpoint,version:revision,error:controller.signal.aborted
+          ? 'Koneksi terlalu lama. Coba muat ulang bagian ini.'
+          : 'Data tidak dapat dimuat. Periksa akses mandat.'})
+      } finally {
+        window.clearTimeout(timer)
+      }
     })()
-    return () => controller.abort()
+    return ()=>{active=false;window.clearTimeout(timer);controller.abort()}
   },[endpoint,schema,revision])
-  return { page,loading,error,refresh:() => { setLoading(true); setRevision((value) => value + 1) } }
+  const loading=current?.version!==revision
+  return {page:current?.page,loading,error:loading?'':current?.error??'',
+    refresh:()=>setRevision(value=>value+1)}
 }

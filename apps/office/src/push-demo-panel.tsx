@@ -2,14 +2,11 @@ import { pushBrowserConfig,pushBrowserSubscription,pushClickResult,pushDemoDevic
 import { useEffect,useState } from 'react'
 import type { FormEvent } from 'react'
 import type { PushDemoPreferences } from '@ayn/contracts'
+import { clearPushDemoDevice,pushDeviceKey as deviceKey } from './push-device-local'
 
 const clock=(minute:number|null)=>minute===null?'':String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0')
 const minutes=(value:FormDataEntryValue|null)=>typeof value==='string'&&/^\d{2}:\d{2}$/.test(value)
   ? Number(value.slice(0,2))*60+Number(value.slice(3)) : null
-const deviceKey='ayn-push-demo-device'
-export function clearPushDemoDevice() {
-  try {sessionStorage.removeItem(deviceKey)} catch { /* storage may be unavailable */ }
-}
 function storedDevice() {
   try {
     const previous=pushDemoDevice.safeParse({deviceId:sessionStorage.getItem(deviceKey)})

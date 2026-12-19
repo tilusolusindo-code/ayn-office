@@ -2,7 +2,7 @@
 
 ## Milestone aktif
 
-V0.7 · cakupan lokal selesai: pengelola demo, latihan pemulihan, Web Push simulasi, agenda dan briefing. Staging autentikasi dan penerimaan push perangkat nyata belum terverifikasi.
+V0.8 · mobile, aksesibilitas, instalasi PWA dan performa frontend selesai dalam cakupan lokal. Staging autentikasi dan penerimaan push perangkat nyata belum terverifikasi.
 
 ## Pekerjaan tersimpan
 
@@ -79,6 +79,13 @@ V0.7 · cakupan lokal selesai: pengelola demo, latihan pemulihan, Web Push simul
 - `0042_push_simulation.sql`, `0043_push_browser_subscriptions.sql`, `0044_push_agenda_categories.sql`. Adaptor Web Push memakai dependensi terpatok; off secara default dengan aktivasi development terpisah. Tidak ada key, koneksi provider nyata, deployment, aktivitas Rekhastha, atau perubahan branch migrasi.
 - Lihat [panduan notifikasi](PWA_NOTIFICATIONS_CALENDAR.md#status-implementasi-v07) dan [audit keamanan](SECURITY.md#audit-cakupan-v07). Regresi lokal: 79/79 Vitest, 36/36 Playwright, typecheck, lint, build Office/Public Web, dan 44 migrasi D1 (integritas OK, nol pelanggaran FK). Hasil audit dependensi produksi: 0 advisory yang dilaporkan. Uji staging dan lock-screen Android/iPhone tetap terbuka; hasil fixture 202 bukan pengiriman perangkat.
 
+## V0.8 · mobile, PWA dan stabilitas
+
+- Navigasi cepat berdasarkan panel yang benar-benar tersedia, skip link, perpindahan fokus, reflow 320–768 px, target sentuh 44 px pada kontrol utama, input 16 px pada mobile dan safe area PWA. Ketika chunk workspace gagal, kontrol sesi tetap tersedia dan pengguna dapat memuat ulang bagian workspace.
+- Aset panel privat dipisah dan baru dimuat setelah sesi valid. Ukuran JavaScript awal sekitar 101 KB gzip, turun dari 133,5 KB gzip pada V0.7. Ini ukuran aset build, bukan pengukuran waktu muat jaringan. `pnpm qa:ui-budget` memeriksa anggaran awal dan memverifikasi bahwa chunk privat bukan aset awal.
+- Pasang PWA hanya setelah aksi pengguna; status terpasang menunggu konfirmasi browser, penolakan/error memberi panduan manual, mode standalone tidak meminta pemasangan ulang. Tidak ada cache konten privat atau izin OS otomatis. Uji perangkat Android/iPhone asli masih tertunda.
+- Pengambilan data modul dibatasi waktu, membatalkan request lama dan tidak menyajikan hasil endpoint/mandat sebelumnya saat pengguna berpindah. Tidak ada penambahan D1/R2, migrasi skema atau perubahan kontrak API pada V0.8.
+
 ## File, migrasi, dan verifikasi
 
 - Modul `apps/api/src/finance`, panel Finance, kontrak Finance, serta migrasi `0024_finance_cash_ledger.sql` dan `0025_finance_budget_lines.sql`.
@@ -119,5 +126,5 @@ Pemilik membuat repository privat [tilusolusindo-code/ayn-office](https://github
 
 ## Pekerjaan berikutnya
 
-1. Berikutnya V0.8: pengalaman mobile, aksesibilitas, pemasangan PWA dan performa. V0.9: uji Google, Web Push nyata pada Android/iPhone dan login Access di staging. Branch migrasi tetap terpisah.
+1. Berikutnya V0.9: kesiapan integrasi migrasi, uji Google, Web Push nyata pada Android/iPhone dan login Cloudflare Access di staging. Branch migrasi tetap terpisah.
 2. Sebelum penggunaan data nyata atau staging/production, periksa izin serta kebijakan dan biaya penyimpanan, akses dan retensi.

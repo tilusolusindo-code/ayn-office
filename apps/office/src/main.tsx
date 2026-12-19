@@ -15,21 +15,25 @@ function App() {
 
   useEffect(() => {
     const controller = new AbortController()
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8_000)])
+    const signal = controller.signal
+    const timer=window.setTimeout(()=>controller.abort(),8_000)
+    let active=true
 
     async function checkHealth() {
       try {
         const response = await fetch(HEALTH_PATH, { signal, cache: 'no-store' })
         if (!response.ok) throw new Error('API unavailable')
         const { appName } = healthResponse.parse(await response.json())
-        if (!controller.signal.aborted) setConnection({ state: 'ready', appName })
+        if (active) setConnection({ state: 'ready', appName })
       } catch {
-        if (!controller.signal.aborted) setConnection({ state: 'error' })
+        if (active) setConnection({ state: 'error' })
+      } finally {
+        window.clearTimeout(timer)
       }
     }
 
     void checkHealth()
-    return () => controller.abort()
+    return () => {active=false;window.clearTimeout(timer);controller.abort()}
   }, [attempt])
 
   useEffect(() => {
@@ -44,15 +48,16 @@ function App() {
 
   return (
     <div className="office-shell">
+      <a className="skip-link" href="#main-content">Langsung ke konten</a>
       <header className="office-header">
         <div className="page-width header-content">
           <span className="monogram" aria-hidden="true">A</span>
           <span>{appName}</span>
         </div>
       </header>
-      <main className="page-width">
+      <main id="main-content" tabIndex={-1} className="page-width">
         <section className="intro" aria-labelledby="office-title">
-          <p className="eyebrow">V0.7 · Lingkungan pengembangan</p>
+          <p className="eyebrow">V0.8 · Lingkungan pengembangan</p>
           <h1 id="office-title">{appName}</h1>
           <p>Ruang kerja privat untuk administrasi pimpinan dan tim.</p>
         </section>

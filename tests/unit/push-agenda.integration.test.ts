@@ -53,7 +53,7 @@ it('mendeduplikasi briefing harian dan hanya mengingatkan agenda lokal yang masi
     await runScheduledPushSimulation(bindings,send)
     expect(writes).toHaveLength(5)
 
-    await db.prepare("UPDATE push_demo_preferences SET quiet_start=?,quiet_end=? WHERE subject='p'").bind(localMinute-1,localMinute+1).run()
+    await db.prepare("UPDATE push_demo_preferences SET quiet_start=?,quiet_end=? WHERE subject='p'").bind(localMinute-30,localMinute+30).run()
     await db.prepare("UPDATE agenda_entries SET version=2 WHERE workspace_id='sched' AND id='shared'").run()
     await runScheduledPushSimulation(bindings,send)
     expect(writes).toHaveLength(6)
