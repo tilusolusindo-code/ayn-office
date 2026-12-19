@@ -109,8 +109,16 @@ Typecheck, lint dan build lulus. Paritas PORA 2/2, Vitest 86/86 (`--maxWorkers=2
 
 Koneksi TCP ke kandidat pooler Singapore port 6543 ditolak dari sandbox. Workerd menghasilkan kegagalan koneksi menggunakan kredensial sintetis. Verifikasi PostgreSQL dari edge Cloudflare dan operasi Storage live masih tertunda. Cloudflare Access mengembalikan HTTP 403 `not_enabled`. D1/R2 aktif sebagai jalur aplikasi dan staging belum tersedia.
 
+## Checkpoint 5 · Agenda dan penyimpanan OAuth Google
+
+Pilot `apps/api/src/agenda/postgres-agenda.ts` mencakup daftar berpaginasi, briefing, konflik jadwal, serta mutasi dengan versi dan audit. Pilot `apps/api/src/google/postgres-oauth.ts` mencakup state sekali pakai terikat sesi, penyimpanan grant terenkripsi, pilihan kalender, dan klaim pencabutan dengan retry. Runtime aplikasi tetap menggunakan D1/R2. Sinkronisasi, impor perubahan Google, dan Cron masih memakai jalur D1.
+
+Migrasi `0005_agenda.sql` dan `0006_google_oauth.sql` diterapkan ke proyek Supabase AYN Office di Singapore. `database/postgres/smoke-agenda.sql` lulus di sana dan mengembalikan fixture. Pemeriksaan ulang menemukan 20 tabel ber-RLS, nol workspace, agenda dan audit OAuth, serta akses schema privat ditolak untuk `anon` dan `authenticated`.
+
+Typecheck, lint, build, dan Vitest 88/88 (`--maxWorkers=2 --testTimeout=45000`) lulus, termasuk dua uji paritas baru. Chromium desktop/emulasi terakhir lulus 32/32 pada `23015ba`; perubahan ini belum dipakai jalur browser.
+
 ## Pekerjaan berikutnya
 
 1. Jalankan probe dari lingkungan dengan akses TCP ke pooler memakai DSN role khusus, lalu uji upload, download dan cleanup Storage dengan Worker Secret proyek AYN Office. Aktifkan Cloudflare Access Free sebelum membuka staging.
-2. Port daftar program dengan jumlah LPJ final, agenda, tim, keuangan, dokumen dan LPJ. Uji transaksi dengan dua koneksi PostgreSQL independen, latih impor skema penuh dan rekonsiliasi lampiran sebelum mengganti runtime.
+2. Port outbox agenda, impor serta rekonsiliasi Google, lalu daftar program dengan jumlah LPJ final, tim, keuangan, dokumen dan LPJ. Uji transaksi dengan dua koneksi PostgreSQL independen, latih impor skema penuh dan rekonsiliasi lampiran sebelum mengganti runtime.
 3. Lanjutkan V0.6 dari draf/persetujuan CMS dan snapshot publik terisolasi, kemudian gift card sintetis dan perdagangan demo.

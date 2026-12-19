@@ -1,0 +1,139 @@
+import {readFile} from 'node:fs/promises'
+import {PGlite} from '@electric-sql/pglite'
+import {afterAll,beforeAll,expect,it} from 'vitest'
+import {agendaRepository} from '../../apps/api/src/agenda/repository'
+import {postgresAgenda} from '../../apps/api/src/agenda/postgres-agenda'
+import {googleRepository} from '../../apps/api/src/google/repository'
+import {postgresGoogle} from '../../apps/api/src/google/postgres-oauth'
+import {startAccessHarness} from '../support/access'
+
+const subjects = ['owner','assistant','outsider','expired'] as const
+type Subject = typeof subjects[number]
+const expiry = Math.floor(Date.now()/1000)+1800
+const identity = (subject:Subject) => ({subject,email:subject+'@example.invalid',expiresAt:expiry})
+const token = (subject:Subject) => String(subjects.indexOf(subject)+1).repeat(64)
+let pg:PGlite
+let local:Awaited<ReturnType<typeof startAccessHarness>>
+
+beforeAll(async()=>{
+  pg = new PGlite()
+  local = await startAccessHarness(undefined,8)
+  for (const name of ['0001_iam_foundation','0005_agenda','0006_google_oauth']) {
+    await pg.exec(await readFile(new URL('../../database/postgres/'+name+'.sql',import.meta.url),'utf8'))
+  }
+  await pg.exec('SET search_path TO ayn_office, pg_catalog')
+  const fixtures = [
+    "INSERT INTO workspaces VALUES ('office','Kantor'),('other','Lain')",
+    ...subjects.map(subject=>`INSERT INTO identities VALUES ('${subject}','${identity(subject).email}',1)`),
+    `INSERT INTO mandates(id,subject,workspace_id,role,starts_at,expires_at) VALUES
+      ('owner-mandate','owner','office','owner',1,${expiry+10}),
+      ('other-mandate','outsider','other','owner',1,${expiry+10}),
+      ('expired-mandate','expired','office','owner',1,2)`,
+    `INSERT INTO mandates(id,subject,workspace_id,role,parent_id,starts_at,expires_at) VALUES
+      ('pa-mandate','assistant','office','assistant','owner-mandate',1,${expiry})`,
+    ...subjects.map(subject=>`INSERT INTO sessions(id_hash,subject,started_at,expires_at)
+      VALUES ('${token(subject)}','${subject}',1,${expiry})`),
+  ]
+  for (const sql of fixtures) {
+    await pg.exec(sql)
+    await local.database.prepare(sql).run()
+  }
+},25000)
+
+afterAll(async()=>{await Promise.all([pg?.close(),local?.runtime.dispose()])})
+
+it('agrees with D1 on agenda privacy, briefing, cursor and mutations',async()=>{
+  const iso = (offset:number) => new Date(expiry*1000+offset*60000).toISOString()
+  const range = {from:iso(0),to:iso(240)}
+  const slot = {id:'agenda-z',visibility:'office' as const,title:'Rapat',location:'Ruang',notes:'Sintetis',startsAt:iso(10),endsAt:iso(20)}
+  const privateSlot = {...slot,id:'private',visibility:'principal' as const}
+  const readbacks = []
+  for (const repository of [
+    (s:Subject) => agendaRepository(local.database,identity(s),token(s),'office'),
+    (s:Subject) => postgresAgenda(pg,identity(s),token(s),'office'),
+  ]) {
+    const owner = repository('owner')
+    const assistant = repository('assistant')
+    expect(await assistant.create(privateSlot)).toEqual({status:'hidden'})
+    expect(await owner.create(privateSlot)).toMatchObject({status:'created',version:1})
+    expect(await assistant.get(privateSlot.id)).toBeNull()
+    expect(await assistant.update(privateSlot.id,{version:1})).toEqual({status:'hidden'})
+    expect(await assistant.create(slot)).toMatchObject({status:'created',version:1})
+    expect(await assistant.create(slot)).toMatchObject({status:'replayed',version:1})
+    expect(await assistant.create({...slot,title:'Berbeda'})).toEqual({status:'conflict'})
+    expect(await assistant.get(slot.id)).toMatchObject({hasConflict:false})
+    expect(await owner.get(slot.id)).toMatchObject({hasConflict:true})
+    expect(await assistant.briefing(range)).toMatchObject({scheduled:1,conflicts:0})
+    expect(await owner.briefing(range)).toMatchObject({scheduled:2,conflicts:2})
+    expect(await repository('outsider').list(range)).toBeNull()
+    expect(await repository('expired').briefing(range)).toBeNull()
+
+    const change = {...slot,startsAt:iso(40),endsAt:iso(50),version:1}
+    expect(await owner.update(slot.id,change)).toMatchObject({status:'updated',version:2})
+    expect(await assistant.update(slot.id,change)).toEqual({status:'conflict'})
+    expect(await assistant.update(slot.id,{version:2})).toMatchObject({status:'updated',version:3})
+    expect(await owner.update(slot.id,{version:2})).toMatchObject({status:'updated',version:3})
+
+    for (let n=0;n<31;n++) {
+      expect(await assistant.create({...slot,id:'entry-'+String(n).padStart(2,'0')})).toMatchObject({status:'created'})
+    }
+    const page = await assistant.list(range)
+    expect(page?.entries).toHaveLength(30)
+    expect(page?.next).toEqual({start:slot.startsAt,id:'entry-29'})
+    const second = await assistant.list({...range,afterStart:page?.next?.start,afterId:page?.next?.id})
+    expect(second?.entries.map(row=>row.id)).toEqual(['entry-30',slot.id])
+    readbacks.push([page,second,await owner.briefing(range)])
+  }
+  expect(readbacks[0]).toEqual(readbacks[1])
+  const audit = "SELECT version, action, actor_subject FROM agenda_audit WHERE agenda_id='agenda-z' ORDER BY version"
+  expect((await pg.query(audit)).rows).toEqual((await local.database.prepare(audit).all()).results)
+
+  await pg.exec("ALTER TABLE agenda_audit ADD CONSTRAINT force_audit_fail CHECK (action <> 'cancelled') NOT VALID")
+  const repo = postgresAgenda(pg,identity('assistant'),token('assistant'),'office')
+  await expect(repo.update('entry-00',{version:1})).rejects.toMatchObject({code:'23514'})
+  expect(await repo.get('entry-00')).toMatchObject({status:'scheduled',version:1})
+  await pg.exec('ALTER TABLE agenda_audit DROP CONSTRAINT force_audit_fail')
+},25000)
+
+it('matches D1 OAuth state and guarded revocation using synthetic sealed values',async()=>{
+  for (const repository of [
+    (s:Subject) => googleRepository(local.database,identity(s),token(s)),
+    (s:Subject) => postgresGoogle(pg,identity(s),token(s)),
+  ]) {
+    const owner = repository('owner')
+    const outsider = repository('outsider')
+    const state = 'a'.repeat(64)
+    const callback = 'https://example.invalid/google/callback'
+    expect(await owner.status('office')).toMatchObject({workspace_id:null})
+    expect(await outsider.begin('office',state,'synthetic-verifier',callback)).toBeNull()
+    expect(await owner.begin('office',state,'synthetic-verifier',callback)).toMatchObject({state_hash:state})
+    expect(await owner.claim(state,'https://example.invalid/other')).toBeNull()
+    expect(await outsider.claim(state,callback)).toBeNull()
+    expect(await owner.claim(state,callback)).toEqual({workspace_id:'office',verifier_sealed:'synthetic-verifier'})
+    expect(await owner.claim(state,callback)).toBeNull()
+    expect(await owner.begin('office','b'.repeat(64),'replacement',callback)).toBeNull()
+    expect(await owner.save('other',state,'google-owner','google@example.invalid','synthetic-refresh')).toBeNull()
+    expect(await owner.save('office',state,'google-owner','google@example.invalid','synthetic-refresh')).toEqual({workspace_id:'office'})
+    await owner.discardState(state)
+    expect(await owner.grant('office')).toEqual({refresh_sealed:'synthetic-refresh'})
+    expect(await outsider.grant('office')).toBeNull()
+    const calendar = {id:'calendar',name:'Kalender Sintetis',timeZone:'Asia/Jakarta',primary:false}
+    expect(await owner.select('office','bad-sealed',calendar)).toBeNull()
+    expect(await owner.select('office','synthetic-refresh',calendar)).toEqual({calendar_id:calendar.id})
+    expect(await owner.status('office')).toMatchObject({calendar_timezone:calendar.timeZone,revoking:0})
+    const claim = await owner.claimRevocation('office')
+    expect(claim).toMatchObject({refresh_sealed:'synthetic-refresh',revocation_claimed_at:expect.any(Number)})
+    if (!claim) throw new Error('Missing revocation claim')
+    expect(await owner.claimRevocation('office')).toBeNull()
+    expect(await owner.grant('office')).toBeNull()
+    await owner.finishRevocation('office',claim.refresh_sealed,claim.revocation_claimed_at-1)
+    expect(await owner.status('office')).toMatchObject({revoking:1})
+    await owner.retryRevocation('office',claim.refresh_sealed,claim.revocation_claimed_at)
+    const retry = await owner.claimRevocation('office')
+    if (!retry) throw new Error('Missing revocation retry')
+    await owner.finishRevocation('office',retry.refresh_sealed,retry.revocation_claimed_at)
+    expect(await owner.status('office')).toMatchObject({workspace_id:null})
+  }
+  const audit = 'SELECT subject, action FROM google_calendar_audit ORDER BY id'
+  expect((await pg.query(audit)).rows).toEqual((await local.database.prepare(audit).all()).results)
+},25000)

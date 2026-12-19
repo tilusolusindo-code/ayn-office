@@ -26,7 +26,7 @@ const conflict = `a.status = 'scheduled' AND EXISTS (
     AND (other.visibility = 'office' OR (actor.principal AND other.owner_subject = actor.subject))
 )`
 
-interface AgendaRow {
+export interface AgendaRow {
   id: string
   owner_subject: string
   title: string
@@ -37,10 +37,10 @@ interface AgendaRow {
   visibility: AgendaEntry['visibility']
   status: AgendaEntry['status']
   version: number
-  has_conflict: number
+  has_conflict: number | boolean
 }
 
-function toEntry(row: AgendaRow): AgendaEntry {
+export function toEntry(row: AgendaRow): AgendaEntry {
   return {
     id: row.id,
     title: row.title,

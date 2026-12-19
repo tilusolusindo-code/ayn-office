@@ -1,5 +1,10 @@
 # Changelog
 
+## Migrasi PostgreSQL dan Storage · checkpoint 5
+
+- Agenda dan briefing mencakup port PostgreSQL untuk daftar, pencarian konflik, dan mutasi ber-audit. Port penyimpanan OAuth Google mencakup state, grant, pilihan kalender, dan pencabutan.
+- Dua migrasi diterapkan di Supabase AYN Office. Uji paritas D1 dan PostgreSQL serta SQL smoke dengan rollback fixture lulus. Integrasi Worker dan sinkronisasi Google tetap pada tahap migrasi.
+
 ## Migrasi PostgreSQL dan Storage · checkpoint 4
 
 - Pilot PostgreSQL mencakup pembuatan dan perubahan program/event PORA serta daftar event berpaginasi. Pilot kepanitiaan mencakup divisi, anggota aktif, dan riwayat setelah penutupan. Regresi membandingkan hasil dengan D1, termasuk percobaan ulang, isolasi workspace, audit, dan penolakan saat penutupan.
