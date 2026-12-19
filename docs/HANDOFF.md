@@ -351,6 +351,8 @@ Ruang kerja menampilkan Harian, Operasional, dan Pengelolaan. Membuka satu modul
 
 Playwright desktop/emulasi HP: 23/24 pada run pertama; satu tes Push desktop sempat gagal karena berpindah halaman sebelum tag ditolak, diperbaiki dan tes Push 2/2 lulus saat diulang. Build staging, typecheck, lint terarah, dan budget gzip awal (101.146 byte JS, 5.974 byte CSS) lulus. Tampilan 375 px diperiksa dengan fixture sintetis lokal.
 
+Dashboard `5646701` dideploy 100% ke staging privat sebagai versi `d14e56ff-28f2-4a8b-9006-fa79a3e58938` (deployment `15df3201-ec91-4f12-af1a-4aa752463f32`). Rollback ke `236245d3-c753-459d-8617-022bbeaffc4c`. Access/MFA satu pemilik, preview tertutup, Cron kosong, serta database tetap sama. UAT setelah login pada versi ini menunggu pengguna.
+
 ## Pekerjaan berikutnya
 
 1. Lengkapi paritas histori dan status yang belum tercakup sebelum cutover; latihan impor terarah dengan fixture sintetis sudah lulus. Pertahankan D1/R2 sebagai rollback.
