@@ -30,6 +30,9 @@ import {postgresAgendaSyncAccess,postgresAgendaSyncJobs} from './sync/postgres-o
 import {budgetRoutes} from './finance/budget-routes'
 import {postgresBudgets} from './finance/postgres-budget'
 import {cashRoutes} from './finance/cash-routes'
+import {expenseRoutes} from './finance/expense-routes'
+import {postgresReimbursements} from './finance/postgres-reimbursement'
+import {postgresFinanceProof} from './finance/postgres-proof'
 import {postgresCash} from './finance/postgres-cash'
 import {attachmentStore} from './attachment-store'
 import {teamCollaborationRoutes} from './team/routes'
@@ -115,6 +118,12 @@ export function createPostgresStaging(
   }))
   app.route('/',budgetRoutes(requestIdentity,(env,_identity,_hash,mandate)=>postgresBudgets(scopedDatabase(env,mandate))))
   app.route('/',cashRoutes(requestIdentity,(env,_identity,_hash,mandate)=>postgresCash(scopedDatabase(env,mandate))))
+  app.route('/',expenseRoutes(requestIdentity,(env,_identity,_hash,mandate)=>{
+    const db=scopedDatabase(env,mandate)
+    const bucket=env.ATTACHMENT_PROVIDER==='supabase'&&env.SUPABASE_STORAGE_SECRET_KEY
+      ?attachmentStore(env,storageFetch):undefined
+    return {claims:postgresReimbursements(db),proof:postgresFinanceProof(db,bucket)}
+  }))
   app.route('/',teamCoreRoutes(requestIdentity,(env,identity,hash,mandate)=>postgresTeamCore(scopedDatabase(env,mandate),identity,hash,mandate)))
   app.route('/',teamAttachmentRoutes(requestIdentity,(env,identity,hash,mandate)=>{
     const bucket=env.ATTACHMENT_PROVIDER==='supabase'&&env.SUPABASE_STORAGE_SECRET_KEY

@@ -253,7 +253,15 @@ Supabase staging menerapkan `0026`–`0028` secara atomik sebagai `ayn_0026_0028
 
 Uji staging HTTP lokal 2/2, regresi serial 101/101, PostgreSQL native 10/10, Playwright desktop dan mobile Finance/PORA pada baseline rollback 4/4, typecheck, lint dan kedua build lulus.
 
+## Checkpoint 24 · Reimbursement dan bukti transaksi privat
+
+Pengajuan dan pembayaran reimbursement memakai PostgreSQL. RLS membatasi PA ke klaim miliknya, dan buku kas mencatat realisasi setelah pembayaran direkonsiliasi. Bukti memakai Supabase Storage privat dengan validasi file, pengecekan digest, audit unduhan, dan kompensasi jika transaksi metadata gagal. Uji HTTP lokal membuktikan replay, penolakan lintas workspace sebelum akses bucket, rollback metadata beserta pembersihan objek, dan snapshot LPJ yang tetap utuh setelah pembayaran.
+
+Supabase menerapkan `0029`–`0030` sebagai `ayn_0029_0030_reimbursements_and_proofs`. Verifikasi menemukan lima kebijakan scoped, bucket privat, nol bukti, dan role staging tanpa grant untuk mengubah atau menghapus bukti. Worker staging aktif pada versi `f58864c7-cbe1-4534-800b-b6d9dae9cf61` (deployment `bef22c8d-7a58-4663-9717-7c4f7e5fe1b0`). Versi rollback Worker `eae13e86-557e-4f56-809c-50e50deb743b`. Hostname dan preview nonaktif, Cron kosong. Aplikasi Access berisi satu kebijakan Allow berbasis email. UAT terautentikasi dan verifikasi MFA masih tertunda. Baseline D1/R2 tetap tersedia.
+
+Uji terfokus PostgreSQL staging 2/2 dan baseline Finance 1/1, PostgreSQL native 10/10, typecheck, lint serta kedua build lulus.
+
 ## Pekerjaan berikutnya
 
-1. Port pengajuan reimbursement dan bukti transaksi ke PostgreSQL dan Storage. Lanjutkan dokumen, latihan impor, rekonsiliasi data/objek dan UAT Access.
+1. Port surat, versi dokumen dan arsip privat sekretariat. Lanjutkan latihan impor, rekonsiliasi data/objek dan UAT Access.
 2. Tinjau kontrak repository CMS setelah Dot menyelesaikan `feat/cms-private-editorial` dan pemilik mengizinkan integrasi.

@@ -4,6 +4,7 @@ import {createLocalJWKSet,exportJWK,generateKeyPair,SignJWT} from 'jose'
 import {expect,it,vi} from 'vitest'
 import {ACCESS_NOTIFICATIONS_PATH,ACCEPT_INVITATION_PATH,SESSION_PATH,GOOGLE_COMPLETE_PATH,agendaPath,delegationPath,googleCalendarPath} from '../../packages/contracts/src/index'
 import {createAccessVerifier} from '../../apps/api/src/access/identity'
+import type {QueryClient} from '../../apps/api/src/access/postgres-delegation'
 import {hashToken} from '../../apps/api/src/access/repository'
 import {googleClient} from '../../apps/api/src/google/client'
 import {createPostgresStaging} from '../../apps/api/src/postgres-staging'
@@ -32,7 +33,8 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
       '0012_team_task_attachments','0013_staging_attachments_role','0014_team_core',
       '0016_team_collaboration',
       '0018_pora_report_metadata','0020_administrative_approvals','0022_staging_request_scope','0023_staging_pora_scoped',
-      '0024_staging_approvals_scoped','0025_staging_team_scoped','0026_finance_cash_ledger','0027_finance_budgets','0028_pora_finance_snapshot']) {
+      '0024_staging_approvals_scoped','0025_staging_team_scoped','0026_finance_cash_ledger','0027_finance_budgets','0028_pora_finance_snapshot',
+      '0029_finance_reimbursements','0030_finance_proofs']) {
       await db.exec(await readFile(new URL('../../database/postgres/'+name+'.sql',import.meta.url),'utf8'))
     }
     const invite='a'.repeat(64), outsideInvite='b'.repeat(64), now=Math.floor(Date.now()/1000)
@@ -415,6 +417,52 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     const reportPdf=await send(eventUrl+'/report/pdf',{method:'POST',body:{version:2}})
     expect(reportPdf.status).toBe(200)
     expect(new TextDecoder().decode((await reportPdf.arrayBuffer()).slice(0,4))).toBe('%PDF')
+    const claims='/api/v1/finance/'+author.id+'/reimbursements'
+    const claim={id:crypto.randomUUID(),eventId:event.id,amountIdr:125000,occurredOn:'2026-01-05',memo:'Synthetic reimbursement'}
+    const proof='/api/v1/finance/'+author.id+'/entries/'+claim.id+'/proof'
+    cookie=authorCookie
+    expect(await (await send(claims+'/events',{token:authorAssertion})).json()).toMatchObject({entries:[{id:event.id}]})
+    expect((await send(claims,{token:authorAssertion,method:'POST',body:claim})).status).toBe(201)
+    expect((await send(claims,{token:authorAssertion,method:'POST',body:claim})).status).toBe(200)
+    expect((await send(claims,{token:authorAssertion,method:'POST',body:{...claim,amountIdr:1}})).status).toBe(409)
+    expect((await send('/api/v1/finance/'+author.id+'/entries',{token:authorAssertion})).status).toBe(404)
+    const proofForm=new FormData()
+    const proofBytes='%PDF-1.4 synthetic receipt'
+    proofForm.set('file',new File([proofBytes],'receipt.pdf',{type:'application/pdf'}))
+    const rollbackProofWorker=createPostgresStaging(verifier,()=>({query:db.query.bind(db),close:async()=>{},
+      transaction:operation=>db.transaction(async tx=>operation({query:async <Row>(sql:string,params?:Parameters<QueryClient['query']>[1])=>{
+        const result=await tx.query<Row>(sql,params)
+        if (sql.includes('INSERT INTO ayn_office.finance_proofs')) throw new Error('Synthetic proof rollback')
+        return result
+      }})),
+    }),google.provider,storage)
+    const failedProof=await rollbackProofWorker.fetch(new Request(origin+proof,{method:'POST',body:proofForm,headers:{
+      Origin:origin,'Cf-Access-Jwt-Assertion':authorAssertion,Cookie:authorCookie,
+    }}),{...env,...storageBindings})
+    expect(failedProof.status).toBe(503)
+    expect(objects.size).toBe(1)
+    expect(await (await send(proof,{token:authorAssertion})).json()).toMatchObject({file:null,canUpload:true})
+    expect((await send(proof,{token:authorAssertion,method:'POST',body:proofForm})).status).toBe(201)
+    expect((await send(proof,{token:authorAssertion,method:'POST',body:proofForm})).status).toBe(204)
+    expect(objects.size).toBe(2)
+    cookie=outsideSession.headers.get('Set-Cookie')!.split(';')[0]!
+    const proofReadsBefore=storage.mock.calls.length
+    expect((await send(proof.replace(author.id,'outside-invite')+'/download',{token:outsideToken})).status).toBe(404)
+    expect(storage).toHaveBeenCalledTimes(proofReadsBefore)
+    cookie=reviewerSession.headers.get('Set-Cookie')!.split(';')[0]!
+    expect(await (await send(proof.replace(author.id,treasurer.id)+'/download',{token:reviewerAssertion})).text()).toBe(proofBytes)
+    const reviewClaim=reviewerCash+'/'+claim.id
+    const reviewerQuery={token:reviewerAssertion}
+    expect((await send(reviewClaim,{...reviewerQuery,method:'PATCH',body:cashApproval})).status).toBe(204)
+    expect(await (await send(reviewerCash+'?eventId='+event.id,reviewerQuery)).json()).toMatchObject({expense:'275000'})
+    expect((await send(reviewClaim,{...reviewerQuery,method:'PATCH',body:{action:'reconcile',version:2,
+      note:'Synthetic payment',paidOn:'2026-01-06'}})).status).toBe(204)
+    expect(await (await send(reviewerCash+'?eventId='+event.id,reviewerQuery)).json()).toMatchObject({expense:'400000'})
+    cookie=authorCookie
+    expect(await (await send(claims,{token:authorAssertion})).json()).toMatchObject({entries:[{id:claim.id,
+      status:'reconciled',paidOn:'2026-01-06',eventName:event.name}]})
+    cookie=ownerCookie
+    expect(await (await send(eventUrl+'/report')).json()).toMatchObject({finance:financeSnapshot})
     const key=[...objects.keys()][0]!
     objects.set(key,new TextEncoder().encode('corrupt attachment!!').buffer as ArrayBuffer)
     expect((await send(download)).status).toBe(503)
@@ -435,5 +483,6 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     expect((await db.query('SELECT row_count FROM ayn_office.finance_export_audit')).rows).toEqual([{row_count:1}])
     expect((await db.query('SELECT row_count FROM ayn_office.finance_budget_exports')).rows).toEqual([{row_count:1}])
     expect((await db.query('SELECT includes_finance FROM ayn_office.pora_report_exports')).rows).toEqual([{includes_finance:true}])
+    expect((await db.query('SELECT entry_id FROM ayn_office.finance_proof_reads')).rows).toEqual([{entry_id:claim.id}])
   } finally {await db.close()}
 },25000)
