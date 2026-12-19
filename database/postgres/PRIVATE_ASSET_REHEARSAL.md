@@ -9,7 +9,7 @@ Pemeriksa ini hanya membaca snapshot **sintetis** yang sudah diekspor sebagai fi
 
 | Cakupan | Relasi | workspaceId | parentId | recordId | key | size | sha256 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Team | `team_task_attachments a JOIN team_tasks t ON t.id = a.task_id` | `t.workspace_id` | `a.task_id` | `a.id` | `a.object_key` | `a.size` | `a.digest` |
+| Team | `team_task_attachments a JOIN team_tasks t ON t.id = a.task_id JOIN mandates m ON m.id = t.assignee_mandate_id` | `m.workspace_id` | `a.task_id` | `a.id` | `a.object_key` | `a.size` | `a.digest` |
 | Finance | `finance_proofs p` | `p.workspace_id` | `p.entry_id` | `p.entry_id` | `p.storage_key` | `p.byte_count` | `p.digest` |
 | Archive | `archive_attachments f` | `f.workspace_id` | `f.target_id` | `f.id` | `f.storage_key` | `f.byte_count` | `f.digest` |
 
@@ -26,3 +26,7 @@ Pemeriksa ini hanya membaca snapshot **sintetis** yang sudah diekspor sebagai fi
 Exit **0**: metadata kedua sisi setara, ada setidaknya satu lampiran, dan ukuran serta SHA-256 seluruh byte yang tercakup cocok dengan metadata lokal masing-masing. Exit **1**: ada selisih atau kedua snapshot kosong; cek ringkasan `missing`, `orphan`, `mismatch`, dan selisih identitas metadata. Exit **2**: input tidak valid atau tidak bisa dibaca. Output hanya mencantumkan status dan jumlah, bukan nama objek, ID privat atau path. Untuk latihan rilis, isi **ketiga** kelompok metadata (termasuk kedua jenis arsip); hasil cocok dengan salah satu modul kosong bukan bukti jalur byte modul tersebut.
 
 Hasil ini bukan bukti rollout, kesetaraan audit/izin akses, migrasi cloud, maupun kemampuan mengembalikan data. Jika ada selisih, tahan cutover, pertahankan D1/R2, koreksi hanya fixture, dan ulangi dari dua snapshot baru. Uji otorisasi browser dan latihan rollback tetap terpisah.
+
+## Latihan lokal terpadu
+
+Jalankan `node database/postgres/rehearse-v09.mjs` dari root. Skrip membuat database dan objek sintetis sendiri, tidak membaca backup pengguna atau cloud, dan menguji rollback lalu retry. Cakupan serta gap impor historis tercatat di [HANDOFF](../../docs/HANDOFF.md).

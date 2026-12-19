@@ -307,8 +307,14 @@ Uji HTTP terarah 3/3 (PostgreSQL dan baseline D1), typecheck, lint, dan build Po
 
 Uji HTTP dan regresi D1 terkait 5/5, typecheck, lint, dan build staging lulus. Satu uji PostgreSQL 17.12 dengan dua koneksi membuktikan satu klaim saat dua worker bersaing, jam tenang, pencabutan sesi, dan pembatasan role. Penerimaan 202 hanya fixture lokal. Tidak ada pengiriman perangkat nyata, apply SQL cloud, atau deployment.
 
+## V0.9 · Latihan impor dan rollback sintetis
+
+`node database/postgres/rehearse-v09.mjs` membangun D1/SQLite fixture baru dan target PostgreSQL lokal terisolasi, lalu membandingkan semua kolom pada 13 tabel dalam cakupan dan ukuran/SHA-256 tiga objek privat (Team, Finance, dokumen Sekretariat). Saldo gift setelah impor cocok: 50 dikurangi 40 menjadi 10 kredit. Kegagalan paksa membatalkan semua baris target dan membersihkan salinan objek; percobaan kedua berhasil tanpa mengubah sumber. Sesi lama, token Google, perangkat Push, langganan dan antrean tidak dipindahkan; diperlukan login dan opt-in baru.
+
+Gerbang ini merupakan latihan terarah, bukan bukti paritas seluruh data: histori audit lama, lampiran LPJ, data Google/Cron, dan variasi status Finance belum direkonsiliasi. Trigger `guard_finance_proof_upload` menolak impor metadata tanpa scope yang sah; fixture hanya menguji reimbursement tertunda dengan sesi sintetis temporer target. Bukti lama pada entri sudah direkonsiliasi memerlukan jalur impor historis yang diaudit terpisah, tanpa membuka izin runtime. Jangan menerapkan skenario ini ke data nyata atau cutover.
+
 ## Pekerjaan berikutnya
 
-1. Jalankan latihan impor lengkap, rekonsiliasi data/objek dan rollback dengan fixture sintetis. Pertahankan D1/R2 sebagai rollback.
+1. Lengkapi paritas histori dan status yang belum tercakup sebelum cutover; latihan impor terarah dengan fixture sintetis sudah lulus. Pertahankan D1/R2 sebagai rollback.
 2. Siapkan penyajian UI same-origin untuk staging tertutup dan binding pemroses Push terpisah sebelum uji edge; tanpa binding ini Cron Push sengaja tidak berjalan.
 3. Sebelum menyatakan V1 siap rilis, buktikan UAT Cloudflare Access dan MFA dalam staging tertutup; verifikasi Google OAuth/Calendar, PWA dan Web Push di Android/iPhone sungguhan. Tidak ada cutover atau deployment production tanpa izin pemilik.
