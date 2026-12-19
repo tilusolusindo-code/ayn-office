@@ -170,3 +170,14 @@ yang ditetapkan oleh profil build (`ayn-office-postgres-production`)
 mengembalikan 404 pada akun AYN; itu tidak menyimpulkan kondisi resource
 lain. Jangan membuat resource sebelum target nyata dan cakupan biaya
 diverifikasi. Lihat [runbook produksi dan pemulihan](V1_RELEASE_RUNBOOK.md).
+
+## UAT Android dan tindak lanjut PWA
+
+Pemilik berhasil login serta mengunggah dan mengunduh file sintetis di
+Android. Verifikasi baca-saja menemukan metadata checksum/ukuran yang cocok,
+objek di bucket privat, dan audit unduh untuk variasi nama `(1)`. Ini bukan
+uji lintas workspace atau pembandingan file unduhan independen. Chrome hanya
+menawarkan pintasan, jadi PWA fisik belum lulus. Fix manifest privat memakai
+cookie dari sesi yang sudah sah; lulus di Chromium lokal dengan fixture
+Access. Tidak membuka manifest, ikon, service worker, atau halaman untuk
+pengunjung anonim. Uji ulang Android fisik tetap wajib; iPhone masih terbuka.

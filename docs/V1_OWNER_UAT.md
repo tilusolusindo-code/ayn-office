@@ -21,8 +21,9 @@ atau menjalankan migrasi. Jangan setujui production lewat checklist ini.
       gagal atau nama berubah. Saya akan membandingkan bukti digest/ukuran
       dan audit upload/download pada dokumen sintetis itu. Jangan unggah
       dokumen lain atau hapus objek lewat dashboard.
-- [ ] **PWA terpasang.** Di Chrome Android, pilih **Instal aplikasi** atau
-      **Tambahkan ke layar utama**. Di Safari iPhone, gunakan **Bagikan →
+- [ ] **PWA terpasang.** Di Chrome Android, pilih **Instal aplikasi**.
+      Jika menu **Tambahkan ke layar utama** hanya menawarkan **Buat pintasan**,
+      catat sebagai belum lulus. Di Safari iPhone, gunakan **Bagikan →
       Tambahkan ke Layar Utama**. Buka ikon dari Home Screen dan pastikan
       Beranda terbuka setelah Access/MFA. Catat perangkat yang tidak tersedia
       atau tidak berhasil; hasil emulator tidak dihitung sebagai perangkat nyata.
@@ -69,3 +70,13 @@ Periksa metadata dan jumlah audit hanya untuk workspace `ayn-v09-uat`, jenis
 `document`, ID target `1d7c0000-3cfe-4ba7-a9cd-000000000031` dan nama
 fixture ini. Catat kecocokan checksum/ukuran dan bukti audit, bukan isi file,
 metadata identitas, kunci objek, token atau cookie.
+
+## Hasil Android fisik · 20 Desember 2026 WIB
+
+Login dan unggah/unduh lulus menurut pemilik. Bukti staging: satu lampiran
+sintetis dengan variasi nama `(1)`, checksum/ukuran cocok, satu objek privat,
+dan satu audit unduh. Uji byte terhadap salinan unduhan belum dilakukan.
+Instalasi PWA belum lulus: Chrome hanya menawarkan pintasan. Setelah
+perbaikan manifest tersedia di staging, uji **instal** dari Chrome normal
+dan buka aplikasi dari ikon; pastikan tampil standalone tanpa bilah alamat.
+Tidak perlu mengulang unggahan atau menghapus cookie Access.

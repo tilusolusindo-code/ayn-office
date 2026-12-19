@@ -545,3 +545,19 @@ setelah login, dan sebelum cutover resmi.
   produksi. Jangan memindahkan branch UI atau menguji dengan data nyata.
 - Lint terarah lulus pada 27 file kode/tes yang berubah; uji browser
   PWA 1/1 dan ClamAV 2/2 juga lulus setelah penyesuaian import test.
+
+### V1 · UAT Android fisik dan manifest privat
+
+- Pemilik melaporkan login, unggah dan unduh berkas sintetis dapat dibuka.
+  Query baca-saja menemukan satu lampiran dengan nama varian `(1)`,
+  satu metadata cocok SHA-256 dan ukuran 55 byte, satu objek pada bucket
+  privat, dan satu audit unduh. Tidak ada penulisan database dari Dot.
+  Salinan hasil unduhan belum dikirim untuk pemeriksaan byte independen.
+- Chrome Android hanya menawarkan pintasan; instalasi PWA fisik belum lulus.
+  Link manifest memakai `crossorigin="use-credentials"` agar Chrome
+  menyertakan sesi Access saat mengambil manifest privat. Scope, start URL,
+  service worker, ikon asli, kebijakan Cloudflare dan MFA tidak diubah.
+- Chromium dengan cookie sintetis mereproduksi kegagalan versi lama dan
+  lulus setelah patch: manifest, scope, ikon 192/512, dan registrasi service
+  worker terbaca, sedangkan seluruh rute fixture anonim tetap ditolak.
+  Bukti lokal bukan pemasangan WebAPK Android atau Safari iPhone.
