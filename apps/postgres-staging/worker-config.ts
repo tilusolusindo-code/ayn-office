@@ -1,4 +1,5 @@
 import {bindings,defineConfig} from 'cf/config'
+import {POSTGRES_STAGING_ORIGIN} from '../api/src/postgres-staging-origin.ts'
 import * as entrypoint from '../api/src/postgres-staging.ts' with {type:'cf-worker'}
 
 export function postgresStagingConfig(withOfficeAssets = false) {
@@ -14,6 +15,9 @@ export function postgresStagingConfig(withOfficeAssets = false) {
 
   const pushId = process.env.AYN_STAGING_PUSH_HYPERDRIVE_ID
   const pushSimulation = process.env.AYN_STAGING_PUSH_SIMULATION === 'true'
+  const browserPush = process.env.AYN_STAGING_WEB_PUSH === 'true'
+  const google = process.env.AYN_STAGING_GOOGLE_CALENDAR === 'true'
+  if (browserPush && !pushSimulation) throw new Error('Staging Web Push requires the isolated synthetic Push runner')
   if ((pushId && (!/^[a-f0-9]{32}$/.test(pushId) || pushId===id || pushId==='62a2c0b759734c7c8bb42d648a3f8228')) ||
       (pushSimulation && !pushId)) {
     throw new Error('Push simulation needs a separate staging-only Hyperdrive role')
@@ -39,6 +43,19 @@ export function postgresStagingConfig(withOfficeAssets = false) {
           ENABLE_DEMO:bindings.text('true'),
           ENABLE_PUSH_SIMULATION:bindings.text('true'),
           AYN_PUSH_HYPERDRIVE:bindings.hyperdrive({id:pushId}),
+        } : {}),
+        ...(google ? {
+          ENABLE_POSTGRES_STAGING_GOOGLE:bindings.text('true'),
+          GOOGLE_REDIRECT_URI:bindings.text(new URL('/',POSTGRES_STAGING_ORIGIN).href),
+          GOOGLE_CLIENT_ID:bindings.secret(),
+          GOOGLE_CLIENT_SECRET:bindings.secret(),
+          GOOGLE_TOKEN_KEY:bindings.secret(),
+        } : {}),
+        ...(browserPush ? {
+          ENABLE_WEB_PUSH_TRANSPORT:bindings.text('true'),
+          WEB_PUSH_VAPID_SUBJECT:bindings.secret(),
+          WEB_PUSH_VAPID_PUBLIC_KEY:bindings.secret(),
+          WEB_PUSH_VAPID_PRIVATE_KEY:bindings.secret(),
         } : {}),
         ATTACHMENT_PROVIDER:bindings.text('supabase'),
         SUPABASE_PROJECT_REF:bindings.text('nscbitmsewmixfcojaka'),

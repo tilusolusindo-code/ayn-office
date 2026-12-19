@@ -1,9 +1,15 @@
 import { bindings, defineConfig, triggers } from 'cf/config'
 import { postgresStagingConfig } from '../postgres-staging/worker-config.ts'
+import { postgresProductionConfig } from './postgres-production.config.ts'
 import { localDatabaseId } from '../../configs/database.ts'
 import * as entrypoint from '../api/src/index.ts' with { type: 'cf-worker' }
 
-export default process.env.AYN_OFFICE_TARGET==='postgres-staging' ? postgresStagingConfig(true) : defineConfig({
+const target = process.env.AYN_OFFICE_TARGET
+if (target !== undefined && !['postgres-staging','postgres-production'].includes(target)) {
+  throw new Error('Unknown AYN_OFFICE_TARGET; refusing local database fallback')
+}
+export default target==='postgres-staging' ? postgresStagingConfig(true) :
+  target==='postgres-production' ? postgresProductionConfig() : defineConfig({
   worker: {
     name: 'ayn-office',
     entrypoint,

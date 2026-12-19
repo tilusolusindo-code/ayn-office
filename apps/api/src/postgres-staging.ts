@@ -1,3 +1,4 @@
+import {productionEnvironment, type PostgresProductionBindings} from './postgres-production-policy'
 import {HEALTH_PATH} from '@ayn/contracts'
 import {Hono} from 'hono'
 import type {ExecutionContext,ScheduledController} from '@cloudflare/workers-types'
@@ -37,6 +38,9 @@ import {validateEnv} from './env'
 import type {WorkerBindings} from './env'
 import {openHyperdrivePostgres} from './postgres/client'
 import {googleRoutes} from './google/routes'
+import {googleSettings} from './google/client'
+import {runAgendaSyncBatch} from './sync/service'
+import {POSTGRES_STAGING_ORIGIN} from './postgres-staging-origin'
 import {postgresGoogle} from './google/postgres-oauth'
 import {postgresGoogleImport} from './google/postgres-import'
 import {agendaSyncRoutes} from './sync/routes'
@@ -61,6 +65,7 @@ type Client = ReturnType<typeof openHyperdrivePostgres>
 export interface PostgresStagingBindings extends WorkerBindings {
   AYN_HYPERDRIVE?: {connectionString:string}
   AYN_PUSH_HYPERDRIVE?: {connectionString:string}
+  ENABLE_POSTGRES_STAGING_GOOGLE?: string
   ASSETS?: {fetch(request:Request):Promise<Response>}
 }
 
@@ -73,6 +78,7 @@ export function createPostgresStaging(
   connect = openHyperdrivePostgres,
   googleFetch:typeof fetch = fetch,
   storageFetch?:typeof fetch,
+  profile:'development'|'production'='development',
 ) {
   // Internal maps attach runtime objects to the binding snapshot of one request only.
   const requests = new WeakMap<WorkerBindings,{client:Client;sessionToken?:string;identity:NonNullable<Awaited<ReturnType<typeof verify>>>}>()
@@ -161,18 +167,25 @@ export function createPostgresStaging(
 
   return {
     scheduled(_event:ScheduledController,env:PostgresStagingBindings,context:ExecutionContext) {
-      if (env.APP_MODE!=='development'||env.DB||env.TASK_ATTACHMENTS||!env.AYN_HYPERDRIVE) return
+      if (profile!=='development'||env.APP_MODE!=='development'||env.DB||env.TASK_ATTACHMENTS||!env.AYN_HYPERDRIVE) return
       validateEnv(env)
       const db=connect(env.AYN_HYPERDRIVE)
       context.waitUntil(runPostgresTeamReminders(db).finally(()=>db.close()))
+      const google = env.ENABLE_POSTGRES_STAGING_GOOGLE==='true'
+        ?googleSettings(env,POSTGRES_STAGING_ORIGIN):undefined
+      if (google) {
+        const sync=connect(env.AYN_HYPERDRIVE)
+        context.waitUntil(runAgendaSyncBatch(postgresAgendaSyncJobs(sync),google,googleFetch).finally(()=>sync.close()))
+      }
       if (pushSimulationEnabled(env) && env.AYN_PUSH_HYPERDRIVE
         && env.AYN_PUSH_HYPERDRIVE.connectionString!==env.AYN_HYPERDRIVE.connectionString) {
         const runner=connect(env.AYN_PUSH_HYPERDRIVE)
         context.waitUntil(runPostgresPushSimulation(runner,env).finally(()=>runner.close()))
       }
     },
-    async fetch(request:Request,env:PostgresStagingBindings,context?:ExecutionContext):Promise<Response> {
-      if (env.APP_MODE!=='development' || env.DB || env.TASK_ATTACHMENTS || !env.AYN_HYPERDRIVE) return unavailable()
+    async fetch(request:Request,env:PostgresStagingBindings & PostgresProductionBindings,context?:ExecutionContext):Promise<Response> {
+      if (env.APP_MODE!==profile || env.DB || env.TASK_ATTACHMENTS || !env.AYN_HYPERDRIVE) return unavailable()
+      if (profile==='production' && !productionEnvironment(env, new URL(request.url).origin)) return unavailable()
       let client:Client|undefined
       const bindings = {...env}
       try {

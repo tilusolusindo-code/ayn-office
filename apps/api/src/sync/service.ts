@@ -121,6 +121,16 @@ export function runAgendaSync(
   return processAgendaSync(jobs, settings, googleClient(settings, request), target)
 }
 
+export async function runAgendaSyncBatch(
+  jobs: ReturnType<typeof agendaSyncJobs>, settings: GoogleSettings, request: typeof fetch,
+) {
+  // Tokens are reused only within this bounded invocation and never persisted.
+  const client = googleClient(settings, request)
+  for (let processed = 0; processed < 4; processed += 1) {
+    if (await processAgendaSync(jobs, settings, client) !== 'processed') break
+  }
+}
+
 export async function runScheduledAgendaSync(env: WorkerBindings, request: typeof fetch = fetch) {
   if (!env.DB || !env.GOOGLE_REDIRECT_URI) return
   let origin: string
@@ -131,10 +141,5 @@ export async function runScheduledAgendaSync(env: WorkerBindings, request: typeo
   }
   const settings = googleSettings(env, origin)
   if (!settings) return
-  // Tokens are reused only within this bounded invocation and never persisted.
-  const client = googleClient(settings, request)
-  const jobs = agendaSyncJobs(env.DB)
-  for (let processed = 0; processed < 4; processed += 1) {
-    if (await processAgendaSync(jobs, settings, client) !== 'processed') break
-  }
+  await runAgendaSyncBatch(agendaSyncJobs(env.DB), settings, request)
 }
