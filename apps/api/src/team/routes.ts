@@ -2,19 +2,26 @@ import { delegationId, delegationScopesQuery, teamCommentCreate, teamCommentsQue
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
-import { accessAuth, sameOrigin } from '../access/auth'
+import { accessIdentityAuth, requireD1, sameOrigin } from '../access/auth'
 import type { AccessEnv, AccessVerifier } from '../access/auth'
 import { createAccessVerifier } from '../access/identity'
+import type {AccessIdentity} from '../access/identity'
+import type {WorkerBindings} from '../env'
 import { teamRepository } from './repository'
 import { teamAttachmentRoutes } from './attachment-routes'
 import {teamCoreRoutes} from './core-routes'
 
-type TeamEnv = AccessEnv & { Variables: { team: ReturnType<typeof teamRepository> } }
+type Repository=Pick<ReturnType<typeof teamRepository>,'comments'|'addComment'|'transferOptions'|'transfer'>
+type TeamEnv = AccessEnv & { Variables: { team: Repository } }
 const base = '/api/v1/team/:mandateId'
 
-export function teamRoutes(verify: AccessVerifier = createAccessVerifier()) {
+export function teamCollaborationRoutes(
+  verify:AccessVerifier,
+  repository:(env:WorkerBindings,identity:AccessIdentity,hash:string,mandate:string)=>Repository =
+    (env,identity,hash,mandate)=>teamRepository(requireD1(env),identity,hash,mandate),
+) {
   const router = new Hono<TeamEnv>()
-  const { session } = accessAuth(verify)
+  const { session } = accessIdentityAuth(verify)
 
   const authorize = createMiddleware<TeamEnv>(async (context, next) => {
     if (context.req.method !== 'GET' && !sameOrigin(context)) {
@@ -24,7 +31,7 @@ export function teamRoutes(verify: AccessVerifier = createAccessVerifier()) {
     if (!access) return context.json({ error: { code: 'unauthorized' } }, 401)
     const mandate = delegationId.safeParse(context.req.param('mandateId'))
     if (!mandate.success) return context.json({ error: { code: 'invalid_request' } }, 400)
-    context.set('team', teamRepository(access.db, access.identity, access.idHash, mandate.data))
+    context.set('team', repository(context.env,access.identity,access.idHash,mandate.data))
     await next()
   })
 
@@ -70,7 +77,12 @@ export function teamRoutes(verify: AccessVerifier = createAccessVerifier()) {
     return context.json({ error: { code: result } }, result === 'conflict' ? 409 : 404)
   })
 
-  router.route('/',teamCoreRoutes(verify))
-  router.route('/',teamAttachmentRoutes(verify))
   return router
+}
+
+export function teamRoutes(verify:AccessVerifier=createAccessVerifier()) {
+  return new Hono<AccessEnv>()
+    .route('/',teamCollaborationRoutes(verify))
+    .route('/',teamCoreRoutes(verify))
+    .route('/',teamAttachmentRoutes(verify))
 }

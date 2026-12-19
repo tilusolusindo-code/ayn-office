@@ -8,6 +8,7 @@ import {createPostgresClient} from '../../apps/api/src/postgres/client'
 import {postgresAgendaSyncJobs} from '../../apps/api/src/sync/postgres-outbox'
 import {postgresAttachments} from '../../apps/api/src/team/postgres-attachments'
 import {postgresTeamCore} from '../../apps/api/src/team/postgres-core'
+import {runPostgresTeamReminders} from '../../apps/api/src/team/postgres-reminders'
 import type {AttachmentBucket} from '../../apps/api/src/env'
 
 const requireApi = createRequire(new URL('../../apps/api/package.json',import.meta.url))
@@ -124,6 +125,20 @@ it('serializes the attachment quota across two connections and removes the losin
   expect(await first.attachments(id)).toMatchObject({canUpload:false,entries:expect.arrayContaining([expect.objectContaining({name:'fixture.txt'})])})
   expect((await left.query('SELECT count(*)::int AS uploads FROM ayn_office.team_task_attachment_audit WHERE task_id=$1',[id])).rows)
     .toEqual([{uploads:10}])
+},15000)
+
+it('deduplicates simultaneous reminder runs and removes stale reminder visibility',async()=>{
+  await taskFixture('notice-race')
+  await Promise.all([runPostgresTeamReminders(left),runPostgresTeamReminders(right)])
+  expect((await left.query(`SELECT kind FROM ayn_office.team_task_notifications
+    WHERE task_id='notice-race' AND version=0`)).rows).toEqual([{kind:'task_due_soon'}])
+  await left.query(`UPDATE ayn_office.team_tasks SET created_at=ayn_office.epoch_seconds()-600,
+    due_at=ayn_office.epoch_seconds()-1 WHERE id='notice-race'`)
+  await runPostgresTeamReminders(left)
+  expect((await left.query(`SELECT kind FROM ayn_office.visible_team_task_notifications
+    WHERE task_title='Fixture' AND kind='task_overdue'`)).rows).toEqual([{kind:'task_overdue'}])
+  await left.query(`UPDATE ayn_office.team_tasks SET status='completed',version=2 WHERE id='notice-race'`)
+  expect((await left.query(`SELECT 1 FROM ayn_office.visible_team_task_notifications WHERE kind='task_overdue'`)).rows).toEqual([])
 },15000)
 
 it('does not disclose bytes or record a download after a competing reassignment',async()=>{

@@ -205,6 +205,12 @@ Runtime staging lokal kini memakai PostgreSQL untuk daftar anggota, daftar tugas
 
 Uji terfokus 23/23, regresi serial 100/100, PostgreSQL native 7/7, typecheck, lint serta build Office dan staging lulus. Hanya regresi lokal dijalankan untuk submilestone tugas ini. Smoke lampiran edge sedang dijadwalkan pada Worker staging tertutup dengan versi sementara `2b3454c4-bb1e-4c3c-a9cf-dc0bc9375928` dan target rollback yang menyimpan Secret `fe8cbc34-5f09-4f9b-a13e-5065988faccf`. Cron pada 19 Desember 2026 pukul 13.24 UTC, berakhir 13.26 UTC. Setelah uji, kosongkan schedule, pulihkan deployment dan observability, serta bersihkan fixture identitas `edge-storage-owner` dan `edge-storage-outsider` serta task `b77daf20-11ab-4f76-8190-6cba3156a7bb`.
 
+## Checkpoint 18 · Komentar, pemindahan dan pengingat tugas
+
+Checkpoint tugas inti `6fd0e3a` terverifikasi di GitHub. Komposisi staging memakai PostgreSQL untuk komentar berpaginasi dan idempotent, pemindahan antaranggota dalam scope sama, notifikasi penerima, serta pengingat tugas internal. Setelah pemindahan, penerima lama kehilangan akses dan notifikasi yang melekat pada generation sebelumnya tidak tampil. Penerima baru dapat membaca riwayat dan harus menggunakan generation terkini untuk mutasi. Pengingat dibatasi per kategori, memakai masa berlaku mandat, dan memiliki deduplikasi saat dua invokasi bersaing. Trigger Cron aplikasi belum aktif di staging.
+
+Migrasi repo `0016_team_collaboration.sql` dan `0017_staging_team_collaboration_role.sql` diuji dengan role staging dan data sintetis. Uji terfokus 6/6, regresi serial 100/100, PostgreSQL native 8/8, Playwright lokal IAM/pemindahan desktop dan mobile 8/8, typecheck, lint, serta build Office dan staging lulus. API persetujuan Team Office merupakan modul terpisah dan masih memakai D1.
+
 ## Pekerjaan berikutnya
 
 1. Verifikasi binding Secret pada Worker staging setelah pemilik memasangnya. Jalankan alur lampiran dari edge dengan fixture sintetis dan cleanup. Port tim inti, lalu PORA, keuangan, dokumen dan LPJ. Latih impor serta rekonsiliasi data dan objek.

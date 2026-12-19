@@ -29,7 +29,8 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     for (const name of ['0001_iam_foundation','0003_iam_lifecycle','0004_pora_events',
       '0005_agenda','0006_google_oauth','0007_agenda_google_outbox','0008_google_reconciliation',
       '0009_staging_iam_agenda_role','0010_staging_google_role','0011_staging_delegation_role',
-      '0012_team_task_attachments','0013_staging_attachments_role','0014_team_core','0015_staging_team_core_role']) {
+      '0012_team_task_attachments','0013_staging_attachments_role','0014_team_core','0015_staging_team_core_role',
+      '0016_team_collaboration','0017_staging_team_collaboration_role']) {
       await db.exec(await readFile(new URL('../../database/postgres/'+name+'.sql',import.meta.url),'utf8'))
     }
     const invite='a'.repeat(64), outsideInvite='b'.repeat(64), now=Math.floor(Date.now()/1000)
@@ -155,10 +156,44 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     expect(await (await send(ownerTasks)).json()).toMatchObject({entries:[{id:taskDraft.id,status:'submitted',version:5,
       checklist:[{id:item.id,completed:true}],allowedStatuses:['in_progress','completed']}]})
     expect((await send(ownerTask,{method:'PATCH',body:{version:5,status:'completed'}})).status).toBe(204)
+    const transferable={...taskDraft,id:crypto.randomUUID(),title:'Synthetic reassignment'}
+    const reassignment=ownerTasks+'/'+transferable.id
+    expect((await send(ownerTasks,{method:'POST',body:transferable})).status).toBe(201)
+    const comment={id:crypto.randomUUID(),body:'Synthetic review note',assignmentGeneration:1}
+    expect((await send(reassignment+'/comments',{method:'POST',body:comment})).status).toBe(201)
+    expect((await send(reassignment+'/comments',{method:'POST',body:comment})).status).toBe(200)
+    const beforeTransfer=(await (await send(reassignment+'/comments')).json()) as {entries:{id:string}[]}
+    expect(beforeTransfer.entries).toMatchObject([{id:comment.id}])
+    const currentAssistant=assistantSession.headers.get('Set-Cookie')!.split(';')[0]!
+    cookie=currentAssistant
+    const commentInbox=await (await send(ACCESS_NOTIFICATIONS_PATH,{token:evil})).json() as {entries:{id:string;kind:string}[]}
+    const commentNotice=commentInbox.entries.find(entry=>entry.kind==='task_commented')!
+    expect(JSON.stringify(commentInbox)).not.toContain(comment.body)
+    expect((await send(ACCESS_NOTIFICATIONS_PATH+'/'+commentNotice.id+'/read',{token:evil,method:'PATCH'})).status).toBe(200)
+    cookie=managingCookie
     const handover=await send(member+'/handover',{method:'POST',body:{email:'successor@example.invalid',expectedExpiresAt:renew.expiresAt}})
     expect(handover.status).toBe(201)
     const transfer=await handover.json() as {id:string;token:string}
     expect((await send(ACCEPT_INVITATION_PATH,{token:await assertion('successor'),method:'POST',body:{token:transfer.token}})).status).toBe(204)
+    expect(await (await send(reassignment+'/transfer-options')).json()).toMatchObject({version:1,entries:[{mandateId:transfer.id}]})
+    const move={version:1,newAssigneeMandateId:transfer.id,dueAt:transferable.dueAt,reason:'Synthetic handover'}
+    expect((await send(reassignment+'/transfer',{method:'POST',body:move})).status).toBe(204)
+    expect((await send(reassignment+'/transfer',{method:'POST',body:move})).status).toBe(409)
+    expect((await send(reassignment+'/comments',{method:'POST',body:{...comment,id:crypto.randomUUID()}})).status).toBe(409)
+    const successorToken=await assertion('successor')
+    const successorSession=await send(SESSION_PATH,{token:successorToken,method:'POST'})
+    expect(successorSession.status).toBe(204)
+    cookie=successorSession.headers.get('Set-Cookie')!.split(';')[0]!
+    expect(await (await send('/api/v1/team/'+transfer.id+'/tasks/'+transferable.id+'/comments',{token:successorToken})).json())
+      .toMatchObject({assignmentGeneration:2,entries:[{id:comment.id,assignmentGeneration:1}]})
+    const successorInbox=await (await send(ACCESS_NOTIFICATIONS_PATH,{token:successorToken})).json()
+    expect(successorInbox).toMatchObject({entries:expect.arrayContaining([{id:expect.any(String),kind:'task_reassigned',
+      task:{title:transferable.title,dueAt:transferable.dueAt},readAt:null,createdAt:expect.any(String),
+      scope:{workspaceName:'Synthetic',eventName:null,divisionName:null}}])})
+    cookie=currentAssistant
+    expect((await send(assistantTasks+'/'+transferable.id+'/comments',{token:evil})).status).toBe(404)
+    expect((await send(ACCESS_NOTIFICATIONS_PATH+'/'+commentNotice.id+'/read',{token:evil,method:'PATCH'})).status).toBe(404)
+    cookie=managingCookie
     expect((await send(member,{method:'DELETE'})).status).toBe(404)
     expect((await send(delegation+'/mandates/'+transfer.id,{method:'DELETE'})).status).toBe(204)
     expect(await (await send(delegation+'/mandates')).json()).toEqual({entries:[],next:null})
@@ -256,5 +291,7 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
       .toEqual([{action:'uploaded'},{action:'downloaded'}])
     expect((await db.query('SELECT state FROM ayn_office.team_checklist_audit ORDER BY version')).rows)
       .toEqual([{state:'open'},{state:'done'}])
+    expect((await db.query('SELECT assignment_generation FROM ayn_office.team_task_transfers')).rows)
+      .toEqual([{assignment_generation:2}])
   } finally {await db.close()}
 },25000)

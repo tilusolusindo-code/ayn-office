@@ -1,5 +1,9 @@
 # Changelog
 
+## Migrasi PostgreSQL dan Storage · kolaborasi tugas staging
+
+- Memindahkan komentar, pemindahan penugasan, notifikasi penerima, dan pengingat internal tugas ke PostgreSQL. Notice dan akses file mengikuti generation penugasan aktif.
+
 ## Migrasi PostgreSQL dan Storage · tugas inti staging
 
 - Memindahkan anggota, tugas, transisi, checklist, dan inbox aktivitas tugas ke PostgreSQL staging. Checklist dan transisi memakai versi tugas yang sama dengan lock PostgreSQL saat melakukan perubahan.

@@ -9,7 +9,7 @@ const utc=(seconds:number)=>new Date(seconds*1000).toISOString()
 const now='ayn_office.epoch_seconds()'
 type Param=string|number|null
 type Member=Omit<TeamMembersPage['entries'][number],'expiresAt'>&{expires_at:number}
-type Task=Omit<TeamTasksPage['entries'][number],'dueAt'|'canTransfer'>&{due_at:number;created_at:number}
+type Task=Omit<TeamTasksPage['entries'][number],'dueAt'>&{due_at:number;created_at:number}
 
 const assignedByReviewer=`
   SELECT p.id FROM permitted p JOIN ayn_office.active_mandates a ON a.id=p.id
@@ -59,7 +59,8 @@ export function postgresTeamCore(db:QueryClient & TransactionClient,identity:Acc
                 ORDER BY c.created_version,c.id COLLATE "C"),'[]')
               FROM ayn_office.team_task_checklist c WHERE c.task_id=t.id AND c.state<>'removed') AS checklist,
             (p.can_review=1 AND active.id IS NOT NULL AND t.status IN ('assigned','in_progress')) AS "canManageChecklist",
-            (p.can_review=0 AND active.id IS NOT NULL AND t.status='in_progress') AS "canCheckItems"
+            (p.can_review=0 AND active.id IS NOT NULL AND t.status='in_progress') AS "canCheckItems",
+            (p.can_review=1 AND t.status<>'completed') AS "canTransfer"
           FROM permitted p JOIN ayn_office.team_tasks t ON t.assignee_mandate_id=p.id
           JOIN ayn_office.mandates m ON m.id=p.id JOIN ayn_office.identities i ON i.subject=m.subject
           LEFT JOIN ayn_office.active_mandates active ON active.id=p.id
@@ -73,7 +74,7 @@ export function postgresTeamCore(db:QueryClient & TransactionClient,identity:Acc
         id:task.id,title:task.title,description:task.description,dueAt:utc(task.due_at),
         assigneeMandateId:task.assigneeMandateId,assigneeEmail:task.assigneeEmail,status:task.status,version:task.version,
         allowedStatuses:task.allowedStatuses,checklist:task.checklist,canManageChecklist:task.canManageChecklist,
-        canCheckItems:task.canCheckItems,assignmentGeneration:task.assignmentGeneration,canTransfer:false,
+        canCheckItems:task.canCheckItems,assignmentGeneration:task.assignmentGeneration,canTransfer:task.canTransfer,
       }))
       const last=result.page.length>pageSize?result.page[pageSize-1]:undefined
       return {entries,next:last?{at:utc(last.created_at),id:last.id}:null}

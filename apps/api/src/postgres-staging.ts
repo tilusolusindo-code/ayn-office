@@ -1,6 +1,6 @@
 import {HEALTH_PATH} from '@ayn/contracts'
 import {Hono} from 'hono'
-import type {ExecutionContext} from '@cloudflare/workers-types'
+import type {ExecutionContext,ScheduledController} from '@cloudflare/workers-types'
 import {createAccessVerifier} from './access/identity'
 import {accessRoutes} from './access/routes'
 import {notificationRoutes} from './access/notification-routes'
@@ -19,8 +19,11 @@ import {postgresGoogleImport} from './google/postgres-import'
 import {agendaSyncRoutes} from './sync/routes'
 import {postgresAgendaSyncAccess,postgresAgendaSyncJobs} from './sync/postgres-outbox'
 import {attachmentStore} from './attachment-store'
+import {teamCollaborationRoutes} from './team/routes'
+import {postgresTeamCollaboration} from './team/postgres-collaboration'
 import {teamCoreRoutes} from './team/core-routes'
 import {postgresTeamCore} from './team/postgres-core'
+import {runPostgresTeamReminders} from './team/postgres-reminders'
 import {teamAttachmentRoutes} from './team/attachment-routes'
 import {postgresAttachments} from './team/postgres-attachments'
 
@@ -82,6 +85,7 @@ export function createPostgresStaging(
     access:(env,identity,hash,workspace)=>postgresAgendaSyncAccess(database(env),identity,hash,workspace),
     jobs:env=>postgresAgendaSyncJobs(database(env)),
   }))
+  app.route('/',teamCollaborationRoutes(requestIdentity,(env,identity,hash,mandate)=>postgresTeamCollaboration(database(env),identity,hash,mandate)))
   app.route('/',teamCoreRoutes(requestIdentity,(env,identity,hash,mandate)=>postgresTeamCore(database(env),identity,hash,mandate)))
   app.route('/',teamAttachmentRoutes(requestIdentity,(env,identity,hash,mandate)=>{
     const bucket=env.ATTACHMENT_PROVIDER==='supabase'&&env.SUPABASE_STORAGE_SECRET_KEY
@@ -92,6 +96,12 @@ export function createPostgresStaging(
   app.onError(()=>unavailable())
 
   return {
+    scheduled(_event:ScheduledController,env:PostgresStagingBindings,context:ExecutionContext) {
+      if (env.APP_MODE!=='development'||env.DB||env.TASK_ATTACHMENTS||!env.AYN_HYPERDRIVE) return
+      validateEnv(env)
+      const db=connect(env.AYN_HYPERDRIVE)
+      context.waitUntil(runPostgresTeamReminders(db).finally(()=>db.close()))
+    },
     async fetch(request:Request,env:PostgresStagingBindings,context?:ExecutionContext):Promise<Response> {
       if (env.APP_MODE!=='development' || env.DB || env.TASK_ATTACHMENTS || !env.AYN_HYPERDRIVE) return unavailable()
       let client:Client|undefined

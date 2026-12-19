@@ -36,6 +36,12 @@ const taskSource=`
   FROM ayn_office.visible_team_task_notifications n JOIN ayn_office.workspaces w ON w.id=n.workspace_id
   LEFT JOIN ayn_office.access_events e ON e.workspace_id=w.id AND e.id=n.event_id
   LEFT JOIN ayn_office.access_divisions d ON d.workspace_id=w.id AND d.event_id=n.event_id AND d.id=n.division_id
+  WHERE n.recipient_subject=(SELECT subject FROM viewer)
+  UNION ALL
+  SELECT n.id,n.kind,n.created_at,n.read_at,w.name,e.name,d.name,n.task_title,n.task_due_at
+  FROM ayn_office.visible_team_comment_notifications n JOIN ayn_office.workspaces w ON w.id=n.workspace_id
+  LEFT JOIN ayn_office.access_events e ON e.workspace_id=w.id AND e.id=n.event_id
+  LEFT JOIN ayn_office.access_divisions d ON d.workspace_id=w.id AND d.event_id=n.event_id AND d.id=n.division_id
   WHERE n.recipient_subject=(SELECT subject FROM viewer)`
 
 export function postgresNotifications(client:QueryClient,identity:AccessIdentity,idHash:string,withTasks=false) {
@@ -72,7 +78,12 @@ export function postgresNotifications(client:QueryClient,identity:AccessIdentity
     },
 
     async markRead(id:string) {
-      const result=await client.query<{read_at:string}>(viewer+(withTasks&&id.startsWith('t')?`
+      const result=await client.query<{read_at:string}>(viewer+(withTasks&&id.startsWith('c')&&id.length===33?`
+        UPDATE ayn_office.team_task_comment_notifications n SET read_at=COALESCE(n.read_at,ayn_office.epoch_seconds())
+        WHERE n.id=(SELECT id FROM ayn_office.visible_team_comment_notifications
+          WHERE id=$4 AND recipient_subject=(SELECT subject FROM viewer))
+        RETURNING n.read_at::text AS read_at
+      `:withTasks&&id.startsWith('t')?`
         UPDATE ayn_office.team_task_notifications n SET read_at=COALESCE(n.read_at,ayn_office.epoch_seconds())
         WHERE n.id=(SELECT id FROM ayn_office.visible_team_task_notifications
           WHERE id=$4 AND recipient_subject=(SELECT subject FROM viewer))
