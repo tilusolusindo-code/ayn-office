@@ -41,9 +41,10 @@ production atau mengubah guard untuk membuat demo terlihat lengkap.
   Data staging hanya melalui [fixture dan matriks UAT terarah](V1_STAGING_UAT.md);
   identitas kedua tidak dibuat otomatis dan tidak boleh menyetujui pengajuan
   atas nama pemilik yang sama.
-- **Histori:** latihan tambahan mencakup 24 tabel dan empat objek sintetis,
+- **Histori:** latihan terakhir mencakup 32 tabel dan lima objek sintetis,
   antara lain bukti keuangan rekonsiliasi, lampiran LPJ, snapshot keuangan,
-  dan audit terkait. Ini bukan importir umum/live. Sebelum cutover: setujui
+  audit, komentar, dan notifikasi Team Office terkait. Masih ada 26 tabel histori
+  PostgreSQL yang belum diverifikasi. Ini bukan importir umum/live. Sebelum cutover: setujui
   cakupan domain, inventaris, urutan lintas event, rekonsiliasi dan pemulihan.
 
 ## Peta cakupan roadmap
@@ -88,9 +89,9 @@ Versi rollback serta detail hasil ada pada [HANDOFF](HANDOFF.md).
       mempunyai deteksi berkas berbahaya, retensi dan pembatasan yang disetujui
       sebelum diaktifkan. Pembukaan Push production harus terpisah dari mode
       demo dan diuji.
-- [ ] Uji rollback staging dan catat versi yang dipulihkan beserta bukti Access.
-      Konfirmasi arsitektur, perkiraan biaya tambahan Rp0, strategi pemulihan,
-      dan barulah minta persetujuan eksplisit untuk merge/deploy production.
+- [x] Uji rollback versi Worker staging dan verifikasi Access setelah pemulihan.
+- [ ] Konfirmasi arsitektur, biaya tambahan Rp0, strategi pemulihan data,
+      serta izin untuk langkah production yang terikat hasil seluruh gerbang.
 
 ## Deployment dan rollback
 
@@ -116,3 +117,6 @@ Jangan hapus resource rollback atau jalankan migrasi balik destruktif.
   Ini tidak membuktikan rollback data atau profil produksi.
 - Bucket privat dan RLS objek diperiksa tanpa membaca isi. Uji browser
   aktual harus memakai [checklist pemilik](V1_OWNER_UAT.md).
+- [Gerbang produksi lampiran](V1_PRODUCTION_ATTACHMENT_GATE.md) sekarang
+  memiliki adapter gagal-tertutup dan proposal kuota atomic yang diuji.
+  Scanner, ACL limiter, retensi dan unduhan masih belum diaktifkan.

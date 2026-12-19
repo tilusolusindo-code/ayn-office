@@ -62,6 +62,7 @@ atau Push. Jangan kirim tangkapan layar yang memuat OTP atau kredensial.
 ## Bukti yang diverifikasi tanpa akses akun pengguna
 
 File uji: 55 byte, SHA-256 `c99212ff4816212d65d8815f608b6d73d51bb1cbecf2055ef4ba4d7ce294127f`.
+Gunakan [query verifikasi baca-saja](../tests/postgres/staging-v1-storage-evidence.sql).
 Periksa metadata dan jumlah audit hanya untuk workspace `ayn-v09-uat`, jenis
 `document`, ID target `1d7c0000-3cfe-4ba7-a9cd-000000000031` dan nama
 fixture ini. Catat kecocokan checksum/ukuran dan bukti audit, bukan isi file,

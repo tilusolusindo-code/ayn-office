@@ -441,3 +441,22 @@ setelah login, dan sebelum cutover resmi.
   [satu checklist UAT](V1_OWNER_UAT.md). Berkas fixture teks 55 byte tulen
   untuk tes dapat diunduh dari percakapan. Google, Web Push dan Cron belum
   diaktifkan. Tidak ada merge atau deployment production.
+
+### Kontrol unggah dan rekonsiliasi tambahan (lokal)
+
+- Inventaris histori sekarang menguji 32 tabel dan lima objek; dua LPJ
+  lintas event menjaga saldo historis saat biaya lain direkonsiliasi
+  belakangan. Audit/komentar/notifikasi Team Office dicocokkan dengan
+  trigger target. Empat uji guard timeline lulus. Masih tersisa 26 tabel
+  histori PostgreSQL; tidak ada replay data sungguhan.
+- Adapter penerimaan lampiran production menolak penulisan tanpa reservasi
+  dan verdict pemindaian yang cocok dengan byte. Cleanup inline tidak
+  boleh menghapus byte saat hasil komit belum pasti. Lima uji adapter
+  serta typecheck dan lint terarah lulus. Proposal kuota/provenance lulus
+  dua uji PGlite dan uji native PostgreSQL dengan 20 koneksi per skenario;
+  tidak ada migrasi/ACL live. Scanner nyata, ACL runtime, rekonsiliasi,
+  retensi dan kontrol unduh masih gerbang sebelum membuka production.
+- [Query bukti Storage UAT](../tests/postgres/staging-v1-storage-evidence.sql)
+  diuji baca-saja di staging. Nilai awal untuk file fixture: nol metadata
+  aplikasi, nol objek privat terkait dan nol audit unduh. Ini bukan
+  kegagalan Storage; uji byte setelah login masih menunggu pemilik.

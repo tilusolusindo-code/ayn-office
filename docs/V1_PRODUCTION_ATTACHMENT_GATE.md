@@ -1,0 +1,53 @@
+# Gerbang lampiran production
+
+**Tetap nonaktif.** Tidak ada scanner yang dikonfigurasi/diverifikasi, bucket,
+rute, binding, atau perubahan cloud dalam checkpoint ini. Pemeriksaan ekstensi,
+MIME, dan magic bytes yang sudah ada hanya validasi format, bukan antivirus.
+
+Adapter lokal `productionAttachmentAdmission` memerlukan reservasi kuota
+durable sebelum scan. Ia hanya mengirim byte terbatas ke service binding
+scanner privat (tanpa nama file, identitas, nominal atau metadata dokumen).
+Hanya verdict *clean* yang cocok dengan nonce, SHA-256 dan ukuran payload
+yang diterima. Bukti clean dan kebijakan retensi harus tercatat secara durable
+sebelum byte ditulis ke penyimpanan. Verdict ambigu, timeout, redirect, balasan
+rusak, atau kegagalan reservasi/provenance menolak penulisan. Tidak ada byte yang
+dapat diunduh lewat adapter ini. Cleanup dari repository tidak menghapus byte, bahkan
+setelah put berhasil; hanya rekonsiliasi durable boleh menentukan objek yatim.
+Mode production masih menolak konfigurasi
+Storage, dan perilaku staging sintetis tidak berubah.
+
+## Sebelum mengaktifkan
+
+1. Sediakan scanner sesungguhnya pada layanan internal yang terisolasi dan
+   terverifikasi, dengan versi engine/database, pembaruan signature dan batas
+   CPU/memori/waktu (termasuk arsip, enkripsi dan format yang tak didukung).
+   Jangan meneruskan bytes, nama, log request, atau file ke pihak ketiga.
+   Validasi dengan fixture sintetis bersih dan sampel uji aman yang disetujui,
+   timeout, result mismatch dan health engine. Scanner palsu di unit test
+   bukan bukti bahwa mesin pembersihan bekerja. Jangan aktifkan kapasitas
+   berbayar atau memberi akses jaringan publik tanpa persetujuan.
+2. Implementasikan reservasi atomik kuota pemindaian per actor/workspace dan
+   seluruh layanan, sebelum scanner menerima byte, memakai identitas dari sesi
+   dan mandat server. Kuota harus menahan overlap lintas worker dan mencakup
+   byte, jumlah upaya, konkurensi, dan batas waktu. Kuota file per entitas yang
+   sudah ada tetap berlaku. Rekam upaya ditolak untuk audit tanpa bytes/PII.
+3. Terapkan registry provenance + retensi pada SQL dengan transaksi/rate
+   lease bounded. Status calon/siap/cleanup harus membedakan komit SQL yang
+   belum pasti; jangan hapus ketika commit tak dapat diverifikasi. Daftar
+   orphan sintetis dan verifikasi pemulihan/rollback dengan kebijakan legal
+   hold/retensi yang disetujui. Pembersihan otomatis wajib memakai IAM
+   tersendiri dan tidak boleh menghapus lampiran yang masih direferensikan.
+4. Baru hubungkan guard ke alur lampiran tugas, bukti keuangan, lampiran
+   dokumen/LPJ. Download harus tetap memeriksa scope/versi/audit/digest dan
+   hanya menyajikan objek dengan provenance clean terkini; objek historis
+   harus diperiksa lewat jalur migrasi sintetis sebelum persetujuan cutover.
+   Verifikasi rollback tanpa mempublikasikan file unscanned. Jangan jadikan
+   build profil production yang tertutup sebagai bukti bahwa gerbang ini lulus.
+
+## Bukti batas kuota
+
+[Proposal SQL lokal](../database/postgres/proposals/PRODUCTION_ATTACHMENT_QUOTA.md)
+lulus 2 pengujian PGlite. QA pada PostgreSQL native dengan 20 koneksi per
+skenario menegakkan batas aktor (3), ruang kerja (6) dan global (3 kapasitas
+tersisa), total 12 dalam window bersama. Adapter lulus 5 tes terfokus.
+Proposal bukan migrasi bernomor dan tidak boleh dijalankan pada target live.
