@@ -277,8 +277,14 @@ Migrasi `0032_secretariat_documents.sql` dan runtime staging lokal kini menangan
 
 Uji HTTP PostgreSQL lokal 2/2, regresi D1 Sekretariat 1/1, typecheck, lint, build Office dan build Worker staging lulus. Uji memverifikasi versi template, replay, larangan menyalin versi rahasia, finalisasi PA ditolak, dokumen final read-only, akses lintas workspace ditolak, dan PDF dengan satu audit. Tidak ada klaim uji staging live atau deployment.
 
+## V0.9 · Lampiran arsip privat Sekretariat dan LPJ
+
+`0033_archive_attachments.sql` menambahkan metadata dan audit akses berbasis RLS. Worker staging lokal memeriksa mandate aktif, workspace, versi dan status dokumen/LPJ sebelum memanggil adapter Supabase Storage. Lampiran versi draf tetap bisa dibaca pada versi final yang berwenang, tetapi versi final menolak unggahan baru. Unduhan memeriksa ukuran dan SHA-256, lalu memeriksa ulang akses saat menulis audit. Unggah ulang yang sama idempoten. Jika transaksi metadata gagal dan ketiadaan referensi dapat dibuktikan, byte baru dibersihkan; jika hasil commit atau cakupan tidak dapat dipastikan, objek dipertahankan untuk rekonsiliasi.
+
+Uji HTTP PostgreSQL 2/2, regresi D1 Sekretariat dan PORA 9/9, pemeriksa paritas 12/12, typecheck, lint dan build Office/Worker staging lulus. Uji memakai Storage sintetis dan membuktikan rollback objek tanpa sisa, penolakan lintas workspace sebelum Storage, penolakan byte rusak, serta akses versi final. Pemeriksa paritas kini memasukkan kedua jenis arsip dan menolak perbedaan versi. Supabase dan Worker live tidak diubah. Latihan impor penuh dan rollback staging belum dijalankan.
+
 ## Pekerjaan berikutnya
 
-1. Port lampiran arsip privat Sekretariat dan LPJ, perluas pemeriksa paritas ke arsip, lalu jalankan latihan impor, rekonsiliasi data/objek dan rollback dengan fixture sintetis. Pertahankan D1/R2 sebagai rollback.
+1. Jalankan latihan impor lengkap, rekonsiliasi data/objek dan rollback dengan fixture sintetis. Pertahankan D1/R2 sebagai rollback.
 2. Integrasikan CMS, V0.7, dan V0.8 dari `feat/cms-private-editorial` di branch finalisasi sesuai izin; belum tersedia pada branch berbasis Codex ini. Verifikasi fitur dan ukuran bundle ulang sesudah integrasi.
 3. Sebelum menyatakan V1 siap rilis, buktikan UAT Cloudflare Access dan MFA dalam staging tertutup; verifikasi Google OAuth/Calendar, PWA dan Web Push di Android/iPhone sungguhan. Tidak ada cutover atau deployment production tanpa izin pemilik.

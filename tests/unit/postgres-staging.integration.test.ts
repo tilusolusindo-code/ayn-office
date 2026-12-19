@@ -34,7 +34,7 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
       '0016_team_collaboration',
       '0018_pora_report_metadata','0020_administrative_approvals','0022_staging_request_scope','0023_staging_pora_scoped',
       '0024_staging_approvals_scoped','0025_staging_team_scoped','0026_finance_cash_ledger','0027_finance_budgets','0028_pora_finance_snapshot',
-      '0029_finance_reimbursements','0030_finance_proofs','0031_secretariat_letters','0032_secretariat_documents']) {
+      '0029_finance_reimbursements','0030_finance_proofs','0031_secretariat_letters','0032_secretariat_documents','0033_archive_attachments']) {
       await db.exec(await readFile(new URL('../../database/postgres/'+name+'.sql',import.meta.url),'utf8'))
     }
     const invite='a'.repeat(64), outsideInvite='b'.repeat(64), now=Math.floor(Date.now()/1000)
@@ -58,6 +58,7 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     const storageBindings={ATTACHMENT_PROVIDER:'supabase',SUPABASE_PROJECT_REF:'abcdefghijklmnopqrst',
       SUPABASE_STORAGE_SECRET_KEY:'sb_secret_fixture'}
     const objects=new Map<string,ArrayBuffer>()
+    const archiveKeys=()=>[...objects.keys()].filter(key=>key.startsWith('archive/'))
     const storage=vi.fn<typeof fetch>(async (input,init)=>{
       const url=new URL(String(input))
       const key=url.pathname.split('/ayn-office-private/')[1]!
@@ -182,6 +183,33 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     expect((await send(assistantDocs,{token:evil,method:'POST',body:document})).status).toBe(200)
     expect(await (await send(assistantDocs+'/'+document.id,{token:evil})).json())
       .toMatchObject({content:template.content,source:document.source,version:1,canEdit:true,canFinalize:false})
+    const archiveForm=(id:string,content='Synthetic private archive')=>{
+      const form=new FormData()
+      form.set('id',id)
+      form.set('file',new File([content],'archive.txt',{type:'text/plain'}))
+      return form
+    }
+    const archiveId=crypto.randomUUID()
+    const documentFiles=assistantDocs+'/'+document.id+'/attachments'
+    const firstArchiveV=documentFiles+'?version=1'
+    expect((await send(firstArchiveV,{token:evil,method:'POST',body:archiveForm(archiveId)})).status).toBe(201)
+    expect((await send(firstArchiveV,{token:evil,method:'POST',body:archiveForm(archiveId)})).status).toBe(204)
+    expect((await send(firstArchiveV,{token:evil,method:'POST',body:archiveForm(archiveId,'Different fixture')})).status).toBe(409)
+    expect(archiveKeys()).toHaveLength(1)
+    const rollbackArchiveWorker=createPostgresStaging(verifier,()=>({query:db.query.bind(db),close:async()=>{},
+      transaction:operation=>db.transaction(async tx=>operation({query:async <Row>(sql:string,params?:Parameters<QueryClient['query']>[1])=>{
+        const result=await tx.query<Row>(sql,params)
+        if (sql.includes('INSERT INTO ayn_office.archive_attachments')) throw new Error('Synthetic archive rollback')
+        return result
+      }})),
+    }),google.provider,storage)
+    const failedArchiveId=crypto.randomUUID()
+    const rolledBackArchive=await rollbackArchiveWorker.fetch(new Request(origin+firstArchiveV,{
+      method:'POST',body:archiveForm(failedArchiveId),headers:{Origin:origin,'Cf-Access-Jwt-Assertion':evil,Cookie:assistantCookie},
+    }),{...env,...storageBindings})
+    expect(rolledBackArchive.status).toBe(503)
+    expect(archiveKeys()).toHaveLength(1)
+    expect(await (await send(firstArchiveV,{token:evil})).json()).toMatchObject({entries:[{id:archiveId,version:1}],canUpload:true})
     expect((await send(assistantDocs+'/'+document.id+'/finalize',{token:evil,method:'POST',body:{version:1}})).status).toBe(409)
     cookie=managingCookie
     expect((await send(ownerDocs+'/'+document.id+'/finalize',{method:'POST',body:{version:1}})).status).toBe(204)
@@ -194,6 +222,19 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     expect(documentPdfResponse.status).toBe(200)
     expect(documentPdfResponse.headers.get('Cache-Control')).toBe('no-store')
     expect((await documentPdfResponse.text()).startsWith('%PDF')).toBe(true)
+    expect(await (await send(documentFiles+'?version=2',{token:evil})).json()).toMatchObject({entries:[{id:archiveId,version:1}],canUpload:false})
+    expect((await send(documentFiles+'?version=2',{token:evil,method:'POST',body:archiveForm(crypto.randomUUID())})).status).toBe(409)
+    const archiveDownload=documentFiles+'/'+archiveId+'/download?version=2'
+    expect(await (await send(archiveDownload,{token:evil})).text()).toBe('Synthetic private archive')
+    const archiveKey=archiveKeys()[0]!
+    const goodArchive=objects.get(archiveKey)!
+    const badArchive=goodArchive.slice(0)
+    const corruptByte=new DataView(badArchive)
+    corruptByte.setUint8(0,corruptByte.getUint8(0)^1)
+    objects.set(archiveKey,badArchive)
+    expect((await send(archiveDownload,{token:evil})).status).toBe(503)
+    objects.set(archiveKey,goodArchive)
+    storage.mockClear()
     await expect(db.query('SELECT id FROM ayn_office.secretariat_document_exports')).rejects.toMatchObject({code:'42501'})
     cookie=assistantCookie
     expect(await (await send(assistantLetters+'/letters',{token:evil})).json()).toMatchObject({
@@ -340,7 +381,7 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     expect(storage).not.toHaveBeenCalled()
     expect((await send(files,{method:'POST',body:form})).status).toBe(201)
     expect((await send(files,{method:'POST',body:form})).status).toBe(200)
-    expect(objects.size).toBe(1)
+    expect(objects.size-archiveKeys().length).toBe(1)
     expect(await (await send(files)).json()).toMatchObject({entries:[{id:fileId,name:'fixture.txt'}]})
     const download=files+'/'+fileId+'/download?generation=1'
     const content=await send(download)
@@ -362,7 +403,7 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
       Origin:origin,'Cf-Access-Jwt-Assertion':owner,Cookie:cookie,
     }}),{...env,...storageBindings})
     expect(rolledBack.status).toBe(503)
-    expect(objects.size).toBe(1)
+    expect(objects.size-archiveKeys().length).toBe(1)
     expect((await db.query('SELECT id FROM ayn_office.team_task_attachments WHERE id=$1',[rollbackFileId])).rows).toEqual([])
     expect((await send(download.replace('generation=1','generation=2'))).status).toBe(409)
     expect((await send(download.replace('owner-invite','wrong'))).status).toBe(404)
@@ -379,6 +420,10 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     expect(await (await send(outsideLetters,{token:outsideToken})).json()).toEqual({entries:[],next:null})
     expect((await send(outsideLetters+'/'+letter.id+'/archive',{token:outsideToken,method:'POST',body:{version:3}})).status).toBe(404)
     expect((await send('/api/v1/secretariat/outside-invite/documents/'+document.id+'?version=2',{token:outsideToken})).status).toBe(404)
+    const beforePrivateRead=storage.mock.calls.length
+    expect((await send(archiveDownload.replace(invitation.id,'outside-invite'),{token:outsideToken})).status).toBe(404)
+    expect(storage).toHaveBeenCalledTimes(beforePrivateRead)
+
     const outsidePora='/api/v1/pora/outside-invite'
     const ownerPora='/api/v1/pora/owner-invite'
     const program={id:crypto.randomUUID(),name:'PORA synthetic',description:'Fixture'}
@@ -449,6 +494,8 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     cookie=authorCookie
     expect((await send(authorReport,{token:authorAssertion,method:'PUT',body:{version:0,results:'Synthetic activity',
       evaluation:'Synthetic evaluation',followUp:''}})).status).toBe(204)
+    const reportAttachmentId=crypto.randomUUID()
+    expect((await send(authorReport+'/attachments?version=1',{token:authorAssertion,method:'POST',body:archiveForm(reportAttachmentId)})).status).toBe(201)
     expect((await send(authorReport+'/approve',{token:authorAssertion,method:'POST',body:{version:1}})).status).toBe(409)
     cookie=reviewerSession.headers.get('Set-Cookie')!.split(';')[0]!
     const reviewerBudgets='/api/v1/finance/'+treasurer.id+'/budgets'
@@ -462,6 +509,10 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     expect(await budgetExport.text()).toContain('400000')
     cookie=ownerCookie
     expect((await send(eventUrl+'/report/approve',{method:'POST',body:{version:1}})).status).toBe(204)
+    const reportFiles=eventUrl+'/report/attachments'
+    expect(await (await send(reportFiles+'?version=2')).json()).toMatchObject({entries:[{id:reportAttachmentId,version:1}],canUpload:false})
+    expect((await send(reportFiles+'?version=1')).status).toBe(404)
+    expect(await (await send(reportFiles+'/'+reportAttachmentId+'/download?version=2')).text()).toBe('Synthetic private archive')
     const financeSnapshot={approvedBudget:'400000',acceptedIncome:'0',acceptedExpense:'275000',reconciledExpense:'0'}
     expect(await (await send(eventUrl+'/report')).json()).toMatchObject({report:{status:'final',version:2},finance:financeSnapshot})
     cookie=authorCookie
@@ -501,11 +552,11 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
       Origin:origin,'Cf-Access-Jwt-Assertion':authorAssertion,Cookie:authorCookie,
     }}),{...env,...storageBindings})
     expect(failedProof.status).toBe(503)
-    expect(objects.size).toBe(1)
+    expect(objects.size-archiveKeys().length).toBe(1)
     expect(await (await send(proof,{token:authorAssertion})).json()).toMatchObject({file:null,canUpload:true})
     expect((await send(proof,{token:authorAssertion,method:'POST',body:proofForm})).status).toBe(201)
     expect((await send(proof,{token:authorAssertion,method:'POST',body:proofForm})).status).toBe(204)
-    expect(objects.size).toBe(2)
+    expect(objects.size-archiveKeys().length).toBe(2)
     cookie=outsideSession.headers.get('Set-Cookie')!.split(';')[0]!
     const proofReadsBefore=storage.mock.calls.length
     expect((await send(proof.replace(author.id,'outside-invite')+'/download',{token:outsideToken})).status).toBe(404)
@@ -524,7 +575,7 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
       status:'reconciled',paidOn:'2026-01-06',eventName:event.name}]})
     cookie=ownerCookie
     expect(await (await send(eventUrl+'/report')).json()).toMatchObject({finance:financeSnapshot})
-    const key=[...objects.keys()][0]!
+    const key=[...objects.keys()].find(value=>!value.includes('/'))!
     objects.set(key,new TextEncoder().encode('corrupt attachment!!').buffer as ArrayBuffer)
     expect((await send(download)).status).toBe(503)
     expect((await send('/api/v1/pora/future')).status).toBe(503)
@@ -539,6 +590,9 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
       .toEqual([{state:'open'},{state:'done'}])
     expect((await db.query('SELECT assignment_generation FROM ayn_office.team_task_transfers')).rows)
       .toEqual([{assignment_generation:2}])
+    expect((await db.query('SELECT kind FROM ayn_office.archive_attachment_reads ORDER BY kind')).rows)
+      .toEqual([{kind:'document'},{kind:'report'}])
+    expect((await db.query('SELECT id FROM ayn_office.archive_attachments WHERE id=$1',[failedArchiveId])).rows).toEqual([])
     expect((await db.query('SELECT document_id FROM ayn_office.secretariat_document_exports')).rows).toEqual([{document_id:document.id}])
     expect((await db.query('SELECT status FROM ayn_office.secretariat_letter_audit ORDER BY version')).rows)
       .toEqual([{status:'registered'},{status:'assigned'},{status:'archived'}])

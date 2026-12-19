@@ -3,9 +3,11 @@ import { archiveAttachment, archiveAttachmentId, archiveAttachmentMaxBytes, arch
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
-import { accessAuth, sameOrigin } from './access/auth'
+import { accessIdentityAuth, requireD1, sameOrigin } from './access/auth'
 import type { AccessEnv, AccessVerifier } from './access/auth'
 import { createAccessVerifier } from './access/identity'
+import type { AccessIdentity } from './access/identity'
+import type { WorkerBindings } from './env'
 import { archiveAttachmentRepository } from './archive-repository'
 import { validAttachment } from './private-file'
 
@@ -13,9 +15,13 @@ type ArchiveEnv = AccessEnv & {Variables:{archive:ReturnType<typeof archiveAttac
 const invalid = {error:{code:'invalid_request'}}
 const missing = {error:{code:'not_found'}}
 
-export function archiveRoutes(verify:AccessVerifier=createAccessVerifier()) {
+export function archiveRoutes(
+  verify:AccessVerifier=createAccessVerifier(),
+  repository:(env:WorkerBindings,identity:AccessIdentity,hash:string,mandate:string,kind:'document'|'report')=>ReturnType<typeof archiveAttachmentRepository> =
+    (env,identity,hash,mandate,kind)=>archiveAttachmentRepository(requireD1(env),[hash,identity.subject,identity.email,mandate],kind,attachmentStore(env)),
+) {
   const router = new Hono<ArchiveEnv>()
-  const {session} = accessAuth(verify)
+  const {session} = accessIdentityAuth(verify)
   const limit = bodyLimit({maxSize:archiveAttachmentMaxBytes+16384,onError:(context)=>context.json(invalid,413)})
   const endpoints = [
     {kind:'document',base:'/api/v1/secretariat/:mandateId/documents/:id/attachments'},
@@ -29,8 +35,7 @@ export function archiveRoutes(verify:AccessVerifier=createAccessVerifier()) {
       if (!access) return context.json({error:{code:'unauthorized'}},401)
       const mandate = delegationId.safeParse(context.req.param('mandateId'))
       if (!mandate.success) return context.json(invalid,400)
-      context.set('archive',archiveAttachmentRepository(access.db,[access.idHash,access.identity.subject,access.identity.email,mandate.data],
-        kind,attachmentStore(context.env)))
+      context.set('archive',repository(context.env,access.identity,access.idHash,mandate.data,kind))
       await next()
     })
 

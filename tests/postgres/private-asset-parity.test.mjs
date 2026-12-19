@@ -20,16 +20,19 @@ function row(key, recordId) {
 async function fixture(t, options = {}) {
   const root = await mkdtemp(join(tmpdir(), 'ayn-asset-parity-'))
   t.after(() => rm(root, { recursive: true, force: true }))
-  const original = { team: [row('fixture_a', 'fixture_a')], finance: [row('finance/fixture_b', 'fixture_b')] }
-  const snapshot = options.empty ? { team: [], finance: [] } : original
+  const original = { team: [row('fixture_a', 'fixture_a')], finance: [row('finance/fixture_b', 'fixture_b')],
+    archive: [{ ...row('archive/fixture_c', 'fixture_c'), kind: 'document', version: 2 }] }
+  const snapshot = options.empty ? { team: [], finance: [], archive: [] } : original
   const args = []
   for (const side of ['source', 'target']) {
     const dir = join(root, side)
     const metadata = dir + '.json'
     await mkdir(join(dir, 'finance'), { recursive: true })
+    await mkdir(join(dir, 'archive'), { recursive: true })
     if (!options.empty) {
       await writeFile(join(dir, 'fixture_a'), bytes)
       await writeFile(join(dir, 'finance', 'fixture_b'), bytes)
+      await writeFile(join(dir, 'archive', 'fixture_c'), bytes)
     }
     await writeFile(metadata, JSON.stringify(snapshot))
     args.push(metadata, dir)
@@ -40,8 +43,8 @@ async function fixture(t, options = {}) {
 test('matches populated snapshots with independent byte verification', async (t) => {
   const { run } = await fixture(t)
   assert.deepEqual(await run(), { status: 'match',
-    source: { metadata: 2, objects: 2, missing: 0, orphan: 0, mismatch: 0 },
-    target: { metadata: 2, objects: 2, missing: 0, orphan: 0, mismatch: 0 },
+    source: { metadata: 3, objects: 3, missing: 0, orphan: 0, mismatch: 0 },
+    target: { metadata: 3, objects: 3, missing: 0, orphan: 0, mismatch: 0 },
     metadata: { missingOnTarget: 0, extraOnTarget: 0, mismatch: 0 } })
 })
 
@@ -117,4 +120,13 @@ test('CLI emits a generic error instead of revealing an unreadable path', () => 
   assert.equal(result.status, 2)
   assert.equal(JSON.parse(result.stderr).reason, 'unreadable_inventory')
   assert.ok(!result.stderr.includes('private-fixture'))
+})
+
+test('archive version reassignment fails even with unchanged key and bytes', async (t) => {
+  const { args, snapshot, run } = await fixture(t)
+  snapshot.archive[0].version = 1
+  await writeFile(args[2], JSON.stringify(snapshot))
+  const result = await run()
+  assert.equal(result.status, 'mismatch')
+  assert.equal(result.metadata.mismatch, 1)
 })

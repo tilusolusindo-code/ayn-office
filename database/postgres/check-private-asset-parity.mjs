@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const ceiling = 5 * 1024 * 1024
-const modules = ['team', 'finance']
+const modules = ['team', 'finance', 'archive']
 const sides = ['source', 'target']
 const fails = (code) => { throw new Error(code) }
 const object = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -24,11 +24,13 @@ async function loadMetadata(file) {
   const byKey = new Map()
   for (const module of modules) {
     for (const row of parsed[module]) {
-      if (!object(row) || Object.keys(row).length !== 6 ||
+      const archive = module === 'archive'
+      if (!object(row) || Object.keys(row).length !== (archive ? 8 : 6) ||
+          (archive && (!['document', 'report'].includes(row.kind) || !Number.isSafeInteger(row.version) || row.version < 1)) ||
           !id(row.workspaceId) || !id(row.parentId) || !id(row.recordId) ||
           !key(row.key) || !size(row.size) || typeof row.sha256 !== 'string' ||
           !/^[0-9a-f]{64}$/.test(row.sha256)) fails('invalid_metadata_row')
-      const identity = [module, row.workspaceId, row.parentId, row.recordId].join(':')
+      const identity = [module, archive ? row.kind : '', row.workspaceId, row.parentId, row.recordId].join(':')
       if (byIdentity.has(identity)) fails('duplicate_identity')
       if (byKey.has(row.key)) fails('duplicate_object_key')
       byIdentity.set(identity, row)
@@ -97,7 +99,7 @@ export async function checkPrivateAssetParity(sourceMetadata, sourceObjects, tar
   for (const [identity, row] of before) {
     const dest = after.get(identity)
     if (!dest) metadata.missingOnTarget++
-    else if (dest.key !== row.key || dest.size !== row.size || dest.sha256 !== row.sha256) metadata.mismatch++
+    else if (dest.key !== row.key || dest.size !== row.size || dest.sha256 !== row.sha256 || dest.version !== row.version) metadata.mismatch++
   }
   for (const identity of after.keys()) if (!before.has(identity)) metadata.extraOnTarget++
   const mismatch = [source.missing, source.orphan, source.mismatch, target.missing, target.orphan, target.mismatch,

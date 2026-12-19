@@ -15,6 +15,8 @@ import { secretariatLetterRoutes } from './secretariat/letter-routes'
 import { postgresLetters } from './secretariat/postgres-letters'
 import { secretariatDocumentRoutes } from './secretariat/routes'
 import { postgresDocuments } from './secretariat/postgres-documents'
+import { archiveRoutes } from './archive-routes'
+import { postgresArchive } from './postgres-archive'
 import {postgresApprovals} from './approvals/postgres-approvals'
 import {poraReportRoutes} from './pora/report-routes'
 import {postgresPoraReport} from './pora/postgres-report'
@@ -135,6 +137,11 @@ export function createPostgresStaging(
     const bucket=env.ATTACHMENT_PROVIDER==='supabase'&&env.SUPABASE_STORAGE_SECRET_KEY
       ?attachmentStore(env,storageFetch):undefined
     return postgresAttachments(scopedDatabase(env,mandate),[hash,identity.subject,identity.email,mandate],bucket)
+  }))
+  app.route('/',archiveRoutes(requestIdentity,(env,_identity,_hash,mandate,kind)=>{
+    const bucket=env.ATTACHMENT_PROVIDER==='supabase'&&env.SUPABASE_STORAGE_SECRET_KEY
+      ?attachmentStore(env,storageFetch):undefined
+    return postgresArchive(scopedDatabase(env,mandate),kind,bucket)
   }))
   app.notFound(()=>unavailable())
   app.onError(()=>unavailable())
