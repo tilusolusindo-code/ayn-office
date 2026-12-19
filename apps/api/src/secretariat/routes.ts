@@ -2,9 +2,11 @@ import { delegationId, documentCreate, documentDetailQuery, documentFinalize, do
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
-import { accessAuth, sameOrigin } from '../access/auth'
+import { accessIdentityAuth, requireD1, sameOrigin } from '../access/auth'
 import type { AccessEnv, AccessVerifier } from '../access/auth'
 import { createAccessVerifier } from '../access/identity'
+import type { AccessIdentity } from '../access/identity'
+import type { WorkerBindings } from '../env'
 import { documentRepository } from './document-repository'
 import { secretariatLetterRoutes } from './letter-routes'
 
@@ -16,14 +18,24 @@ const missing = {error:{code:'not_found'}}
 export function secretariatRoutes(verify:AccessVerifier = createAccessVerifier()) {
   const router = new Hono<Env>()
   router.route('/',secretariatLetterRoutes(verify))
-  const {session} = accessAuth(verify)
+  router.route('/',secretariatDocumentRoutes(verify))
+  return router
+}
+
+export function secretariatDocumentRoutes(
+  verify:AccessVerifier = createAccessVerifier(),
+  repository:(env:WorkerBindings,identity:AccessIdentity,hash:string,mandate:string)=>ReturnType<typeof documentRepository> =
+    (env,identity,hash,mandate)=>documentRepository(requireD1(env),identity,hash,mandate),
+) {
+  const router = new Hono<Env>()
+  const {session} = accessIdentityAuth(verify)
   const authorize = createMiddleware<Env>(async (context,next) => {
     if (context.req.method !== 'GET' && !sameOrigin(context)) return context.json({error:{code:'forbidden'}},403)
     const access = await session(context)
     if (!access) return context.json({error:{code:'unauthorized'}},401)
     const mandate = delegationId.safeParse(context.req.param('mandateId'))
     if (!mandate.success) return context.json(invalid,400)
-    context.set('documents',documentRepository(access.db,access.identity,access.idHash,mandate.data))
+    context.set('documents',repository(context.env,access.identity,access.idHash,mandate.data))
     await next()
   })
   const limit = bodyLimit({maxSize:12000,onError:(context)=>context.json(invalid,413)})

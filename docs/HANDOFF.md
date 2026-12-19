@@ -271,7 +271,14 @@ Register surat, disposisi PA dan pengarsipan dipindahkan ke runtime staging Post
 
 Uji HTTP PostgreSQL 2/2 dan regresi D1 Sekretariat 1/1 lulus. Cakupan meliputi replay, konflik versi, disposisi, pengarsipan, origin asing, isolasi lintas workspace, dan histori audit. Pemeriksa paritas 11/11, typecheck, lint, build Office dan build Worker staging dengan binding sintetis lulus. Migrasi hanya dijalankan di PostgreSQL lokal sintetis; Supabase, Worker cloud, `main`, dan branch Codex tidak diubah.
 
+## V0.9 · Versi dokumen dan ekspor PDF PostgreSQL
+
+Migrasi `0032_secretariat_documents.sql` dan runtime staging lokal kini menangani dokumen/template append-only, salinan versi template yang dipilih, perubahan draf, finalisasi oleh pimpinan, sejarah versi, dan ekspor PDF dengan pencatatan audit sesudah pemeriksaan ulang akses. Kebijakan RLS membatasi workspace dan dokumen rahasia; role staging tidak dapat mengubah versi lama atau membaca tabel audit ekspor. Lampiran biner Sekretariat dan LPJ belum dipindahkan.
+
+Uji HTTP PostgreSQL lokal 2/2, regresi D1 Sekretariat 1/1, typecheck, lint, build Office dan build Worker staging lulus. Uji memverifikasi versi template, replay, larangan menyalin versi rahasia, finalisasi PA ditolak, dokumen final read-only, akses lintas workspace ditolak, dan PDF dengan satu audit. Tidak ada klaim uji staging live atau deployment.
+
 ## Pekerjaan berikutnya
 
-1. Port versi dokumen, ekspor PDF dan arsip privat sekretariat. Lanjutkan latihan impor, rekonsiliasi data/objek dan UAT Access.
-2. Tinjau kontrak repository CMS setelah Dot menyelesaikan `feat/cms-private-editorial` dan pemilik mengizinkan integrasi.
+1. Port lampiran arsip privat Sekretariat dan LPJ, perluas pemeriksa paritas ke arsip, lalu jalankan latihan impor, rekonsiliasi data/objek dan rollback dengan fixture sintetis. Pertahankan D1/R2 sebagai rollback.
+2. Integrasikan CMS, V0.7, dan V0.8 dari `feat/cms-private-editorial` di branch finalisasi sesuai izin; belum tersedia pada branch berbasis Codex ini. Verifikasi fitur dan ukuran bundle ulang sesudah integrasi.
+3. Sebelum menyatakan V1 siap rilis, buktikan UAT Cloudflare Access dan MFA dalam staging tertutup; verifikasi Google OAuth/Calendar, PWA dan Web Push di Android/iPhone sungguhan. Tidak ada cutover atau deployment production tanpa izin pemilik.
