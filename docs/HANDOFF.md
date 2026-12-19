@@ -160,6 +160,12 @@ Secret `SUPABASE_STORAGE_SECRET_KEY` terpasang sebagai `secret_text`, diverifika
 
 Probe sekarang melaporkan tahap dan status HTTP Storage tanpa isi respons, header atau nilai credential. Build Worker, Vitest terfokus 18/18, typecheck, serta lint lulus. Versi diagnostik sementara `0094475e-6759-4cb4-b47f-dc96afe6a7a7` dibatasi oleh jendela Cron, dengan versi rollback yang menyimpan Secret `abf2413f-01ce-4153-a735-e43cf9821e9e`. Ambil hasil diagnostik dan verifikasi schedule kosong, rollback serta cleanup Storage sebelum menutup checkpoint cloud. Runtime aplikasi tetap D1/R2.
 
+## Checkpoint 12 · Perbaikan transport Storage di Workerd
+
+Uji edge berikutnya mencatat PostgreSQL lulus dan kegagalan Storage `UPLOAD` tanpa status HTTP. Workerd lokal mereproduksi penyebabnya: mode fetch `redirect: error` memerlukan flag kompatibilitas. Adapter memakai `redirect: manual`, mengembalikan kegagalan pada 3xx, dan tidak mengikuti redirect. Uji mock outbound Workerd menghasilkan HTTP 307 dengan tepat satu permintaan. Test suite terfokus 20/20, typecheck, lint, dan build Worker lulus.
+
+Percobaan sebelum perbaikan telah dibersihkan. Cron kosong, observability sementara dimatikan, artefak uji tidak tersisa, dan secret masih terpasang pada versi rollback. Versi retest edge dengan perbaikan adalah `b0bd35bc-f64e-4991-b92a-824e407a1e88`. Rute dan preview tetap nonaktif selama jendela uji. Hasil live dengan perbaikan masih menunggu propagasi jadwal.
+
 ## Pekerjaan berikutnya
 
 1. Tuntaskan verifikasi Storage live dari Worker dengan kode diagnostik yang aman. Pertahankan hostname tertutup dan verifikasi cleanup sebelum perubahan runtime.

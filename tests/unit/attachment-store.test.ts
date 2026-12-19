@@ -22,10 +22,10 @@ it('menggunakan API bucket privat dengan unggahan non-upsert dan unduhan teraute
   expect(await store.get(key)).toBeNull()
   const root='https://abcdefghijklmnopqrst.supabase.co/storage/v1/object/'
   expect(request.mock.calls.map(([url,init])=>[url,init?.method,init?.redirect])).toEqual([
-    [root+'ayn-office-private/'+key,'POST','error'],
-    [root+'authenticated/ayn-office-private/'+key,'GET','error'],
-    [root+'ayn-office-private','DELETE','error'],
-    [root+'authenticated/ayn-office-private/'+key,'GET','error'],
+    [root+'ayn-office-private/'+key,'POST','manual'],
+    [root+'authenticated/ayn-office-private/'+key,'GET','manual'],
+    [root+'ayn-office-private','DELETE','manual'],
+    [root+'authenticated/ayn-office-private/'+key,'GET','manual'],
   ])
   const uploadHeaders=new Headers(request.mock.calls[0]?.[1]?.headers)
   expect(uploadHeaders.get('x-upsert')).toBe('false')
@@ -56,7 +56,7 @@ it('matches the R2 simulator round-trip and missing-object contract',async()=>{
   const request:typeof fetch = async (target,init)=>{
     const headers = new Headers(init?.headers)
     expect(headers.get('Authorization')).toBe('Bearer synthetic-secret')
-    expect(init?.redirect).toBe('error')
+    expect(init?.redirect).toBe('manual')
     const path = new URL(String(target)).pathname
     if (init?.method==='POST') {
       expect(headers.get('x-upsert')).toBe('false')
@@ -113,4 +113,14 @@ it('uses a rotatable Supabase secret in the apikey header and rejects a publisha
   const headers=new Headers(request.mock.calls[0]?.[1]?.headers)
   expect(headers.get('apikey')).toBe('sb_secret_fixture')
   expect(headers.has('Authorization')).toBe(false)
+})
+
+it('never follows redirects with the Storage credential',async()=>{
+  const request = vi.fn<typeof fetch>().mockResolvedValue(
+    new Response(null,{status:307,headers:{Location:'https://other.example.invalid/'}}),
+  )
+  const store = attachmentStore(env,request)!
+  await expect(store.put(key,new ArrayBuffer(1))).rejects.toMatchObject({operation:'upload',status:307})
+  expect(request).toHaveBeenCalledOnce()
+  expect(request.mock.calls[0]?.[1]?.redirect).toBe('manual')
 })

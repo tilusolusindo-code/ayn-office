@@ -25,7 +25,7 @@ export function createScheduledProbe(run=runRuntimeProbe,report=console.log) {
       const postgres = safeResult(result.postgres)
       const storage = safeResult(result.storage)
       const code = typeof result.code==='string' && /^[A-Z0-9_]{1,40}$/.test(result.code) ? result.code : undefined
-      const storageCode = typeof result.storageCode==='string' && /^(?:CONFIGURATION|UNKNOWN|(?:UPLOAD|DOWNLOAD|CLEANUP)(?:_HTTP_[1-5][0-9]{2})?)$/.test(result.storageCode)
+      const storageCode = typeof result.storageCode==='string' && /^(?:CONFIGURATION|UNKNOWN|(?:UPLOAD|DOWNLOAD|CLEANUP)(?:_(?:HTTP_[1-5][0-9]{2}|TIMEOUT|REDIRECT|TLS|DNS|INVOCATION|NETWORK))?)$/.test(result.storageCode)
         ? result.storageCode : undefined
       report(JSON.stringify({event:'ayn-runtime-probe',until,status:response.status,postgres,storage,code,storageCode}))
     } catch {

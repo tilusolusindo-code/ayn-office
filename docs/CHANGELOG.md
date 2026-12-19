@@ -1,5 +1,10 @@
 # Changelog
 
+## Migrasi PostgreSQL dan Storage · checkpoint 12
+
+- Memperbaiki kompatibilitas Workerd untuk unggahan Storage dengan redirect manual yang tetap gagal tertutup pada 3xx.
+- Menambahkan kategori transport yang disaring ke probe agar error jaringan, redirect, TLS, DNS dan timeout dapat dibedakan tanpa mengekspos detail respons.
+
 ## Migrasi PostgreSQL dan Storage · checkpoint 11
 
 - Menjalankan probe edge dari Cron sementara tanpa membuka hostname. PostgreSQL lewat Hyperdrive lulus pada uji edge awal.

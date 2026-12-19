@@ -4,9 +4,20 @@ const maxBytes = 5 * 1024 * 1024
 const bucket = 'ayn-office-private'
 
 type StorageOperation = 'upload'|'download'|'cleanup'|'configuration'
+type StorageTransportIssue = 'TIMEOUT'|'REDIRECT'|'TLS'|'DNS'|'INVOCATION'|'NETWORK'
+
+function transportIssue(error:unknown):StorageTransportIssue {
+  if (!(error instanceof Error)) return 'NETWORK'
+  if (error.name==='TimeoutError' || error.name==='AbortError' || /timed? out/i.test(error.message)) return 'TIMEOUT'
+  if (/illegal invocation|incorrect this/i.test(error.message)) return 'INVOCATION'
+  if (/redirect/i.test(error.message)) return 'REDIRECT'
+  if (/certificate|\bTLS\b|\bSSL\b/i.test(error.message)) return 'TLS'
+  if (/\bDNS\b|ENOTFOUND|resolve host/i.test(error.message)) return 'DNS'
+  return 'NETWORK'
+}
 
 export class SupabaseAttachmentError extends Error {
-  constructor(readonly operation:StorageOperation,readonly status?:number) {
+  constructor(readonly operation:StorageOperation,readonly status?:number,readonly transport?:StorageTransportIssue) {
     super(operation==='configuration' ? 'Invalid Supabase attachment configuration' : 'Supabase attachment '+operation+' failed')
     this.name = 'SupabaseAttachmentError'
   }
@@ -25,10 +36,10 @@ function supabaseAttachments(projectRef:string,secret:string,request:typeof fetc
     headers.set('apikey',secret)
     if (legacy) headers.set('Authorization','Bearer '+secret)
     try {
-      return await request(base+path,{method,headers,body,redirect:'error',signal:AbortSignal.timeout(10000)})
-    } catch {
+      return await request(base+path,{method,headers,body,redirect:'manual',signal:AbortSignal.timeout(10000)})
+    } catch (error) {
       const operation = method==='POST' ? 'upload' : method==='DELETE' ? 'cleanup' : 'download'
-      throw new SupabaseAttachmentError(operation)
+      throw new SupabaseAttachmentError(operation,undefined,transportIssue(error))
     }
   }
 
@@ -79,7 +90,7 @@ function supabaseAttachments(projectRef:string,secret:string,request:typeof fetc
   }
 }
 
-export function attachmentStore(env:WorkerBindings,request:typeof fetch=fetch):AttachmentBucket|undefined {
+export function attachmentStore(env:WorkerBindings,request:typeof fetch=(input,init)=>globalThis.fetch(input,init)):AttachmentBucket|undefined {
   if (env.APP_MODE!=='development') return undefined
   if (!env.ATTACHMENT_PROVIDER || env.ATTACHMENT_PROVIDER==='r2') return env.TASK_ATTACHMENTS
   if (env.ATTACHMENT_PROVIDER!=='supabase') throw new Error('Invalid attachment provider')

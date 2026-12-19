@@ -71,3 +71,10 @@ it('reports the first Storage failure without exposing the key or response body'
   expect(await invalid.json()).toEqual({postgres:'not-configured',storage:'failed',storageCode:'CONFIGURATION'})
   expect(request).toHaveBeenCalledTimes(2)
 })
+
+it('sanitizes network failures from the Worker Storage request',async()=>{
+  const request = vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Illegal invocation: sensitive fixture'))
+  const env = {SUPABASE_PROJECT_REF:'abcdefghijklmnopqrst',SUPABASE_STORAGE_SECRET_KEY:'sb_secret_fixture'}
+  const response = await runRuntimeProbe(env,request)
+  expect(await response.json()).toEqual({postgres:'not-configured',storage:'failed',storageCode:'UPLOAD_INVOCATION'})
+})

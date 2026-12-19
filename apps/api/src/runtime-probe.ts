@@ -39,7 +39,7 @@ async function probePostgres(db:ReturnType<typeof openSupabasePostgres>,expected
   return {postgres:'verified',status:200}
 }
 
-async function probeStorage(env:RuntimeProbeBindings,request:typeof fetch) {
+async function probeStorage(env:RuntimeProbeBindings,request?:typeof fetch) {
   const storage = attachmentStore({
     APP_MODE:'development',
     ATTACHMENT_PROVIDER:'supabase',
@@ -72,7 +72,7 @@ export interface RuntimeProbeBindings extends WorkerBindings {
   AYN_HYPERDRIVE?: {connectionString:string}
 }
 
-export async function runRuntimeProbe(env:RuntimeProbeBindings,request:typeof fetch=fetch) {
+export async function runRuntimeProbe(env:RuntimeProbeBindings,request?:typeof fetch) {
   const ref = env.SUPABASE_PROJECT_REF??''
   const dsn = env.AYN_POSTGRES_URL
   const hyperdrive = env.AYN_HYPERDRIVE
@@ -89,7 +89,7 @@ export async function runRuntimeProbe(env:RuntimeProbeBindings,request:typeof fe
     key ? probeStorage(env,request).catch((error:unknown)=>({
       storage:'failed',
       storageCode:error instanceof SupabaseAttachmentError
-        ? error.operation.toUpperCase()+(error.status ? '_HTTP_'+error.status : '')
+        ? error.operation.toUpperCase()+(error.status ? '_HTTP_'+error.status : error.transport ? '_'+error.transport : '')
         : 'UNKNOWN',
       status:502,
     })) : {storage:'not-configured',status:200},
