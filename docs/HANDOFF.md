@@ -581,3 +581,11 @@ Tidak ada migrasi, perubahan database, perubahan branch Codex, atau production.
 Versi rollback untuk hotfix ini adalah `61a315d6-4a21-4505-a808-164f4f87077e`.
 Uji ulang perangkat menggunakan [checklist UAT](V1_OWNER_UAT.md); hasil
 Chrome fisik belum lulus sampai pemasangan sungguhan terkonfirmasi.
+
+### UAT Android fisik lulus · 20 Desember 2026 WIB
+
+Pemilik mengonfirmasi instalasi PWA pada staging setelah hotfix, bukan
+pintasan. Ikon layar utama membuka aplikasi standalone tanpa bilah alamat
+Chrome. Ini menutup pemasangan Android untuk kandidat staging tersebut,
+bukan iPhone, Push perangkat, atau regresi final kandidat terintegrasi.
+Storage Android sudah lulus dan tidak diuji ulang. Tidak ada deployment.

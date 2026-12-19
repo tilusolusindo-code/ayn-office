@@ -176,14 +176,17 @@ diverifikasi. Lihat [runbook produksi dan pemulihan](V1_RELEASE_RUNBOOK.md).
 Pemilik berhasil login serta mengunggah dan mengunduh file sintetis di
 Android. Verifikasi baca-saja menemukan metadata checksum/ukuran yang cocok,
 objek di bucket privat, dan audit unduh untuk variasi nama `(1)`. Ini bukan
-uji lintas workspace atau pembandingan file unduhan independen. Chrome hanya
-menawarkan pintasan, jadi PWA fisik belum lulus. Fix manifest privat memakai
+uji lintas workspace atau pembandingan file unduhan independen. Sebelum patch, Chrome hanya
+menawarkan pintasan. Fix manifest privat memakai
 cookie dari sesi yang sudah sah; lulus di Chromium lokal dengan fixture
 Access. Tidak membuka manifest, ikon, service worker, atau halaman untuk
-pengunjung anonim. Uji ulang Android fisik tetap wajib; iPhone masih terbuka.
+pengunjung anonim. Pemasangan iPhone masih terbuka.
 
 Hotfix staging aktif pada versi `0a148d94-0dd1-4cde-906b-c2cab733f70a` dari patch
 `40d484b8cda027e241530ebf92c4161fb7cdb44a` yang mempertahankan pratinjau visual Codex. Enam rute anonim
 (halaman, manifest, service worker, dua ikon, API) tetap mengarah ke Access
 (302); satu pemilik, TOTP, preview tertutup dan Cron kosong tetap terverifikasi.
-Uji ulang Android fisik belum diterima. Tidak ada deployment production.
+UAT fisik setelah hotfix: **Android lulus**. Pemilik mengonfirmasi instalasi
+PWA asli dan peluncuran standalone dari ikon tanpa bilah alamat Chrome.
+iPhone serta Push perangkat dan regresi final tetap terbuka. Tidak ada
+deployment production.

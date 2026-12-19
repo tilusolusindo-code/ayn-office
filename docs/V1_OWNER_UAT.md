@@ -21,12 +21,12 @@ atau menjalankan migrasi. Jangan setujui production lewat checklist ini.
       gagal atau nama berubah. Saya akan membandingkan bukti digest/ukuran
       dan audit upload/download pada dokumen sintetis itu. Jangan unggah
       dokumen lain atau hapus objek lewat dashboard.
-- [ ] **PWA terpasang.** Di Chrome Android, pilih **Instal aplikasi**.
-      Jika menu **Tambahkan ke layar utama** hanya menawarkan **Buat pintasan**,
-      catat sebagai belum lulus. Di Safari iPhone, gunakan **Bagikan →
-      Tambahkan ke Layar Utama**. Buka ikon dari Home Screen dan pastikan
-      Beranda terbuka setelah Access/MFA. Catat perangkat yang tidak tersedia
-      atau tidak berhasil; hasil emulator tidak dihitung sebagai perangkat nyata.
+- [x] **PWA Android fisik.** Instalasi sungguhan dikonfirmasi, bukan pintasan.
+      Ikon layar utama membuka aplikasi tanpa bilah alamat Chrome.
+- [ ] **PWA iPhone fisik.** Di Safari iPhone pilih **Bagikan →
+      Tambahkan ke Layar Utama**, aktifkan **Buka sebagai App Web** bila
+      tersedia, lalu buka ikon layar utama dan pastikan mode standalone.
+      Catat bila perangkat tidak tersedia.
 
 ## Satu jendela uji provider setelah konfigurasi siap
 
@@ -76,7 +76,6 @@ metadata identitas, kunci objek, token atau cookie.
 Login dan unggah/unduh lulus menurut pemilik. Bukti staging: satu lampiran
 sintetis dengan variasi nama `(1)`, checksum/ukuran cocok, satu objek privat,
 dan satu audit unduh. Uji byte terhadap salinan unduhan belum dilakukan.
-Instalasi PWA belum lulus: Chrome hanya menawarkan pintasan. Hotfix manifest staging sudah aktif. Tutup tab lama, buka ulang URL staging di
-Chrome normal dan uji **Instal aplikasi**
-dan buka aplikasi dari ikon; pastikan tampil standalone tanpa bilah alamat.
-Tidak perlu mengulang unggahan atau menghapus cookie Access.
+Sebelum hotfix Chrome hanya menawarkan pintasan. Setelah hotfix, pemilik
+mengonfirmasi PWA Android terpasang dan ikon layar utama membukanya tanpa
+bilah alamat Chrome. Tidak perlu mengulang pengujian Storage.
