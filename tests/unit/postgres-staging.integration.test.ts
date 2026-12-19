@@ -32,7 +32,7 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
       '0012_team_task_attachments','0013_staging_attachments_role','0014_team_core',
       '0016_team_collaboration',
       '0018_pora_report_metadata','0020_administrative_approvals','0022_staging_request_scope','0023_staging_pora_scoped',
-      '0024_staging_approvals_scoped','0025_staging_team_scoped']) {
+      '0024_staging_approvals_scoped','0025_staging_team_scoped','0026_finance_cash_ledger','0027_finance_budgets','0028_pora_finance_snapshot']) {
       await db.exec(await readFile(new URL('../../database/postgres/'+name+'.sql',import.meta.url),'utf8'))
     }
     const invite='a'.repeat(64), outsideInvite='b'.repeat(64), now=Math.floor(Date.now()/1000)
@@ -46,7 +46,7 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
       SET ROLE ayn_staging_iam_agenda;
     `)
     await expect(db.query('SELECT * FROM ayn_office.google_calendar_audit')).rejects.toMatchObject({code:'42501'})
-    await expect(db.query('SELECT results FROM ayn_office.pora_event_reports')).rejects.toMatchObject({code:'42501'})
+    expect((await db.query('SELECT results FROM ayn_office.pora_event_reports')).rows).toEqual([])
     await expect(db.query("UPDATE ayn_office.workspaces SET id='changed' WHERE id='office'")).rejects.toMatchObject({code:'42501'})
     const pair=await generateKeyPair('RS256')
     const keys=createLocalJWKSet({keys:[{...await exportJWK(pair.publicKey),kid:'test'}]})
@@ -335,16 +335,86 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     expect((await send(eventUrl,{method:'PATCH',body:{...editable,status:'active',version:1}})).status).toBe(204)
     expect((await send(eventUrl,{method:'PATCH',body:{...editable,status:'completed',version:2}})).status).toBe(204)
     expect(await (await send(eventUrl+'/committee/history')).json()).toEqual({entries:[],next:null})
-    expect((await send(eventUrl+'/report')).status).toBe(503)
-    await db.exec(`RESET ROLE;
-      INSERT INTO ayn_office.pora_event_reports(workspace_id,event_id,results,evaluation,follow_up,status,author_mandate_id,updated_by,updated_at)
-        VALUES ('office','${event.id}','fixture','fixture','','final','owner-invite','owner-invite',${now});
-      SET ROLE ayn_staging_iam_agenda;`)
-    expect(await (await send(ownerPora+'/programs')).json()).toMatchObject({entries:[{id:program.id,finalReports:1}]})
+    expect(await (await send(eventUrl+'/report')).json()).toMatchObject({report:null,finance:null})
     cookie=outsideSession.headers.get('Set-Cookie')!.split(';')[0]!
     expect(await (await send(outsidePora+'/programs',{token:outsideToken})).json()).toMatchObject({entries:[{id:program.id,finalReports:0}]})
     expect(await (await send(outsidePora+'/events',{token:outsideToken})).json()).toMatchObject({entries:[{id:event.id,status:'planned'}]})
     cookie=ownerCookie
+    const cash='/api/v1/finance/owner-invite/entries'
+    const entry={id:crypto.randomUUID(),eventId:event.id,divisionId,direction:'expense',amountIdr:275000,
+      occurredOn:'2026-12-19',memo:'Synthetic cash entry'}
+    expect((await send(cash,{method:'POST',body:entry})).status).toBe(201)
+    expect((await send(cash,{method:'POST',body:entry})).status).toBe(200)
+    const cashApproval={version:1,action:'approve',note:''}
+    expect((await send(cash+'/'+entry.id,{method:'PATCH',body:cashApproval})).status).toBe(409)
+    const treasurerInvite=await send(delegation+'/invitations',{method:'POST',body:{email:'cash-reviewer@example.invalid',
+      role:'treasurer',scopeId:null,membershipExpiresAt:expiresAt}})
+    expect(treasurerInvite.status).toBe(201)
+    const treasurer=await treasurerInvite.json() as {id:string;token:string}
+    const reviewerAssertion=await assertion('cash-reviewer')
+    expect((await send(ACCEPT_INVITATION_PATH,{token:reviewerAssertion,method:'POST',body:{token:treasurer.token}})).status).toBe(204)
+    const reviewerSession=await send(SESSION_PATH,{token:reviewerAssertion,method:'POST'})
+    expect(reviewerSession.status).toBe(204)
+    cookie=reviewerSession.headers.get('Set-Cookie')!.split(';')[0]!
+    const reviewerCash='/api/v1/finance/'+treasurer.id+'/entries'
+    expect((await send(reviewerCash+'/'+entry.id,{token:reviewerAssertion,method:'PATCH',body:cashApproval})).status).toBe(204)
+    expect(await (await send(reviewerCash+'?eventId='+event.id,{token:reviewerAssertion})).json())
+      .toMatchObject({expense:'275000',entries:[{amountIdr:275000,status:'approved',occurredOn:entry.occurredOn}]})
+    const exported=await send(reviewerCash+'/export',{token:reviewerAssertion,method:'POST',body:{eventId:event.id,start:entry.occurredOn,end:entry.occurredOn}})
+    expect(exported.status).toBe(200)
+    expect(await exported.text()).toContain('275000')
+    cookie=outsideSession.headers.get('Set-Cookie')!.split(';')[0]!
+    expect((await send('/api/v1/finance/outside-invite/entries/'+entry.id,{token:outsideToken,method:'PATCH',body:cashApproval})).status).toBe(404)
+    cookie=ownerCookie
+    const budgets='/api/v1/finance/owner-invite/budgets'
+    const budget={id:crypto.randomUUID(),eventId:event.id,divisionId,label:'Synthetic equipment',quantity:2,unitPriceIdr:200000}
+    const programBudget={id:crypto.randomUUID(),programId:program.id,label:'Synthetic program',quantity:1,unitPriceIdr:900000}
+    expect((await send(budgets,{method:'POST',body:budget})).status).toBe(201)
+    expect((await send(budgets,{method:'POST',body:budget})).status).toBe(200)
+    expect((await send(budgets,{method:'POST',body:programBudget})).status).toBe(201)
+    expect((await send(budgets+'/'+budget.id,{method:'PATCH',body:cashApproval})).status).toBe(409)
+    const authorInvite=await send(delegation+'/invitations',{method:'POST',body:{email:'lpj-author@example.invalid',
+      role:'assistant',scopeId:null,membershipExpiresAt:expiresAt}})
+    expect(authorInvite.status).toBe(201)
+    const author=await authorInvite.json() as {id:string;token:string}
+    const authorAssertion=await assertion('lpj-author')
+    expect((await send(ACCEPT_INVITATION_PATH,{token:authorAssertion,method:'POST',body:{token:author.token}})).status).toBe(204)
+    const authorSession=await send(SESSION_PATH,{token:authorAssertion,method:'POST'})
+    expect(authorSession.status).toBe(204)
+    const authorCookie=authorSession.headers.get('Set-Cookie')!.split(';')[0]!
+    const authorReport='/api/v1/pora/'+author.id+'/events/'+event.id+'/report'
+    cookie=authorCookie
+    expect((await send(authorReport,{token:authorAssertion,method:'PUT',body:{version:0,results:'Synthetic activity',
+      evaluation:'Synthetic evaluation',followUp:''}})).status).toBe(204)
+    expect((await send(authorReport+'/approve',{token:authorAssertion,method:'POST',body:{version:1}})).status).toBe(409)
+    cookie=reviewerSession.headers.get('Set-Cookie')!.split(';')[0]!
+    const reviewerBudgets='/api/v1/finance/'+treasurer.id+'/budgets'
+    for (const line of [budget,programBudget]) {
+      expect((await send(reviewerBudgets+'/'+line.id,{token:reviewerAssertion,method:'PATCH',body:cashApproval})).status).toBe(204)
+    }
+    expect(await (await send(reviewerBudgets+'?programId='+program.id,{token:reviewerAssertion})).json())
+      .toMatchObject({approvedBudget:'900000',entries:[{id:programBudget.id,status:'approved'}]})
+    const budgetExport=await send(reviewerBudgets+'/export',{token:reviewerAssertion,method:'POST',body:{eventId:event.id,divisionId}})
+    expect(budgetExport.status).toBe(200)
+    expect(await budgetExport.text()).toContain('400000')
+    cookie=ownerCookie
+    expect((await send(eventUrl+'/report/approve',{method:'POST',body:{version:1}})).status).toBe(204)
+    const financeSnapshot={approvedBudget:'400000',acceptedIncome:'0',acceptedExpense:'275000',reconciledExpense:'0'}
+    expect(await (await send(eventUrl+'/report')).json()).toMatchObject({report:{status:'final',version:2},finance:financeSnapshot})
+    cookie=authorCookie
+    expect(await (await send(authorReport,{token:authorAssertion})).json()).toMatchObject({report:{status:'final'},finance:null})
+    cookie=outsideSession.headers.get('Set-Cookie')!.split(';')[0]!
+    expect((await send(outsidePora+'/events/'+event.id+'/report',{token:outsideToken})).status).toBe(404)
+    expect(await (await send('/api/v1/finance/outside-invite/budgets?eventId='+event.id,{token:outsideToken})).json())
+      .toMatchObject({approvedBudget:'0',entries:[]})
+    cookie=reviewerSession.headers.get('Set-Cookie')!.split(';')[0]!
+    expect((await send(reviewerCash+'/'+entry.id,{token:reviewerAssertion,method:'PATCH',
+      body:{version:2,action:'reconcile',note:'Synthetic bank match'}})).status).toBe(204)
+    cookie=ownerCookie
+    expect(await (await send(eventUrl+'/report')).json()).toMatchObject({finance:financeSnapshot})
+    const reportPdf=await send(eventUrl+'/report/pdf',{method:'POST',body:{version:2}})
+    expect(reportPdf.status).toBe(200)
+    expect(new TextDecoder().decode((await reportPdf.arrayBuffer()).slice(0,4))).toBe('%PDF')
     const key=[...objects.keys()][0]!
     objects.set(key,new TextEncoder().encode('corrupt attachment!!').buffer as ArrayBuffer)
     expect((await send(download)).status).toBe(503)
@@ -362,5 +432,8 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
       .toEqual([{assignment_generation:2}])
     expect((await db.query('SELECT status FROM ayn_office.approval_audit ORDER BY version')).rows)
       .toEqual([{status:'pending'},{status:'approved'}])
+    expect((await db.query('SELECT row_count FROM ayn_office.finance_export_audit')).rows).toEqual([{row_count:1}])
+    expect((await db.query('SELECT row_count FROM ayn_office.finance_budget_exports')).rows).toEqual([{row_count:1}])
+    expect((await db.query('SELECT includes_finance FROM ayn_office.pora_report_exports')).rows).toEqual([{includes_finance:true}])
   } finally {await db.close()}
 },25000)

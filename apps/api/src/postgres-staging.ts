@@ -12,6 +12,8 @@ import {postgresNotifications} from './access/postgres-notifications'
 import {postgresSessions} from './access/postgres-sessions'
 import {approvalRoutes} from './approvals/routes'
 import {postgresApprovals} from './approvals/postgres-approvals'
+import {poraReportRoutes} from './pora/report-routes'
+import {postgresPoraReport} from './pora/postgres-report'
 import {poraRoutes} from './pora/routes'
 import {postgresPoraEvents} from './pora/postgres-events'
 import {postgresCommittee} from './pora/postgres-committee'
@@ -25,6 +27,10 @@ import {postgresGoogle} from './google/postgres-oauth'
 import {postgresGoogleImport} from './google/postgres-import'
 import {agendaSyncRoutes} from './sync/routes'
 import {postgresAgendaSyncAccess,postgresAgendaSyncJobs} from './sync/postgres-outbox'
+import {budgetRoutes} from './finance/budget-routes'
+import {postgresBudgets} from './finance/postgres-budget'
+import {cashRoutes} from './finance/cash-routes'
+import {postgresCash} from './finance/postgres-cash'
 import {attachmentStore} from './attachment-store'
 import {teamCollaborationRoutes} from './team/routes'
 import {postgresTeamCollaboration} from './team/postgres-collaboration'
@@ -101,11 +107,14 @@ export function createPostgresStaging(
   }))
   app.route('/',teamCollaborationRoutes(requestIdentity,(env,identity,hash,mandate)=>postgresTeamCollaboration(scopedDatabase(env,mandate),identity,hash,mandate)))
   app.route('/',approvalRoutes(requestIdentity,(env,identity,hash,mandate)=>postgresApprovals(scopedDatabase(env,mandate),identity,hash,mandate)))
+  app.route('/',poraReportRoutes(requestIdentity,(env,_identity,_hash,mandate)=>postgresPoraReport(scopedDatabase(env,mandate))))
   app.route('/',poraRoutes(requestIdentity,(env,identity,hash,mandate)=>{
     const db=scopedDatabase(env,mandate)
     return {pora:postgresPoraEvents(db,identity,hash,mandate),committee:postgresCommittee(db,identity,hash,mandate),
       delegation:postgresDelegation(db,identity,hash,mandate)}
   }))
+  app.route('/',budgetRoutes(requestIdentity,(env,_identity,_hash,mandate)=>postgresBudgets(scopedDatabase(env,mandate))))
+  app.route('/',cashRoutes(requestIdentity,(env,_identity,_hash,mandate)=>postgresCash(scopedDatabase(env,mandate))))
   app.route('/',teamCoreRoutes(requestIdentity,(env,identity,hash,mandate)=>postgresTeamCore(scopedDatabase(env,mandate),identity,hash,mandate)))
   app.route('/',teamAttachmentRoutes(requestIdentity,(env,identity,hash,mandate)=>{
     const bucket=env.ATTACHMENT_PROVIDER==='supabase'&&env.SUPABASE_STORAGE_SECRET_KEY
