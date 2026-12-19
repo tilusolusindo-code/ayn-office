@@ -62,3 +62,5 @@ Pemeriksaan baca-saja di akun Cloudflare AYN tidak menemukan nama tunnel
 `ayn-office-scanner` atau `ayn-office` yang aktif. Itu tidak membuktikan
 semua host/tunnel lain tidak ada; tidak ada provisioning atau perkiraan
 biaya host yang belum dikonfirmasi.
+
+Lihat [hasil pemeriksaan opsi hosting dan preflight host](SCANNER_HOSTING_RP0.md).

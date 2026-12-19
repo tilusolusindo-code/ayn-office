@@ -1,8 +1,8 @@
 # Runbook rilis dan pemulihan AYN Office V1
 
-Status: **belum boleh deploy production**. [Gerbang rilis](V1_RELEASE_GATE.md)
-dan [UAT pemilik](V1_OWNER_UAT.md) adalah sumber keputusan. Tidak ada rute
-production atau persetujuan desain yang boleh disimpulkan dari profil build.
+Status: **runbook siap; production belum boleh deploy**. Semua kebutuhan
+pemilik digabung di [satu checklist](V1_OWNER_UAT.md). [Gerbang rilis](V1_RELEASE_GATE.md)
+adalah sumber keputusan. Lulus PWA bukan persetujuan desain atau aktivasi.
 
 ## 1. Bukti sebelum menyiapkan cutover
 
@@ -64,3 +64,40 @@ production atau persetujuan desain yang boleh disimpulkan dari profil build.
   bukti audit dan digest sebelum mengalihkan lalu lintas. Jangan melakukan
   delete langsung pada `storage.objects`, reset destruktif, atau replay
   pengiriman provider ketika status penerimaan belum diketahui.
+
+## 4. Keputusan go/no-go per gerbang
+
+| Gerbang | Bukti minimum untuk lanjut | Status saat runbook disusun |
+| --- | --- | --- |
+| Visual dan integrasi | SHA tampilan yang disetujui, scope modul lengkap, diff final memahami kontrak Agenda GIS dan manifest privat | Satu konflik HTML ditemukan lewat dry run. Branch Codex terbaru tidak sama dengan preview staging dan desain belum disetujui. [Rencana integrasi](V1_VISUAL_INTEGRATION.md) |
+| PWA dan Storage | UAT perangkat dan byte fixture mencakup perubahan yang benar-benar dipromosikan | Android/iPhone dan unggah-unduh staging lulus. Jangan ulangi tanpa perubahan relevan. |
+| Google dan Push | Persetujuan akun sintetis, OAuth/putus sambungan, notifikasi dua perangkat, pencabutan serta penutupan Cron | Operator belum menjalankan provider nyata. [Runbook provider](V1_PROVIDER_OPERATOR_RUNBOOK.md) |
+| Scanner dan retensi | Host yang biayanya terverifikasi, Service Auth/TOTP tetap, signature segar, audit/ACL, kegagalan tertutup | Engine lokal lulus; host Rp0 aktif dan transport live belum terbukti. [Pilihan scanner](SCANNER_HOSTING_RP0.md) |
+| Migration / recovery | Otorisasi sumber, freeze/watermark, snapshot dan restore independen, rekonsiliasi count/digest & bukti arah rollback | Lokal sintetis saja. [Preflight histori](V1_HISTORY_CUTOVER_PREFLIGHT.md) harus membaca receipt resmi, bukan fixture pengganti. |
+| Target production | Kandidat final identik dengan yang diregresikan; hostname/AUD privat terverifikasi, pemisahan DB/Storage/runner/secret, bukti tidak ada biaya baru | Belum diprovision atau dipromosikan. No-go selama ada kolom bukti yang kosong. |
+
+### Bukti pada hari cutover
+
+Catat satu record operator yang memuat SHA kandidat dan SHA visual yang
+disetujui, versi Worker sebelumnya dan rencana pemulihan, target/skema
+PostgreSQL, ID snapshot/waktu freeze, hasil restore ke lingkungan lain,
+watermark terakhir, bukti rekonsiliasi object+DB, hasil isolasi/performa,
+dan pihak yang memeriksa. Jangan memasukkan nilai secret atau snapshot
+mentah ke tiket/log. Hasil `ready:true` dari checker hanya evaluasi
+metadata, bukan persetujuan pemilik ataupun pemulihan yang sudah dilakukan.
+
+### Titik balik
+
+- **Sebelum target menerima penulisan:** gunakan hanya versi production
+  kompatibel yang sudah diverifikasi. Pada peluncuran pertama, jika tidak
+  ada versi aman, tutup trafik dengan mode/rute privat aman yang sudah
+  disiapkan. Jangan memakai versi staging atau D1/R2 sebagai pengganti.
+- **Sesudah penulisan:** pertahankan satu penulis. Hentikan mutasi dan
+  provider, simpan perubahan sejak watermark (termasuk audit, objek, dan
+  status penerimaan provider), pulihkan pada target terisolasi, dan
+  rekonsiliasi sebelum pengalihan. Kembalikan kode berbeda dari rollback
+  data; jangan menurunkan skema. Bila bukti belum lengkap, tahan trafik
+  daripada kehilangan data.
+- Lepas freeze/desain perubahan berikutnya hanya setelah smoke privat dan
+  konfirmasi integritas. Tag V1.0 dibuat setelah fitur kritis dipastikan,
+  bukan saat upload Worker pertama.

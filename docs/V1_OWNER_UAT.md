@@ -1,73 +1,71 @@
-# Satu checklist UAT pemilik · V1
+# Satu checklist tindakan pemilik · AYN Office V1
 
-Gunakan [staging privat](https://ayn-office-postgres-staging.adityaluthfifatih.workers.dev/)
-dan workspace sintetis. Jangan kirim sandi, OTP, secret, QR, atau isi kalender
-pribadi. Gunakan identitas pemilik yang sudah terdaftar untuk langkah pada
-bagian pertama. Tidak perlu mengatur ulang Cloudflare Access, menerima ulang undangan,
-atau menjalankan migrasi. Jangan setujui production lewat checklist ini.
+[Staging privat](https://ayn-office-postgres-staging.adityaluthfifatih.workers.dev/)
+tetap memakai Access dan TOTP. Checklist ini **bukan persetujuan production**.
+Jangan kirim sandi, OTP, token, QR, nilai secret, dump, atau data asli.
 
-## Bisa dicoba sekarang
+## Sudah lulus, tidak perlu diulang
 
-- [ ] **Masuk dengan TOTP.** Pastikan halaman membuka Ringkasan kantor,
-      logo asli, Agenda, dan menu. Uji tema terang/gelap bila tersedia.
-      Buka lokasi katalog pada agenda sintetis dan filter status/wilayah PORA.
-      Setelah kandidat Codex diperbarui, cek lagi titik Agenda yang dipilih
-      secara eksplisit dan pembaruan aplikasi dari ikon Home Screen.
-- [x] **Storage staging terautentikasi.** Unggah dan unduh fixture
-      berhasil di Android. Metadata checksum/ukuran, objek privat dan audit
-      cocok. Tidak perlu mengulang upload/download.
-- [x] **PWA Android fisik.** Instalasi sungguhan dikonfirmasi, bukan pintasan.
-      Ikon layar utama membuka aplikasi tanpa bilah alamat Chrome.
-- [x] **PWA iPhone fisik.** Login, instalasi PWA dan peluncuran standalone
-      dikonfirmasi pemilik pada staging hotfix.
+- [x] Akses/login staging pada perangkat fisik.
+- [x] Storage terautentikasi: unggah/unduh 55 byte sintetis, ukuran/checksum
+      metadata cocok, satu objek di bucket privat dan satu audit unduh.
+      Nama varian `(1)` tidak mengubah bukti metadata.
+- [x] Instalasi dan pembukaan PWA standalone asli pada Android dan iPhone,
+      pada staging hotfix `40d484b8`, bukan pintasan.
+- Jika build final menyentuh alur di atas, saya akan menunjuk hanya cek
+  yang terdampak. Jangan menghapus sesi atau mengulang Zero Trust.
 
-## Satu jendela uji provider setelah konfigurasi siap
+## Satu balasan persiapan (jawab yang sudah tersedia)
 
-- [ ] **Identitas uji.** Tentukan email Google khusus data sintetis yang boleh
-      diizinkan pada staging saja. Google mensyaratkan email terverifikasi
-      sama dengan identitas Access. Identitas PA/pemeriksa kedua diperlukan
-      bila mau membuktikan persetujuan lintas peran; pemilik sendiri tidak
-      boleh menjadi dua pihak. Jangan tambahkan akun sampai izin spesifik
-      diberikan. Bila klien OAuth staging sudah ada, beri tahu tanpa
-      mengirim kredensial; rahasia hanya lewat dashboard Worker.
-- [ ] **Google.** Setelah saya konfirmasi provider staging siap, masuk lewat
-      identitas uji, berikan consent sendiri, dan pilih kalender kosong
-      khusus uji. Sinkronkan satu agenda bersama sintetis, buka hasilnya
-      di kalender, lalu uji perubahan dan pembatalan. Uji Meet bila akun
-      mendukung, lalu cabut koneksi. Jangan sinkronkan kalender kerja.
-- [ ] **Push.** Setelah saya konfirmasi transport dan jendela Cron siap,
-      buka kedua PWA. Di **Menu → Pengaturan notifikasi**, aktifkan perangkat,
-      pilih izin Push browser, nyalakan **Agenda lokal** dan simpan.
-      Buat agenda sintetis baru **tanpa tautan Google**, minimal 20 menit
-      mendatang dan sesudah opt-in. Kunci kedua layar: periksa satu notifikasi
-      generik per perangkat dan tautan menuju tujuan yang diizinkan. Cabut izin
-      di satu perangkat, ulangi dengan agenda baru, pastikan hanya perangkat
-      yang masih aktif menerima. Beri tahu saya setelah selesai agar Cron uji
-      dinonaktifkan dan hasilnya direkonsiliasi.
-- [ ] **Mandat dan persetujuan lintas peran.** Pada jendela uji yang sama,
-      gunakan dua identitas sintetis yang sudah diizinkan: PA mengajukan
-      persetujuan, pimpinan meninjau, lalu pastikan identitas yang mandatnya
-      dicabut kehilangan akses. Tidak perlu mengubah hak pemilik atau
-      memberikan akses publik.
+1. **Desain:** setelah Codex menunjukkan preview lengkap, sebutkan versi
+   yang disetujui atau bagian yang masih perlu revisi. Pemasangan PWA
+   berhasil bukan persetujuan desain. Tolok ukur terbaru mencakup logo asli,
+   ejaan **Adiyoga Nusyirwan**, dan tidak memakai pink.
+2. **Google / peran uji:** sebutkan alamat akun Google sintetis yang boleh
+   diberi akses staging sementara, dan apakah ada klien OAuth staging
+   terpisah. Identitas Google terverifikasi harus sama dengan Access dan
+   kalender khusus uji harus kosong. Jika pengujian persetujuan memakai
+   identitas PA lain, sebutkan identitas itu hanya jika memang diizinkan.
+   Pemilik tidak menjadi kedua sisi transaksi. Jangan kirim kredensial.
+3. **Jendela UAT:** beri satu waktu WIB maksimal 60 menit saat Android dan
+   iPhone bisa dipakai. Push bisa dijadwalkan terpisah bila akun Google
+   belum siap; saya akan mengonfirmasi kapan kedua transport siap diuji.
+4. **Scanner:** jika sudah ada host Linux terisolasi yang biasa menyala
+   tanpa biaya hosting baru, sebutkan opsi tersebut dan perkiraan RAM.
+   Jika tidak ada, cukup tulis “belum ada”; jangan daftar layanan atau
+   upgrade paket untuk checklist ini. [Pilihan Rp0](SCANNER_HOSTING_RP0.md)
+   dan prasyarat host sudah diperiksa.
+5. **Histori:** sebelum cutover, konfirmasi apakah ada histori nyata yang
+   harus dipindah, atau workspace target dapat dipastikan kosong. Sebutkan
+   daftar lingkup/workspace, bukan isi data. Saya tidak akan menganggap
+   kosong atau menjalankan backup/import nyata atas dasar checklist ini.
 
-Android, iPhone, dan uji Storage staging sudah diperoleh. Untuk jendela
-provider, balas dengan **alamat akun Google sintetis yang diizinkan** saat
-tersedia dan tunggu konfirmasi sebelum mencoba Google atau Push. Jangan kirim tangkapan layar yang memuat OTP atau kredensial.
+## Saat staging provider dinyatakan siap
 
-## Bukti yang diverifikasi tanpa akses akun pengguna
+- [ ] **Google Calendar:** beri consent pada akun sintetis, pilih kalender
+      kosong uji, dan sinkronkan satu agenda bersama sintetis. Ubah waktu,
+      konfirmasi event diperbarui tanpa duplikat, uji Meet bila didukung,
+      batalkan acara lalu putuskan koneksi. Jangan memilih kalender pribadi.
+- [ ] **Push pada dua perangkat:** buka PWA yang sudah terpasang. Izinkan
+      notifikasi dan aktifkan **Agenda lokal**. Buat agenda sintetis baru
+      tanpa tautan Google, minimal 20 menit ke depan. Kunci kedua layar;
+      catat satu notifikasi per perangkat, isi generik, dan hasil ketuk.
+      Cabut izin salah satu perangkat, lalu uji agenda baru untuk memastikan
+      hanya perangkat aktif menerima. Tidak perlu reinstall atau mengulang Storage.
+- [ ] **Lintas peran, bila dua identitas sudah disetujui:** PA membuat
+      pengajuan sintetis, pemilik meninjau, lalu uji akses dicabut.
+- Balas sekaligus dengan **hasil Google | Push Android/iPhone | lintas
+  peran | kendala**. Saya menutup Cron/jendela uji dan memeriksa bukti.
+  Tangkapan layar opsional, tanpa token, OTP atau isi kalender pribadi.
 
-File uji: 55 byte, SHA-256 `c99212ff4816212d65d8815f608b6d73d51bb1cbecf2055ef4ba4d7ce294127f`.
-Gunakan [query verifikasi baca-saja](../tests/postgres/staging-v1-storage-evidence.sql).
-Periksa metadata dan jumlah audit hanya untuk workspace `ayn-v09-uat`, jenis
-`document`, ID target `1d7c0000-3cfe-4ba7-a9cd-000000000031` dan nama
-fixture ini. Catat kecocokan checksum/ukuran dan bukti audit, bukan isi file,
-metadata identitas, kunci objek, token atau cookie.
+Detail teknis tidak perlu dikerjakan dari checklist ini. Lihat
+[runbook operator provider](V1_PROVIDER_OPERATOR_RUNBOOK.md) dan
+[gerbang rilis](V1_RELEASE_GATE.md) untuk prasyarat dan titik berhenti.
 
-## Hasil Android fisik · 20 Desember 2026 WIB
+## Referensi bukti Storage
 
-Login dan unggah/unduh lulus menurut pemilik. Bukti staging: satu lampiran
-sintetis dengan variasi nama `(1)`, checksum/ukuran cocok, satu objek privat,
-dan satu audit unduh. Uji byte terhadap salinan unduhan belum dilakukan.
-Sebelum hotfix Chrome hanya menawarkan pintasan. Setelah hotfix, pemilik
-mengonfirmasi PWA Android terpasang dan ikon layar utama membukanya tanpa
-bilah alamat Chrome. Tidak perlu mengulang pengujian Storage.
+Fixture yang sudah diuji: SHA-256
+`c99212ff4816212d65d8815f608b6d73d51bb1cbecf2055ef4ba4d7ce294127f`.
+[Query operator baca-saja](../tests/postgres/staging-v1-storage-evidence.sql)
+dibatasi ke dokumen uji. Bukti laporan pengguna dan audit sudah ada; tidak
+ada uji ulang atau pemeriksaan salinan file di perangkat secara independen.

@@ -642,3 +642,21 @@ masih mati, secret provider belum dipasang, runner terpisah dan Cron kosong.
 Hasil PWA Android/iPhone fisik tidak berarti Push sudah lulus pada perangkat.
 Tidak ada perubahan cloud atau production dari checkpoint ini.
 Typecheck terarah untuk modul runtime dan tes yang berubah juga lulus.
+
+### V1 · Runbook release dan checklist gabungan
+
+- [Opsi scanner Rp0](SCANNER_HOSTING_RP0.md) diperiksa: host Linux yang
+  telah tersedia adalah pilihan utama; OCI A1 hanya kandidat bersyarat.
+  Worker Free kekurangan RAM dan Containers memerlukan paket berbayar.
+  Preflight host baca-saja lulus 2/2 tes baru, tanpa provisioning.
+- [Operator Google/Push](V1_PROVIDER_OPERATOR_RUNBOOK.md) mencatat urutan
+  consent, jendela maksimal satu jam, perbedaan cutoff Google/Push, dan
+  tutup Cron + rollback tanpa membaca nilai secret. Belum ada aktivasi.
+- [Preflight cutover histori](V1_HISTORY_CUTOVER_PREFLIGHT.md) lulus 5/5
+  tes baru; membandingkan metadata sumber/restore/shadow dengan watermark
+  dan digest. Bukan bukti cloud, izin migrasi, atau penulisan data nyata.
+- [Dry run integrasi](V1_VISUAL_INTEGRATION.md) menemukan konflik
+  `apps/office/index.html`; belum ada merge atau perubahan UI.
+- [Runbook rilis](V1_RELEASE_RUNBOOK.md) dan [satu checklist pemilik](V1_OWNER_UAT.md)
+  menyatukan keputusan terbuka. PWA Android/iPhone dan Storage tetap
+  lulus pada staging yang diuji; tidak diulang. Tidak ada deployment.

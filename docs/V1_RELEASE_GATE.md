@@ -210,3 +210,9 @@ Guard jendela Push staging kini diuji lokal dengan awal/akhir UTC (maksimal
 60 menit). Tidak memulai pengiriman jika jendela hilang, belum dibuka, atau
 habis. Google dan Push staging masih nonaktif, role runner terpisah, Cron
 kosong. Belum ada aktivasi, pengujian provider nyata, atau perubahan UI.
+
+[Runbook go/no-go](V1_RELEASE_RUNBOOK.md) kini menghubungkan validasi
+[scanner Rp0](SCANNER_HOSTING_RP0.md), [persiapan provider](V1_PROVIDER_OPERATOR_RUNBOOK.md),
+[cutover histori](V1_HISTORY_CUTOVER_PREFLIGHT.md), dan [dry run desain](V1_VISUAL_INTEGRATION.md).
+Satu [checklist pemilik](V1_OWNER_UAT.md) memisahkan tindakan saat ini dari
+uji setelah staging siap. Status production tetap ditahan.

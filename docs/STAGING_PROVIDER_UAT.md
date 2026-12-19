@@ -79,3 +79,6 @@ Android dan iPhone fisik sudah memasang PWA pada versi staging yang sama.
 Itu hanya bukti instalasi. Tunggu kesiapan jendela provider untuk menguji
 opt-in, tampilan layar terkunci, deduplikasi dan pencabutan akses; jangan
 mengulang Storage sebagai bagian uji Push.
+
+Untuk urutan lengkap operator lihat [runbook provider](V1_PROVIDER_OPERATOR_RUNBOOK.md).
+Tindakan pemilik tetap hanya di [checklist utama](V1_OWNER_UAT.md).

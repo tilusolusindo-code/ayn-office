@@ -1,39 +1,51 @@
-# Persiapan integrasi visual V1 (belum disetujui)
+# Integrasi visual AYN Office · persiapan baca-saja
 
-Perbandingan baca-saja: preview Codex ada di `feat/premium-executive-ui`
-(`eaa5e697`), bukan placeholder `feat/v1-premium-ui`; basis bersama
-`1d6386c`. Hotfix staging `40d484b8` adalah turunan preview yang hanya
-mengubah link manifest. Kandidat backend tidak menerima UI dalam checkpoint
-ini; tunggu persetujuan desain dan pastikan SHA yang benar-benar dilihat.
+**Belum disetujui, belum di-merge, belum deploy.** Pin ulang kedua head setelah
+pengguna menunjuk desain yang benar-benar disetujui.
 
-## Sesudah desain disetujui
+| Bukti | Commit terverifikasi |
+| --- | --- |
+| Basis bersama | `1d6386cc05a475dc826b2d4423cf867fa4bb2a32` |
+| Kandidat Dot saat pemeriksaan | `2c26fe843d49f65ba305bead4fd15a18f2e6f987`, `feat/v1-release-candidate` |
+| Preview lama Codex | `eaa5e697c599ca39def35cd836d44b2c703b07c0`, `feat/premium-executive-ui` |
+| Sumber staging terakhir yang dikonfirmasi Dot | `40d484b8cda027e241530ebf92c4161fb7cdb44a`, turunan preview lama + hotfix manifest |
+| Preview pribadi Codex terbaru | `da7b7d9809fc20d4a96e78e32672a0858cce0cc1`, `feat/v1-premium-ui` |
 
-1. Pin SHA desain dan kandidat backend terbaru pada branch integrasi, tanpa
-   memindahkan cabang Codex atau langsung merge ke main. Periksa tiga file
-   yang berubah di kedua jalur: `apps/office/index.html`, `docs/HANDOFF.md`,
-   dan `docs/V1_RELEASE_GATE.md`. Pertahankan tema dari desain yang disetujui
-   sekaligus `crossorigin="use-credentials"` untuk manifest privat. Gunakan
-   hasil UAT Dot terbaru dan gabungkan bukti visual Codex, bukan memilih
-   satu dokumen dan membuang bukti cabang lain.
-2. Hubungkan editor dan peta Agenda ke [kontrak ID katalog](GIS_AGENDA_CATALOG.md).
-   Preview lama masih memilih titik dari nama teks. Gunakan `entry.locationId`,
-   POST/PATCH pilihan yang valid, dan `null` untuk melepas titik. Venue teks
-   tetap bebas; nama sama tidak boleh memunculkan lagi titik yang dilepas.
-   Periksa juga pergantian/pencabutan mandat pada tampilan GIS. Marker PORA
-   interaktif dan daftar yang dapat diakses tetap dipertahankan. Tidak ada
-   pengiriman lokasi pengguna ke layanan peta eksternal.
-3. File logo sumber tidak berubah. Preview memakai turunan yang dipotong;
-   cocokkan dengan logo yang disetujui pemilik dan gunakan file WebP asli
-   bila persetujuan tidak mencakup turunan. Fixture PA visual bersifat
-   sintetis, khusus staging, dan tidak ikut bundel/data production.
-4. Jalankan typecheck, lint, budget, dan tes terfokus Agenda/PORA, sesi dan
-   mandat, navigasi, manifest autentik dan pembaruan service worker. Terapkan
-   0037 hanya pada staging privat yang diverifikasi bila diperlukan kandidat
-   dan setelah tahapan yang diizinkan. Konfirmasi Access/MFA tetap utuh.
-   Ulangi hanya UAT yang terdampak; satu regresi final pada versi terintegrasi.
+Preview terbaru menambah dua commit di atas preview lama dan bukan turunan
+hotfix staging. Codex menyatakan Beranda/Agenda/Tugas adalah Tahap A–D;
+Persetujuan, GIS, Sekretariat dan modul lain masih menunggu Tahap E. Jangan
+menyamakan persetujuan arah dengan persetujuan seluruh UI.
 
-Catatan setelah UAT iPhone: `feat/v1-premium-ui` telah bergerak ke
-`da7b7d9`, sementara deployment yang dicek masih `40d484b`.
-Perbandingan di atas hanya berlaku pada basis preview yang benar-benar
-dilihat pengguna. Periksa ulang diff SHA yang disetujui nanti; jangan
-menganggap branch baru sudah disetujui atau sudah di staging.
+## Tumpang tindih yang harus direkonsiliasi
+
+1. `apps/office/index.html`: pertahankan warna tema yang akhirnya disetujui,
+   plus atribut `crossorigin="use-credentials"` di manifest privat same-origin.
+   Manifest, aset, SW dan API tetap di belakang Access; jangan menjadikannya publik.
+2. `docs/HANDOFF.md`: pelihara sejarah kedua agen, sumber staging terpisah
+   dari preview baru, tahap visual yang belum selesai, dan bukti backend.
+3. `docs/V1_RELEASE_GATE.md`: pertahankan status gerbang Dot dan syarat
+   persetujuan visual; jangan ubah bukti lokal menjadi klaim UAT.
+
+## Setelah persetujuan penuh, urutan verifikasi
+
+1. Ambil snapshot SHA yang disetujui dan SHA Dot terbaru ke branch integrasi
+   terpisah. Cocokkan perubahan visual dengan arahan pemilik: nama tampilan
+   **Adiyoga Nusyirwan**, tanpa pink, logo asli tetap terbaca di tema gelap.
+   Aset sumber tidak boleh digambar ulang; jangan anggap turunan crop sudah
+   disetujui bila pemilik belum menyetujuinya.
+2. Hubungkan `agenda-editor.tsx` dan `agenda-panel.tsx` ke `locationId`
+   sesuai `docs/GIS_AGENDA_CATALOG.md` dan migrasi PG 0037. Label bebas tetap
+   teks; gunakan ID katalog eksplisit, bukan tebak nama. Clear kirim `null`,
+   dan label lama tidak boleh menggambar ulang titik. Verifikasi filter/marker
+   PORA, hak mandat, dan penggantian mandat. Ubah hanya wiring yang diperlukan.
+3. Uji terfokus: agenda round-trip/clear dalam dialog/sheet, grid WIB dan
+   agenda lintas tengah malam di browser dengan zona non-WIB, Google callback
+   setelah sheet dibuka, fokus keyboard, daftar tugas berhalaman, GIS/PORA,
+   pergantian mandat, device viewport serta kontras terang/gelap. Jalankan
+   tes PWA manifest credential dan SW update/cache, budget/typecheck/lint.
+   Fixture Codex port preview adalah sintetis dan bukan runtime cloud.
+4. Deploy hanya setelah mendapat izin, ke staging yang sama setelah skema
+   terverifikasi. Verifikasi Access anonim untuk HTML, API, ikon, manifest,
+   SW, kemudian UAT autentik versi terintegrasi. Bukti staging lama tetap
+   historis; ulang yang terdampak, satu regresi final untuk kandidat
+   terintegrasi. Tidak ada persetujuan production implisit.
