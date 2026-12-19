@@ -3,7 +3,7 @@
 ## Migrasi PostgreSQL dan Storage · checkpoint 12
 
 - Memperbaiki kompatibilitas Workerd untuk unggahan Storage dengan redirect manual yang tetap gagal tertutup pada 3xx.
-- Menambahkan kategori transport yang disaring ke probe agar error jaringan, redirect, TLS, DNS dan timeout dapat dibedakan tanpa mengekspos detail respons.
+- Menambahkan kategori transport yang disaring ke probe agar error jaringan, redirect, TLS, DNS dan timeout dapat dibedakan tanpa mengekspos detail respons. Probe Cloudflare lulus untuk PostgreSQL dan Storage, lalu Worker kembali ke konfigurasi tertutup tanpa Cron.
 
 ## Migrasi PostgreSQL dan Storage · checkpoint 11
 

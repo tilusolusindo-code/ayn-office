@@ -164,10 +164,12 @@ Probe sekarang melaporkan tahap dan status HTTP Storage tanpa isi respons, heade
 
 Uji edge berikutnya mencatat PostgreSQL lulus dan kegagalan Storage `UPLOAD` tanpa status HTTP. Workerd lokal mereproduksi penyebabnya: mode fetch `redirect: error` memerlukan flag kompatibilitas. Adapter memakai `redirect: manual`, mengembalikan kegagalan pada 3xx, dan tidak mengikuti redirect. Uji mock outbound Workerd menghasilkan HTTP 307 dengan tepat satu permintaan. Test suite terfokus 20/20, typecheck, lint, dan build Worker lulus.
 
-Percobaan sebelum perbaikan telah dibersihkan. Cron kosong, observability sementara dimatikan, artefak uji tidak tersisa, dan secret masih terpasang pada versi rollback. Versi retest edge dengan perbaikan adalah `b0bd35bc-f64e-4991-b92a-824e407a1e88`. Rute dan preview tetap nonaktif selama jendela uji. Hasil live dengan perbaikan masih menunggu propagasi jadwal.
+Percobaan sebelum perbaikan telah dibersihkan. Cron kosong, observability sementara dimatikan, artefak uji tidak tersisa, dan secret masih terpasang pada versi rollback. Versi retest edge `b0bd35bc-f64e-4991-b92a-824e407a1e88` mencatat HTTP 200 dengan `postgres: verified` dan `storage: verified`. Probe menguji koneksi PostgreSQL melalui Hyperdrive, parameter, TLS, sesi transaksi dan savepoint, serta unggah, baca ulang dan hapus objek sintetis Supabase Storage. Bucket kembali kosong, tetap privat, dan workspace tetap kosong pada verifikasi API Supabase.
+
+Baseline tertutup saat ini adalah versi `67f99b38-c84c-41c4-85e3-d4901c8366d6`, deployment `fc2ded55-d958-48de-bb1a-db4236c217b0`, memakai bundle yang lulus tanpa binding jendela Cron. Cloudflare mengonfirmasi jadwal kosong, logging diagnostik nonaktif, secret Storage tetap ada, `workers.dev` dan preview nonaktif, serta kebijakan Access hanya satu email pemilik. POST anonim mengembalikan HTTP 404. Uji Cron membuktikan jalur data dari edge. Login dan routing HTTP melalui Access belum diuji pada hostname karena rute tetap tertutup. Aplikasi utama tetap memakai D1/R2.
 
 ## Pekerjaan berikutnya
 
-1. Tuntaskan verifikasi Storage live dari Worker dengan kode diagnostik yang aman. Pertahankan hostname tertutup dan verifikasi cleanup sebelum perubahan runtime.
+1. Jika hostname diagnostik diperlukan, verifikasi routing dan autentikasi HTTP Cloudflare Access sebelum memberi akses. Uji data edge PostgreSQL dan Storage serta cleanup sudah lulus. Pertahankan D1/R2 sampai cutover aplikasi memiliki cakupan modul dan rekonsiliasi yang terverifikasi.
 2. Port daftar program dengan jumlah LPJ final, tim, keuangan, dokumen dan LPJ. Latih impor skema penuh dan rekonsiliasi lampiran sebelum mengganti runtime.
 3. Lanjutkan V0.6 dari draf/persetujuan CMS dan snapshot publik terisolasi, kemudian gift card sintetis dan perdagangan demo.
