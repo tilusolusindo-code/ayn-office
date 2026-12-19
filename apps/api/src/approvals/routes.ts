@@ -2,24 +2,30 @@ import { approvalCreate, approvalDecision, approvalId, approvalQuery, delegation
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
-import { accessAuth, sameOrigin } from '../access/auth'
+import { accessIdentityAuth, requireD1, sameOrigin } from '../access/auth'
 import type { AccessEnv, AccessVerifier } from '../access/auth'
 import { createAccessVerifier } from '../access/identity'
+import type {AccessIdentity} from '../access/identity'
+import type {WorkerBindings} from '../env'
 import { approvalsRepository } from './repository'
 
 type ApprovalEnv = AccessEnv & { Variables: { approvals: ReturnType<typeof approvalsRepository> } }
 const base = '/api/v1/approvals/:mandateId'
 
-export function approvalRoutes(verify: AccessVerifier = createAccessVerifier()) {
+export function approvalRoutes(
+  verify:AccessVerifier=createAccessVerifier(),
+  repository:(env:WorkerBindings,identity:AccessIdentity,hash:string,mandate:string)=>ReturnType<typeof approvalsRepository> =
+    (env,identity,hash,mandate)=>approvalsRepository(requireD1(env),identity,hash,mandate),
+) {
   const router = new Hono<ApprovalEnv>()
-  const { session } = accessAuth(verify)
+  const { session } = accessIdentityAuth(verify)
   const authorize = createMiddleware<ApprovalEnv>(async (context, next) => {
     if (context.req.method !== 'GET' && !sameOrigin(context)) return context.json({ error: { code: 'forbidden' } }, 403)
     const access = await session(context)
     if (!access) return context.json({ error: { code: 'unauthorized' } }, 401)
     const mandate = delegationId.safeParse(context.req.param('mandateId'))
     if (!mandate.success) return context.json({ error: { code: 'invalid_request' } }, 400)
-    context.set('approvals', approvalsRepository(access.db, access.identity, access.idHash, mandate.data))
+    context.set('approvals', repository(context.env,access.identity,access.idHash,mandate.data))
     await next()
   })
   const jsonLimit = bodyLimit({ maxSize: 10000, onError: (context) => context.json({ error: { code: 'invalid_request' } }, 413) })

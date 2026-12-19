@@ -1,5 +1,9 @@
 # Changelog
 
+## Migrasi PostgreSQL dan Storage · persetujuan administratif staging
+
+- Memindahkan persetujuan administratif, audit, dan inbox reviewer ke PostgreSQL. Keputusan mengunci workspace untuk menyelaraskan penugasan dan perubahan reviewer.
+
 ## Migrasi PostgreSQL dan Storage · PORA administratif staging
 
 - Menghubungkan program, event, GIS sintetis, panitia dan penutupan ke PostgreSQL. Daftar program membaca jumlah LPJ final dengan kunci workspace dan event.

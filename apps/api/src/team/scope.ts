@@ -1,3 +1,5 @@
+import {postgresMandateActor} from '../access/postgres-mandate-actor'
+
 export const teamPermissions = `
   WITH actor AS (
     SELECT a.* FROM sessions AS s JOIN identities AS i ON i.subject = s.subject
@@ -14,13 +16,8 @@ export const teamPermissions = `
   )
 `
 
-export const postgresTeamPermissions = `
-  WITH actor AS (
-    SELECT a.* FROM ayn_office.sessions s JOIN ayn_office.identities i ON i.subject=s.subject
-    JOIN ayn_office.active_mandates a ON a.subject=i.subject
-    WHERE s.id_hash=$1 AND i.subject=$2 AND i.email=$3 AND a.id=$4
-      AND s.revoked_at IS NULL AND s.expires_at>ayn_office.epoch_seconds()
-  ), permitted AS (
+export const postgresTeamPermissions = postgresMandateActor + `
+  , permitted AS (
     SELECT id,0 AS can_review FROM actor
     UNION ALL
     SELECT child.id,1 FROM actor a JOIN ayn_office.mandates child ON child.parent_id=a.id

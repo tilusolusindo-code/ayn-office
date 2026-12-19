@@ -9,6 +9,7 @@ import {postgresAgendaSyncJobs} from '../../apps/api/src/sync/postgres-outbox'
 import {postgresAttachments} from '../../apps/api/src/team/postgres-attachments'
 import {postgresTeamCore} from '../../apps/api/src/team/postgres-core'
 import {runPostgresTeamReminders} from '../../apps/api/src/team/postgres-reminders'
+import {postgresApprovals} from '../../apps/api/src/approvals/postgres-approvals'
 import type {AttachmentBucket} from '../../apps/api/src/env'
 
 const requireApi = createRequire(new URL('../../apps/api/package.json',import.meta.url))
@@ -107,6 +108,22 @@ it('serializes checklist changes with the task version and writes one audit for 
   expect(outcomes.sort()).toEqual(['conflict','created'])
   expect((await left.query('SELECT version,state FROM ayn_office.team_checklist_audit WHERE task_id=$1',[task.id])).rows)
     .toEqual([{version:2,state:'open'}])
+},15000)
+
+it('records one administrative decision across simultaneous reviewers of the same version',async()=>{
+  const expires=Math.floor(Date.now()/1000)+900
+  const requester={subject:'team-assistant',email:'team-assistant@example.invalid',expiresAt:expires}
+  const requesterHash='e'.repeat(64)
+  await left.query(`INSERT INTO ayn_office.sessions(id_hash,subject,started_at,expires_at) VALUES($1,$2,1,$3)`,
+    [requesterHash,requester.subject,expires])
+  const input={id:crypto.randomUUID(),title:'Synthetic approval',description:'Competing decisions'}
+  expect(await postgresApprovals(left,requester,requesterHash,'team-assistant').create(input)).toBe('created')
+  const reviewers=[left,right].map(client=>postgresApprovals(client,identity,session,'owner'))
+  const outcomes=await Promise.all([reviewers[0]!.decide(input.id,{version:1,action:'approve',note:''}),
+    reviewers[1]!.decide(input.id,{version:1,action:'reject',note:'Synthetic rejection'})])
+  expect(outcomes.sort()).toEqual(['conflict','updated'])
+  expect((await left.query(`SELECT count(*)::int AS count FROM ayn_office.approval_audit WHERE request_id=$1`,[input.id])).rows)
+    .toEqual([{count:2}])
 },15000)
 
 it('serializes the attachment quota across two connections and removes the losing object',async()=>{

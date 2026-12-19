@@ -217,6 +217,12 @@ Checkpoint kolaborasi `d8c3385` terverifikasi di GitHub. Staging lokal menjalank
 
 Uji terfokus 12/12, regresi serial 100/100, PostgreSQL native 8/8, Playwright PORA desktop dan mobile D1/R2 2/2, typecheck, lint, serta kedua build lulus. Pengujian memakai ID program dan event identik di dua workspace dan memverifikasi penutupan, hitungan LPJ, serta isi LPJ tetap terisolasi. Percobaan Cron Storage pertama mencatat event 49 detik setelah slot yang dipatok sehingga guard menolaknya. Jadwal awal sudah dikosongkan dan versi baseline dipulihkan sebelum retest. Retest memakai guard jendela waktu dan pengunci pada versi `f951c503-42b1-4103-8f9b-5215c34833e0`, dengan deadline 13.42 UTC dan kedua URL tetap nonaktif.
 
+## Checkpoint 20 · Persetujuan administratif PostgreSQL
+
+Checkpoint PORA `85f6cc1` terverifikasi di GitHub. Persetujuan administratif staging memakai PostgreSQL untuk pengajuan, replay idempotent, keputusan reviewer atau penarikan pengaju, daftar berpaginasi, audit, dan inbox. Kunci workspace menyelaraskan keputusan dengan perubahan mandat. Uji khusus memastikan pengaju tidak bisa menyetujui permintaannya, reviewer lintas workspace tidak bisa mengaksesnya, dan dua keputusan bersaing menulis satu audit keputusan. Migrasi repo `0020_administrative_approvals.sql` dan `0021_staging_approvals_role.sql` mempertahankan RLS dan hak kerja role staging.
+
+Uji HTTP terfokus 20/20, regresi serial 101/101, PostgreSQL native 9/9, typecheck, lint dan build kedua Worker lulus. Migrasi belum diterapkan pada proyek cloud saat checkpoint ini karena retest Storage tertutup sedang berlangsung. Uji edge telah membuktikan penolakan sesi anonim, AUD salah, origin asing dan workspace asing, serta unggahan sah HTTP 201. Rangkaian terhenti pada replay akibat SQLSTATE `58000` setelah berganti koneksi dalam satu invokasi Cron. Objek uji dibersihkan, dengan metadata sintetis dipertahankan sampai reset percobaan. Retest berikutnya memakai satu koneksi dalam probe dan tetap menjalankan repository aplikasi asli.
+
 ## Pekerjaan berikutnya
 
 1. Verifikasi binding Secret pada Worker staging setelah pemilik memasangnya. Jalankan alur lampiran dari edge dengan fixture sintetis dan cleanup. Port tim inti, lalu PORA, keuangan, dokumen dan LPJ. Latih impor serta rekonsiliasi data dan objek.

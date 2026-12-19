@@ -31,7 +31,7 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
       '0009_staging_iam_agenda_role','0010_staging_google_role','0011_staging_delegation_role',
       '0012_team_task_attachments','0013_staging_attachments_role','0014_team_core','0015_staging_team_core_role',
       '0016_team_collaboration','0017_staging_team_collaboration_role',
-      '0018_pora_report_metadata','0019_staging_pora_role']) {
+      '0018_pora_report_metadata','0019_staging_pora_role','0020_administrative_approvals','0021_staging_approvals_role']) {
       await db.exec(await readFile(new URL('../../database/postgres/'+name+'.sql',import.meta.url),'utf8'))
     }
     const invite='a'.repeat(64), outsideInvite='b'.repeat(64), now=Math.floor(Date.now()/1000)
@@ -142,6 +142,23 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     const assistantSession=await send(SESSION_PATH,{token:evil,method:'POST'})
     expect(assistantSession.status).toBe(204)
     cookie=assistantSession.headers.get('Set-Cookie')!.split(';')[0]!
+    const approval={id:crypto.randomUUID(),title:'Synthetic administrative decision',description:'Synthetic request'}
+    const assistantApprovals='/api/v1/approvals/'+invitation.id
+    const ownerApprovals='/api/v1/approvals/owner-invite'
+    expect((await send(assistantApprovals,{token:evil,method:'POST',body:approval})).status).toBe(201)
+    expect((await send(assistantApprovals,{token:evil,method:'POST',body:approval})).status).toBe(200)
+    const approve={version:1,action:'approve',note:''}
+    expect((await send(assistantApprovals+'/'+approval.id,{token:evil,method:'PATCH',body:approve})).status).toBe(409)
+    cookie=managingCookie
+    expect(await (await send(ownerApprovals)).json()).toMatchObject({entries:[{id:approval.id,status:'pending',allowedActions:['approve','reject']}]})
+    const approvalInbox=await (await send(ACCESS_NOTIFICATIONS_PATH)).json() as {entries:{id:string;kind:string;approval?:{title:string}}[]}
+    const approvalNotice=approvalInbox.entries.find(entry=>entry.kind==='approval_requested')!
+    expect(approvalNotice.approval?.title).toBe(approval.title)
+    expect((await send(ACCESS_NOTIFICATIONS_PATH+'/'+approvalNotice.id+'/read',{method:'PATCH'})).status).toBe(200)
+    expect((await send(ownerApprovals+'/'+approval.id,{method:'PATCH',body:approve})).status).toBe(204)
+    expect((await send(ownerApprovals+'/'+approval.id,{method:'PATCH',body:approve})).status).toBe(409)
+    cookie=assistantSession.headers.get('Set-Cookie')!.split(';')[0]!
+    expect(await (await send(assistantApprovals,{token:evil})).json()).toMatchObject({entries:[{id:approval.id,status:'approved',allowedActions:[]}]})
     const assistantTask=assistantTasks+'/'+taskDraft.id
     const assignedInbox=await (await send(ACCESS_NOTIFICATIONS_PATH,{token:evil})).json() as {entries:{id:string;kind:string;task?:{title:string}}[]}
     const assignedNotice=assignedInbox.entries.find(entry=>entry.kind==='task_assigned')!
@@ -279,6 +296,7 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     const beforeDenied=storage.mock.calls.length
     expect((await send(download.replace('owner-invite','outside-invite'),{token:outsideToken})).status).toBe(404)
     expect(storage).toHaveBeenCalledTimes(beforeDenied)
+    expect((await send('/api/v1/approvals/outside-invite/'+approval.id,{token:outsideToken,method:'PATCH',body:approve})).status).toBe(404)
     const outsidePora='/api/v1/pora/outside-invite'
     const ownerPora='/api/v1/pora/owner-invite'
     const program={id:crypto.randomUUID(),name:'PORA synthetic',description:'Fixture'}
@@ -323,5 +341,7 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
       .toEqual([{state:'open'},{state:'done'}])
     expect((await db.query('SELECT assignment_generation FROM ayn_office.team_task_transfers')).rows)
       .toEqual([{assignment_generation:2}])
+    expect((await db.query('SELECT status FROM ayn_office.approval_audit ORDER BY version')).rows)
+      .toEqual([{status:'pending'},{status:'approved'}])
   } finally {await db.close()}
 },25000)

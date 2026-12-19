@@ -1,0 +1,14 @@
+BEGIN;
+SET LOCAL search_path=ayn_office,pg_catalog;
+GRANT SELECT ON approval_requests,approval_notifications,active_approval_routes,visible_approval_notifications TO ayn_staging_iam_agenda;
+GRANT INSERT ON approval_requests,approval_audit,approval_notifications TO ayn_staging_iam_agenda;
+GRANT UPDATE (status,decision_note,version,updated_by_mandate_id,updated_at) ON approval_requests TO ayn_staging_iam_agenda;
+GRANT UPDATE (read_at) ON approval_notifications TO ayn_staging_iam_agenda;
+CREATE POLICY staging_approval_read ON approval_requests FOR SELECT TO ayn_staging_iam_agenda USING (true);
+CREATE POLICY staging_approval_insert ON approval_requests FOR INSERT TO ayn_staging_iam_agenda WITH CHECK (true);
+CREATE POLICY staging_approval_update ON approval_requests FOR UPDATE TO ayn_staging_iam_agenda USING (true) WITH CHECK (true);
+CREATE POLICY staging_approval_audit ON approval_audit FOR INSERT TO ayn_staging_iam_agenda WITH CHECK (true);
+CREATE POLICY staging_approval_notice_read ON approval_notifications FOR SELECT TO ayn_staging_iam_agenda USING (true);
+CREATE POLICY staging_approval_notice_insert ON approval_notifications FOR INSERT TO ayn_staging_iam_agenda WITH CHECK (true);
+CREATE POLICY staging_approval_notice_update ON approval_notifications FOR UPDATE TO ayn_staging_iam_agenda USING (true) WITH CHECK (true);
+COMMIT;
