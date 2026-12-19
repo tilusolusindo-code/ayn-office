@@ -71,7 +71,7 @@
 .slice-record strong { font-weight:670; }
 .slice-record small { color:var(--office-muted); font-size:.77rem; font-weight:470; }
 .timeline-state { display:grid; justify-items:end; align-content:center; }
-.timeline-state .workspace-status { margin:0; }
+.timeline-state .workspace-status { margin:0; white-space:nowrap; }
 .slice-secondary { margin-top:12px; color:var(--office-muted); }
 .slice-secondary summary { cursor:pointer; width:fit-content; padding-block:12px; font-size:.88rem; font-weight:660; }
 .slice-message { font-size:.88rem; margin-block:8px; }
