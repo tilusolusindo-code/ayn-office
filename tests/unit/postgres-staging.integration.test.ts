@@ -664,3 +664,25 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     expect((await db.query('SELECT entry_id FROM ayn_office.finance_proof_reads')).rows).toEqual([{entry_id:claim.id}])
   } finally {await db.close()}
 },25000)
+
+it('requires Access before serving same-origin staging assets without connecting to PostgreSQL',async()=>{
+  const verify=vi.fn(async (assertion:string|undefined)=>assertion==='fixture-access'
+    ?{subject:'fixture',email:'fixture@example.invalid',expiresAt:Date.now()/1000+60}:undefined)
+  const connect=vi.fn(()=>{throw new Error('asset must not connect to PostgreSQL')})
+  const assets=vi.fn(async()=>new Response('synthetic office asset',{headers:{'Content-Type':'text/html','Cache-Control':'public, max-age=600'}}))
+  const worker=createPostgresStaging(verify,connect)
+  const bindings={...env,ASSETS:{fetch:assets}}
+  const requests=(path:string,token?:string,method='GET')=>worker.fetch(new Request(origin+path,
+    {method,headers:token?{'Cf-Access-Jwt-Assertion':token}:{}}),bindings)
+  expect((await requests('/')).status).toBe(401)
+  expect(assets).not.toHaveBeenCalled()
+  const page=await requests('/','fixture-access')
+  expect(await page.text()).toBe('synthetic office asset')
+  expect(page.headers.get('Cache-Control')).toBe('no-store')
+  expect(page.headers.get('X-Robots-Tag')).toBe('noindex, nofollow')
+  expect((await requests('/','fixture-access','POST')).status).toBe(405)
+  expect(assets).toHaveBeenCalledOnce()
+  expect(connect).not.toHaveBeenCalled()
+  expect((await requests('/api/v1/health')).status).toBe(401)
+  expect(assets).toHaveBeenCalledOnce()
+})

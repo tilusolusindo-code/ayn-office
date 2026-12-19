@@ -1,8 +1,9 @@
 import { bindings, defineConfig, triggers } from 'cf/config'
+import { postgresStagingConfig } from '../postgres-staging/worker-config.ts'
 import { localDatabaseId } from '../../configs/database.ts'
 import * as entrypoint from '../api/src/index.ts' with { type: 'cf-worker' }
 
-export default defineConfig({
+export default process.env.AYN_OFFICE_TARGET==='postgres-staging' ? postgresStagingConfig(true) : defineConfig({
   worker: {
     name: 'ayn-office',
     entrypoint,

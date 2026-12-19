@@ -61,6 +61,7 @@ type Client = ReturnType<typeof openHyperdrivePostgres>
 export interface PostgresStagingBindings extends WorkerBindings {
   AYN_HYPERDRIVE?: {connectionString:string}
   AYN_PUSH_HYPERDRIVE?: {connectionString:string}
+  ASSETS?: {fetch(request:Request):Promise<Response>}
 }
 
 const privateHeaders = {'Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow','X-Content-Type-Options':'nosniff'}
@@ -178,6 +179,16 @@ export function createPostgresStaging(
         validateEnv(bindings)
         const identity = await verify(request.headers.get('Cf-Access-Jwt-Assertion')??undefined,bindings)
         if (!identity) return Response.json({error:{code:'unauthorized'}},{status:401,headers:privateHeaders})
+        const path=new URL(request.url).pathname
+        if (env.ASSETS && path!=='/api' && !path.startsWith('/api/')) {
+          if (request.method!=='GET' && request.method!=='HEAD') {
+            return new Response(null,{status:405,headers:{...privateHeaders,Allow:'GET, HEAD'}})
+          }
+          const asset=await env.ASSETS.fetch(request)
+          const headers=new Headers(asset.headers)
+          for (const [key,value] of Object.entries(privateHeaders)) headers.set(key,value)
+          return new Response(asset.body,{status:asset.status,statusText:asset.statusText,headers})
+        }
         client = connect(env.AYN_HYPERDRIVE)
         requests.set(bindings,{client,identity})
         return await app.fetch(request,bindings,context)

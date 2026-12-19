@@ -313,8 +313,14 @@ Uji HTTP dan regresi D1 terkait 5/5, typecheck, lint, dan build staging lulus. S
 
 Gerbang ini merupakan latihan terarah, bukan bukti paritas seluruh data: histori audit lama, lampiran LPJ, data Google/Cron, dan variasi status Finance belum direkonsiliasi. Trigger `guard_finance_proof_upload` menolak impor metadata tanpa scope yang sah; fixture hanya menguji reimbursement tertunda dengan sesi sintetis temporer target. Bukti lama pada entri sudah direkonsiliasi memerlukan jalur impor historis yang diaudit terpisah, tanpa membuka izin runtime. Jangan menerapkan skenario ini ke data nyata atau cutover.
 
+## V0.9 · Pemeriksaan staging privat
+
+Build Office same-origin kini tersedia dengan `AYN_OFFICE_TARGET=postgres-staging pnpm build`; Worker memeriksa Access sebelum menyajikan aset. Build staging UI+API, API-only, baseline Office, budget aset, typecheck, lint dan uji gating aset lokal lulus. Konfigurasi tetap menutup workers.dev, preview dan Cron. [Laporan staging](STAGING_V09_READINESS.md) memisahkan bukti lokal dari pemeriksaan cloud hanya baca.
+
+**Staging cloud belum siap UAT:** deployment masih pada versi sebelumnya, Supabase sampai `0030`, domain Worker/Cron belum aktif, binding runner belum tersedia. Login Cloudflare Access/MFA pada kandidat, Google nyata, dan pengiriman Push perangkat belum dapat dibuktikan. Tidak ada penerapan cloud pada checkpoint ini.
+
 ## Pekerjaan berikutnya
 
 1. Lengkapi paritas histori dan status yang belum tercakup sebelum cutover; latihan impor terarah dengan fixture sintetis sudah lulus. Pertahankan D1/R2 sebagai rollback.
-2. Siapkan penyajian UI same-origin untuk staging tertutup dan binding pemroses Push terpisah sebelum uji edge; tanpa binding ini Cron Push sengaja tidak berjalan.
+2. Terapkan kandidat hanya pada staging yang tetap tertutup dan siapkan binding pemroses Push terpisah setelah migrasi staging diverifikasi; tanpa binding ini Cron Push tidak berjalan. Lihat urutan di [laporan staging](STAGING_V09_READINESS.md).
 3. Sebelum menyatakan V1 siap rilis, buktikan UAT Cloudflare Access dan MFA dalam staging tertutup; verifikasi Google OAuth/Calendar, PWA dan Web Push di Android/iPhone sungguhan. Tidak ada cutover atau deployment production tanpa izin pemilik.
