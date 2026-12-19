@@ -1,5 +1,10 @@
 # Changelog
 
+## Migrasi PostgreSQL dan Storage · checkpoint 7
+
+- Port impor dan rekonsiliasi Google meliputi stage atomik, cursor, kandidat, keputusan Google/lokal dan audit agenda. PostgreSQL 17 native memverifikasi empat skenario dengan dua sesi.
+- Skema rekonsiliasi diterapkan pada Supabase AYN Office. SQL smoke lulus dengan rollback fixture. Runtime dan Cron masih memakai D1/R2.
+
 ## Migrasi PostgreSQL dan Storage · checkpoint 6
 
 - Pilot PostgreSQL menambahkan antrean keluar Google Calendar dengan klaim baris, pemeriksaan lease, percobaan ulang, dan audit perubahan agenda yang sudah tersedia. Edit yang hanya mengubah catatan atau lokasi tidak mengantrekan patch Google.

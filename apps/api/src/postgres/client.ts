@@ -16,7 +16,7 @@ export function openSupabasePostgres(projectRef:string, connectionString:string)
   if (!pooler || !scopedRole || url.port!=='6543' || url.pathname!=='/postgres' || !url.password ||
       !['postgres:','postgresql:'].includes(url.protocol) || url.search || url.hash) throw invalid()
 
-  const sql = postgres(connectionString,{
+  return createPostgresClient(postgres(connectionString,{
     ssl:'verify-full',
     prepare:false,
     fetch_types:false,
@@ -25,8 +25,10 @@ export function openSupabasePostgres(projectRef:string, connectionString:string)
     query_timeout:12,
     queue_timeout:12,
     onnotice:()=>{},
-  })
+  }))
+}
 
+export function createPostgresClient(sql:postgres.Sql):PostgresClient {
   function queryClient(connection:Pick<typeof sql,'unsafe'>):QueryClient {
     return {
       async query<Row>(statement:string, params:(string|number|null)[] = []) {

@@ -7,6 +7,9 @@ import {googleRepository} from '../../apps/api/src/google/repository'
 import {postgresGoogle} from '../../apps/api/src/google/postgres-oauth'
 import {agendaSyncAccess,agendaSyncJobs} from '../../apps/api/src/sync/repository'
 import {postgresAgendaSyncAccess,postgresAgendaSyncJobs} from '../../apps/api/src/sync/postgres-outbox'
+import {googleImportRepository} from '../../apps/api/src/google/import-repository'
+import type {StagedChange} from '../../apps/api/src/google/import-repository'
+import {postgresGoogleImport} from '../../apps/api/src/google/postgres-import'
 import {startAccessHarness} from '../support/access'
 
 const subjects = ['owner','assistant','outsider','expired'] as const
@@ -20,7 +23,7 @@ let local:Awaited<ReturnType<typeof startAccessHarness>>
 beforeAll(async()=>{
   pg = new PGlite()
   local = await startAccessHarness(undefined,8)
-  for (const name of ['0001_iam_foundation','0005_agenda','0006_google_oauth','0007_agenda_google_outbox']) {
+  for (const name of ['0001_iam_foundation','0005_agenda','0006_google_oauth','0007_agenda_google_outbox','0008_google_reconciliation']) {
     await pg.exec(await readFile(new URL('../../database/postgres/'+name+'.sql',import.meta.url),'utf8'))
   }
   await pg.exec('SET search_path TO ayn_office, pg_catalog')
@@ -198,4 +201,75 @@ it('matches D1 outbox states, lease ownership, retries and private agenda protec
     expect(await owner.status(input.id)).toMatchObject({state:'cancelled',meet:'none'})
     await jobs.cooldown(cancelled,90)
   }
+},25000)
+
+it('matches D1 for incremental Google import, cursor reset and reconciliation',async()=>{
+  const actor = identity('assistant')
+  const hash = token('assistant')
+  const start = Date.now()+3600000
+  const connection = `INSERT INTO google_calendar_connections(subject,workspace_id,google_subject,google_email,
+    refresh_sealed,calendar_id,calendar_name,created_at)
+    VALUES ('assistant','office','import-google','import-google@example.invalid','sealed-import','calendar','Kalender',1)`
+  await pg.exec(connection)
+  await local.database.prepare(connection).run()
+  const change = (id:string,revision:string,link:string|null=null):Extract<StagedChange,{change:'update'}>=>({
+    id,revision,etag:revision,change:'update',title:'Synthetic '+revision,start,end:start+60000,
+    fingerprint:'fingerprint-'+revision,link,echo:false,
+  })
+  const outcomes = []
+  for (const [repo,agenda,sync,outsider,execute] of [
+    [googleImportRepository(local.database,actor,hash,'office'),agendaRepository(local.database,actor,hash,'office'),
+      agendaSyncAccess(local.database,actor,hash,'office'),googleImportRepository(local.database,actor,hash,'other'),
+      async (statement:string)=>{await local.database.prepare(statement).run()}],
+    [postgresGoogleImport(pg,actor,hash,'office'),postgresAgenda(pg,actor,hash,'office'),
+      postgresAgendaSyncAccess(pg,actor,hash,'office'),postgresGoogleImport(pg,actor,hash,'other'),
+      async (statement:string)=>{await pg.exec(statement)}],
+  ] as const) {
+    const due = () => execute("UPDATE google_calendar_pull SET next_at=0 WHERE subject='assistant'")
+    expect(await outsider.list({})).toBeNull()
+    expect(await repo.list({})).toEqual({entries:[],reviews:[],next:null,moreFromGoogle:false})
+    expect(await repo.claim('page-1')).toMatchObject({epoch:1,page_token:null,sync_token:null})
+    expect(await repo.claim('stale')).toBeNull()
+    expect((await repo.wait())?.seconds).toBeGreaterThan(0)
+    expect(await repo.stage('stale',1,[change('omit','v1')],null,'bad')).toBe(false)
+    expect(await repo.stage('page-1',1,[change('external','v1')],'page-2',null)).toBe(true)
+    expect(await repo.list({})).toMatchObject({moreFromGoogle:true,entries:[{id:'external'}]})
+    await due()
+    expect(await repo.claim('page-2')).toMatchObject({page_token:'page-2'})
+    expect(await repo.stage('page-2',1,[],null,'cursor-1')).toBe(true)
+    expect(await repo.importEvent('external','stale','import-agenda')).toBeNull()
+    expect(await repo.importEvent('external','v1','import-agenda')).toEqual({agendaId:'import-agenda',created:true})
+    expect(await repo.importEvent('external','v1','duplicate')).toEqual({agendaId:'import-agenda',created:false})
+    expect(await repo.list({})).toMatchObject({entries:[],moreFromGoogle:false})
+    expect(await sync.status('import-agenda')).toMatchObject({state:'imported'})
+
+    await due()
+    expect(await repo.claim('cursor-expired')).toMatchObject({sync_token:'cursor-1'})
+    expect(await repo.reset('wrong')).toBe(false)
+    expect(await repo.reset('cursor-expired')).toBe(true)
+    await due()
+    expect(await repo.claim('replacement')).toMatchObject({epoch:2,sync_token:null})
+    const linked = {id:'linked-agenda',visibility:'office' as const,title:'Linked',location:'',notes:'',
+      startsAt:new Date(start).toISOString(),endsAt:new Date(start+60000).toISOString()}
+    expect(await agenda.create(linked)).toMatchObject({status:'created'})
+    expect(await sync.connect(linked.id,false,'linked-remote')).toEqual({remote_id:'linked-remote'})
+    expect(await repo.stage('replacement',2,[change('external','v2'),change('linked-remote','edit','linked-remote')],null,'cursor-2')).toBe(true)
+    const review = await repo.list({})
+    expect(review?.reviews.map(r=>r.agendaId)).toEqual(['import-agenda','linked-agenda'])
+    expect(await sync.status('linked-agenda')).toMatchObject({state:'review'})
+    expect(await repo.decide({agendaId:'import-agenda',revision:'v2',localVersion:2,choice:'google'})).toBeNull()
+    expect(await repo.decide({agendaId:'import-agenda',revision:'v2',localVersion:1,choice:'google'})).toEqual({agenda_id:'import-agenda'})
+    expect(await repo.decide({agendaId:'linked-agenda',revision:'edit',localVersion:1,choice:'local'})).toEqual({agenda_id:'linked-agenda'})
+    expect(await agenda.get('import-agenda')).toMatchObject({version:2,title:'Synthetic v2'})
+    expect(await agenda.get('linked-agenda')).toMatchObject({version:1,title:'Linked'})
+    await due()
+    expect(await repo.claim('cancel')).toMatchObject({sync_token:'cursor-2'})
+    expect(await repo.stage('cancel',2,[{id:'external',change:'cancel',revision:'cancelled'},
+      {id:'linked-remote',change:'hidden'}],null,'cursor-3')).toBe(true)
+    expect(await repo.decide({agendaId:'import-agenda',revision:'cancelled',localVersion:2,choice:'google'})).toEqual({agenda_id:'import-agenda'})
+    expect(await agenda.get('import-agenda')).toMatchObject({status:'cancelled',version:3})
+    expect(await repo.list({})).toMatchObject({reviews:[]})
+    outcomes.push([review,await agenda.get('import-agenda'),await sync.status('linked-agenda')])
+  }
+  expect(outcomes[0]).toEqual(outcomes[1])
 },25000)

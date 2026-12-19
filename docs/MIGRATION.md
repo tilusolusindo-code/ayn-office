@@ -66,3 +66,10 @@ Latihan impor kini membandingkan sembilan tabel IAM. Trigger lifecycle dipasang 
 
 - `0007_agenda_google_outbox.sql` menambahkan antrean keluar, metadata tautan impor dan trigger yang melewati sinkronisasi untuk perubahan lokal saja. Pilot memakai `FOR UPDATE SKIP LOCKED` saat memilih pekerjaan. Pencatatan hasil memeriksa token lease, dan pelaksanaan memeriksa mandat aktif, generasi koneksi, kalender, dan cooldown. OAuth serta agenda tetap memakai format waktu yang sudah diuji.
 - Paritas mencakup penolakan agenda pribadi dan akses luar workspace, kepemilikan lease, retry, hasil Meet, edit lokal, dan pembatalan. SQL smoke pada Supabase menguji klaim dan trigger lalu me-rollback fixture. Verifikasi dua koneksi independen dan pengujian akses Worker ke PostgreSQL/Storage tetap syarat cutover. Port impor belum menjalankan pull, review, atau keputusan pengguna.
+
+### Checkpoint ketujuh · Impor dan rekonsiliasi Google
+
+- `0008_google_reconciliation.sql` menambahkan pull cursor, kandidat, view sumber, antrean review, serta audit keputusan. Impor membuat tautan dan agenda dalam satu transaksi dengan foreign key yang diperiksa saat commit. Trigger menghapus kandidat dan menulis audit melalui trigger agenda yang sudah tersedia.
+- Repository pilot menggunakan transaksi untuk stage, impor, serta keputusan. Penguncian baris pull menyelaraskan konsumsi kandidat dan perubahan cursor, dan kunci agenda/outbox mencegah keputusan memakai versi lama atau menimpa pekerjaan yang sedang dikirim.
+- Suite native menggunakan database sintetis baru pada socket PostgreSQL lokal, dua sesi dengan PID berbeda, dan menghapus hanya database uji yang dibuatnya. Jalankan `AYN_TEST_PG_SOCKET=/jalur/socket AYN_TEST_PG_PORT=5432 AYN_TEST_PG_USER=nama_role pnpm exec vitest run --config vitest.postgres.config.ts --maxWorkers=1` pada server lokal terisolasi. Role harness memerlukan izin membuat database.
+- SQL smoke Supabase lulus di proyek AYN Office. Port ini belum memilih PostgreSQL untuk route atau Cron dan belum mengganti transport ke Google.

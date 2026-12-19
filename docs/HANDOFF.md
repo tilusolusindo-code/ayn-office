@@ -123,8 +123,16 @@ Pilot `apps/api/src/sync/postgres-outbox.ts` mencakup status, penautan, klaim de
 
 Paritas dan regresi terfokus agenda/sinkronisasi lulus 7/7. Regresi penuh Vitest lulus 89/89 dengan `--maxWorkers=2 --testTimeout=45000`. Playwright agenda dan Google Calendar di Chromium desktop serta emulasi ponsel lulus 4/4 pada runtime D1. Typecheck, lint dan build lulus. `database/postgres/smoke-google-outbox.sql` lulus pada Supabase, termasuk klaim, trigger edit lokal, dan pembatalan. Pemeriksaan setelah rollback menunjukkan nol workspace, antrean, dan tautan impor, dengan 22 tabel ber-RLS. Uji klaim bersaing dari dua koneksi independen masih tertunda.
 
+## Checkpoint 7 · Impor, rekonsiliasi dan konkurensi Google
+
+Pilot PostgreSQL memindahkan pull cursor, kandidat impor, peninjauan perubahan, dan keputusan Google/lokal. Stage dan pembaruan cursor berjalan dalam satu transaksi. Penguncian baris pull mencegah konsumsi kandidat ganda. Keputusan rekonsiliasi mengunci agenda dan baris outbox lalu memeriksa ulang versi sebelum audit ditulis. Route dan Cron tetap pada D1/R2.
+
+Migrasi `0008_google_reconciliation.sql` diterapkan ke Supabase AYN Office. `smoke-google-reconciliation.sql` lulus dan me-rollback fixture. Pemeriksaan akhir mencatat 26 tabel ber-RLS, bucket privat, dan nol workspace, keputusan Google serta objek Storage.
+
+Regresi Vitest 90/90 dan typecheck, lint, build lulus. Setelah perbaikan binding JSON Postgres.js, tes terfokus lulus 11/11 dan suite PostgreSQL 17 native lulus 4/4 dengan dua koneksi fisik. Suite memverifikasi klaim outbox pada baris terpisah, impor satu kali, penolakan keputusan usang setelah perubahan bersaing, dan rollback atomik saat penulisan cursor gagal.
+
 ## Pekerjaan berikutnya
 
 1. Jalankan probe dari lingkungan dengan akses TCP ke pooler memakai DSN role khusus, lalu uji upload, download dan cleanup Storage dengan Worker Secret proyek AYN Office. Aktifkan Cloudflare Access Free sebelum membuka staging.
-2. Port impor serta rekonsiliasi Google, lalu daftar program dengan jumlah LPJ final, tim, keuangan, dokumen dan LPJ. Uji transaksi dengan dua koneksi PostgreSQL independen, latih impor skema penuh dan rekonsiliasi lampiran sebelum mengganti runtime.
+2. Port daftar program dengan jumlah LPJ final, tim, keuangan, dokumen dan LPJ. Latih impor skema penuh dan rekonsiliasi lampiran sebelum mengganti runtime.
 3. Lanjutkan V0.6 dari draf/persetujuan CMS dan snapshot publik terisolasi, kemudian gift card sintetis dan perdagangan demo.
