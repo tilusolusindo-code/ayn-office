@@ -41,10 +41,10 @@ production atau mengubah guard untuk membuat demo terlihat lengkap.
   Data staging hanya melalui [fixture dan matriks UAT terarah](V1_STAGING_UAT.md);
   identitas kedua tidak dibuat otomatis dan tidak boleh menyetujui pengajuan
   atas nama pemilik yang sama.
-- **Histori:** latihan terakhir mencakup 33 tabel dan lima objek sintetis,
+- **Histori:** latihan terakhir mencakup 36 tabel dan lima objek sintetis,
   antara lain bukti keuangan rekonsiliasi, lampiran LPJ, snapshot keuangan,
-  audit, komentar, dan notifikasi Team Office terkait. Dua transfer melalui tiga generasi menjaga audit dan kotak masuk aktif.
-  Masih ada 25 tabel histori
+  audit, komentar, dan notifikasi Team Office terkait. Transfer tiga generasi dan tiga jenis keputusan persetujuan menjaga audit dan kotak masuk.
+  Masih ada 22 tabel histori
   PostgreSQL yang belum diverifikasi. Ini bukan importir umum/live. Sebelum cutover: setujui
   cakupan domain, inventaris, urutan lintas event, rekonsiliasi dan pemulihan.
 
@@ -134,3 +134,15 @@ Jangan hapus resource rollback atau jalankan migrasi balik destruktif.
   tidak diotorisasi. Integrasikan pada kandidat sebelum regresi final.
 - Readiness production tetap menunggu persetujuan desain, gerbang backend,
   satu regresi terintegrasi, dan hasil UAT. Tidak ada merge/deployment sekarang.
+
+## Bukti rollback database dan PWA sebelum integrasi desain
+
+- Rehearsal PGlite `node --test tests/postgres/v1-additive-rollback.test.mjs`
+  membandingkan akses agenda, mandat dan keuangan pada schema 0030 sebelum
+  dan sesudah penambahan 0031–0036, mempertahankan data/audit yang dikomit,
+  membatalkan penulisan gagal dan memeriksa isolasi runner. Bukan
+  rollback database/Worker cloud dan tidak mengarahkan runtime ke D1.
+- `node --test tests/pwa/service-worker-browser.test.mjs` pada Chromium
+  nyata membuktikan service worker baru menunggu tab lama selesai, tidak
+  mengisi CacheStorage, dan tidak menyajikan isi privat saat offline.
+  Instalasi perangkat fisik dan pengamatan staging setelah login tetap terbuka.

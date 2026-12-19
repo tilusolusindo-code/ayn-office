@@ -11,6 +11,7 @@ import { checkPrivateAssetParity } from './check-private-asset-parity.mjs'
 import { inspectSyntheticInventory } from './history-inventory.mjs'
 import { chronologicalHistory } from './history-timeline.mjs'
 import { planTeamReplay } from './history-team.mjs'
+import { planApprovalReplay } from './history-approvals.mjs'
 
 const d1Migrations=new URL('../migrations/',import.meta.url)
 const pgMigrations=new URL('./',import.meta.url)
@@ -32,6 +33,7 @@ const size=(key)=>objects[key].length
 // Explicit allowlist: no existing workspace, login state, provider credentials or queues ever opened.
 const orderedTables=['workspaces','identities','mandates','agenda_entries','team_tasks','team_task_audit','team_task_notifications',
   'team_task_comments','team_task_comment_audit','team_task_comment_notifications','team_task_transfers','team_task_attachments',
+  'approval_requests','approval_audit','approval_notifications',
   'pora_programs','pora_events','pora_program_audit','pora_event_audit','access_events',
   'finance_entries','finance_proofs','finance_entry_audit',
   'pora_event_reports','pora_event_report_audit','pora_report_finance_snapshots','finance_proof_reads','finance_export_audit','pora_report_exports',
@@ -79,6 +81,22 @@ const seed=(db)=>{
         ${time+900},${time+1100},'Synthetic return',${time+60});
     INSERT INTO team_task_comments(id,task_id,author_mandate_id,body,created_at,assignment_generation)
       VALUES ('task-comment-return','task-fixture','fixture-pa','Synthetic return note',${time+70},3);
+    INSERT INTO approval_requests(id,requester_mandate_id,reviewer_mandate_id,title,description,updated_by_mandate_id,
+      created_at,updated_at) VALUES
+      ('approval-confirm','fixture-pa','fixture-owner','Synthetic internal request','Approve a fictitious office request',
+        'fixture-pa',${time-15},${time-15}),
+      ('approval-refuse','fixture-relief','fixture-owner','Synthetic decision','Decline a fictitious office request',
+        'fixture-relief',${time-14},${time-14}),
+      ('approval-withdraw','fixture-pa','fixture-owner','Synthetic withdrawal','Withdraw a fictitious office request',
+        'fixture-pa',${time-13},${time-13});
+    UPDATE approval_requests SET status='approved',updated_by_mandate_id='fixture-owner',version=2,updated_at=${time-12}
+      WHERE id='approval-confirm';
+    UPDATE approval_requests SET status='rejected',updated_by_mandate_id='fixture-owner',version=2,updated_at=${time-11},
+      decision_note='Synthetic decision note' WHERE id='approval-refuse';
+    UPDATE approval_requests SET status='withdrawn',updated_by_mandate_id='fixture-pa',version=2,updated_at=${time-10}
+      WHERE id='approval-withdraw';
+    UPDATE approval_notifications SET read_at=${time-9}
+      WHERE (request_id='approval-confirm' AND version=2) OR (request_id='approval-withdraw' AND version=1);
     INSERT INTO pora_programs(workspace_id,id,name,description,created_by_mandate_id,updated_by_mandate_id,created_at,updated_at)
       VALUES ('synthetic-v09','program-fixture','Synthetic program','','fixture-owner','fixture-owner',${time-50},${time-50});
     INSERT INTO pora_events(workspace_id,id,program_id,name,description,venue,starts_at_ms,ends_at_ms,status,
@@ -174,7 +192,7 @@ try {
   // Reconstruct the tested finance/report histories from their audited versions without
   // disabling triggers or granting runtime permissions. Other histories need their own import plan.
   const derived=new Set(['pora_program_audit','pora_event_audit','access_events','finance_entry_audit',
-    'pora_event_report_audit','pora_report_finance_snapshots','team_task_audit','team_task_comment_audit'])
+    'pora_event_report_audit','pora_report_finance_snapshots','team_task_audit','team_task_comment_audit','approval_audit'])
   const chronologically=(table,parent,id,workspace)=>snapshot[table].rows
     .filter(row=>row.workspace_id===workspace&&row[parent]===id).sort((a,b)=>Number(a.version)-Number(b.version))
   const history=chronologicalHistory([
@@ -224,6 +242,17 @@ try {
   // give the original assignee/due date and the generation in which comments
   // must trigger; inserting only final snapshots would lose older notifications.
   const mandateById=new Map(snapshot.mandates.rows.map(row=>[row.id,row]))
+  const approvalPlans=new Map(snapshot.approval_requests.rows.map(row=>[row.id,planApprovalReplay(row,
+    snapshot.approval_audit.rows.filter(audit=>audit.request_id===row.id),mandateById)]))
+  assert.equal(snapshot.approval_audit.rows.length,[...approvalPlans.values()].reduce((n,p)=>n+1+Number(!!p.decision),0))
+  async function replayApprovalDecisions(tx) {
+    for (const [id,{decision}] of approvalPlans) {
+      if (!decision) continue
+      const result=await tx.query("UPDATE approval_requests SET status=$1,decision_note=$2,updated_by_mandate_id=$3,version=$4,updated_at=$5 WHERE id=$6 AND status='pending'",
+        [decision.status,decision.note,decision.actor_mandate_id,decision.version,decision.occurred_at,id])
+      assert.equal(result.affectedRows,1,'approval must transition once from pending')
+    }
+  }
   const teamPlans=new Map(snapshot.team_tasks.rows.map(task=>[task.id,planTeamReplay(task,
     snapshot.team_task_transfers.rows.filter(row=>row.task_id===task.id),
     snapshot.team_task_comments.rows.filter(row=>row.task_id===task.id),mandateById)]))
@@ -273,7 +302,8 @@ try {
           if (derived.has(name)||['finance_proofs','team_task_comments','team_task_transfers'].includes(name)) continue
           if (name==='team_task_notifications') await replayTeam(tx)
           if (name==='finance_proof_reads') await replayHistory(tx)
-          if (name==='team_task_notifications'||name==='team_task_comment_notifications') {
+          if (name==='approval_notifications') await replayApprovalDecisions(tx)
+          if (['team_task_notifications','team_task_comment_notifications','approval_notifications'].includes(name)) {
             await restoreNotificationIdentity(tx,name,columns,rows)
             continue
           }
@@ -282,6 +312,7 @@ try {
           const command=`INSERT INTO ${quote(name)} (${names.map(quote).join(',')}) VALUES (${placeholders.join(',')})`
           for (const row of rows) {
             let values=row
+            if (name==='approval_requests') values=approvalPlans.get(row.id).initial
             if (name==='team_tasks') {
               const {initialAssignee,initialDue}=teamPlans.get(row.id)
               values={...row,assignee_mandate_id:initialAssignee,due_at:initialDue,
@@ -316,6 +347,13 @@ try {
           assert.equal(visible.length,1)
           assert.deepEqual(visible,sourceVisible)
         }
+        const approvalInbox='SELECT id,recipient_subject,kind,read_at IS NOT NULL AS was_read FROM visible_approval_notifications ORDER BY id'
+        const sourceApprovalInbox=source.prepare(approvalInbox).all().map(row=>({
+          id:row.id,recipient_subject:row.recipient_subject,kind:row.kind,was_read:Boolean(row.was_read),
+        }))
+        assert.equal(sourceApprovalInbox.length,6)
+        assert.equal(sourceApprovalInbox.filter(row=>row.was_read).length,2)
+        assert.deepEqual((await tx.query(approvalInbox)).rows,sourceApprovalInbox)
         const finalized=(await tx.query(`SELECT event_id,report_version::int,accepted_expense::int,reconciled_expense::int
           FROM pora_report_finance_snapshots ORDER BY event_id`)).rows
         assert.deepEqual(finalized,[{event_id:'event-fixture',report_version:2,accepted_expense:19300,reconciled_expense:19300},
@@ -356,7 +394,7 @@ try {
   }
   assert.equal(source.prepare('SELECT COUNT(*) AS count FROM push_demo_devices').get().count,1)
   console.log(JSON.stringify({status:'verified',tables,inventory,
-    objects:parity.target.objects,creditsRemaining:10,sourceUnchanged:true,rollbackDatabaseAndFiles:true,requiresNewSessionAndOptIn:true,financeProofRuntimeGuardPreserved:true,lpjSnapshotParity:true,teamTransferGenerationParity:true},null,2))
+    objects:parity.target.objects,creditsRemaining:10,sourceUnchanged:true,rollbackDatabaseAndFiles:true,requiresNewSessionAndOptIn:true,financeProofRuntimeGuardPreserved:true,lpjSnapshotParity:true,teamTransferGenerationParity:true,approvalDecisionParity:true},null,2))
 } finally {
   try {source.close();await target.close()} finally {await rm(root,{recursive:true,force:true})}
 }

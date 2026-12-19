@@ -478,3 +478,17 @@ setelah login, dan sebelum cutover resmi.
 - Setelah persetujuan tampilan Codex, integrasikan hasilnya hanya ke kandidat
   terlebih dahulu, lalu jalankan regresi final. Ikuti [gerbang V1](V1_RELEASE_GATE.md)
   dan [checklist pemilik](V1_OWNER_UAT.md) untuk item yang belum bisa ditutup.
+
+### V1 · Riwayat persetujuan, rollback skema, dan pembaruan PWA
+
+- Latihan histori lokal meningkat menjadi 36 tabel, lima objek cocok dan
+  22 tabel tertunda. Tiga tabel persetujuan mencakup persetujuan, penolakan,
+  penarikan, audit keputusan dan enam notifikasi dengan dua status sudah
+  dibaca. Tes perencana persetujuan 3/3 dan transfer 3/3 lulus.
+- Uji PGlite rollback skema 1/1 lulus: operasi lama sesudah 0031–0036 tetap
+  berfungsi, transaksi gagal dan auditnya dibatalkan, perubahan yang sudah
+  dikomit tetap ada, dan peran runner terpisah. Ini bukan pemulihan cloud.
+- Chromium 1/1 lulus untuk pembaruan service worker dan pencegahan data
+  privat offline. Tidak ada perubahan runtime/browser UI. Android dan
+  iPhone fisik, Google Calendar dan Push nyata, serta byte Storage staging
+  tetap menunggu langkah pada checklist UAT. Tidak ada deploy atau perubahan cloud.
