@@ -12,6 +12,7 @@ import { ReimbursementPanel } from './reimbursement-panel'
 import { SecretariatPanel } from './secretariat-panel'
 import { CmsPanel } from './cms-panel'
 import { ApprovalPanel } from './approval-panel'
+import { clearPushDemoDevice,PushDemoPanel } from './push-demo-panel'
 
 export function AccessPanel() {
   const [invitation, setInvitation] = useState<string>()
@@ -92,6 +93,7 @@ export function AccessPanel() {
     try {
       const response = await fetch(SESSION_PATH, { method: 'DELETE' })
       if (!response.ok) throw new Error('Could not revoke session')
+      clearPushDemoDevice()
       setSession(undefined)
     } catch {
       setMessage('Sesi belum dapat diakhiri. Coba lagi.')
@@ -128,6 +130,7 @@ export function AccessPanel() {
       {session && (
         <>
           <AccessNotifications key={'notices:' + session.email} />
+          <PushDemoPanel key={'push-demo:' + session.email} />
           <InvitationPanel key={session.email} mandates={session.mandates} />
           <TeamPanel key={'team:' + session.email} mandates={session.mandates} />
           <ApprovalPanel key={'approvals:' + session.email} mandates={session.mandates} />

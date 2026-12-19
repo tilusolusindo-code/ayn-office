@@ -108,3 +108,7 @@ Pimpinan dan PA dengan mandat workspace aktif boleh melihat draf hanya di worksp
 ### Perdagangan simulasi
 
 Hanya mode Office development dengan demo eksplisit. Pimpinan menerbitkan gift card sintetis; Pimpinan dan PA membaca serta mencatat pesanan simulasi hanya dalam workspace mandat aktif. Server menentukan harga dan saldo; scope gabungan workspace/kartu serta pemeriksaan saldo atomik mencegah pemakaian lintas workspace atau saldo ganda. Tidak ada akses dari Worker Public Web, pembayaran, efek kas, atau pengiriman.
+
+### Notifikasi perangkat dan pengingat
+
+Pengguna hanya dapat mengaktifkan, menautkan atau mencabut perangkat dalam sesi sendiri. Perangkat lain tidak diwarisi. Cron mempertimbangkan agenda kantor hanya untuk Pimpinan/PA dalam workspace yang sama dan agenda pribadi hanya untuk Pimpinan pemilik. Agenda yang ditautkan/diimpor dari Google dikecualikan dari pengingat AYN sehingga alur Google tidak ditimpa. Resolusi klik memakai tag buram, sesi/perangkat asal, dan izin aktif; tidak membuka isi tanpa pemeriksaan modul.

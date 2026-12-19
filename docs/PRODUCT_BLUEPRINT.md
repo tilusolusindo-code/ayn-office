@@ -46,3 +46,6 @@ Alur editorial internal tersedia lokal: PA membuat, merevisi, dan mengajukan dra
 ## Status V0.7
 
 Operator dapat membuat, meninjau, membackup dan memulihkan satu batch tetap data sintetis, serta menjalankan latihan cleanup D1/R2 lokal terisolasi. Tidak ada pemulihan produksi atau koneksi ke proyek lain.
+
+
+V0.7 juga mempunyai preferensi lokal, D1/Cron dengan deduplikasi per perangkat, retry, pengingat agenda AYN dan briefing harian. Adaptor Web Push development tersedia dalam keadaan off. Perangkat nyata, penerimaan provider, konfigurasi staging dan rilis tidak disimpulkan dari tes sintetis.

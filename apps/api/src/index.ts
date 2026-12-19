@@ -6,6 +6,8 @@ import { accessRoutes } from './access/routes'
 import { delegationRoutes } from './access/delegation-routes'
 import { notificationRoutes } from './access/notification-routes'
 import { teamRoutes } from './team/routes'
+import { pushDemoRoutes } from './push/routes'
+import { runScheduledPushSimulation } from './push/service'
 import { poraRoutes } from './pora/routes'
 import { financeRoutes } from './finance/routes'
 import { archiveRoutes } from './archive-routes'
@@ -48,6 +50,7 @@ export function createApp(verifyAccess?: ReturnType<typeof createAccessVerifier>
   app.route('/', delegationRoutes(verifyAccess))
   app.route('/', notificationRoutes(verifyAccess))
   app.route('/', teamRoutes(verifyAccess))
+  app.route('/', pushDemoRoutes(verifyAccess))
   app.route('/', approvalRoutes(verifyAccess))
   app.route('/', poraRoutes(verifyAccess))
   app.route('/', financeRoutes(verifyAccess))
@@ -73,6 +76,6 @@ export default {
   fetch: createApp().fetch,
   scheduled(_event: ScheduledController, env: WorkerBindings, context: ExecutionContext) {
     context.waitUntil(runScheduledAgendaSync(env))
-    context.waitUntil(runScheduledTeamReminders(env))
+    context.waitUntil(runScheduledTeamReminders(env).finally(()=>runScheduledPushSimulation(env)))
   },
 }

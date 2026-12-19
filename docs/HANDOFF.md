@@ -2,7 +2,7 @@
 
 ## Milestone aktif
 
-V0.7 aktif. Pengelola demo dan latihan pemulihan lokal tersedia; Web Push pada checkpoint berikutnya. Staging autentikasi aplikasi belum terverifikasi.
+V0.7 · cakupan lokal selesai: pengelola demo, latihan pemulihan, Web Push simulasi, agenda dan briefing. Staging autentikasi dan penerimaan push perangkat nyata belum terverifikasi.
 
 ## Pekerjaan tersimpan
 
@@ -73,6 +73,12 @@ V0.7 aktif. Pengelola demo dan latihan pemulihan lokal tersedia; Web Push pada c
 - Latihan melintasi dua simulator terpisah, membandingkan snapshot yang dipulihkan, kemudian memastikan cleanup. Cek terarah D1/R2 2/2, regresi Vitest 74/74, typecheck, lint, build, dan perintah `pnpm demo:local rehearse` lulus. Penolakan konflik dan data yang telah berubah sengaja melindungi state operator.
 - Backup dan pemulihan hanya berlaku untuk resep tetap sintetis. Tidak ada klaim bahwa backup aplikasi biasa atau public snapshot sudah didukung.
 
+## V0.7 · Web Push, agenda dan briefing
+
+- Perangkat per sesi, preferensi kategori, jam tenang, deduplikasi dan lease D1, retry, pencabutan, serta batas Cron. Agenda asli AYN diingatkan 15 menit sebelum mulai; agenda Google tidak diduplikasi. Briefing harian menggunakan offset perangkat. Payload hanya tag buram; klik diperiksa pada sesi/perangkat dan akses terbaru.
+- `0042_push_simulation.sql`, `0043_push_browser_subscriptions.sql`, `0044_push_agenda_categories.sql`. Adaptor Web Push memakai dependensi terpatok; off secara default dengan aktivasi development terpisah. Tidak ada key, koneksi provider nyata, deployment, aktivitas Rekhastha, atau perubahan branch migrasi.
+- Lihat [panduan notifikasi](PWA_NOTIFICATIONS_CALENDAR.md#status-implementasi-v07) dan [audit keamanan](SECURITY.md#audit-cakupan-v07). Regresi lokal: 79/79 Vitest, 36/36 Playwright, typecheck, lint, build Office/Public Web, dan 44 migrasi D1 (integritas OK, nol pelanggaran FK). Hasil audit dependensi produksi: 0 advisory yang dilaporkan. Uji staging dan lock-screen Android/iPhone tetap terbuka; hasil fixture 202 bukan pengiriman perangkat.
+
 ## File, migrasi, dan verifikasi
 
 - Modul `apps/api/src/finance`, panel Finance, kontrak Finance, serta migrasi `0024_finance_cash_ledger.sql` dan `0025_finance_budget_lines.sql`.
@@ -113,5 +119,5 @@ Pemilik membuat repository privat [tilusolusindo-code/ayn-office](https://github
 
 ## Pekerjaan berikutnya
 
-1. Lanjutkan V0.7 dengan Web Push lokal yang terdeduplikasi, preferensi dan alarm agenda. Integrasi Google dan push nyata, staging multi-perangkat, serta publikasi live tetap memerlukan verifikasi/otorisasi terpisah. Branch migrasi tidak dicampur ke branch CMS.
+1. Berikutnya V0.8: pengalaman mobile, aksesibilitas, pemasangan PWA dan performa. V0.9: uji Google, Web Push nyata pada Android/iPhone dan login Access di staging. Branch migrasi tetap terpisah.
 2. Sebelum penggunaan data nyata atau staging/production, periksa izin serta kebijakan dan biaya penyimpanan, akses dan retensi.
