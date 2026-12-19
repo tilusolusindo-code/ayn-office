@@ -26,6 +26,19 @@
   .office-header { @apply border-b border-[#e4dbde] bg-white; }
   .header-content { @apply flex min-h-16 items-center gap-3 text-sm font-semibold tracking-wide; }
   .monogram { @apply grid size-8 place-items-center rounded-sm bg-burgundy font-serif text-lg text-white; }
+  .entry-card {
+    @apply mx-auto mt-8 max-w-md overflow-hidden rounded-2xl border border-[#e5d9dd] border-t-4 border-t-burgundy bg-white p-6 sm:mt-20 sm:p-9;
+    box-shadow: 0 18px 40px -30px #641d3160;
+  }
+  .entry-card h1 { @apply font-serif text-[2rem] leading-tight tracking-tight sm:text-4xl; }
+  .entry-description { @apply mt-2 text-sm leading-relaxed text-[#5b5255]; }
+  .entry-primary { @apply mt-6 flex min-h-12 w-full items-center justify-center rounded-lg bg-burgundy px-4 py-3 text-base font-semibold text-white hover:bg-[#491321] disabled:bg-[#6f5860]; }
+  .entry-message:not(:empty) { @apply mt-3 rounded border border-[#e5d9dd] bg-[#faf6f7] px-3 py-2 text-sm leading-relaxed text-[#631d30]; }
+  .entry-help { @apply mt-4 border-t border-[#eee5e8] text-sm text-[#5b5255]; }
+  .entry-help summary { @apply min-h-11 cursor-pointer py-3 font-medium text-burgundy; }
+  .entry-help p { @apply leading-relaxed; }
+  .entry-connection { @apply mt-4 flex flex-wrap items-center justify-between gap-x-2 rounded-lg bg-[#faf6f7] px-3 py-1 text-sm text-[#631d30]; }
+  .entry-connection button { @apply min-h-11 font-semibold underline underline-offset-3 disabled:opacity-60; }
   .intro { @apply mt-10 border-l-4 border-burgundy bg-white px-6 py-10 sm:mt-20 sm:px-10 sm:py-14; }
   .eyebrow { @apply text-xs font-semibold tracking-wider text-burgundy uppercase; }
   .intro h1 { @apply mt-3 font-serif text-5xl leading-none tracking-tight sm:text-7xl; }

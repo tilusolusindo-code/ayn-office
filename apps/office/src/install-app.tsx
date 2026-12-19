@@ -24,7 +24,7 @@ function isInstalled() {
   return window.matchMedia('(display-mode: standalone)').matches || ios.standalone === true
 }
 
-export function InstallApp() {
+export function InstallApp({visible}:{visible:boolean}) {
   const [installed, setInstalled] = useState(isInstalled)
   const [prompt, setPrompt] = useState<InstallPromptEvent>()
   const [state, setState] = useState<InstallState>('idle')
@@ -57,7 +57,7 @@ export function InstallApp() {
     }
   }, [])
 
-  if (!window.isSecureContext || !('serviceWorker' in navigator)) return null
+  if (!visible || !window.isSecureContext || !('serviceWorker' in navigator)) return null
 
   const waiting = state === 'waiting'
   const fallback = state === 'dismissed' || state === 'error'

@@ -337,6 +337,12 @@ Workspace `AYN Office UAT Synthetic` dan satu undangan owner terikat alamat Acce
 
 Login UAT terhenti karena organisasi belum memiliki Access App Launcher. App Launcher diaktifkan dengan satu kebijakan Allow yang terikat identitas pemilik dan IdP Cloudflare yang sudah ada. Kebijakan Access staging, audience dan TOTP wajib tidak berubah. Link `/AddMfaDevice` kini mencapai halaman App Launcher tanpa pesan belum diaktifkan. Jika masuk ke beranda, pemilik dapat memilih Account → MFA devices → Add an MFA device. Verifikasi setelah pendaftaran, redirect terautentikasi, dan dashboard menunggu sesi pemilik. Tidak ada deployment ulang atau perubahan database.
 
+## V0.9 · Layar masuk mobile disederhanakan
+
+Layar sebelum login memakai kartu ringkas dengan satu tombol `Masuk` atau `Terima undangan` yang terlihat tanpa gulir di 320 px. Bantuan untuk pengguna tanpa mandat dapat dibuka bila diperlukan. Pemeriksa koneksi hanya terlihat sebelum login bila ada gangguan; panduan pemasangan tersedia setelah masuk, dengan listener browser dipasang sejak halaman awal agar prompt tidak hilang. Konten dashboard, alur otorisasi, Worker backend dan database tidak diubah.
+
+Playwright 24/24 pada Chromium desktop dan emulasi HP, termasuk penerimaan undangan sintetis, percobaan ulang koneksi, fokus keyboard, CMS, dan prompt PWA. Typecheck, lint terarah, build staging dan budget aset awal lulus (101.326 byte JS gzip, 5.295 byte CSS gzip). Bukan uji browser perangkat nyata setelah deploy.
+
 ## Pekerjaan berikutnya
 
 1. Lengkapi paritas histori dan status yang belum tercakup sebelum cutover; latihan impor terarah dengan fixture sintetis sudah lulus. Pertahankan D1/R2 sebagai rollback.

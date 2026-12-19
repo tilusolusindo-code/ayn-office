@@ -1,5 +1,7 @@
 import { ACCEPT_INVITATION_PATH, SESSION_PATH, invitationClaim, sessionResponse } from '@ayn/contracts'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { InstallApp } from './install-app'
 import { mandateLabel } from './access-labels'
 import type { AccessSession } from './access-labels'
 import { clearPushDemoDevice } from './push-device-local'
@@ -15,7 +17,14 @@ async function boundedRequest(url:string,options:RequestInit) {
   finally {window.clearTimeout(timer)}
 }
 
-export function AccessPanel() {
+interface AccessPanelProps {
+  connectionProblem:boolean
+  retrying:boolean
+  retryConnection:()=>void
+  workspaceOverview:ReactNode
+}
+
+export function AccessPanel({connectionProblem,retrying,retryConnection,workspaceOverview}:AccessPanelProps) {
   const [invitation, setInvitation] = useState<string>()
   const [session, setSession] = useState<AccessSession>()
   const [busy, setBusy] = useState(true)
@@ -86,7 +95,7 @@ export function AccessPanel() {
       const response = await boundedRequest(SESSION_PATH, { method: 'POST' })
       if (!response.ok) {
         setMessage(response.status === 403
-          ? 'Akun ini belum memiliki mandat aktif.'
+          ? 'Belum ada akses. Buka tautan undangan dari pengelola ruang kerja.'
           : response.status === 401
             ? 'Masuk melalui Cloudflare Access untuk melanjutkan.'
             : 'Sesi belum dapat dibuat. Coba lagi.')
@@ -124,30 +133,49 @@ export function AccessPanel() {
 
   return (
     <>
-      <section className="access-panel" aria-labelledby="access-title">
-        <h2 id="access-title">Akses ruang kerja</h2>
-        {session && (
-          <>
+      {!session ? (
+        <section className="entry-card" aria-labelledby="entry-title">
+          <h1 id="entry-title">{invitation ? 'Terima undangan' : 'Masuk ke ruang kerja'}</h1>
+          <p className="entry-description">{invitation
+            ? 'Gunakan email yang menerima undangan ini.'
+            : 'Buka ruang kerja privat Anda bersama tim.'}</p>
+          <button ref={signInButton} className="entry-primary" disabled={busy} type="button" onClick={signIn}>
+            {busy ? 'Memeriksa akses…' : invitation ? 'Terima undangan' : 'Masuk'}
+          </button>
+          <p className="entry-message" aria-live="polite">{message}</p>
+          {!invitation && (
+            <details className="entry-help">
+              <summary>Belum punya akses?</summary>
+              <p>Buka tautan undangan dari pengelola ruang kerja di browser yang sama, lalu pilih <strong>Terima undangan</strong>.</p>
+            </details>
+          )}
+          {connectionProblem && (
+            <div className="entry-connection">
+              <p role="status">{retrying ? 'Memeriksa koneksi…' : 'Aplikasi belum bisa terhubung.'}</p>
+              <button type="button" disabled={retrying} onClick={retryConnection}>Periksa ulang</button>
+            </div>
+          )}
+        </section>
+      ) : (
+        <>
+          {workspaceOverview}
+          <section className="access-panel" aria-labelledby="access-title">
+            <h2 id="access-title">Akses ruang kerja</h2>
             <p>{session.email}</p>
             <ul>
               {session.mandates.map((mandate) => (
-                <li key={mandate.id}>
-                  {mandateLabel(mandate)}
-                </li>
+                <li key={mandate.id}>{mandateLabel(mandate)}</li>
               ))}
             </ul>
-          </>
-        )}
-        {invitation && <p>Gunakan akun Cloudflare Access yang menerima undangan ini.</p>}
-        <p className="access-message" aria-live="polite">{message}</p>
-        {busy && !session && <p>Memeriksa akses…</p>}
-        {(!session || invitation) && (
-          <button ref={signInButton} disabled={busy} type="button" onClick={signIn}>
-            {invitation ? 'Terima undangan' : 'Masuk'}
-          </button>
-        )}
-        {session && <button disabled={busy} type="button" onClick={signOut}>Akhiri sesi aplikasi</button>}
-      </section>
+            {invitation && <p>Gunakan akun Cloudflare Access yang menerima undangan ini.</p>}
+            <p className="access-message" aria-live="polite">{message}</p>
+            {invitation && (
+              <button disabled={busy} type="button" onClick={signIn}>Terima undangan</button>
+            )}
+            <button disabled={busy} type="button" onClick={signOut}>Akhiri sesi aplikasi</button>
+          </section>
+        </>
+      )}
       {session && (
         <WorkspaceBoundary key={session.email}>
           <Suspense fallback={<p className="workspace-loading" role="status">Memuat ruang kerja…</p>}>
@@ -155,6 +183,7 @@ export function AccessPanel() {
           </Suspense>
         </WorkspaceBoundary>
       )}
+      <InstallApp visible={Boolean(session)} />
     </>
   )
 }

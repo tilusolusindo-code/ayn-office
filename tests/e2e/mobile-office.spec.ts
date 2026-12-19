@@ -1,5 +1,6 @@
 import { expect,test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { hashToken } from '../../apps/api/src/access/repository'
 import { startAccessHarness } from '../support/access'
 
 async function setup(page:Page) {
@@ -12,7 +13,7 @@ async function setup(page:Page) {
         VALUES ('w-owner','owner','screen','owner',unixepoch()-1,unixepoch()+7200)`),
     ])
     const jwt=await h.assertion('owner')
-    await page.route(/\/api\/v1\/(auth\/session|push-demo\/|access\/notifications)/,async route=>{
+    await page.route(/\/api\/v1\/(auth\/(?:session|invitations\/accept)|push-demo\/|access\/notifications)/,async route=>{
       const input=route.request()
       const headers=new Headers(await input.allHeaders())
       headers.set('Cf-Access-Jwt-Assertion',jwt)
@@ -70,4 +71,40 @@ test('kegagalan memuat modul tidak menghilangkan kontrol sesi',async({page})=>{
     await expect(page.getByRole('button',{name:'Muat ulang ruang kerja'})).toBeVisible()
     await expect(page.getByRole('button',{name:'Akhiri sesi aplikasi'})).toBeEnabled()
   } finally {await h.runtime.dispose()}
+})
+
+
+test('undangan mobile langsung menampilkan aksi utama dan membuka ruang kerja',async({page})=>{
+  const h=await setup(page)
+  try {
+    const token='d'.repeat(64)
+    await h.database.prepare(`INSERT INTO invitations(id,token_hash,email,workspace_id,role,issued_at,expires_at,membership_expires_at)
+      VALUES ('w-invite',?,'owner@example.invalid','screen','owner',unixepoch(),unixepoch()+1000,unixepoch()+3600)`)
+      .bind(await hashToken(token)).run()
+    await page.setViewportSize({width:320,height:568})
+    await page.goto('/#undangan='+token)
+    const accept=page.getByRole('button',{name:'Terima undangan',exact:true})
+    await expect(accept).toBeInViewport()
+    expect((await accept.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    await expect(page).not.toHaveURL(/undangan=/)
+    await expect(page.getByText('Koneksi aplikasi',{exact:true})).toHaveCount(0)
+    await expect(page.getByText('Cara memasang aplikasi')).toHaveCount(0)
+    await accept.click()
+    await expect(page.getByRole('navigation',{name:'Ruang kerja'})).toBeVisible()
+    await expect(page.getByText('Cara memasang aplikasi')).toBeVisible()
+    expect((await h.database.prepare("SELECT accepted_at FROM invitations WHERE id='w-invite'").first<{accepted_at:number}>())?.accepted_at).toBeGreaterThan(0)
+  } finally {await h.runtime.dispose()}
+})
+
+test('layar masuk hanya menawarkan pemeriksaan jaringan saat ada gangguan',async({page})=>{
+  let calls=0
+  await page.route('**/api/v1/health',route=>++calls===1
+    ? route.fulfill({status:503})
+    : route.fulfill({json:{status:'ok',appName:'AYN Office'}}))
+  await page.goto('/')
+  await expect(page.getByRole('heading',{name:'Masuk ke ruang kerja'})).toBeVisible()
+  await expect(page.getByRole('status')).toHaveText('Aplikasi belum bisa terhubung.')
+  await page.getByRole('button',{name:'Periksa ulang'}).click()
+  await expect(page.getByRole('button',{name:'Periksa ulang'})).toHaveCount(0)
+  await expect(page.getByText('Cara memasang aplikasi')).toHaveCount(0)
 })

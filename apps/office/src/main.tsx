@@ -2,7 +2,6 @@ import { HEALTH_PATH, healthResponse } from '@ayn/contracts'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { officeDefaults } from '../../../configs/defaults'
-import { InstallApp } from './install-app'
 import { AccessPanel } from './access-panel'
 import './styles.css'
 
@@ -40,6 +39,11 @@ function App() {
     document.title = appName
   }, [appName])
 
+  function retryHealth() {
+    setConnection({ state: 'loading' })
+    setAttempt((previous) => previous + 1)
+  }
+
   const status = {
     loading: 'Memeriksa koneksi',
     ready: 'Terhubung',
@@ -56,31 +60,33 @@ function App() {
         </div>
       </header>
       <main id="main-content" tabIndex={-1} className="page-width">
-        <section className="intro" aria-labelledby="office-title">
-          <p className="eyebrow">V0.8 · Lingkungan pengembangan</p>
-          <h1 id="office-title">{appName}</h1>
-          <p>Ruang kerja privat untuk administrasi pimpinan dan tim.</p>
-        </section>
-        <section className="connection-panel" aria-labelledby="connection-title">
-          <div>
-            <h2 id="connection-title">Koneksi aplikasi</h2>
-            <p role="status" className="connection-status" data-state={connection.state}>
-              <span aria-hidden="true" />{status}
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={connection.state === 'loading'}
-            onClick={() => {
-              setConnection({ state: 'loading' })
-              setAttempt((previous) => previous + 1)
-            }}
-          >
-            Periksa ulang
-          </button>
-        </section>
-        <AccessPanel />
-        <InstallApp />
+        <AccessPanel
+          connectionProblem={connection.state==='error'||(attempt>0&&connection.state==='loading')}
+          retrying={connection.state==='loading'}
+          retryConnection={retryHealth}
+          workspaceOverview={<>
+            <section className="intro" aria-labelledby="office-title">
+              <p className="eyebrow">V0.8 · Lingkungan pengembangan</p>
+              <h1 id="office-title">{appName}</h1>
+              <p>Ruang kerja privat untuk administrasi pimpinan dan tim.</p>
+            </section>
+            <section className="connection-panel" aria-labelledby="connection-title">
+              <div>
+                <h2 id="connection-title">Koneksi aplikasi</h2>
+                <p role="status" className="connection-status" data-state={connection.state}>
+                  <span aria-hidden="true" />{status}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={connection.state === 'loading'}
+                onClick={retryHealth}
+              >
+                Periksa ulang
+              </button>
+            </section>
+          </>}
+        />
       </main>
     </div>
   )
