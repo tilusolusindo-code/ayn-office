@@ -27,3 +27,10 @@ Staging mempertahankan Access owner-only dengan TOTP, private bucket, Hyperdrive
 - Uji tambahan: keputusan Persetujuan pada fixture lulus di mobile dan desktop (2/2). Total 12 uji browser terfokus lulus untuk kandidat yang ditayangkan, tanpa perubahan artefak aplikasi setelah build. Commit bukti ini hanya memperbarui tes dan dokumentasi.
 - Bila perlu rollback, pilih versi aktif sebelum promosi `0a148d94-0dd1-4cde-906b-c2cab733f70a` di staging dan pertahankan migrasi aditif 0037. Jangan rollback ke versi yang belum membawa perbaikan manifest. Prosedur versi dan rollback: [Cloudflare](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/).
 - Saat UAT desain, tinjau Beranda, Persetujuan, Keuangan, Sekretariat dan Peta Wilayah di staging. Catat persetujuan desain final secara terpisah; uji Google/Push nyata, scanner dan histori tetap pada runbook. Jangan mengulang PWA fisik/Storage tanpa indikasi regresi.
+
+## Tindak lanjut logo dan kontrol peta
+
+- Tindak lanjut visual setelah masukan pemilik: mode gelap menampilkan **goresan dari file WebP yang sama** melalui filter warna lokal dan blending pada permukaan header; tanpa kotak putih, tanpa logo hasil generasi ulang. Mode terang tidak berubah. Fallback forced-colors tetap terbaca.
+- Kontrol zoom pada peta memakai tanda tekstual dengan label akses yang sudah ada. Ikon default berupa data URL tidak diperlukan, sehingga Content Security Policy tidak dilonggarkan. Worker backend byte-for-byte sama dengan build penyempurnaan sebelumnya.
+- Build/typecheck/lint file berubah dan browser desktop/mobile terfokus lulus 4/4 (logo, kedua tema, peta dan kembali ke modul). Anggaran awal gzip final JS 102732 dan CSS 6236 byte. UAT fisik dan Storage sebelumnya tidak diulang.
+- Staging aktif 100% dari commit `0cb71570c06c40a8dbb13fd61ea8a6b2acc40bc4`, versi `e2808923-19d9-4f3a-aba9-4b6068b31043`, deployment `72ff90fa-e1e7-458b-9403-488c7709c6a3`. Enam jalur anonim pada artefak baru tetap 302 ke Access yang tepat. Rollback langsung: `fb505637-1992-4387-a117-44f4da61cf90`; tidak ada perubahan schema, auth, provider, Cron atau production dalam tindak lanjut ini.
