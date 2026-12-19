@@ -168,8 +168,14 @@ Percobaan sebelum perbaikan telah dibersihkan. Cron kosong, observability sement
 
 Baseline tertutup saat ini adalah versi `67f99b38-c84c-41c4-85e3-d4901c8366d6`, deployment `fc2ded55-d958-48de-bb1a-db4236c217b0`, memakai bundle yang lulus tanpa binding jendela Cron. Cloudflare mengonfirmasi jadwal kosong, logging diagnostik nonaktif, secret Storage tetap ada, `workers.dev` dan preview nonaktif, serta kebijakan Access hanya satu email pemilik. POST anonim mengembalikan HTTP 404. Uji Cron membuktikan jalur data dari edge. Login dan routing HTTP melalui Access belum diuji pada hostname karena rute tetap tertutup. Aplikasi utama tetap memakai D1/R2.
 
+## Checkpoint 13 · Runtime aplikasi staging IAM dan agenda
+
+Branch `migration/supabase-postgres-storage` melanjutkan `07fe21e`. Worker `ayn-office-postgres-staging` menjalankan penerimaan undangan, sesi, scope, inbox IAM, agenda, dan briefing dengan repository PostgreSQL. Access diverifikasi sebelum menerima request atau membuat klien. Binding D1/R2, mode production, dan rute modul yang belum dipindah diblokir. Tidak ada perubahan pada `main` atau `feat/cms-private-editorial`.
+
+Migrasi `database/postgres/0009_staging_iam_agenda_role.sql` menyiapkan role grup NOLOGIN dengan RLS dan grant khusus cakupan ini. Uji HTTP lokal memakai database sintetis dengan role tersebut, mencakup sesi, scope, CSRF, audit, dan isolasi workspace. Regresi serial lulus 99/99, typecheck, lint, build aplikasi dan build Worker staging lulus. Staging terintegrasi membutuhkan Hyperdrive dan AUD khusus. Login Access live dan alur browser staging belum diuji pada checkpoint kode ini.
+
 ## Pekerjaan berikutnya
 
-1. Jika hostname diagnostik diperlukan, verifikasi routing dan autentikasi HTTP Cloudflare Access sebelum memberi akses. Uji data edge PostgreSQL dan Storage serta cleanup sudah lulus. Pertahankan D1/R2 sampai cutover aplikasi memiliki cakupan modul dan rekonsiliasi yang terverifikasi.
-2. Port daftar program dengan jumlah LPJ final, tim, keuangan, dokumen dan LPJ. Latih impor skema penuh dan rekonsiliasi lampiran sebelum mengganti runtime.
-3. Lanjutkan V0.6 dari draf/persetujuan CMS dan snapshot publik terisolasi, kemudian gift card sintetis dan perdagangan demo.
+1. Siapkan Hyperdrive dan aplikasi Access staging khusus dengan hostname tetap tertutup sampai perlindungannya terverifikasi. Pertahankan D1/R2 sampai cakupan modul, impor, dan rekonsiliasi lulus.
+2. Hubungkan repository PostgreSQL Google Calendar yang tersedia ke rute, lalu lanjutkan delegasi IAM, PORA, tim, keuangan, dokumen, dan LPJ. Latih impor dan rekonsiliasi metadata serta objek lampiran.
+3. Tinjau kontrak repository yang menyentuh CMS setelah Dot menyelesaikan `feat/cms-private-editorial` dan pemilik mengizinkan integrasi.

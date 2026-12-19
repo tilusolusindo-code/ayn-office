@@ -1,5 +1,10 @@
 # Changelog
 
+## Migrasi PostgreSQL dan Storage · runtime staging IAM dan agenda
+
+- Menambahkan Worker API staging terpisah untuk penerimaan undangan, sesi Access, inbox IAM, agenda, dan briefing melalui PostgreSQL. Rute yang belum dipindah mengembalikan 503 setelah pemeriksaan Access.
+- Menambahkan role staging terbatas dengan RLS, grant per tabel dan kolom, serta uji integrasi HTTP dengan data sintetis. Runtime D1/R2 tetap tersedia untuk rollback.
+
 ## Migrasi PostgreSQL dan Storage · checkpoint 12
 
 - Memperbaiki kompatibilitas Workerd untuk unggahan Storage dengan redirect manual yang tetap gagal tertutup pada 3xx.

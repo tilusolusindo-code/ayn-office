@@ -1,0 +1,81 @@
+import {HEALTH_PATH} from '@ayn/contracts'
+import {Hono} from 'hono'
+import type {ExecutionContext} from '@cloudflare/workers-types'
+import {createAccessVerifier} from './access/identity'
+import {accessRoutes} from './access/routes'
+import {notificationRoutes} from './access/notification-routes'
+import {postgresInvitationAcceptance} from './access/postgres-delegation'
+import {postgresNotifications} from './access/postgres-notifications'
+import {postgresSessions} from './access/postgres-sessions'
+import {agendaRoutes} from './agenda/routes'
+import {postgresAgenda} from './agenda/postgres-agenda'
+import {validateEnv} from './env'
+import type {WorkerBindings} from './env'
+import {openHyperdrivePostgres} from './postgres/client'
+
+type Client = ReturnType<typeof openHyperdrivePostgres>
+export interface PostgresStagingBindings extends WorkerBindings {
+  AYN_HYPERDRIVE?: {connectionString:string}
+}
+
+const privateHeaders = {'Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow','X-Content-Type-Options':'nosniff'}
+const unavailable = () => Response.json({error:{code:'unavailable'}},{status:503,headers:privateHeaders})
+
+/** Synthetic staging slice for PostgreSQL routes with full repository and access coverage. */
+export function createPostgresStaging(
+  verify = createAccessVerifier(),
+  connect = openHyperdrivePostgres,
+) {
+  // Internal maps attach runtime objects to the binding snapshot of one request only.
+  const requests = new WeakMap<WorkerBindings,{client:Client;identity:NonNullable<Awaited<ReturnType<typeof verify>>>}>()
+  function database(env:WorkerBindings) {
+    const client = requests.get(env)?.client
+    if (!client) throw new Error('PostgreSQL request binding is required')
+    return client
+  }
+  const requestIdentity:typeof verify = async (_assertion,env)=>requests.get(env)?.identity
+
+  const app = new Hono<{Bindings:WorkerBindings}>()
+  app.use('*',async (context,next)=>{
+    for (const [name,value] of Object.entries(privateHeaders)) context.header(name,value)
+    await next()
+  })
+  app.get(HEALTH_PATH,context=>context.json({status:'ok',appName:validateEnv(context.env).appName}))
+  app.route('/',accessRoutes(requestIdentity,env=>{
+    const db = database(env)
+    return {...postgresSessions(db),acceptInvitation:postgresInvitationAcceptance(db)}
+  }))
+  app.route('/',notificationRoutes(requestIdentity,(env,identity,hash)=>{
+    const inbox = postgresNotifications(database(env),identity,hash)
+    return {list:inbox.list,async markRead(id){
+      const readAt = await inbox.markRead(id)
+      return readAt===null ? null : {readAt}
+    }}
+  }))
+  app.route('/',agendaRoutes(requestIdentity,(env,identity,hash,workspace)=>postgresAgenda(database(env),identity,hash,workspace)))
+  app.notFound(()=>unavailable())
+  app.onError(()=>unavailable())
+
+  return {
+    async fetch(request:Request,env:PostgresStagingBindings,context?:ExecutionContext):Promise<Response> {
+      if (env.APP_MODE!=='development' || env.DB || env.TASK_ATTACHMENTS || !env.AYN_HYPERDRIVE) return unavailable()
+      let client:Client|undefined
+      const bindings = {...env}
+      try {
+        validateEnv(bindings)
+        const identity = await verify(request.headers.get('Cf-Access-Jwt-Assertion')??undefined,bindings)
+        if (!identity) return Response.json({error:{code:'unauthorized'}},{status:401,headers:privateHeaders})
+        client = connect(env.AYN_HYPERDRIVE)
+        requests.set(bindings,{client,identity})
+        return await app.fetch(request,bindings,context)
+      } catch {
+        return unavailable()
+      } finally {
+        requests.delete(bindings)
+        await client?.close().catch(()=>{})
+      }
+    },
+  }
+}
+
+export default createPostgresStaging()
