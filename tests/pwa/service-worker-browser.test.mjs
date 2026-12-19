@@ -1,3 +1,6 @@
+/* global navigator, fetch, caches, window -- Playwright page.evaluate runs in Chromium. */
+import { URL } from 'node:url'
+import process from 'node:process'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'

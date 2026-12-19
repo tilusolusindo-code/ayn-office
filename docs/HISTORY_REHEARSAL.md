@@ -34,8 +34,8 @@ tertutup, rekonsiliasi semua tabel/objek privat, dan runbook cutover/rollback.
 ## Hasil checkpoint lanjutan
 
 Inventaris lokal menemukan 68 tabel D1 dan 66 tabel PostgreSQL. Latihan
-membuktikan 46 tabel berisi fixture dan 5 objek privat yang sama byte serta
-digest. Sebanyak 12 tabel histori PostgreSQL masih pending, delapan tabel
+membuktikan 48 tabel berisi fixture dan 5 objek privat yang sama byte serta
+digest. Sebanyak 10 tabel histori PostgreSQL masih pending, delapan tabel
 sesi/opt-in/integrasi dimulai ulang tanpa impor, dan dua tabel hanya milik
 simulator D1. Trigger Team Office harus membuat notifikasi dengan penerima,
 cakupan, generasi dan waktu yang cocok sebelum ID/status baca lama
@@ -67,11 +67,16 @@ sungguhan tidak boleh dipulihkan dari status akhir atau histori yang tidak
 merekam judul/waktu versi lama. CMS membuktikan enam revisi hingga disetujui,
 termasuk permintaan perbaikan dan ekspor versi final tanpa publikasi.
 
-Dua belas tabel yang belum dibuktikan: enam Google (link/sync, keputusan,
-review, audit, kandidat, dan impor), notifikasi IAM, audit lampiran tugas,
-checklist dan audit checklist, serta surat dan audit surat. Trigger surat dan
+Sepuluh tabel yang belum dibuktikan: enam Google (link/sync, keputusan,
+review, audit, kandidat, dan impor), checklist dan audit checklist, serta
+surat dan audit surat. Trigger surat dan
 checklist memakai jam database untuk sebagian mutasi; jangan menggantikan
 waktu asal dengan waktu replay atau menonaktifkan trigger untuk mengklaim
 paritas. Pilih impor arsip terisolasi yang sah atau rekonsiliasi snapshot
 otoritatif. Koneksi provider dan state yang hanya dimulai ulang tetap terpisah
 dari histori bisnis. Tidak ada migrasi atau cutover data pengguna.
+
+Audit lampiran Team mencocokkan unggahan/unduhan pada generasi penugasan
+yang asli sebelum transfer. Dua notifikasi pencabutan IAM mempertahankan ID,
+status baca dan tautan audit yang dipetakan ke ID fisik baru. Ini membuktikan
+fixture tersebut, bukan importir lengkap histori produksi.

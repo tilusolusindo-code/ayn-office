@@ -1,3 +1,5 @@
+import { Buffer } from 'node:buffer'
+import { clearTimeout, setTimeout } from 'node:timers'
 import { spawn } from 'node:child_process'
 import { isAbsolute } from 'node:path'
 

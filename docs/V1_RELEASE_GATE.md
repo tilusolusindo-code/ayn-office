@@ -41,10 +41,10 @@ production atau mengubah guard untuk membuat demo terlihat lengkap.
   Data staging hanya melalui [fixture dan matriks UAT terarah](V1_STAGING_UAT.md);
   identitas kedua tidak dibuat otomatis dan tidak boleh menyetujui pengajuan
   atas nama pemilik yang sama.
-- **Histori:** latihan terakhir mencakup 46 tabel dan lima objek sintetis,
+- **Histori:** latihan terakhir mencakup 48 tabel dan lima objek sintetis,
   antara lain bukti keuangan rekonsiliasi, lampiran LPJ, snapshot keuangan,
   audit, komentar, dan notifikasi Team Office terkait. Transfer tiga generasi, persetujuan administratif, dan riwayat anggaran menjaga audit, kotak masuk, dan snapshot LPJ.
-  Masih ada 12 tabel histori
+  Masih ada 10 tabel histori
   PostgreSQL yang belum diverifikasi. Ini bukan importir umum/live. Sebelum cutover: setujui
   cakupan domain, inventaris, urutan lintas event, rekonsiliasi dan pemulihan.
 
@@ -161,3 +161,12 @@ divalidasi di cloud. Storage production tetap tertutup.
 - Masing-masing lulus satu tes PGlite dengan fixture/transport sintetis.
   Tidak membuktikan exactly-once saat provider mengambil efek tanpa konfirmasi,
   koneksi Google sungguhan atau notifikasi terlihat di perangkat.
+
+## Readiness lingkungan dan prosedur
+
+Pembacaan Cloudflare selama pekerjaan ini mengonfirmasi staging masih
+100% pada versi `cfb3a44a-fce8-415a-bb69-dd21e039bc46`. Nama Worker
+yang ditetapkan oleh profil build (`ayn-office-postgres-production`)
+mengembalikan 404 pada akun AYN; itu tidak menyimpulkan kondisi resource
+lain. Jangan membuat resource sebelum target nyata dan cakupan biaya
+diverifikasi. Lihat [runbook produksi dan pemulihan](V1_RELEASE_RUNBOOK.md).

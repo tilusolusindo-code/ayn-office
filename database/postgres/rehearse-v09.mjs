@@ -33,10 +33,10 @@ const size=(key)=>objects[key].length
 
 // Explicit allowlist: no existing workspace, login state, provider credentials or queues ever opened.
 const orderedTables=['workspaces','identities','mandates','agenda_entries','agenda_audit','team_tasks','team_task_audit','team_task_notifications',
-  'team_task_comments','team_task_comment_audit','team_task_comment_notifications','team_task_transfers','team_task_attachments',
+  'team_task_comments','team_task_comment_audit','team_task_comment_notifications','team_task_transfers','team_task_attachments','team_task_attachment_audit',
   'approval_requests','approval_audit','approval_notifications',
   'pora_programs','pora_events','pora_program_audit','pora_event_audit','access_events',
-  'pora_division_audit','access_divisions','pora_event_access_closures','invitations','access_audit',
+  'pora_division_audit','access_divisions','pora_event_access_closures','invitations','access_audit','access_notifications',
   'finance_budget_lines','finance_budget_audit','finance_budget_exports',
   'finance_entries','finance_proofs','finance_entry_audit',
   'pora_event_reports','pora_event_report_audit','pora_report_finance_snapshots','finance_proof_reads','finance_export_audit','pora_report_exports',
@@ -64,7 +64,11 @@ const seed=(db)=>{
       status,version,created_at,updated_at,updated_by) VALUES ('synthetic-v09','agenda-fixture','synthetic-owner','office','Synthetic agenda','','',
       ${(time+300)*1000},${(time+500)*1000},'scheduled',1,${time},${time},'synthetic-owner');
     INSERT INTO team_tasks(id,assignee_mandate_id,created_by_mandate_id,updated_by_mandate_id,title,description,due_at,created_at)
-      VALUES ('task-fixture','fixture-pa','fixture-owner','fixture-owner','Synthetic task','',${time+600},${time});
+      VALUES ('task-fixture','fixture-pa','fixture-owner','fixture-owner','Synthetic task','',${time+600},${time});`)
+  db.prepare(`INSERT INTO team_task_attachments(id,task_id,author_mandate_id,assignment_generation,name,content_type,size,digest,object_key,created_at)
+    VALUES('attachment-fixture','task-fixture','fixture-pa',1,'team.txt','text/plain',?,?,?,?)`).run(size(teamKey),sha(teamKey),teamKey,time+1)
+  db.exec(`INSERT INTO team_task_attachment_audit(attachment_id,task_id,actor_mandate_id,assignment_generation,action,occurred_at)
+      VALUES ('attachment-fixture','task-fixture','fixture-owner',1,'downloaded',${time+2});
     INSERT INTO team_task_comments(id,task_id,author_mandate_id,body,created_at,assignment_generation)
       VALUES ('task-comment-fixture','task-fixture','fixture-pa','Synthetic comment',${time+10},1);
     UPDATE team_task_notifications SET read_at=${time+20}
@@ -126,6 +130,7 @@ const seed=(db)=>{
         'division_lead','fixture-closure-lead',${time-40},${time+90},${time+400});
     UPDATE pora_events SET status='completed',version=2,updated_by_mandate_id='fixture-owner',updated_at=${time-39}
       WHERE workspace_id='synthetic-v09' AND id='event-closure';
+    UPDATE access_notifications SET read_at=${time-38} WHERE mandate_id='fixture-closure-lead' AND kind='revoked';
     INSERT INTO finance_budget_lines(workspace_id,id,event_id,program_id,label,quantity,unit_price_idr,submitted_by,updated_by,updated_at)
       VALUES ('synthetic-v09','budget-first','event-fixture',NULL,'Synthetic event budget',2,5000,'fixture-pa','fixture-pa',${time-41}),
              ('synthetic-v09','budget-late','event-fixture',NULL,'Synthetic late budget',1,7000,'fixture-pa','fixture-pa',${time-41}),
@@ -153,8 +158,6 @@ const seed=(db)=>{
     INSERT INTO commerce_demo_gifts VALUES ('synthetic-v09','credit-fixture',50,'fixture-owner',${time});
     INSERT INTO commerce_demo_orders VALUES ('synthetic-v09','order-fixture','credit-fixture',
       '[{"sku":"workshop","quantity":1,"unitCredits":40}]',40,'fixture-pa',${time});`)
-  db.prepare(`INSERT INTO team_task_attachments(id,task_id,author_mandate_id,assignment_generation,name,content_type,size,digest,object_key,created_at)
-    VALUES('attachment-fixture','task-fixture','fixture-pa',1,'team.txt','text/plain',?,?,?,?)`).run(size(teamKey),sha(teamKey),teamKey,time)
   db.prepare(`INSERT INTO finance_proofs(workspace_id,entry_id,uploader_mandate_id,name,content_type,byte_count,digest,storage_key,uploaded_at)
     VALUES('synthetic-v09','expense-fixture','fixture-pa','finance.pdf','application/pdf',?,?,?,?)`).run(size(financeKey),sha(financeKey),financeKey,time-35)
   db.prepare(`INSERT INTO finance_proofs(workspace_id,entry_id,uploader_mandate_id,name,content_type,byte_count,digest,storage_key,uploaded_at)
@@ -237,17 +240,19 @@ try {
   for (const name of (await readdir(pgMigrations)).filter(n=>/^\d{4}_.+\.sql$/.test(n)&&!n.startsWith('0002_')).sort()) {
     await target.exec(await readFile(new URL(name,pgMigrations),'utf8'))
   }
+  // Audit physical row IDs are backend-local sequence values, not domain IDs.
+  const projectedColumns=new Map([['access_audit',['id']],['team_task_attachment_audit',['id']],['access_notifications',['audit_id']]])
   const snapshot=Object.fromEntries(orderedTables.map(name=>{
-    // Audit physical row IDs are backend-local sequence values, not domain IDs.
     const columns=source.prepare('PRAGMA table_info('+quote(name)+')').all().map(c=>c.name)
-      .filter(column=>name!=='access_audit'||column!=='id')
+      .filter(column=>!projectedColumns.get(name)?.includes(column))
     return [name,{columns,rows:source.prepare('SELECT '+cells(columns,name)+' FROM '+quote(name)).all()}]
   }))
   // Reconstruct the tested finance/report histories from their audited versions without
   // disabling triggers or granting runtime permissions. Other histories need their own import plan.
   const derived=new Set(['pora_program_audit','pora_event_audit','access_events','finance_entry_audit',
     'pora_event_report_audit','pora_report_finance_snapshots','team_task_audit','team_task_comment_audit','approval_audit','finance_budget_audit',
-    'access_divisions','pora_event_access_closures','access_audit','invitations','agenda_audit','cms_draft_revisions','cms_snapshot_exports'])
+    'access_divisions','pora_event_access_closures','access_audit','invitations','access_notifications','agenda_audit','cms_draft_revisions','cms_snapshot_exports',
+    'team_task_attachments','team_task_attachment_audit'])
   const chronologically=(table,parent,id,workspace)=>snapshot[table].rows
     .filter(row=>row.workspace_id===workspace&&row[parent]===id).sort((a,b)=>Number(a.version)-Number(b.version))
   const mandateById=new Map(snapshot.mandates.rows.map(row=>[row.id,row]))
@@ -325,8 +330,45 @@ try {
     snapshot.team_task_comments.rows.filter(row=>row.task_id===task.id),mandateById)]))
   async function replayTeam(tx) {
     const counts=new Map()
-    for (const {steps} of teamPlans.values()) {
-      for (const [name,row] of steps) {
+    for (const [taskId,{steps,initialAssignee}] of teamPlans) {
+      const task=snapshot.team_tasks.rows.find(row=>row.id===taskId)
+      let assignee=initialAssignee
+      let lower=BigInt(task.created_at)
+      const transferSteps=steps.filter(([name])=>name==='team_task_transfers').map(([,row])=>row)
+      for (let generation=1;generation<=transferSteps.length+1;generation++) {
+        const transfer=transferSteps[generation-1]
+        const upper=transfer?BigInt(transfer.occurred_at):null
+        const actorAllowed=id=>id===assignee||id===mandateById.get(assignee)?.parent_id
+        const bounded=at=>BigInt(at)>lower&&(upper===null||BigInt(at)<upper)
+        for (const attachment of snapshot.team_task_attachments.rows.filter(row=>
+          row.task_id===taskId&&Number(row.assignment_generation)===generation)) {
+          assert.ok(actorAllowed(attachment.author_mandate_id)&&bounded(attachment.created_at),'Invalid historical upload scope')
+          for (const audit of snapshot.team_task_attachment_audit.rows.filter(row=>row.attachment_id===attachment.id)) {
+            assert.equal(audit.task_id,taskId)
+            assert.equal(Number(audit.assignment_generation),generation)
+            assert.ok(actorAllowed(audit.actor_mandate_id)&&bounded(audit.occurred_at),'Invalid historical attachment audit scope')
+            if (audit.action==='uploaded') {
+              assert.equal(audit.actor_mandate_id,attachment.author_mandate_id)
+              assert.equal(audit.occurred_at,attachment.created_at)
+            } else {
+              assert.equal(audit.action,'downloaded')
+              assert.ok(BigInt(audit.occurred_at)>=BigInt(attachment.created_at),'Download predates upload')
+            }
+          }
+        }
+        if (transfer) {
+          assignee=transfer.new_assignee_id
+          lower=BigInt(transfer.occurred_at)
+        }
+      }
+      const timeline=[
+        ...steps.map(([name,row])=>[name,row,row.occurred_at??row.created_at]),
+        ...snapshot.team_task_attachments.rows.filter(row=>row.task_id===taskId)
+          .map(row=>['team_task_attachments',row,row.created_at]),
+        ...snapshot.team_task_attachment_audit.rows.filter(row=>row.task_id===taskId&&row.action==='downloaded')
+          .map(row=>['team_task_attachment_audit',row,row.occurred_at]),
+      ].sort((a,b)=>BigInt(a[2])<BigInt(b[2])?-1:BigInt(a[2])>BigInt(b[2])?1:0)
+      for (const [name,row] of timeline) {
         const {columns}=snapshot[name]
         const result=await tx.query('INSERT INTO '+quote(name)+' ('+columns.map(quote).join(',')+') VALUES ('+
           columns.map((_,i)=>'$'+(i+1)).join(',')+')',columns.map(key=>row[key]))
@@ -334,7 +376,7 @@ try {
         counts.set(name,(counts.get(name)??0)+1)
       }
     }
-    for (const name of ['team_task_comments','team_task_transfers']) {
+    for (const name of ['team_task_comments','team_task_transfers','team_task_attachments']) {
       assert.equal(counts.get(name)??0,snapshot[name].rows.length)
     }
   }
@@ -462,6 +504,30 @@ try {
       {action:'invitation.revoked',actor_subject:'synthetic-owner',target_id:'invitation-closure'},
     ])
   }
+  const iamAuditLinks=source.prepare(`SELECT n.id,CAST(n.read_at AS TEXT) AS read_at,
+    n.kind,n.recipient_subject,n.mandate_id,CAST(n.created_at AS TEXT) AS created_at,
+    a.action,a.actor_subject,a.target_id,CAST(a.occurred_at AS TEXT) AS occurred_at,
+    CAST(a.previous_expires_at AS TEXT) AS previous_expires_at,CAST(a.new_expires_at AS TEXT) AS new_expires_at,
+    a.previous_mandate_id
+    FROM access_notifications n JOIN access_audit a ON a.id=n.audit_id ORDER BY n.id`).all()
+  async function restoreAccessNotificationLinks(tx) {
+    for (const row of iamAuditLinks) {
+      // Do not reuse a SQLite audit sequence number as a PostgreSQL foreign key.
+      // Restore the public notice ID/read marker only if the trigger-generated
+      // row points to exactly the same semantic audit parent.
+      const result=await tx.query(`UPDATE access_notifications n SET id=$1,read_at=$2 FROM access_audit a
+        WHERE n.audit_id=a.id AND n.kind=$3 AND n.recipient_subject=$4 AND n.mandate_id=$5 AND n.created_at=$6
+          AND a.action=$7 AND a.actor_subject IS NOT DISTINCT FROM $8 AND a.target_id IS NOT DISTINCT FROM $9
+          AND a.occurred_at=$10 AND a.previous_expires_at IS NOT DISTINCT FROM $11
+          AND a.new_expires_at IS NOT DISTINCT FROM $12 AND a.previous_mandate_id IS NOT DISTINCT FROM $13`,Object.values(row))
+      assert.equal(result.affectedRows,1,'IAM notification has no unique regenerated audit parent')
+    }
+    assert.equal(iamAuditLinks.length,2)
+    assert.equal(iamAuditLinks.filter(row=>row.read_at!==null).length,1)
+    // A failed rehearsal advances PostgreSQL sequences; in the second trial this
+    // forces non-equal raw IDs and protects against accidental positional remapping.
+    return (await tx.query('SELECT COUNT(*)::int AS linked FROM access_notifications n JOIN access_audit a ON a.id=n.audit_id')).rows[0].linked
+  }
   const sourceDir=join(root,'source')
   const sourceJson=join(root,'source.json')
   await mkdir(sourceDir)
@@ -484,7 +550,10 @@ try {
           }
           if (name==='cms_draft_revisions') await replayCms(tx)
           if (derived.has(name)||['finance_proofs','team_task_comments','team_task_transfers','pora_division_audit'].includes(name)) continue
-          if (name==='finance_budget_lines') await replayPoraScope(tx)
+          if (name==='finance_budget_lines') {
+            await replayPoraScope(tx)
+            assert.equal(await restoreAccessNotificationLinks(tx),iamAuditLinks.length)
+          }
           if (name==='team_task_notifications') await replayTeam(tx)
           if (name==='finance_proof_reads') await replayHistory(tx)
           if (name==='approval_notifications') await replayApprovalDecisions(tx)
@@ -583,6 +652,12 @@ try {
     assert.equal(after.count,0,name)
   }
   const parity=await attempt(join(root,'commit-target'),false)
+  const sourceNoticeKeys=source.prepare("SELECT CAST(audit_id AS TEXT) AS key FROM access_notifications ORDER BY id").all()
+    .map(row=>row.key)
+  const targetNoticeKeys=(await target.query("SELECT CAST(audit_id AS TEXT) AS key FROM ayn_office.access_notifications ORDER BY id")).rows
+    .map(row=>row.key)
+  assert.equal(targetNoticeKeys.length,sourceNoticeKeys.length)
+  assert.ok(targetNoticeKeys.every((key,index)=>key!==sourceNoticeKeys[index]),'Test must exercise remapped IAM audit keys')
   const tables=Object.fromEntries(Object.entries(snapshot).map(([k,v])=>[k,v.rows.length]))
   const inventory=await inspectSyntheticInventory(source,target,tables)
   for (const [name,{columns,rows}] of Object.entries(snapshot)) {
@@ -590,7 +665,7 @@ try {
   }
   assert.equal(source.prepare('SELECT COUNT(*) AS count FROM push_demo_devices').get().count,1)
   console.log(JSON.stringify({status:'verified',tables,inventory,
-    objects:parity.target.objects,creditsRemaining:10,sourceUnchanged:true,rollbackDatabaseAndFiles:true,requiresNewSessionAndOptIn:true,financeProofRuntimeGuardPreserved:true,lpjSnapshotParity:true,teamTransferGenerationParity:true,approvalDecisionParity:true,financeBudgetTimelineParity:true,poraAccessClosureParity:true,agendaEvidenceReplay:true,cmsRevisionExportParity:true},null,2))
+    objects:parity.target.objects,creditsRemaining:10,sourceUnchanged:true,rollbackDatabaseAndFiles:true,requiresNewSessionAndOptIn:true,financeProofRuntimeGuardPreserved:true,lpjSnapshotParity:true,teamTransferGenerationParity:true,approvalDecisionParity:true,financeBudgetTimelineParity:true,poraAccessClosureParity:true,agendaEvidenceReplay:true,cmsRevisionExportParity:true,iamNotificationAuditLinkParity:true,teamAttachmentAuditParity:true},null,2))
 } finally {
   try {source.close();await target.close()} finally {await rm(root,{recursive:true,force:true})}
 }

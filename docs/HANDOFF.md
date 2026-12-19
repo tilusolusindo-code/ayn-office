@@ -528,3 +528,20 @@ setelah login, dan sebelum cutover resmi.
   dan ekspor tanpa publikasi.
 - ClamAV native juga menolak ZIP terenkripsi sintetis. Jalur scanner cloud
   dan konfigurasi staging/production tetap tidak berubah.
+
+### V1 · Inventaris histori lanjutan dan kesiapan lingkungan
+
+- Latihan lokal memverifikasi 48 tabel dan lima objek byte/digest, dengan
+  rollback. Audit unggah/unduh Team dipertahankan pada generasi asal; dua
+  notifikasi pencabutan IAM dipetakan ke audit baru tanpa kehilangan status
+  baca. Sepuluh tabel tersisa: enam Google, dua checklist Team, dua surat.
+  Mutasi surat/checklist memakai jam DB; jangan mengganti waktu historis
+  dengan jam replay atau menonaktifkan trigger demi paritas semu.
+- Satu pembacaan deployment mengonfirmasi staging tetap pada versi
+  `cfb3a44a-fce8-415a-bb69-dd21e039bc46`. Nama Worker production dari
+  profil build belum ditemukan pada akun AYN; tidak ada provisioning.
+  Lihat [runbook cutover/rollback](V1_RELEASE_RUNBOOK.md).
+- Persetujuan desain Codex dan UAT perangkat/akun pemilik tetap gerbang
+  produksi. Jangan memindahkan branch UI atau menguji dengan data nyata.
+- Lint terarah lulus pada 27 file kode/tes yang berubah; uji browser
+  PWA 1/1 dan ClamAV 2/2 juga lulus setelah penyesuaian import test.
