@@ -561,3 +561,23 @@ setelah login, dan sebelum cutover resmi.
   lulus setelah patch: manifest, scope, ikon 192/512, dan registrasi service
   worker terbaca, sedangkan seluruh rute fixture anonim tetap ditolak.
   Bukti lokal bukan pemasangan WebAPK Android atau Safari iPhone.
+
+### Deployment hotfix manifest · staging saja
+
+Staging saat UAT ternyata sudah beralih ke pratinjau visual Codex
+`eaa5e69` (versi `61a315d6-4a21-4505-a808-164f4f87077e`);
+jangan menimpanya dengan build lama. Hotfix HTML dibangun dari basis visual
+itu, pada branch terpisah `fix/staging-pwa-auth`, commit `40d484b8cda027e241530ebf92c4161fb7cdb44a`.
+Perbandingan build menunjukkan satu-satunya perubahan byte adalah
+`assets/index.html`. JS Worker, tema, manifest, ikon dan service worker
+identik dengan build baseline visual. Tes Chromium pada artefak sumber
+visual lulus 1/1 (tidak membuktikan WebAPK fisik).
+
+Aktif 100% pada Worker version `0a148d94-0dd1-4cde-906b-c2cab733f70a`
+dan deployment `7b10d254-3cf1-4c36-9034-175dd7a643c5`. Access
+satu pemilik dan TOTP tetap, preview dan Cron tetap nonaktif. Aset kembali
+melalui pemeriksaan Worker sebelum disajikan; tidak membuka aset publik.
+Tidak ada migrasi, perubahan database, perubahan branch Codex, atau production.
+Versi rollback untuk hotfix ini adalah `61a315d6-4a21-4505-a808-164f4f87077e`.
+Uji ulang perangkat menggunakan [checklist UAT](V1_OWNER_UAT.md); hasil
+Chrome fisik belum lulus sampai pemasangan sungguhan terkonfirmasi.

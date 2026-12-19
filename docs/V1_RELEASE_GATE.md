@@ -181,3 +181,9 @@ menawarkan pintasan, jadi PWA fisik belum lulus. Fix manifest privat memakai
 cookie dari sesi yang sudah sah; lulus di Chromium lokal dengan fixture
 Access. Tidak membuka manifest, ikon, service worker, atau halaman untuk
 pengunjung anonim. Uji ulang Android fisik tetap wajib; iPhone masih terbuka.
+
+Hotfix staging aktif pada versi `0a148d94-0dd1-4cde-906b-c2cab733f70a` dari patch
+`40d484b8cda027e241530ebf92c4161fb7cdb44a` yang mempertahankan pratinjau visual Codex. Enam rute anonim
+(halaman, manifest, service worker, dua ikon, API) tetap mengarah ke Access
+(302); satu pemilik, TOTP, preview tertutup dan Cron kosong tetap terverifikasi.
+Uji ulang Android fisik belum diterima. Tidak ada deployment production.

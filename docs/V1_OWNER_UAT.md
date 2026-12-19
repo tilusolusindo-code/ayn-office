@@ -76,7 +76,7 @@ metadata identitas, kunci objek, token atau cookie.
 Login dan unggah/unduh lulus menurut pemilik. Bukti staging: satu lampiran
 sintetis dengan variasi nama `(1)`, checksum/ukuran cocok, satu objek privat,
 dan satu audit unduh. Uji byte terhadap salinan unduhan belum dilakukan.
-Instalasi PWA belum lulus: Chrome hanya menawarkan pintasan. Setelah
-perbaikan manifest tersedia di staging, uji **instal** dari Chrome normal
+Instalasi PWA belum lulus: Chrome hanya menawarkan pintasan. Hotfix manifest staging sudah aktif. Tutup tab lama, buka ulang URL staging di
+Chrome normal dan uji **Instal aplikasi**
 dan buka aplikasi dari ikon; pastikan tampil standalone tanpa bilah alamat.
 Tidak perlu mengulang unggahan atau menghapus cookie Access.
