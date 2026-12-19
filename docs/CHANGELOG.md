@@ -1,5 +1,10 @@
 # Changelog
 
+## Migrasi PostgreSQL dan Storage · checkpoint 4
+
+- Pilot PostgreSQL mencakup pembuatan dan perubahan program/event PORA serta daftar event berpaginasi. Pilot kepanitiaan mencakup divisi, anggota aktif, dan riwayat setelah penutupan. Regresi membandingkan hasil dengan D1, termasuk percobaan ulang, isolasi workspace, audit, dan penolakan saat penutupan.
+- Menambahkan klien Supavisor dengan TLS dan transaksi, serta probe Workerd terisolasi untuk PostgreSQL dan operasi bucket privat. Runtime aplikasi masih menggunakan D1/R2. Akses TCP dari sandbox ke pooler dan aktivasi Cloudflare Access masih menghambat verifikasi cloud.
+
 ## Migrasi PostgreSQL dan Storage · checkpoint 3
 
 - Proyek Supabase Free khusus AYN Office dibuat di Singapore, dengan empat migrasi dan bucket privat. Pilot PORA mencakup undangan event/divisi dan penutupan dengan audit atomik. SQL smoke di cloud lulus dengan rollback fixture. Runtime masih D1/R2.

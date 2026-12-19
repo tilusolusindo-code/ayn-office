@@ -3,6 +3,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { expect,it } from 'vitest'
 import { postgresDelegation,postgresInvitationAcceptance } from '../../apps/api/src/access/postgres-delegation'
 import { postgresSessions } from '../../apps/api/src/access/postgres-sessions'
+import { postgresCommittee } from '../../apps/api/src/pora/postgres-committee'
 import { postgresPoraEvents } from '../../apps/api/src/pora/postgres-events'
 
 it('serializes scoped invitations with PORA event closure and preserves the actor in audit',async()=>{
@@ -48,6 +49,15 @@ it('serializes scoped invitations with PORA event closure and preserves the acto
     if(!grant) throw new Error('Missing event invitation')
     expect(await postgresInvitationAcceptance(db)(lead,grant.token)).toBe(true)
     expect(await postgresSessions(db).startSession(lead,'c'.repeat(64),seconds+500)).toBe(true)
+    const committee = postgresCommittee(db,lead,'c'.repeat(64),grant.id)
+    expect(await committee.invitationRole(eventId)).toBe('division_lead')
+    expect(await committee.divisions(eventId)).toMatchObject({canManage:true,invitationRole:'division_lead',entries:[{id:'division'}]})
+    expect(await committee.members(eventId,{})).toMatchObject({entries:[{mandateId:grant.id,role:'event_lead'}]})
+    expect(await committee.history(eventId)).toBeNull()
+    expect(await committee.divisions(lastEvent)).toBeNull()
+    const events = postgresPoraEvents(db,lead,'c'.repeat(64),grant.id)
+    expect(await events.events({programId:'program'})).toMatchObject({canManage:false,entries:[{id:eventId}]})
+    expect(await events.events({after:eventId})).toEqual({canManage:false,entries:[],next:null})
     const division=await postgresDelegation(db,lead,'c'.repeat(64),grant.id).issue({
       email:'division@example.invalid',scopeId:'division',role:'division_lead',
       membershipExpiresAt:new Date((seconds+500)*1000).toISOString(),
@@ -63,6 +73,10 @@ it('serializes scoped invitations with PORA event closure and preserves the acto
     await db.exec('ALTER TABLE ayn_office.access_audit DROP CONSTRAINT reject_event_close')
     expect(await event.updateEvent(eventId,input)).toBe('updated')
     expect(await event.updateEvent(eventId,input)).toBe('conflict')
+    expect(await events.events({})).toBeNull()
+    expect(await committee.members(eventId,{})).toBeNull()
+    const ownerCommittee=postgresCommittee(db,owner,'a'.repeat(64),'root')
+    expect(await ownerCommittee.history(eventId)).toMatchObject({entries:[{mandateId:grant.id,revokedAt:expect.any(String)}]})
     expect(await paDelegation.issue(invitation('late@example.invalid'),eventId)).toBeNull()
     expect(await postgresInvitationAcceptance(db)(identity('division'),division.token)).toBe(false)
     expect(await postgresInvitationAcceptance(db)(identity('other'),active.token)).toBe(true)
@@ -71,4 +85,96 @@ it('serializes scoped invitations with PORA event closure and preserves the acto
     expect((await db.query("SELECT count(*)::int AS total FROM ayn_office.pora_event_audit WHERE event_id=$1",[eventId])).rows)
       .toEqual([{total:2}])
   } finally {await db.close()}
+},25000)
+
+it('matches D1 for PORA writes, retries, status transitions and workspace isolation',async()=>{
+  const {startAccessHarness}=await import('../support/access')
+  const {poraRepository}=await import('../../apps/api/src/pora/repository')
+  const {committeeRepository}=await import('../../apps/api/src/pora/committee-repository')
+  const pg=new PGlite()
+  const d1=await startAccessHarness(undefined,23)
+  try {
+    for (const file of ['0001_iam_foundation','0003_iam_lifecycle','0004_pora_events']) {
+      await pg.exec(await readFile(new URL('../../database/postgres/'+file+'.sql',import.meta.url),'utf8'))
+    }
+    const d1db=d1.database
+    const expiry=Math.floor(Date.now()/1000)+1200
+    const session='d'.repeat(64)
+    const identity={subject:'owner',email:'owner@example.invalid',expiresAt:expiry}
+    const seed=[
+      "INSERT INTO workspaces(id,name) VALUES ('home','Kantor'),('away','Luar')",
+      "INSERT INTO identities(subject,email,created_at) VALUES ('owner','owner@example.invalid',1)",
+      `INSERT INTO mandates(id,subject,workspace_id,role,starts_at,expires_at) VALUES
+        ('home-owner','owner','home','owner',1,${expiry}),('away-owner','owner','away','owner',1,${expiry})`,
+      `INSERT INTO sessions(id_hash,subject,started_at,expires_at) VALUES ('${session}','owner',1,${expiry})`,
+      "INSERT INTO access_events(workspace_id,id,name) VALUES ('home','legacy-event','Akses saja')",
+    ]
+    await pg.exec("SET search_path TO ayn_office, pg_catalog")
+    for (const statement of seed) {
+      await d1db.prepare(statement).run()
+      await pg.exec(statement)
+    }
+    const program={id:'program',name:'Program',description:'Sintetis'}
+    const event={id:'event',programId:program.id,name:'Rapat',description:'Sintetis',venue:'Kantor',
+      startsAt:'2025-03-08T08:00:00.000Z',endsAt:'2025-03-08T09:00:00.000Z',locationId:'balai-utara' as const}
+    const cancel={name:program.name,description:program.description,status:'cancelled' as const,version:1}
+    const pages = []
+    for (const [repository,committees] of [
+      [(mandate:string)=>poraRepository(d1db,identity,session,mandate),(mandate:string)=>committeeRepository(d1db,identity,session,mandate)],
+      [(mandate:string)=>postgresPoraEvents(pg,identity,session,mandate),(mandate:string)=>postgresCommittee(pg,identity,session,mandate)],
+    ] as const) {
+      const home=repository('home-owner')
+      const away=repository('away-owner')
+      expect(await home.createProgram(program)).toBe('created')
+      expect(await home.createProgram(program)).toBe('replayed')
+      expect(await home.createProgram({...program,name:'Bentrok'})).toBe('conflict')
+      expect(await away.createEvent(event)).toBe('not_found')
+      expect(await away.updateProgram(program.id,cancel)).toBe('not_found')
+      expect(await home.createEvent({...event,id:'legacy-event'})).toBe('conflict')
+      expect(await home.createEvent(event)).toBe('created')
+      expect(await home.createEvent(event)).toBe('replayed')
+      expect(await home.createEvent({...event,locationId:undefined})).toBe('conflict')
+      const div={id:'division',name:'Divisi'}
+      const committee=committees('home-owner')
+      expect(await committees('away-owner').createDivision(event.id,div)).toBe('not_found')
+      expect(await committee.createDivision(event.id,div)).toBe('created')
+      expect(await committee.createDivision(event.id,div)).toBe('replayed')
+      expect(await committee.updateDivision(event.id,div.id,{name:'Panitia',version:1})).toBe('updated')
+      expect(await committee.updateDivision(event.id,div.id,{name:'Jadwal',version:1})).toBe('conflict')
+      expect(await committee.history(event.id)).toBeNull()
+      expect(await committee.divisions(event.id)).toEqual({
+        canManage:true,invitationRole:null,entries:[{id:div.id,name:'Panitia',version:2}],next:null,
+      })
+      for (let i=0;i<20;i++) {
+        expect(await home.createEvent({...event,id:'additional-'+String(i).padStart(2,'0')})).toBe('created')
+      }
+      const page=await home.events({programId:program.id})
+      expect(page?.entries).toHaveLength(20)
+      expect(page?.next).toBe('additional-19')
+      const next=await home.events({after:page?.next??undefined})
+      expect(next).toMatchObject({entries:[{id:event.id,locationId:event.locationId}],next:null})
+      pages.push({page,next,away:await away.events({programId:program.id})})
+      expect(await home.updateProgram(program.id,cancel)).toBe('conflict')
+      for (const extra of page?.entries??[]) {
+        expect(await home.updateEvent(extra.id,{...event,status:'cancelled',version:1})).toBe('updated')
+      }
+      expect(await away.updateEvent(event.id,{...event,status:'cancelled',version:1})).toBe('not_found')
+      expect(await home.updateEvent(event.id,{...event,status:'cancelled',version:1})).toBe('updated')
+      expect(await committee.updateDivision(event.id,'division',{name:'Jadwal',version:2})).toBe('conflict')
+      expect(await committee.divisions(event.id)).toMatchObject({canManage:false,invitationRole:null})
+      expect(await committee.history(event.id)).toEqual({entries:[],next:null})
+      expect(await home.updateProgram(program.id,cancel)).toBe('updated')
+      expect(await home.updateProgram(program.id,cancel)).toBe('conflict')
+      expect(await home.createEvent({...event,id:'after-closure'})).toBe('conflict')
+    }
+    expect(pages[0]).toEqual(pages[1])
+    for (const table of ['pora_program_audit','pora_event_audit','pora_event_access_closures','pora_division_audit']) {
+      const sql=`SELECT actor_mandate_id FROM ${table} ORDER BY actor_mandate_id`
+      const local=await d1db.prepare(sql).all()
+      expect((await pg.query(sql)).rows).toEqual(local.results)
+      expect(local.results).toHaveLength(table==='pora_event_access_closures' ? 21 : table==='pora_event_audit' ? 42 : 2)
+    }
+  } finally {
+    await Promise.all([pg.close(),d1.runtime.dispose()])
+  }
 },25000)

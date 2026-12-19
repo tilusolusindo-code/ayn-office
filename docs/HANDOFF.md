@@ -101,8 +101,16 @@ Port lokal mencakup penerbitan undangan workspace, pencabutan undangan, penerima
 
 Proyek `ayn-office` (`nscbitmsewmixfcojaka`) aktif di Singapore. Empat migrasi PostgreSQL sudah diterapkan dan bucket privat terverifikasi. SQL smoke pada Supabase memeriksa audit penutupan event dan notifikasi, lalu melakukan rollback fixture. Worker belum beralih ke PostgreSQL. Cloudflare Access masih nonaktif. Typecheck, lint, build, Vitest 75/75 dan Playwright 32/32 di Chromium desktop/emulasi ponsel lulus pada checkpoint ini.
 
+## Checkpoint 4 · Transport Worker dan paritas PORA
+
+Klien Supavisor dan probe Workerd berada di `apps/api/src/postgres/client.ts` serta `tests/postgres/`. Pilot `apps/api/src/pora/postgres-events.ts` mencakup mutasi program/event dan daftar event. `apps/api/src/pora/postgres-committee.ts` mencakup divisi, daftar anggota, dan riwayat mandat. Skenario bersama membandingkan respons D1/PostgreSQL, retry, pagination, penolakan lintas workspace dan jumlah audit. Migrasi PostgreSQL terakhir tetap `0004_pora_events.sql`. Database Supabase tetap kosong untuk workspace, audit dan objek, dengan 15 tabel ber-RLS dan bucket privat 5 MiB.
+
+Typecheck, lint dan build lulus. Paritas PORA 2/2, Vitest 86/86 (`--maxWorkers=2 --testTimeout=45000`) dan Playwright 32/32 (Chromium desktop/emulasi ponsel) lulus. Run paralel awal melewati batas 15 detik pada satu tes pengalihan tugas. Suite itu lulus 4/4 saat diulang dan regresi penuh berikutnya lulus.
+
+Koneksi TCP ke kandidat pooler Singapore port 6543 ditolak dari sandbox. Workerd menghasilkan kegagalan koneksi menggunakan kredensial sintetis. Verifikasi PostgreSQL dari edge Cloudflare dan operasi Storage live masih tertunda. Cloudflare Access mengembalikan HTTP 403 `not_enabled`. D1/R2 aktif sebagai jalur aplikasi dan staging belum tersedia.
+
 ## Pekerjaan berikutnya
 
-1. Port sisa repository PORA, agenda, tim dan keuangan. Uji transaksi dengan dua koneksi PostgreSQL independen sebelum mengganti runtime.
-2. Uji koneksi Workers ke Supabase dengan role server khusus, Storage privat dan data sintetis. Aktifkan Cloudflare Access pada paket gratis sebelum membuka staging kepada penguji.
+1. Jalankan probe dari lingkungan dengan akses TCP ke pooler memakai DSN role khusus, lalu uji upload, download dan cleanup Storage dengan Worker Secret proyek AYN Office. Aktifkan Cloudflare Access Free sebelum membuka staging.
+2. Port daftar program dengan jumlah LPJ final, agenda, tim, keuangan, dokumen dan LPJ. Uji transaksi dengan dua koneksi PostgreSQL independen, latih impor skema penuh dan rekonsiliasi lampiran sebelum mengganti runtime.
 3. Lanjutkan V0.6 dari draf/persetujuan CMS dan snapshot publik terisolasi, kemudian gift card sintetis dan perdagangan demo.
