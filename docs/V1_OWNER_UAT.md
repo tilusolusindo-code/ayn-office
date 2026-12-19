@@ -23,10 +23,8 @@ atau menjalankan migrasi. Jangan setujui production lewat checklist ini.
       dokumen lain atau hapus objek lewat dashboard.
 - [x] **PWA Android fisik.** Instalasi sungguhan dikonfirmasi, bukan pintasan.
       Ikon layar utama membuka aplikasi tanpa bilah alamat Chrome.
-- [ ] **PWA iPhone fisik.** Di Safari iPhone pilih **Bagikan →
-      Tambahkan ke Layar Utama**, aktifkan **Buka sebagai App Web** bila
-      tersedia, lalu buka ikon layar utama dan pastikan mode standalone.
-      Catat bila perangkat tidak tersedia.
+- [x] **PWA iPhone fisik.** Login, instalasi PWA dan peluncuran standalone
+      dikonfirmasi pemilik pada staging hotfix.
 
 ## Satu jendela uji provider setelah konfigurasi siap
 
@@ -57,10 +55,9 @@ atau menjalankan migrasi. Jangan setujui production lewat checklist ini.
       dicabut kehilangan akses. Tidak perlu mengubah hak pemilik atau
       memberikan akses publik.
 
-Balas sekali dengan: **login/tampilan — Storage — Android — iPhone —
-email akun uji**. Sertakan file sintetis hasil unduhan dari staging bila berhasil,
-bukan dokumen lain. Untuk provider, tunggu konfirmasi sebelum mencoba Google
-atau Push. Jangan kirim tangkapan layar yang memuat OTP atau kredensial.
+Android, iPhone, dan uji Storage staging sudah diperoleh. Untuk jendela
+provider, balas dengan **alamat akun Google sintetis yang diizinkan** saat
+tersedia dan tunggu konfirmasi sebelum mencoba Google atau Push. Jangan kirim tangkapan layar yang memuat OTP atau kredensial.
 
 ## Bukti yang diverifikasi tanpa akses akun pengguna
 

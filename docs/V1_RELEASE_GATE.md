@@ -82,8 +82,9 @@ Versi rollback serta detail hasil ada pada [HANDOFF](HANDOFF.md).
       workspace/mandat, seluruh alur inti dan upload/download byte sintetis.
 - [ ] Consent Google Calendar identitas dan kalender uji, sync/Meet, perubahan
       konflik, pencabutan dan Cron PostgreSQL. Tidak memakai kalender kerja.
-- [ ] PWA terpasang di Android/iPhone nyata. Uji Push dua perangkat,
-      layar terkunci, jam tenang, tidak ganda dan pencabutan akses.
+- [x] PWA terpasang dan terbuka standalone di Android/iPhone nyata pada staging hotfix.
+- [ ] Uji Push dua perangkat, layar terkunci, jam tenang, tidak ganda
+      dan pencabutan akses.
 - [ ] Keputusan cakupan data historis dan rekonsiliasi penuh sebelum peralihan.
 - [ ] Build runtime PostgreSQL production tanpa demo/fallback dan tanpa rute
       aktif; konfirmasi isolasi secret dan runner. Upload production harus
@@ -180,7 +181,7 @@ uji lintas workspace atau pembandingan file unduhan independen. Sebelum patch, C
 menawarkan pintasan. Fix manifest privat memakai
 cookie dari sesi yang sudah sah; lulus di Chromium lokal dengan fixture
 Access. Tidak membuka manifest, ikon, service worker, atau halaman untuk
-pengunjung anonim. Pemasangan iPhone masih terbuka.
+pengunjung anonim. Pemasangan iPhone diverifikasi sesudah uji Android.
 
 Hotfix staging aktif pada versi `0a148d94-0dd1-4cde-906b-c2cab733f70a` dari patch
 `40d484b8cda027e241530ebf92c4161fb7cdb44a` yang mempertahankan pratinjau visual Codex. Enam rute anonim
@@ -188,13 +189,13 @@ Hotfix staging aktif pada versi `0a148d94-0dd1-4cde-906b-c2cab733f70a` dari patc
 (302); satu pemilik, TOTP, preview tertutup dan Cron kosong tetap terverifikasi.
 UAT fisik setelah hotfix: **Android lulus**. Pemilik mengonfirmasi instalasi
 PWA asli dan peluncuran standalone dari ikon tanpa bilah alamat Chrome.
-iPhone serta Push perangkat dan regresi final tetap terbuka. Tidak ada
-deployment production.
+UAT iPhone juga **lulus**: login, pemasangan dan mode standalone dilaporkan
+pemilik. Push perangkat dan regresi final tetap terbuka. Tidak ada deployment
+production.
 
 Arsip sintetis dan tinjauan objek yatim lulus tes lokal, tanpa menutup
 paritas operasional atau izin cleanup. [Rencana integrasi Codex](V1_VISUAL_INTEGRATION.md)
-hanya perbandingan baca-saja; menunggu persetujuan visual. PWA iPhone,
-Google/Push nyata, konfigurasi scanner privat, dan regresi kandidat final
+hanya perbandingan baca-saja; menunggu persetujuan visual. Google/Push nyata, konfigurasi scanner privat, dan regresi kandidat final
 tetap gerbang sebelum production.
 
 Bukti lanjutan: empat tabel surat/checklist lulus replay sintetis terpisah;

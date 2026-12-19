@@ -621,3 +621,12 @@ Storage Android sudah lulus dan tidak diuji ulang. Tidak ada deployment.
   callback tepat, Access/TOTP, secret berdasarkan nama saja, Cron kosong,
   dan runner Push terpisah. Google/Push belum aktif. Tidak mengulang
   UAT Android/Storage, tidak mengubah UI Codex atau deployment mana pun.
+
+### UAT PWA iPhone fisik lulus · 20 Desember 2026 WIB
+
+Pemilik mengonfirmasi login, pemasangan PWA dan peluncuran standalone.
+Android dan iPhone fisik masing-masing lulus pada jendela staging hotfix;
+pembacaan deployment tidak menemukan perubahan versi (`40d484b`,
+Worker `0a148d94-0dd1-4cde-906b-c2cab733f70a`, 100%).
+Tidak ada pengulangan Storage atau deployment. Ini tidak mencakup Push
+browser nyata, Google OAuth, persetujuan desain, atau regresi versi final.

@@ -31,3 +31,9 @@ ini; tunggu persetujuan desain dan pastikan SHA yang benar-benar dilihat.
    0037 hanya pada staging privat yang diverifikasi bila diperlukan kandidat
    dan setelah tahapan yang diizinkan. Konfirmasi Access/MFA tetap utuh.
    Ulangi hanya UAT yang terdampak; satu regresi final pada versi terintegrasi.
+
+Catatan setelah UAT iPhone: `feat/v1-premium-ui` telah bergerak ke
+`da7b7d9`, sementara deployment yang dicek masih `40d484b`.
+Perbandingan di atas hanya berlaku pada basis preview yang benar-benar
+dilihat pengguna. Periksa ulang diff SHA yang disetujui nanti; jangan
+menganggap branch baru sudah disetujui atau sudah di staging.
