@@ -343,6 +343,8 @@ Layar sebelum login memakai kartu ringkas dengan satu tombol `Masuk` atau `Terim
 
 Playwright 24/24 pada Chromium desktop dan emulasi HP, termasuk penerimaan undangan sintetis, percobaan ulang koneksi, fokus keyboard, CMS, dan prompt PWA. Typecheck, lint terarah, build staging dan budget aset awal lulus (101.326 byte JS gzip, 5.295 byte CSS gzip). Bukan uji browser perangkat nyata setelah deploy.
 
+Kandidat tampilan ini (`3e4814e`) dideploy 100% ke staging privat, versi `236245d3-c753-459d-8617-022bbeaffc4c`, deployment `86188d80-172a-4df1-a491-2b0f856fc29b`. Rollback: `3d82e5a4-a52d-4089-b684-16fd5a84042e`. Kebijakan satu pemilik, TOTP, staging URL, database, preview nonaktif, dan Cron kosong dipertahankan. Tidak ada perubahan production, `main`, atau branch Codex.
+
 ## Pekerjaan berikutnya
 
 1. Lengkapi paritas histori dan status yang belum tercakup sebelum cutover; latihan impor terarah dengan fixture sintetis sudah lulus. Pertahankan D1/R2 sebagai rollback.
