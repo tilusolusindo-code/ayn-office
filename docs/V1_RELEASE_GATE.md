@@ -41,10 +41,10 @@ production atau mengubah guard untuk membuat demo terlihat lengkap.
   Data staging hanya melalui [fixture dan matriks UAT terarah](V1_STAGING_UAT.md);
   identitas kedua tidak dibuat otomatis dan tidak boleh menyetujui pengajuan
   atas nama pemilik yang sama.
-- **Histori:** latihan terakhir mencakup 39 tabel dan lima objek sintetis,
+- **Histori:** latihan terakhir mencakup 46 tabel dan lima objek sintetis,
   antara lain bukti keuangan rekonsiliasi, lampiran LPJ, snapshot keuangan,
   audit, komentar, dan notifikasi Team Office terkait. Transfer tiga generasi, persetujuan administratif, dan riwayat anggaran menjaga audit, kotak masuk, dan snapshot LPJ.
-  Masih ada 19 tabel histori
+  Masih ada 12 tabel histori
   PostgreSQL yang belum diverifikasi. Ini bukan importir umum/live. Sebelum cutover: setujui
   cakupan domain, inventaris, urutan lintas event, rekonsiliasi dan pemulihan.
 
@@ -150,3 +150,14 @@ Jangan hapus resource rollback atau jalankan migrasi balik destruktif.
 Uji scanner native lokal membuktikan transport proses terhadap fixture
 sintetis; tidak ada layanan scanner production atau definisi terkini yang
 divalidasi di cloud. Storage production tetap tertutup.
+
+## Guard pengiriman provider sebelum UAT
+
+- Push tidak mengirim dari lease yang habis atau dengan sisa ≤10 detik,
+  dan klaim dapat dikembalikan tanpa menghabiskan retry bila belum mengirim.
+- Google tidak memulai mutasi provider bila lease tidak cukup untuk jatah
+  transport; simulasi event diterima tetapi HTTP 503 direkonsiliasi dengan ID
+  tetap, tanpa POST kedua.
+- Masing-masing lulus satu tes PGlite dengan fixture/transport sintetis.
+  Tidak membuktikan exactly-once saat provider mengambil efek tanpa konfirmasi,
+  koneksi Google sungguhan atau notifikasi terlihat di perangkat.

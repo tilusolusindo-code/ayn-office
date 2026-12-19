@@ -32,14 +32,15 @@ const sha=(key)=>createHash('sha256').update(objects[key]).digest('hex')
 const size=(key)=>objects[key].length
 
 // Explicit allowlist: no existing workspace, login state, provider credentials or queues ever opened.
-const orderedTables=['workspaces','identities','mandates','agenda_entries','team_tasks','team_task_audit','team_task_notifications',
+const orderedTables=['workspaces','identities','mandates','agenda_entries','agenda_audit','team_tasks','team_task_audit','team_task_notifications',
   'team_task_comments','team_task_comment_audit','team_task_comment_notifications','team_task_transfers','team_task_attachments',
   'approval_requests','approval_audit','approval_notifications',
   'pora_programs','pora_events','pora_program_audit','pora_event_audit','access_events',
+  'pora_division_audit','access_divisions','pora_event_access_closures','invitations','access_audit',
   'finance_budget_lines','finance_budget_audit','finance_budget_exports',
   'finance_entries','finance_proofs','finance_entry_audit',
   'pora_event_reports','pora_event_report_audit','pora_report_finance_snapshots','finance_proof_reads','finance_export_audit','pora_report_exports',
-  'secretariat_document_versions','secretariat_document_exports','archive_attachments','archive_attachment_reads','cms_draft_revisions',
+  'secretariat_document_versions','secretariat_document_exports','archive_attachments','archive_attachment_reads','cms_draft_revisions','cms_snapshot_exports',
   'commerce_demo_gifts','commerce_demo_orders']
 const projections={
   team:`SELECT m.workspace_id AS "workspaceId",a.task_id AS "parentId",a.id AS "recordId",a.object_key AS key,a.size,a.digest AS sha256
@@ -107,7 +108,24 @@ const seed=(db)=>{
       VALUES ('synthetic-v09','event-fixture','program-fixture','Synthetic event','','',${(time-120)*1000},${(time-90)*1000},
          'completed','fixture-owner','fixture-owner',${time-50},${time-50}),
       ('synthetic-v09','event-second','program-fixture','Synthetic second event','','',${(time-100)*1000},${(time-80)*1000},
-        'completed','fixture-owner','fixture-owner',${time-50},${time-50});
+        'completed','fixture-owner','fixture-owner',${time-50},${time-50}),
+      ('synthetic-v09','event-closure','program-fixture','Synthetic closure event','','',${(time-100)*1000},${(time+500)*1000},
+        'planned','fixture-owner','fixture-owner',${time-50},${time-50}),
+      ('synthetic-v09','event-open','program-fixture','Synthetic unaffected event','','',${(time-100)*1000},${(time+500)*1000},
+        'planned','fixture-owner','fixture-owner',${time-50},${time-50});
+    INSERT INTO pora_division_audit(workspace_id,event_id,division_id,version,actor_mandate_id,previous_name,name,occurred_at)
+      VALUES ('synthetic-v09','event-closure','division-closure',1,'fixture-pa',NULL,'Initial synthetic division',${time-44}),
+        ('synthetic-v09','event-closure','division-closure',2,'fixture-pa','Initial synthetic division','Renamed synthetic division',${time-43});
+    INSERT INTO mandates(id,subject,workspace_id,event_id,division_id,role,parent_id,starts_at,expires_at)
+      VALUES ('fixture-closure-lead','synthetic-relief','synthetic-v09','event-closure',NULL,'event_lead','fixture-pa',${time-42},${time+600}),
+        ('fixture-closure-division','synthetic-owner','synthetic-v09','event-closure','division-closure','division_lead','fixture-closure-lead',
+          ${time-41},${time+500}),
+        ('fixture-open-lead','synthetic-relief','synthetic-v09','event-open',NULL,'event_lead','fixture-pa',${time-42},${time+600});
+    INSERT INTO invitations(id,token_hash,email,workspace_id,event_id,division_id,role,parent_id,issued_at,expires_at,membership_expires_at)
+      VALUES ('invitation-closure','${'c'.repeat(64)}','fixture-closure@example.invalid','synthetic-v09','event-closure','division-closure',
+        'division_lead','fixture-closure-lead',${time-40},${time+90},${time+400});
+    UPDATE pora_events SET status='completed',version=2,updated_by_mandate_id='fixture-owner',updated_at=${time-39}
+      WHERE workspace_id='synthetic-v09' AND id='event-closure';
     INSERT INTO finance_budget_lines(workspace_id,id,event_id,program_id,label,quantity,unit_price_idr,submitted_by,updated_by,updated_at)
       VALUES ('synthetic-v09','budget-first','event-fixture',NULL,'Synthetic event budget',2,5000,'fixture-pa','fixture-pa',${time-41}),
              ('synthetic-v09','budget-late','event-fixture',NULL,'Synthetic late budget',1,7000,'fixture-pa','fixture-pa',${time-41}),
@@ -124,7 +142,14 @@ const seed=(db)=>{
     INSERT INTO secretariat_document_versions(workspace_id,id,version,kind,category,confidentiality,title,content,status,actor_mandate_id,created_at)
       VALUES ('synthetic-v09','document-fixture',1,'document','minutes','office','Synthetic notes','Synthetic text','draft','fixture-pa',${time-35}),
       ('synthetic-v09','document-fixture',2,'document','minutes','office','Synthetic notes','Synthetic text','final','fixture-owner',${time-1});
-    INSERT INTO cms_draft_revisions VALUES ('synthetic-v09','cms-fixture',1,'synthetic','Synthetic editorial','Synthetic text','draft',NULL,'fixture-pa',${time});
+    INSERT INTO cms_draft_revisions VALUES
+      ('synthetic-v09','cms-fixture',1,'synthetic','Synthetic editorial','Synthetic text','draft',NULL,'fixture-pa',${time-20}),
+      ('synthetic-v09','cms-fixture',2,'synthetic','Synthetic editorial','Synthetic text','in_review',NULL,'fixture-pa',${time-19}),
+      ('synthetic-v09','cms-fixture',3,'synthetic','Synthetic editorial','Synthetic text','changes_requested','Synthetic edit request','fixture-owner',${time-18}),
+      ('synthetic-v09','cms-fixture',4,'synthetic','Synthetic editorial revised','Synthetic text revised','draft',NULL,'fixture-pa',${time-17}),
+      ('synthetic-v09','cms-fixture',5,'synthetic','Synthetic editorial revised','Synthetic text revised','in_review',NULL,'fixture-pa',${time-16}),
+      ('synthetic-v09','cms-fixture',6,'synthetic','Synthetic editorial revised','Synthetic text revised','approved',NULL,'fixture-owner',${time-15});
+    INSERT INTO cms_snapshot_exports VALUES ('synthetic-v09','cms-export','cms-fixture',6,'fixture-owner',${time-14});
     INSERT INTO commerce_demo_gifts VALUES ('synthetic-v09','credit-fixture',50,'fixture-owner',${time});
     INSERT INTO commerce_demo_orders VALUES ('synthetic-v09','order-fixture','credit-fixture',
       '[{"sku":"workshop","quantity":1,"unitCredits":40}]',40,'fixture-pa',${time});`)
@@ -176,6 +201,14 @@ const seed=(db)=>{
     INSERT INTO finance_proof_reads VALUES ('finance-read-fixture','synthetic-v09','expense-fixture','fixture-owner',${time});
     INSERT INTO archive_attachment_reads VALUES
       ('report-read-fixture','synthetic-v09','report','event-fixture','report-archive-fixture','fixture-owner',${time});`)
+  // Agenda audit has no old event payload: capture the known synthetic creation
+  // snapshot before changing anything, not by reversing the final database row.
+  const originalAgenda=db.prepare("SELECT status,version,title,location,notes,starts_at,ends_at FROM agenda_entries WHERE id='agenda-fixture'").get()
+  db.exec(`UPDATE agenda_entries SET starts_at=${(time+600)*1000},ends_at=${(time+800)*1000},
+    version=2,updated_at=${time+1},updated_by='synthetic-pa' WHERE id='agenda-fixture'`)
+  const rescheduledAgenda=db.prepare("SELECT status,version,title,location,notes,starts_at,ends_at FROM agenda_entries WHERE id='agenda-fixture'").get()
+  db.exec(`UPDATE agenda_entries SET status='cancelled',version=3,updated_at=${time+2},updated_by='synthetic-owner' WHERE id='agenda-fixture'`)
+  return new Map([['agenda-fixture',[originalAgenda,rescheduledAgenda]]])
 }
 const quote=(value)=>'"'+value.replaceAll('"','""')+'"'
 const canonical=(rows)=>rows.map(row=>JSON.stringify(Object.values(row))).sort()
@@ -198,20 +231,23 @@ try {
   for (const name of (await readdir(d1Migrations)).filter(n=>n.endsWith('.sql')).sort()) {
     source.exec(await readFile(new URL(name,d1Migrations),'utf8'))
   }
-  seed(source)
+  const agendaEvidence=seed(source)
   assert.equal(source.prepare('PRAGMA integrity_check').get().integrity_check,'ok')
   assert.deepEqual(source.prepare('PRAGMA foreign_key_check').all(),[])
   for (const name of (await readdir(pgMigrations)).filter(n=>/^\d{4}_.+\.sql$/.test(n)&&!n.startsWith('0002_')).sort()) {
     await target.exec(await readFile(new URL(name,pgMigrations),'utf8'))
   }
   const snapshot=Object.fromEntries(orderedTables.map(name=>{
+    // Audit physical row IDs are backend-local sequence values, not domain IDs.
     const columns=source.prepare('PRAGMA table_info('+quote(name)+')').all().map(c=>c.name)
+      .filter(column=>name!=='access_audit'||column!=='id')
     return [name,{columns,rows:source.prepare('SELECT '+cells(columns,name)+' FROM '+quote(name)).all()}]
   }))
   // Reconstruct the tested finance/report histories from their audited versions without
   // disabling triggers or granting runtime permissions. Other histories need their own import plan.
   const derived=new Set(['pora_program_audit','pora_event_audit','access_events','finance_entry_audit',
-    'pora_event_report_audit','pora_report_finance_snapshots','team_task_audit','team_task_comment_audit','approval_audit','finance_budget_audit'])
+    'pora_event_report_audit','pora_report_finance_snapshots','team_task_audit','team_task_comment_audit','approval_audit','finance_budget_audit',
+    'access_divisions','pora_event_access_closures','access_audit','invitations','agenda_audit','cms_draft_revisions','cms_snapshot_exports'])
   const chronologically=(table,parent,id,workspace)=>snapshot[table].rows
     .filter(row=>row.workspace_id===workspace&&row[parent]===id).sort((a,b)=>Number(a.version)-Number(b.version))
   const mandateById=new Map(snapshot.mandates.rows.map(row=>[row.id,row]))
@@ -314,6 +350,118 @@ try {
       assert.equal(result.affectedRows,1,'Historical notification cannot be matched uniquely: '+name)
     }
   }
+  async function writeScopeRow(tx,name,row) {
+    const {columns}=snapshot[name]
+    const placeholders=columns.map((_,i)=>'$'+(i+1))
+    const result=await tx.query('INSERT INTO '+quote(name)+' ('+columns.map(quote).join(',')+') VALUES ('+
+      placeholders.join(',')+')',columns.map(key=>row[key]))
+    assert.equal(result.affectedRows,1)
+  }
+  async function replayAgenda(tx) {
+    const {rows}=snapshot.agenda_entries
+    let used=0
+    for (const row of rows) {
+      const audits=chronologically('agenda_audit','agenda_id',row.id,row.workspace_id)
+      const payloads=[...(agendaEvidence.get(row.id)??[]),row]
+      assert.equal(audits.length,payloads.length,'Agenda history needs authoritative payloads for earlier versions')
+      for (const [i,audit] of audits.entries()) {
+        const payload=Object.fromEntries(Object.entries(payloads[i]).map(([key,value])=>[key,String(value)]))
+        assert.equal(audit.version,payload.version)
+        assert.equal(Number(audit.version),i+1)
+        if (i===0) {
+          assert.equal(audit.action,'created')
+          assert.equal(audit.occurred_at,row.created_at)
+          await writeScopeRow(tx,'agenda_entries',{...row,...payload,updated_at:audit.occurred_at,updated_by:audit.actor_subject})
+        } else {
+          const result=await tx.query(`UPDATE agenda_entries SET title=$1, location=$2,notes=$3,starts_at=$4,ends_at=$5,
+            status=$6,version=$7,updated_by=$8,updated_at=$9 WHERE workspace_id=$10 AND id=$11 AND version=$12`,
+          [payload.title,payload.location,payload.notes,payload.starts_at,payload.ends_at,payload.status,payload.version,
+            audit.actor_subject,audit.occurred_at,row.workspace_id,row.id,i])
+          assert.equal(result.affectedRows,1)
+        }
+        used++
+      }
+    }
+    assert.equal(used,snapshot.agenda_audit.rows.length)
+  }
+  async function replayCms(tx) {
+    // Explicit fixture sessions permit the real CMS trigger to verify each actor.
+    // Import ownership here is local-only and is not runtime RLS evidence.
+    const users=[['fixture-pa','synthetic-pa',fixtureToken],['fixture-owner','synthetic-owner','d'.repeat(64)]]
+    for (const [,subject,token] of users) {
+      await tx.query("INSERT INTO sessions(id_hash,subject,started_at,expires_at) VALUES($1,$2,epoch_seconds()-1,epoch_seconds()+120)",
+        [createHash('sha256').update(token).digest('hex'),subject])
+    }
+    const revisions=[...snapshot.cms_draft_revisions.rows].sort((a,b)=>Number(a.version)-Number(b.version))
+    for (const revision of revisions) {
+      const actor=users.find(([mandate])=>mandate===revision.actor_mandate_id)
+      assert.ok(actor,'Unrecognized CMS actor')
+      const [mandate,subject,token]=actor
+      await tx.query("SELECT set_config('ayn.subject',$1,true),set_config('ayn.session_token',$2,true),set_config('ayn.mandate',$3,true)",
+        [subject,token,mandate])
+      await writeScopeRow(tx,'cms_draft_revisions',revision)
+    }
+    for (const exported of snapshot.cms_snapshot_exports.rows) {
+      const approved=revisions.find(row=>row.workspace_id===exported.workspace_id&&row.id===exported.draft_id&&row.version===exported.version)
+      assert.ok(approved&&approved.status==='approved'&&BigInt(exported.occurred_at)>=BigInt(approved.created_at))
+      assert.equal(exported.actor_mandate_id,'fixture-owner')
+      await writeScopeRow(tx,'cms_snapshot_exports',exported)
+    }
+    await tx.query("SELECT set_config('ayn.subject','',true),set_config('ayn.session_token','',true),set_config('ayn.mandate','',true)")
+    for (const [,,token] of users) await tx.query('DELETE FROM sessions WHERE id_hash=$1',[createHash('sha256').update(token).digest('hex')])
+  }
+  async function replayPoraScope(tx) {
+    // A new scope is produced by the same database trigger as the live app.
+    const key=row=>JSON.stringify([row.workspace_id,row.event_id,row.division_id])
+    const divisions=new Map()
+    const ordered=[...snapshot.pora_division_audit.rows].sort((a,b)=>Number(a.version)-Number(b.version))
+    for (const row of ordered) {
+      const prev=divisions.get(key(row))
+      assert.equal(Number(row.version),Number(prev?.version??0)+1,'Division history has a version gap')
+      assert.equal(row.previous_name,prev?.name??null,'Division rename previous name mismatch')
+      if (prev) assert.ok(BigInt(row.occurred_at)>=BigInt(prev.occurred_at))
+      await writeScopeRow(tx,'pora_division_audit',row)
+      divisions.set(key(row),row)
+    }
+    // Parents first, with event revocations withheld until closure can recreate them.
+    const pending=snapshot.mandates.rows.filter(row=>row.event_id)
+    const ids=new Set(snapshot.mandates.rows.filter(row=>!row.event_id).map(row=>row.id))
+    let count=0
+    while (count<pending.length) {
+      const ready=pending.filter(row=>!ids.has(row.id)&&ids.has(row.parent_id))
+      assert.ok(ready.length,'Scoped mandate parent chain cannot be resolved')
+      for (const row of ready) {
+        await writeScopeRow(tx,'mandates',{...row,revoked_at:null})
+        ids.add(row.id)
+        count++
+      }
+    }
+    for (const row of snapshot.invitations.rows) {
+      assert.ok(row.event_id&&row.revoked_at&&!row.accepted_at,'Rehearsal does not copy usable invitation tokens')
+      await writeScopeRow(tx,'invitations',{...row,revoked_at:null})
+    }
+    for (const row of snapshot.pora_event_access_closures.rows) {
+      const audited=chronologically('pora_event_audit','event_id',row.event_id,row.workspace_id)
+      assert.equal(audited.length,2,'Rehearsal models exactly one finalization per closure')
+      const [from,to]=audited
+      assert.ok(['planned','active'].includes(from.status)&&['completed','cancelled'].includes(to.status))
+      assert.equal(to.version,'2')
+      assert.equal(to.previous_status,from.status)
+      assert.equal(to.actor_mandate_id,row.actor_mandate_id)
+      assert.equal(to.occurred_at,row.closed_at)
+      const result=await tx.query("UPDATE pora_events SET status=$1,version=$2,updated_by_mandate_id=$3,updated_at=$4 WHERE workspace_id=$5 AND id=$6 AND status=$7",
+        [to.status,to.version,to.actor_mandate_id,to.occurred_at,row.workspace_id,row.event_id,from.status])
+      assert.equal(result.affectedRows,1)
+    }
+    const active=(await tx.query("SELECT id FROM active_mandates WHERE event_id IS NOT NULL ORDER BY id")).rows.map(row=>row.id)
+    assert.deepEqual(active,['fixture-open-lead'])
+    const stageAudit="SELECT action,actor_subject,target_id FROM access_audit WHERE action IN ('mandate.revoked','invitation.revoked') ORDER BY target_id"
+    assert.deepEqual((await tx.query(stageAudit)).rows,[
+      {action:'mandate.revoked',actor_subject:'synthetic-owner',target_id:'fixture-closure-division'},
+      {action:'mandate.revoked',actor_subject:'synthetic-owner',target_id:'fixture-closure-lead'},
+      {action:'invitation.revoked',actor_subject:'synthetic-owner',target_id:'invitation-closure'},
+    ])
+  }
   const sourceDir=join(root,'source')
   const sourceJson=join(root,'source.json')
   await mkdir(sourceDir)
@@ -330,7 +478,13 @@ try {
       return await target.transaction(async tx=>{
         await tx.exec('SET LOCAL search_path=ayn_office,pg_catalog')
         for (const [name,{columns,rows}] of Object.entries(snapshot)) {
-          if (derived.has(name)||['finance_proofs','team_task_comments','team_task_transfers'].includes(name)) continue
+          if (name==='agenda_entries') {
+            await replayAgenda(tx)
+            continue
+          }
+          if (name==='cms_draft_revisions') await replayCms(tx)
+          if (derived.has(name)||['finance_proofs','team_task_comments','team_task_transfers','pora_division_audit'].includes(name)) continue
+          if (name==='finance_budget_lines') await replayPoraScope(tx)
           if (name==='team_task_notifications') await replayTeam(tx)
           if (name==='finance_proof_reads') await replayHistory(tx)
           if (name==='approval_notifications') await replayApprovalDecisions(tx)
@@ -343,6 +497,14 @@ try {
           const command=`INSERT INTO ${quote(name)} (${names.map(quote).join(',')}) VALUES (${placeholders.join(',')})`
           for (const row of rows) {
             let values=row
+            if (name==='mandates'&&row.event_id) continue
+            if (name==='pora_events'&&snapshot.pora_event_access_closures.rows.some(item=>
+              item.workspace_id===row.workspace_id&&item.event_id===row.id)) {
+              const [initial]=chronologically('pora_event_audit','event_id',row.id,row.workspace_id)
+              assert.equal(initial.version,'1')
+              values={...row,status:initial.status,version:initial.version,
+                updated_by_mandate_id:initial.actor_mandate_id,updated_at:initial.occurred_at}
+            }
             if (name==='approval_requests') values=approvalPlans.get(row.id).initial
             if (name==='team_tasks') {
               const {initialAssignee,initialDue}=teamPlans.get(row.id)
@@ -428,7 +590,7 @@ try {
   }
   assert.equal(source.prepare('SELECT COUNT(*) AS count FROM push_demo_devices').get().count,1)
   console.log(JSON.stringify({status:'verified',tables,inventory,
-    objects:parity.target.objects,creditsRemaining:10,sourceUnchanged:true,rollbackDatabaseAndFiles:true,requiresNewSessionAndOptIn:true,financeProofRuntimeGuardPreserved:true,lpjSnapshotParity:true,teamTransferGenerationParity:true,approvalDecisionParity:true,financeBudgetTimelineParity:true},null,2))
+    objects:parity.target.objects,creditsRemaining:10,sourceUnchanged:true,rollbackDatabaseAndFiles:true,requiresNewSessionAndOptIn:true,financeProofRuntimeGuardPreserved:true,lpjSnapshotParity:true,teamTransferGenerationParity:true,approvalDecisionParity:true,financeBudgetTimelineParity:true,poraAccessClosureParity:true,agendaEvidenceReplay:true,cmsRevisionExportParity:true},null,2))
 } finally {
   try {source.close();await target.close()} finally {await rm(root,{recursive:true,force:true})}
 }

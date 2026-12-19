@@ -34,8 +34,8 @@ tertutup, rekonsiliasi semua tabel/objek privat, dan runbook cutover/rollback.
 ## Hasil checkpoint lanjutan
 
 Inventaris lokal menemukan 68 tabel D1 dan 66 tabel PostgreSQL. Latihan
-membuktikan 39 tabel berisi fixture dan 5 objek privat yang sama byte serta
-digest. Sebanyak 19 tabel histori PostgreSQL masih pending, delapan tabel
+membuktikan 46 tabel berisi fixture dan 5 objek privat yang sama byte serta
+digest. Sebanyak 12 tabel histori PostgreSQL masih pending, delapan tabel
 sesi/opt-in/integrasi dimulai ulang tanpa impor, dan dua tabel hanya milik
 simulator D1. Trigger Team Office harus membuat notifikasi dengan penerima,
 cakupan, generasi dan waktu yang cocok sebelum ID/status baca lama
@@ -54,3 +54,24 @@ Anggaran event Rp10.000 disetujui sebelum LPJ final dan Rp7.000 setelahnya:
 jumlah live Rp17.000, sedangkan snapshot LPJ tetap Rp10.000. Anggaran program
 dan anggaran event ditolak tidak mengubah snapshot. Latihan gabungan juga
 lulus dengan skema Agenda 0037/0045; tidak ada perubahan database live.
+
+Penutupan event PORA juga direplay dari status terbuka: audit perubahan nama
+divisi dan aktor penutup dicocokkan, dua mandat event dan satu undangan
+tertunda dicabut, mandat event saudara tetap aktif. Audit yang dibentuk ulang
+dibandingkan berdasarkan scope, aktor, waktu dan payload, bukan ID fisik
+yang dihasilkan kedua database. Latihan ini tidak memulihkan token undangan.
+
+Agenda dibuat, dijadwal ulang, lalu dibatalkan dengan payload revisi fixture
+yang diketahui, dibandingkan dengan audit trigger hasil replay. Snapshot data
+sungguhan tidak boleh dipulihkan dari status akhir atau histori yang tidak
+merekam judul/waktu versi lama. CMS membuktikan enam revisi hingga disetujui,
+termasuk permintaan perbaikan dan ekspor versi final tanpa publikasi.
+
+Dua belas tabel yang belum dibuktikan: enam Google (link/sync, keputusan,
+review, audit, kandidat, dan impor), notifikasi IAM, audit lampiran tugas,
+checklist dan audit checklist, serta surat dan audit surat. Trigger surat dan
+checklist memakai jam database untuk sebagian mutasi; jangan menggantikan
+waktu asal dengan waktu replay atau menonaktifkan trigger untuk mengklaim
+paritas. Pilih impor arsip terisolasi yang sah atau rekonsiliasi snapshot
+otoritatif. Koneksi provider dan state yang hanya dimulai ulang tetap terpisah
+dari histori bisnis. Tidak ada migrasi atau cutover data pengguna.

@@ -50,3 +50,9 @@ diverifikasi (tanpa migrasi balik yang tidak disetujui), konfirmasi gate Access
 masih aktif, dan periksa dampak hanya pada fixture staging. Konfigurasi
 production, pengujian perangkat nyata, consent, maupun pengiriman provider
 tidak dinyatakan selesai di dokumen ini.
+
+Sebelum membuka jendela uji, pastikan versi staging yang akan dipakai sudah
+memuat guard lease kandidat. Bukti lokal menguji retry Google dengan event
+ID tetap saat hasil provider tidak pasti, dan Push mengembalikan klaim yang
+terlalu dekat ke expiry sebelum mengirim. Kondisi live dan perilaku layar
+terkunci tetap harus dicatat melalui [checklist pemilik](V1_OWNER_UAT.md).

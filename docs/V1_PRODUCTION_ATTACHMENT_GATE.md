@@ -75,7 +75,8 @@ bukan menghapus metadata lewat SQL.
 
 `AYN_TEST_LOCAL_CLAMSCAN_BIN=/path/to/clamscan node --test tests/attachment-scanner/clamscan-local.test.mjs`
 lulus 2/2, termasuk ClamAV native 1.4.6 dari paket Debian terverifikasi.
-Fixture canary sintetis ditolak, teks biasa diloloskan. Output ambigu, warning,
+Fixture canary sintetis dan ZIP terenkripsi ditolak; teks biasa diloloskan.
+Output ambigu, warning,
 batas ukuran dan timeout gagal tertutup. File tidak dikirim ke jaringan.
 Uji memakai satu signature sintetis lokal, bukan definisi antivirus mutakhir
 atau bukti sebuah layanan production dapat digunakan. Transport daemon tidak

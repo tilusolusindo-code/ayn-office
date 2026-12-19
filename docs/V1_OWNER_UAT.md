@@ -2,8 +2,8 @@
 
 Gunakan [staging privat](https://ayn-office-postgres-staging.adityaluthfifatih.workers.dev/)
 dan workspace sintetis. Jangan kirim sandi, OTP, secret, QR, atau isi kalender
-pribadi. Gunakan identitas pemilik yang sudah terdaftar untuk lima langkah
-pertama. Tidak perlu mengatur ulang Cloudflare Access, menerima ulang undangan,
+pribadi. Gunakan identitas pemilik yang sudah terdaftar untuk langkah pada
+bagian pertama. Tidak perlu mengatur ulang Cloudflare Access, menerima ulang undangan,
 atau menjalankan migrasi. Jangan setujui production lewat checklist ini.
 
 ## Bisa dicoba sekarang
@@ -11,6 +11,8 @@ atau menjalankan migrasi. Jangan setujui production lewat checklist ini.
 - [ ] **Masuk dengan TOTP.** Pastikan halaman membuka Ringkasan kantor,
       logo asli, Agenda, dan menu. Uji tema terang/gelap bila tersedia.
       Buka lokasi katalog pada agenda sintetis dan filter status/wilayah PORA.
+      Setelah kandidat Codex diperbarui, cek lagi titik Agenda yang dipilih
+      secara eksplisit dan pembaruan aplikasi dari ikon Home Screen.
 - [ ] **Storage dengan browser terautentikasi.** Simpan lampiran
       `AYN-Office-UAT-Storage.txt` dari percakapan ini. Di staging, buka
       **Sekretariat → Buka pusat dokumen → Buka [UAT] Notula koordinasi →

@@ -510,3 +510,21 @@ setelah login, dan sebelum cutover resmi.
   bersih, gagal tertutup pada hasil meragukan. Dua tes lulus. Belum ada
   scanner privat yang beroperasi di cloud; tidak memakai Containers berbayar.
   Proses unduh/unggah production, audit atomik dan retensi belum diaktifkan.
+
+### V1 · Lease provider dan histori penutupan PORA
+
+- Push PostgreSQL menolak memulai pengiriman dengan sisa lease ≤10 detik
+  atau sudah habis; klaim yang tidak dikirim dikembalikan tanpa menambah
+  hitungan percobaan. Satu regresi PGlite lulus dengan peran runner terbatas.
+- Google memeriksa sisa lease sebelum mutasi (PG dan D1), memakai deadline
+  transport 7 detik. Satu regresi PGlite lulus: 503 setelah provider tiruan
+  menerima event direkonsiliasi tanpa mengirim create kedua. Bukti ini tidak
+  menggantikan UAT Google, Push, atau pembuktian exactly-once live.
+- Histori penutupan event, Agenda, dan CMS naik menjadi 46 tabel, lima objek, rollback lulus.
+  Dua mandat event dan satu undangan dicabut; mandat event saudara tetap
+  aktif. Audit semantik sama, tanpa menyalin ID fisik audit atau token.
+  Masih ada 12 tabel yang belum direkonsiliasi. Agenda membandingkan
+  revisi hingga dibatalkan; CMS membandingkan enam revisi, persetujuan
+  dan ekspor tanpa publikasi.
+- ClamAV native juga menolak ZIP terenkripsi sintetis. Jalur scanner cloud
+  dan konfigurasi staging/production tetap tidak berubah.

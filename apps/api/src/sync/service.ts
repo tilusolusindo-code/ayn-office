@@ -1,11 +1,14 @@
 import { opaqueToken } from '../access/repository'
 import type { WorkerBindings } from '../env'
-import { GoogleEventConflict, GoogleProviderError, googleClient, googleSettings } from '../google/client'
+import { GoogleEventConflict, GoogleProviderError, googleClient, googleRequestTimeoutMs, googleSettings } from '../google/client'
 import type { GoogleEvent, GoogleSettings } from '../google/client'
 import { agendaFingerprint, supportedAgendaShape } from '../google/agenda-fingerprint'
 import { googleTokenVault } from '../google/crypto'
 import { agendaSyncJobs } from './repository'
 import type { SyncJob } from './repository'
+
+// SQL clocks are second-granular. Leave one extra second beyond the request budget.
+const minimumMutationLeaseSeconds = Math.ceil(googleRequestTimeoutMs / 1000) + 1
 
 const noMeet = { meet: 'none' as const, url: null }
 
@@ -96,7 +99,7 @@ async function processAgendaSync(
 
   try {
     const result = await push(job, settings, client, async () => {
-      const current = await jobs.load(remote, lease)
+      const current = await jobs.load(remote, lease, minimumMutationLeaseSeconds)
       return current?.version === job.version
     })
     if (result) await jobs.finish(job, lease, result)

@@ -116,13 +116,13 @@ export function postgresAgendaSyncJobs(db: QueryClient): ReturnType<typeof agend
       `, [lease, target?.workspace ?? null, target?.agenda ?? null, target?.subject ?? null])
     },
 
-    async load(remote: string, lease: string) {
+    async load(remote: string, lease: string, minimumLeaseSeconds = 0) {
       return first<SyncJob>(db, `
         SELECT s.workspace_id, s.agenda_id, s.subject, s.calendar_id, s.remote_id, s.request_meet, s.applied_version::double precision AS applied_version,
           a.version::double precision AS version, a.title, a.starts_at::double precision AS starts_at, a.ends_at::double precision AS ends_at, a.status, g.refresh_sealed, s.generation, s.accepted_fingerprint
         FROM ayn_office.agenda_google_sync AS s ${agendaJoin} ${grantJoin}
-        WHERE s.remote_id = $1 AND s.lease = $2 AND s.lease_expires_at > ayn_office.epoch_seconds() AND s.review_hold = 0 AND g.api_retry_at <= ayn_office.epoch_seconds() AND ${mandate}
-      `, [remote, lease])
+        WHERE s.remote_id = $1 AND s.lease = $2 AND s.lease_expires_at > ayn_office.epoch_seconds() + $3 AND s.review_hold = 0 AND g.api_retry_at <= ayn_office.epoch_seconds() AND ${mandate}
+      `, [remote, lease, minimumLeaseSeconds])
     },
 
     async finish(job: SyncJob, lease: string, result: {

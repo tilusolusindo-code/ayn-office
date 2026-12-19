@@ -2,6 +2,8 @@ import { googleCalendarOption, googleCalendarId } from '@ayn/contracts'
 import type { WorkerBindings } from '../env'
 import { pkceChallenge } from './crypto'
 
+export const googleRequestTimeoutMs = 7_000
+
 export const scopes = [
   'openid',
   'https://www.googleapis.com/auth/userinfo.email',
@@ -57,7 +59,7 @@ export function googleClient(settings: GoogleSettings, request: typeof fetch) {
   const refreshed = new Map<string, { token: string; expiresAt: number }>()
 
   async function send(url: string, init: RequestInit = {}) {
-    const response = await request(url, { ...init, redirect: 'manual', signal: AbortSignal.timeout(7_000) })
+    const response = await request(url, { ...init, redirect: 'manual', signal: AbortSignal.timeout(googleRequestTimeoutMs) })
     if (response.status >= 300 && response.status < 400) throw new GoogleProviderError('unavailable')
     await checkQuota(response)
     return response

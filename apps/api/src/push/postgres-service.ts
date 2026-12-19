@@ -7,6 +7,8 @@ import { webPushTransport } from './web-transport'
 const queue='ayn_office.push_demo_deliveries'
 const eligible='ayn_office.push_demo_eligible_events()'
 const now='ayn_office.epoch_seconds()'
+// Leave time for the 8-second provider request and a scheduling margin.
+const minimumLeaseSeconds=10
 type Delivery={device_id:string;event_id:string}
 export async function runPostgresPushSimulation(db:QueryClient & TransactionClient,env:WorkerBindings,
   fixture:DemoTransport=async()=>202,network:typeof fetch=fetch) {
@@ -43,7 +45,8 @@ export async function runPostgresPushSimulation(db:QueryClient & TransactionClie
         b.expiration_ms::double precision AS expiration_ms,COALESCE(e.created_at<b.opted_in_at,false) AS delivered_before_opt_in
       FROM ${queue} d JOIN ${eligible} e USING(device_id,event_id)
       LEFT JOIN ayn_office.push_browser_subscriptions b USING(device_id)
-      WHERE d.device_id=$1 AND d.event_id=$2 AND d.lease_id=$3 AND d.expires_at>${now} AND NOT e.quiet_now`,args)).rows[0]
+      WHERE d.device_id=$1 AND d.event_id=$2 AND d.lease_id=$3 AND d.state='leased'
+        AND d.available_at>${now}+${minimumLeaseSeconds} AND d.expires_at>${now} AND NOT e.quiet_now`,args)).rows[0]
     if (!fresh) {
       await db.query(`UPDATE ${queue} SET lease_id=NULL,attempts=attempts-1,available_at=${now}+60,
         state=CASE WHEN expires_at>${now} AND EXISTS(SELECT 1 FROM ${eligible} e WHERE e.device_id=$1 AND e.event_id=$2)

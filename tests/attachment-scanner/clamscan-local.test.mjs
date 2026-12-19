@@ -7,6 +7,11 @@ import { scanLocalAttachment } from '../../tools/attachment-scanner/clamscan-loc
 
 const testCanary = Buffer.from('AYN PRIVATE SYNTHETIC SCAN FIXTURE\n')
 const testDocument = Buffer.from('AYN synthetic normal document\n')
+// Password-protected ZIP containing only "Synthetic fixture only".
+const encryptedFixture = Buffer.from(
+  'UEsDBAoACQAAAG0tlF3VNnfNIwAAABcAAAAIAAAAbm90ZS50eHQM6TENtTEfR8b72oIPo7ZXJvKiWGXxEf6zP7HbLZ11Hva6gVBLBwjVNnfNIwAAABcAAABQSwECHgMKAAkAAABtLZRd1TZ3zSMAAAAXAAAACAAAAAAAAAABAAAApIEAAAAAbm90ZS50eHRQSwUGAAAAAAEAAQA2AAAAWQAAAAAA',
+  'base64',
+)
 
 test('rejects ambiguous engine exit, warnings, large output and timeout', async()=>{
   const dir=await mkdtemp(join(tmpdir(),'ayn-scan-'))
@@ -42,6 +47,7 @@ test('native ClamAV scans the exact disposable bytes with a harmless signature',
     await writeFile(join(database,'fixture.ndb'),'AYN.Local.Synthetic.Canary:0:*:'+testCanary.toString('hex')+'\n')
     assert.equal(await scanLocalAttachment(testDocument,{clamscan,database}),'clean')
     assert.equal(await scanLocalAttachment(testCanary,{clamscan,database}),'blocked')
+    assert.equal(await scanLocalAttachment(encryptedFixture,{clamscan,database}),'blocked')
   } finally {
     await rm(database,{recursive:true,force:true})
   }
