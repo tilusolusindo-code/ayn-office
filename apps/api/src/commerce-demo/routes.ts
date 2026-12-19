@@ -2,9 +2,11 @@ import { delegationId,demoCheckout,demoGift } from '@ayn/contracts'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
-import { accessAuth,sameOrigin } from '../access/auth'
+import { accessIdentityAuth,requireD1,sameOrigin } from '../access/auth'
 import type { AccessEnv,AccessVerifier } from '../access/auth'
 import { createAccessVerifier } from '../access/identity'
+import type { AccessIdentity } from '../access/identity'
+import type { WorkerBindings } from '../env'
 import { commerceDemoRepository } from './repository'
 
 type Env=AccessEnv&{Variables:{commerce:ReturnType<typeof commerceDemoRepository>}}
@@ -12,9 +14,13 @@ const base='/api/v1/commerce-demo/:mandateId'
 const missing={error:{code:'not_found'}}
 const invalid={error:{code:'invalid_request'}}
 
-export function commerceDemoRoutes(verify:AccessVerifier=createAccessVerifier()) {
+export function commerceDemoRoutes(
+  verify:AccessVerifier=createAccessVerifier(),
+  repository:(env:WorkerBindings,identity:AccessIdentity,hash:string,mandate:string)=>ReturnType<typeof commerceDemoRepository> =
+    (env,identity,hash,mandate)=>commerceDemoRepository(requireD1(env),identity,hash,mandate),
+) {
   const router=new Hono<Env>()
-  const {session}=accessAuth(verify)
+  const {session}=accessIdentityAuth(verify)
   const authorize=createMiddleware<Env>(async(context,next)=>{
     if (context.env.APP_MODE!=='development'||context.env.ENABLE_DEMO!=='true') return context.json(missing,404)
     if (context.req.method!=='GET'&&!sameOrigin(context)) return context.json({error:{code:'forbidden'}},403)
@@ -22,7 +28,7 @@ export function commerceDemoRoutes(verify:AccessVerifier=createAccessVerifier())
     if (!current) return context.json({error:{code:'unauthorized'}},401)
     const mandate=delegationId.safeParse(context.req.param('mandateId'))
     if (!mandate.success) return context.json(invalid,400)
-    context.set('commerce',commerceDemoRepository(current.db,current.identity,current.idHash,mandate.data))
+    context.set('commerce',repository(context.env,current.identity,current.idHash,mandate.data))
     await next()
   })
   const limit=bodyLimit({maxSize:4096,onError:context=>context.json(invalid,413)})

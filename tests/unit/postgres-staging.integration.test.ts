@@ -34,7 +34,7 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
       '0016_team_collaboration',
       '0018_pora_report_metadata','0020_administrative_approvals','0022_staging_request_scope','0023_staging_pora_scoped',
       '0024_staging_approvals_scoped','0025_staging_team_scoped','0026_finance_cash_ledger','0027_finance_budgets','0028_pora_finance_snapshot',
-      '0029_finance_reimbursements','0030_finance_proofs','0031_secretariat_letters','0032_secretariat_documents','0033_archive_attachments','0034_cms_editorial']) {
+      '0029_finance_reimbursements','0030_finance_proofs','0031_secretariat_letters','0032_secretariat_documents','0033_archive_attachments','0034_cms_editorial','0035_commerce_demo']) {
       await db.exec(await readFile(new URL('../../database/postgres/'+name+'.sql',import.meta.url),'utf8'))
     }
     const invite='a'.repeat(64), outsideInvite='b'.repeat(64), now=Math.floor(Date.now()/1000)
@@ -270,6 +270,23 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     expect((await db.query('SELECT id FROM ayn_office.cms_draft_revisions')).rows).toEqual([])
     await expect(db.query('SELECT export_id FROM ayn_office.cms_snapshot_exports')).rejects.toMatchObject({code:'42501'})
     cookie=assistantCookie
+    const ownerCommerce='/api/v1/commerce-demo/owner-invite'
+    const assistantCommerce='/api/v1/commerce-demo/'+invitation.id
+    const card={id:crypto.randomUUID(),credits:50}
+    const checkout={id:crypto.randomUUID(),giftId:card.id,items:[{sku:'workshop',quantity:1}]}
+    expect((await send(assistantCommerce,{token:evil})).status).toBe(404)
+    expect((await send(assistantCommerce+'/gifts',{token:evil,method:'POST',body:card,bindings:cmsDemoBindings})).status).toBe(404)
+    cookie=managingCookie
+    expect((await send(ownerCommerce+'/gifts',{method:'POST',body:card,bindings:cmsDemoBindings})).status).toBe(201)
+    expect((await send(ownerCommerce+'/gifts',{method:'POST',body:card,bindings:cmsDemoBindings})).status).toBe(200)
+    cookie=assistantCookie
+    const buy=(body:typeof checkout)=>send(assistantCommerce+'/orders',{token:evil,method:'POST',body,bindings:cmsDemoBindings})
+    expect((await buy(checkout)).status).toBe(201)
+    expect((await buy(checkout)).status).toBe(200)
+    expect((await buy({...checkout,id:crypto.randomUUID()})).status).toBe(409)
+    expect(await (await send(assistantCommerce,{token:evil,bindings:cmsDemoBindings})).json()).toMatchObject({
+      canIssue:false,cards:[{id:card.id,balance:10}],orders:[{id:checkout.id,total:40}],
+    })
     const approval={id:crypto.randomUUID(),title:'Synthetic administrative decision',description:'Synthetic request'}
     const assistantApprovals='/api/v1/approvals/'+invitation.id
     const ownerApprovals='/api/v1/approvals/owner-invite'
@@ -451,6 +468,9 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     expect(storage).toHaveBeenCalledTimes(beforePrivateRead)
 
     expect(await (await send('/api/v1/cms/outside-invite/drafts',{token:outsideToken})).json()).toMatchObject({entries:[]})
+    const outsideCommerce='/api/v1/commerce-demo/outside-invite'
+    expect(await (await send(outsideCommerce,{token:outsideToken,bindings:cmsDemoBindings})).json()).toEqual({canIssue:true,cards:[],orders:[]})
+    expect((await send(outsideCommerce+'/orders',{token:outsideToken,method:'POST',body:{...checkout,id:crypto.randomUUID()},bindings:cmsDemoBindings})).status).toBe(409)
     const outsidePora='/api/v1/pora/outside-invite'
     const ownerPora='/api/v1/pora/owner-invite'
     const program={id:crypto.randomUUID(),name:'PORA synthetic',description:'Fixture'}

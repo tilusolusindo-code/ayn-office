@@ -11,6 +11,7 @@ import {postgresAgendaSyncJobs} from '../../apps/api/src/sync/postgres-outbox'
 import {postgresAttachments} from '../../apps/api/src/team/postgres-attachments'
 import {postgresTeamCore} from '../../apps/api/src/team/postgres-core'
 import {runPostgresTeamReminders} from '../../apps/api/src/team/postgres-reminders'
+import {postgresCommerce} from '../../apps/api/src/commerce-demo/postgres-commerce'
 import {postgresApprovals} from '../../apps/api/src/approvals/postgres-approvals'
 import type {AttachmentBucket} from '../../apps/api/src/env'
 
@@ -18,9 +19,13 @@ const requireApi = createRequire(new URL('../../apps/api/package.json',import.me
 type Sql = Parameters<typeof createPostgresClient>[0]
 const {default:postgres} = requireApi('postgres') as {default:(options:object)=>Sql}
 const socket = process.env.AYN_TEST_PG_SOCKET
-if (!socket?.startsWith('/')) throw new Error('Set AYN_TEST_PG_SOCKET to a private local PostgreSQL Unix socket directory')
+const host = process.env.AYN_TEST_PG_HOST
+if (!socket?.startsWith('/') && host!=='127.0.0.1') {
+  throw new Error('Set AYN_TEST_PG_SOCKET to a private local socket or AYN_TEST_PG_HOST=127.0.0.1 for an isolated test cluster')
+}
 const port = Number(process.env.AYN_TEST_PG_PORT??5432)
-const options = {path:socket+'/.s.PGSQL.'+port,port,
+const location = socket?.startsWith('/') ? {path:socket+'/.s.PGSQL.'+port} : {host:'127.0.0.1'}
+const options = {...location,port,
   username:process.env.AYN_TEST_PG_USER??process.env.USER,max:1,prepare:false,onnotice:()=>{}}
 const dbName = 'ayn_test_'+crypto.randomUUID().replaceAll('-','')
 const control = postgres({...options,database:'postgres'})
@@ -293,5 +298,58 @@ it('rolls back staged candidates when writing the next cursor fails',async()=>{
   } finally {
     await left.query('ALTER TABLE ayn_office.google_calendar_pull DROP CONSTRAINT reject_test_cursor')
     await repo.release('rollback-page',0)
+  }
+},15000)
+
+
+it('debits a synthetic gift only once across two concurrent PostgreSQL connections',async()=>{
+  const token='c'.repeat(64)
+  await left.query('INSERT INTO ayn_office.sessions(id_hash,subject,started_at,expires_at) VALUES($1,$2,1,ayn_office.epoch_seconds()+1800)',
+    [await hashToken(token),identity.subject])
+  const card={id:crypto.randomUUID(),credits:50 as const}
+  const first={id:crypto.randomUUID(),giftId:card.id,items:[{sku:'workshop' as const,quantity:1}]}
+  const second={...first,id:crypto.randomUUID()}
+  await Promise.all([left.query('SET ROLE ayn_staging_iam_agenda'),right.query('SET ROLE ayn_staging_iam_agenda')])
+  try {
+    const repoLeft=postgresCommerce(scopePostgres(left,identity.subject,token,'owner'))
+    const repoRight=postgresCommerce(scopePostgres(right,identity.subject,token,'owner'))
+    expect(await repoLeft.issue(card)).toBe('created')
+    let competing:Promise<{result:Awaited<ReturnType<typeof repoRight.checkout>>}|{error:unknown}>|undefined
+    await left.transaction(async tx=>{
+      await tx.query("SELECT set_config('ayn.subject',$1,true),set_config('ayn.session_token',$2,true),set_config('ayn.mandate','owner',true)",
+        [identity.subject,token])
+      const one=await tx.query(`INSERT INTO ayn_office.commerce_demo_orders(workspace_id,id,gift_id,items_json,total,actor_mandate_id)
+        VALUES ('office',$1,$2,'[{"sku":"workshop","quantity":1,"unitCredits":40}]',40,'owner') RETURNING id`,[first.id,card.id])
+      expect(one.rows).toEqual([{id:first.id}])
+      competing=repoRight.checkout(second).then(result=>({result}),error=>({error}))
+      let blocked=false
+      for (let attempt=0;attempt<100&&!blocked;attempt++) {
+        blocked=(await tx.query<{blocked:boolean}>('SELECT $1::int=ANY(pg_blocking_pids($2::int)) blocked',[leftPid,rightPid])).rows[0]?.blocked??false
+        if (!blocked) await setTimeout(10)
+      }
+      expect(blocked).toBe(true)
+    })
+    expect(await competing).toEqual({result:{state:'conflict'}})
+    expect(await repoRight.checkout(first)).toMatchObject({state:'replayed'})
+    expect(await repoLeft.dashboard()).toMatchObject({cards:[{id:card.id,balance:10}],orders:[{id:first.id,total:40}]})
+    const rollbackCard={id:crypto.randomUUID(),credits:50 as const}
+    const rolledBackOrder=crypto.randomUUID()
+    expect(await repoLeft.issue(rollbackCard)).toBe('created')
+    await expect(left.transaction(async tx=>{
+      await tx.query("SELECT set_config('ayn.subject',$1,true),set_config('ayn.session_token',$2,true),set_config('ayn.mandate','owner',true)",
+        [identity.subject,token])
+      await tx.query(`INSERT INTO ayn_office.commerce_demo_orders(workspace_id,id,gift_id,items_json,total,actor_mandate_id)
+        VALUES ('office',$1,$2,'[{"sku":"workshop","quantity":1,"unitCredits":40}]',40,'owner')`,[rolledBackOrder,rollbackCard.id])
+      throw new Error('synthetic rollback')
+    })).rejects.toThrow('synthetic rollback')
+    expect(await repoRight.dashboard()).toMatchObject({
+      cards:expect.arrayContaining([{id:rollbackCard.id,initial:50,balance:50}]),
+      orders:[{id:first.id,total:40}],
+    })
+
+    await expect(scopePostgres(left,identity.subject,token,'owner').query(
+      'UPDATE ayn_office.commerce_demo_gifts SET remaining=credits WHERE id=$1',[card.id])).rejects.toMatchObject({code:'42501'})
+  } finally {
+    await Promise.all([left.query('RESET ROLE'),right.query('RESET ROLE')])
   }
 },15000)

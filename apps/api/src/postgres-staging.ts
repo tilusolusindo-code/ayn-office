@@ -19,6 +19,8 @@ import { archiveRoutes } from './archive-routes'
 import { postgresArchive } from './postgres-archive'
 import { cmsRoutes } from './cms/routes'
 import { postgresCms } from './cms/postgres-cms'
+import { commerceDemoRoutes } from './commerce-demo/routes'
+import { postgresCommerce } from './commerce-demo/postgres-commerce'
 import {postgresApprovals} from './approvals/postgres-approvals'
 import {poraReportRoutes} from './pora/report-routes'
 import {postgresPoraReport} from './pora/postgres-report'
@@ -146,6 +148,7 @@ export function createPostgresStaging(
     return postgresArchive(scopedDatabase(env,mandate),kind,bucket)
   }))
   app.route('/',cmsRoutes(requestIdentity,(env,_identity,_hash,mandate)=>postgresCms(scopedDatabase(env,mandate))))
+  app.route('/',commerceDemoRoutes(requestIdentity,(env,_identity,_hash,mandate)=>postgresCommerce(scopedDatabase(env,mandate))))
   app.notFound(()=>unavailable())
   app.onError(()=>unavailable())
 

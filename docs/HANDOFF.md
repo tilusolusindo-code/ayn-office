@@ -295,8 +295,14 @@ Port `0034_cms_editorial.sql` menambahkan histori revisi append-only, status pen
 
 Uji terarah 3/3 lulus pada runtime PostgreSQL sintetis dan baseline CMS D1, termasuk revisi, replay, slug konflik, persetujuan diri ditolak, lintas workspace, audit ekspor, dan export gate. Typecheck, lint, dan build staging dengan binding sintetis lulus. Tidak ada apply migrasi maupun deployment di cloud.
 
+## V0.9 · Perdagangan demo PostgreSQL
+
+`0035_commerce_demo.sql` menyediakan gift card, pesanan, dan pemakaian kredit sintetis. Endpoint hanya tersedia pada mode development dengan `ENABLE_DEMO=true`. RLS membatasi workspace dan penerbitan gift card untuk pimpinan; role staging tidak dapat mengubah saldo langsung. PostgreSQL memvalidasi item dan total dari katalog demo, lalu mendebit saldo dengan satu update bersyarat setelah insert pesanan baru. Retry tidak mendebit ulang; pesanan dan debit rollback bersama. Tidak ada pembayaran, uang, voucher asli, atau integrasi eksternal.
+
+Uji HTTP terarah 3/3 (PostgreSQL dan baseline D1), typecheck, lint, dan build PostgreSQL staging lulus. Uji terfokus PostgreSQL 17.12 dengan dua koneksi independen membuktikan transaksi kedua benar-benar menunggu kunci saldo, mendapat konflik setelah transaksi pertama commit, lalu replay saldo tetap 10 dari 50 kredit. Rollback paksa tidak meninggalkan pesanan dan saldo tetap 50. Harness native menerima Unix socket privat atau `AYN_TEST_PG_HOST=127.0.0.1` khusus klaster uji terisolasi. Tidak ada apply SQL ke cloud atau deployment. Saat latihan impor commerce, terbitkan saldo awal dahulu, muat pesanan sintetis, lalu cocokkan saldo dengan kredit awal dikurangi total pesanan valid per gift.
+
 ## Pekerjaan berikutnya
 
 1. Jalankan latihan impor lengkap, rekonsiliasi data/objek dan rollback dengan fixture sintetis. Pertahankan D1/R2 sebagai rollback.
-2. Port commerce sintetis dan antrean Push ke PostgreSQL; demo pemulihan lokal D1/R2 belum menggantikan latihan impor/rollback PostgreSQL. Siapkan penyajian UI same-origin untuk staging tertutup.
+2. Port antrean Push ke PostgreSQL; demo pemulihan lokal D1/R2 belum menggantikan latihan impor/rollback PostgreSQL. Siapkan penyajian UI same-origin untuk staging tertutup.
 3. Sebelum menyatakan V1 siap rilis, buktikan UAT Cloudflare Access dan MFA dalam staging tertutup; verifikasi Google OAuth/Calendar, PWA dan Web Push di Android/iPhone sungguhan. Tidak ada cutover atau deployment production tanpa izin pemilik.
