@@ -6,6 +6,8 @@ import {postgresAgenda} from '../../apps/api/src/agenda/postgres-agenda'
 import {postgresGoogleImport} from '../../apps/api/src/google/postgres-import'
 import {createPostgresClient} from '../../apps/api/src/postgres/client'
 import {postgresAgendaSyncJobs} from '../../apps/api/src/sync/postgres-outbox'
+import {postgresAttachments} from '../../apps/api/src/team/postgres-attachments'
+import type {AttachmentBucket} from '../../apps/api/src/env'
 
 const requireApi = createRequire(new URL('../../apps/api/package.json',import.meta.url))
 type Sql = Parameters<typeof createPostgresClient>[0]
@@ -30,6 +32,29 @@ const agenda = (client:typeof left) => postgresAgenda(client,identity,session,wo
 const from=Date.now()+60000
 const slot = {visibility:'office' as const,title:'Synthetic agenda',location:'',notes:'',
   startsAt:new Date(from).toISOString(),endsAt:new Date(from+60000).toISOString()}
+
+function taskFixture(id:string) {
+  return left.query(`INSERT INTO ayn_office.team_tasks(id,assignee_mandate_id,created_by_mandate_id,updated_by_mandate_id,
+    title,description,due_at,created_at) VALUES ($1,'owner','owner','owner','Fixture','',ayn_office.epoch_seconds()+600,
+    ayn_office.epoch_seconds())`,[id])
+}
+
+function storageFixture() {
+  const objects=new Map<string,ArrayBuffer>()
+  const bucket:AttachmentBucket={
+    async put(key,bytes) { objects.set(key,bytes) },
+    async get(key) {
+      const bytes=objects.get(key)
+      return bytes?{size:bytes.byteLength,arrayBuffer:async()=>bytes}:null
+    },
+    async delete(key) { objects.delete(key) },
+  }
+  return {objects,bucket}
+}
+
+const attachmentActor=[session,identity.subject,identity.email,'owner'] as const
+const fixtureBytes=new TextEncoder().encode('fixture').buffer as ArrayBuffer
+const fileInput=(id:string)=>({id,name:'fixture.txt',contentType:'text/plain' as const,assignmentGeneration:1})
 
 beforeAll(async()=>{
   await control`CREATE DATABASE ${control(dbName)}`
@@ -65,6 +90,39 @@ afterAll(async()=>{
   if (created) await control`DROP DATABASE ${control(dbName)}`
   await control.end()
 })
+
+it('serializes the attachment quota across two connections and removes the losing object',async()=>{
+  const id='quota-fixture'
+  await taskFixture(id)
+  const {objects,bucket}=storageFixture()
+  const first=postgresAttachments(left,attachmentActor,bucket)
+  const second=postgresAttachments(right,attachmentActor,bucket)
+  for (let index=0;index<9;index+=1) {
+    expect(await first.addAttachment(id,fileInput('file-'+index),fixtureBytes)).toBe('created')
+  }
+  const results=await Promise.all([first.addAttachment(id,fileInput('left'),fixtureBytes),
+    second.addAttachment(id,fileInput('right'),fixtureBytes)])
+  expect(results.sort()).toEqual(['conflict','created'])
+  expect(objects.size).toBe(10)
+  expect(await first.attachments(id)).toMatchObject({canUpload:false,entries:expect.arrayContaining([expect.objectContaining({name:'fixture.txt'})])})
+  expect((await left.query('SELECT count(*)::int AS uploads FROM ayn_office.team_task_attachment_audit WHERE task_id=$1',[id])).rows)
+    .toEqual([{uploads:10}])
+},15000)
+
+it('does not disclose bytes or record a download after a competing reassignment',async()=>{
+  const task='stale-generation-fixture',id='stale-generation-file'
+  await taskFixture(task)
+  const {bucket}=storageFixture()
+  const writer=postgresAttachments(left,attachmentActor,bucket)
+  expect(await writer.addAttachment(task,fileInput(id),fixtureBytes)).toBe('created')
+  const reader=postgresAttachments(left,attachmentActor,{...bucket,async get(key){
+    await right.query('UPDATE ayn_office.team_tasks SET assignment_generation=2 WHERE id=$1',[task])
+    return bucket.get(key)
+  }})
+  expect(await reader.downloadAttachment(task,id,1)).toEqual({status:'conflict'})
+  expect((await left.query('SELECT action FROM ayn_office.team_task_attachment_audit WHERE task_id=$1',[task])).rows)
+    .toEqual([{action:'uploaded'}])
+},15000)
 
 it('skips an outbox row leased in an open transaction on a different connection',async()=>{
   for (const id of ['a','b']) {

@@ -28,14 +28,17 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
   try {
     for (const name of ['0001_iam_foundation','0003_iam_lifecycle','0004_pora_events',
       '0005_agenda','0006_google_oauth','0007_agenda_google_outbox','0008_google_reconciliation',
-      '0009_staging_iam_agenda_role','0010_staging_google_role','0011_staging_delegation_role']) {
+      '0009_staging_iam_agenda_role','0010_staging_google_role','0011_staging_delegation_role',
+      '0012_team_task_attachments','0013_staging_attachments_role']) {
       await db.exec(await readFile(new URL('../../database/postgres/'+name+'.sql',import.meta.url),'utf8'))
     }
-    const invite='a'.repeat(64), now=Math.floor(Date.now()/1000)
+    const invite='a'.repeat(64), outsideInvite='b'.repeat(64), now=Math.floor(Date.now()/1000)
     await db.exec(`
       INSERT INTO ayn_office.workspaces VALUES ('office','Synthetic'),('other','Separate');
       INSERT INTO ayn_office.invitations(id,token_hash,email,workspace_id,role,issued_at,expires_at,membership_expires_at)
         VALUES ('owner-invite','${await hashToken(invite)}','owner@example.invalid','office','owner',
+          ${now-1},${now+600},${now+1800}),
+        ('outside-invite','${await hashToken(outsideInvite)}','outside@example.invalid','other','owner',
           ${now-1},${now+600},${now+1800});
       SET ROLE ayn_staging_iam_agenda;
     `)
@@ -46,18 +49,37 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     const close=vi.fn(async()=>{})
     const connect=vi.fn(()=>({query:db.query.bind(db),transaction:db.transaction.bind(db),close}))
     const google=googleFixture(origin,'owner','owner@example.invalid')
-    const worker=createPostgresStaging(createAccessVerifier(()=>keys),connect,google.provider)
+    const storageBindings={ATTACHMENT_PROVIDER:'supabase',SUPABASE_PROJECT_REF:'abcdefghijklmnopqrst',
+      SUPABASE_STORAGE_SECRET_KEY:'sb_secret_fixture'}
+    const objects=new Map<string,ArrayBuffer>()
+    const storage=vi.fn<typeof fetch>(async (input,init)=>{
+      const url=new URL(String(input))
+      const key=url.pathname.split('/ayn-office-private/')[1]!
+      expect(url.origin).toBe('https://abcdefghijklmnopqrst.supabase.co')
+      expect(new Headers(init?.headers).get('apikey')).toBe(storageBindings.SUPABASE_STORAGE_SECRET_KEY)
+      if (init?.method==='POST') {
+        expect(new Headers(init.headers).get('x-upsert')).toBe('false')
+        objects.set(key,init.body as ArrayBuffer)
+        return new Response(null,{status:201})
+      }
+      if (init?.method==='DELETE') {
+        for (const object of (JSON.parse(String(init.body)) as {prefixes:string[]}).prefixes) objects.delete(object)
+        return new Response(null,{status:200})
+      }
+      return objects.has(key)?new Response(objects.get(key)):new Response(null,{status:404})
+    })
+    const worker=createPostgresStaging(createAccessVerifier(()=>keys),connect,google.provider,storage)
     const assertion=(who:string,aud=audience)=>new SignJWT({email:who+'@example.invalid'})
       .setProtectedHeader({alg:'RS256',kid:'test'}).setIssuer('https://'+team).setSubject(who)
       .setAudience(aud).setIssuedAt().setExpirationTime('5m').sign(pair.privateKey)
     const owner=await assertion('owner'),evil=await assertion('other'),incorrect=await assertion('owner','b'.repeat(64))
     let cookie=''
-    const send=(path:string,{token=owner,method='GET',body,from=origin,bindings={...env,...google.bindings}}:{
+    const send=(path:string,{token=owner,method='GET',body,from=origin,bindings={...env,...google.bindings,...storageBindings}}:{
       token?:string;method?:string;body?:unknown;from?:string;bindings?:PostgresStagingBindings
     }={})=>worker.fetch(new Request(origin+path,{method,headers:{
       Origin:from,'Cf-Access-Jwt-Assertion':token,Cookie:cookie,
-      ...(body===undefined?{}:{'Content-Type':'application/json'}),
-    },body:body===undefined?undefined:JSON.stringify(body)}),bindings)
+      ...(body===undefined||body instanceof FormData?{}:{'Content-Type':'application/json'}),
+    },body:body===undefined||body instanceof FormData?body:JSON.stringify(body)}),bindings)
 
     expect((await send(SESSION_PATH,{token:''})).status).toBe(401)
     expect((await send(SESSION_PATH,{token:incorrect})).status).toBe(401)
@@ -152,11 +174,52 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     expect(await (await send(agenda+'/'+agendaId)).json()).toMatchObject({title:'Updated import',version:2})
     expect((await send(calendar,{method:'DELETE'})).status).toBe(204)
     expect(google.revoked).toEqual(['synthetic-refresh-staging'])
+    const task=crypto.randomUUID(),fileId=crypto.randomUUID()
+    await db.exec(`RESET ROLE;
+      INSERT INTO ayn_office.team_tasks(id,assignee_mandate_id,created_by_mandate_id,updated_by_mandate_id,title,description,due_at,created_at)
+        VALUES ('${task}','owner-invite','owner-invite','owner-invite','Synthetic task','',${now+600},${now});
+      SET ROLE ayn_staging_iam_agenda`)
+    const files='/api/v1/team/owner-invite/tasks/'+task+'/attachments'
+    const form=new FormData()
+    form.set('id',fileId)
+    form.set('assignmentGeneration','1')
+    form.set('file',new File(['synthetic attachment'],'fixture.txt',{type:'text/plain'}))
+    const inactiveProvider={...env,...storageBindings,SUPABASE_STORAGE_SECRET_KEY:undefined}
+    expect(await (await send(files,{bindings:inactiveProvider})).json()).toMatchObject({canUpload:false})
+    expect((await send(files,{method:'POST',body:form,bindings:inactiveProvider})).status).toBe(503)
+    expect((await send(files,{method:'POST',body:form,from:'https://outside.example.invalid'})).status).toBe(403)
+    expect((await send(files.replace('owner-invite','wrong'),{method:'POST',body:form})).status).toBe(404)
+    expect(storage).not.toHaveBeenCalled()
+    expect((await send(files,{method:'POST',body:form})).status).toBe(201)
+    expect((await send(files,{method:'POST',body:form})).status).toBe(200)
+    expect(objects.size).toBe(1)
+    expect(await (await send(files)).json()).toMatchObject({entries:[{id:fileId,name:'fixture.txt'}]})
+    const download=files+'/'+fileId+'/download?generation=1'
+    const content=await send(download)
+    expect(content.headers.get('Content-Disposition')).toContain('attachment;')
+    expect(content.headers.get('Cache-Control')).toBe('no-store')
+    expect(await content.text()).toBe('synthetic attachment')
+    expect((await send(download.replace('generation=1','generation=2'))).status).toBe(409)
+    expect((await send(download.replace('owner-invite','wrong'))).status).toBe(404)
+    const ownerCookie=cookie, outsideToken=await assertion('outside')
+    expect((await send(ACCEPT_INVITATION_PATH,{token:outsideToken,method:'POST',body:{token:outsideInvite}})).status).toBe(204)
+    const outsideSession=await send(SESSION_PATH,{token:outsideToken,method:'POST'})
+    expect(outsideSession.status).toBe(204)
+    cookie=outsideSession.headers.get('Set-Cookie')!.split(';')[0]!
+    const beforeDenied=storage.mock.calls.length
+    expect((await send(download.replace('owner-invite','outside-invite'),{token:outsideToken})).status).toBe(404)
+    expect(storage).toHaveBeenCalledTimes(beforeDenied)
+    cookie=ownerCookie
+    const key=[...objects.keys()][0]!
+    objects.set(key,new TextEncoder().encode('corrupt attachment!!').buffer as ArrayBuffer)
+    expect((await send(download)).status).toBe(503)
     expect((await send('/api/v1/pora/future')).status).toBe(503)
     expect((await send(SESSION_PATH,{method:'DELETE'})).status).toBe(204)
     expect((await send(agenda+'/'+data.id)).status).toBe(404)
     expect(close).toHaveBeenCalledTimes(connect.mock.calls.length)
     await db.exec('RESET ROLE')
     expect((await db.query('SELECT action FROM ayn_office.agenda_audit ORDER BY version')).rows).toEqual([{action:'created'},{action:'created'},{action:'updated'}])
+    expect((await db.query('SELECT action FROM ayn_office.team_task_attachment_audit ORDER BY id')).rows)
+      .toEqual([{action:'uploaded'},{action:'downloaded'}])
   } finally {await db.close()}
 },25000)

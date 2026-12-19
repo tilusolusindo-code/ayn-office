@@ -4,8 +4,6 @@ import type { AccessIdentity } from '../access/identity'
 import { checklistRepository } from './checklist-repository'
 import { commentRepository } from './comment-repository'
 import { transferRepository } from './transfer-repository'
-import { attachmentRepository } from './attachment-repository'
-import type { AttachmentBucket } from '../env'
 import { teamPermissions } from './scope'
 
 const limit = 20
@@ -18,7 +16,7 @@ type TaskRow = Omit<TaskEntry, 'dueAt' | 'allowedStatuses' | 'checklist' | 'canM
   due_at: number; created_at: number; allowed: string; checklist_json: string; can_manage: number; can_check: number; can_transfer: number
 }
 
-export function teamRepository(db: D1Database, identity: AccessIdentity, sessionHash: string, mandate: string, bucket?: AttachmentBucket) {
+export function teamRepository(db: D1Database, identity: AccessIdentity, sessionHash: string, mandate: string) {
   const actor = [sessionHash, identity.subject, identity.email, mandate] as const
   const query = (sql: string) => db.prepare(teamPermissions + sql)
 
@@ -26,7 +24,6 @@ export function teamRepository(db: D1Database, identity: AccessIdentity, session
     ...checklistRepository(db, actor),
     ...commentRepository(db, actor),
     ...transferRepository(db, actor),
-    ...attachmentRepository(db, actor, bucket),
     async members(after?: string): Promise<TeamMembersPage | null> {
       const [permission, page] = await db.batch([
         query('SELECT id FROM actor').bind(...actor),

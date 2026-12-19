@@ -25,6 +25,9 @@ export default defineConfig({
       ACCESS_TEAM_DOMAIN:bindings.text(team),
       ACCESS_AUDIENCE:bindings.text(audience),
       AYN_HYPERDRIVE:bindings.hyperdrive({id}),
+      ATTACHMENT_PROVIDER:bindings.text('supabase'),
+      SUPABASE_PROJECT_REF:bindings.text('nscbitmsewmixfcojaka'),
+      SUPABASE_STORAGE_SECRET_KEY:bindings.secret(),
     },
   },
 })

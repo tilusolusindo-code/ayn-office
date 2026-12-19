@@ -1,5 +1,9 @@
 # Changelog
 
+## Migrasi PostgreSQL dan Storage · lampiran staging
+
+- Menghubungkan metadata dan audit lampiran tugas ke PostgreSQL serta byte file ke bucket privat Supabase melalui rute bersama. PostgreSQL menyelaraskan kuota, percobaan ulang, dan generation penugasan dengan penguncian tugas.
+
 ## Migrasi PostgreSQL dan Storage · delegasi staging
 
 - Menghubungkan daftar scope, mandat dan undangan serta siklus penerbitan, perpanjangan, serah terima dan pencabutan ke PostgreSQL staging dengan audit dan isolasi IAM yang sudah ada.

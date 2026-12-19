@@ -18,6 +18,9 @@ import {postgresGoogle} from './google/postgres-oauth'
 import {postgresGoogleImport} from './google/postgres-import'
 import {agendaSyncRoutes} from './sync/routes'
 import {postgresAgendaSyncAccess,postgresAgendaSyncJobs} from './sync/postgres-outbox'
+import {attachmentStore} from './attachment-store'
+import {teamAttachmentRoutes} from './team/attachment-routes'
+import {postgresAttachments} from './team/postgres-attachments'
 
 type Client = ReturnType<typeof openHyperdrivePostgres>
 export interface PostgresStagingBindings extends WorkerBindings {
@@ -32,6 +35,7 @@ export function createPostgresStaging(
   verify = createAccessVerifier(),
   connect = openHyperdrivePostgres,
   googleFetch:typeof fetch = fetch,
+  storageFetch?:typeof fetch,
 ) {
   // Internal maps attach runtime objects to the binding snapshot of one request only.
   const requests = new WeakMap<WorkerBindings,{client:Client;identity:NonNullable<Awaited<ReturnType<typeof verify>>>}>()
@@ -75,6 +79,11 @@ export function createPostgresStaging(
   app.route('/',agendaSyncRoutes(requestIdentity,googleFetch,{
     access:(env,identity,hash,workspace)=>postgresAgendaSyncAccess(database(env),identity,hash,workspace),
     jobs:env=>postgresAgendaSyncJobs(database(env)),
+  }))
+  app.route('/',teamAttachmentRoutes(requestIdentity,(env,identity,hash,mandate)=>{
+    const bucket=env.ATTACHMENT_PROVIDER==='supabase'&&env.SUPABASE_STORAGE_SECRET_KEY
+      ?attachmentStore(env,storageFetch):undefined
+    return postgresAttachments(database(env),[hash,identity.subject,identity.email,mandate],bucket)
   }))
   app.notFound(()=>unavailable())
   app.onError(()=>unavailable())
