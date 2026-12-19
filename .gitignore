@@ -42,3 +42,6 @@ token.json
 *.sqlite3
 *.sqlite3-*
 d1-local/
+
+# Generated, offline CMS demonstration snapshots
+apps/public-web/.demo-snapshots/

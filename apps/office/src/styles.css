@@ -99,3 +99,65 @@
   .mandate-panel h3 { @apply font-semibold text-charcoal; }
   .mandate-panel p { @apply mt-1 text-sm text-[#5b5255]; }
 }
+
+/* Office workspace: keyboard and touch share the same visible controls. */
+@layer base {
+  :where(a,button,summary,input,select,textarea,[tabindex]):focus-visible {
+    outline: 2px solid var(--color-burgundy);
+    outline-offset: 3px;
+  }
+  fieldset { min-inline-size: 0; }
+  [id$="-title"] { scroll-margin-block-start: 1.25rem; }
+}
+@layer components {
+  .skip-link {
+    @apply fixed left-4 top-4 z-50 rounded bg-burgundy px-4 py-3 font-semibold text-white;
+    transform: translateY(calc(-100% - 1.25rem));
+  }
+  .skip-link:focus { transform: none; outline-color: #211d1e; }
+  .workspace-modules,.workspace-content { @apply min-w-0; }
+  .workspace-nav {
+    @apply mt-5 rounded-lg border border-[#e4dbde] bg-white p-4 sm:p-6;
+  }
+  .workspace-nav h2 { @apply font-serif text-2xl font-semibold; }
+  .workspace-nav p,.workspace-loading { @apply mt-2 text-sm leading-relaxed text-[#5b5255]; }
+  .workspace-shortcuts { @apply mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap; }
+  .workspace-shortcuts li { @apply min-w-0; }
+  .workspace-shortcuts a {
+    @apply flex min-h-11 items-center rounded border border-[#e4dbde] bg-[#faf6f7] px-3 py-2 text-sm font-semibold text-burgundy hover:bg-[#f7eff1];
+    overflow-wrap: anywhere;
+  }
+  .agenda-panel,.access-panel,.connection-panel,.install-guide { @apply min-w-0 rounded-lg; }
+  .agenda-panel,.access-panel { overflow-wrap: anywhere; }
+  .office-shell main { padding-bottom: max(1.5rem,env(safe-area-inset-bottom)); }
+  .agenda-panel button { @apply min-h-11 py-2; }
+  .agenda-panel :is(input,select,textarea):not([type="checkbox"],[type="radio"]) { @apply min-h-11; }
+  .agenda-panel label:has(input:is([type="checkbox"],[type="radio"])) {
+    @apply flex min-h-11 items-center gap-2;
+  }
+  .agenda-panel input:is([type="checkbox"],[type="radio"]) {
+    @apply min-h-0 size-5 shrink-0 accent-burgundy;
+  }
+  .access-message:empty { margin: 0; }
+  @media (max-width: 639px) {
+    .page-width { @apply px-4; }
+    .intro { @apply mt-5 px-4 py-6; }
+    .intro h1 { font-size: clamp(2rem,10vw,3rem); overflow-wrap: anywhere; }
+    .agenda-panel,.access-panel,.connection-panel,.install-guide { @apply px-4; }
+    .agenda-panel :is(input,select,textarea):not([type="checkbox"],[type="radio"]) { font-size: 1rem; }
+    .agenda-heading,.agenda-item { align-items: flex-start; }
+    .agenda-heading > * { min-width: 0; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:focus-within { scroll-behavior: auto; }
+}
+@supports (padding: env(safe-area-inset-top)) {
+  .office-header { padding-top: env(safe-area-inset-top); }
+  @media (max-width: 639px) {
+    .page-width {
+      padding-left: max(1rem,env(safe-area-inset-left));
+      padding-right: max(1rem,env(safe-area-inset-right));
+    }
+  }
+}

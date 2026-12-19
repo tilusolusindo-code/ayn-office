@@ -9,7 +9,7 @@ export const moduleRegistry = Object.freeze({
   wilayah: { label: 'Administrasi Wilayah', state: 'planned' },
   pora: { label: 'PORA Office', state: 'foundation' },
   finance: { label: 'Finance', state: 'foundation' },
-  website: { label: 'Website Management', state: 'planned' },
+  website: { label: 'Website Management', state: 'foundation' },
   system: {
     label: 'System Management',
     state: 'foundation',

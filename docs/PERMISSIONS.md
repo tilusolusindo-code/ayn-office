@@ -100,3 +100,15 @@ Hak baca mengikuti dokumen atau LPJ yang menaungi file. Penulis PA aktif dapat m
 ## Pemisahan buku kas
 
 Buku merchandise dan dana bantuan hanya dapat dipakai oleh pimpinan atau bendahara dengan mandat aktif dan keputusan berdasarkan identitas berbeda. Buku pribadi berupa jurnal manual yang hanya dapat dibuat, dibaca, diekspor, dan dilampiri bukti oleh subjek pimpinan pemilik jurnal. Pimpinan lain dalam workspace yang sama dan bendahara tidak memperoleh akses ke catatan pribadi tersebut.
+
+### CMS Website (V0.6, lokal)
+
+Pimpinan dan PA dengan mandat workspace aktif boleh melihat draf hanya di workspace tersebut; UI menyaring mandat lain dan server memeriksa ulang sesi serta mandat yang dipilih. PA membuat draf dan hanya identitas pembuat yang mengubah serta mengajukan. Pimpinan berbeda identitas menyetujui atau meminta revisi. Persetujuan internal tidak memberi hak terbit, tidak memanggil Worker publik dan tidak mengekspos teks draf ke situs. Hanya Pimpinan dengan sesi/mandat yang aktif dapat mengekspor versi disetujui, dengan mode demo aktif. Worker demo tidak mempunyai akses ke sumber privat.
+
+### Perdagangan simulasi
+
+Hanya mode Office development dengan demo eksplisit. Pimpinan menerbitkan gift card sintetis; Pimpinan dan PA membaca serta mencatat pesanan simulasi hanya dalam workspace mandat aktif. Server menentukan harga dan saldo; scope gabungan workspace/kartu serta pemeriksaan saldo atomik mencegah pemakaian lintas workspace atau saldo ganda. Tidak ada akses dari Worker Public Web, pembayaran, efek kas, atau pengiriman.
+
+### Notifikasi perangkat dan pengingat
+
+Pengguna hanya dapat mengaktifkan, menautkan atau mencabut perangkat dalam sesi sendiri. Perangkat lain tidak diwarisi. Cron mempertimbangkan agenda kantor hanya untuk Pimpinan/PA dalam workspace yang sama dan agenda pribadi hanya untuk Pimpinan pemilik. Agenda yang ditautkan/diimpor dari Google dikecualikan dari pengingat AYN sehingga alur Google tidak ditimpa. Resolusi klik memakai tag buram, sesi/perangkat asal, dan izin aktif; tidak membuka isi tanpa pemeriksaan modul.

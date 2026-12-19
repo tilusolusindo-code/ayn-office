@@ -36,3 +36,21 @@ PWA installable di Android dan iPhone, Web Push dan integrasi Google Calendar wa
 Buku kas dan RAB organisasi/event tersedia lokal dengan persetujuan terpisah, rekonsiliasi manual dan ringkasan realisasi. Register surat masuk/keluar, disposisi internal dan pengarsipan surat tersedia lokal. LPJ naratif tersedia untuk event berstatus selesai. PA membuat draf, pimpinan dengan identitas berbeda mengesahkan, dan program menghitung LPJ final. Pengesahan juga merekam angka realisasi event yang tersedia hanya bagi pimpinan. LPJ final dapat diunduh sebagai PDF sesuai akses yang sama. Buku kas organisasi/event dapat diekspor sebagai CSV berlingkup dan diaudit. Dokumen teks privat, riwayat versi, template versi tetap, finalisasi dan PDF final tersedia di Sekretariat. Bukti file privat untuk pengeluaran tersedia di simulator. Penggantian biaya organisasi/event tersedia dari pengajuan hingga pencatatan pembayaran dan hanya masuk realisasi setelah dibayar. RAB program dan divisi mencakup lingkup, realisasi dan ekspor CSV yang diaudit. Dokumen dan LPJ mendukung lampiran privat berversi melalui simulator. Buku kas pribadi, merchandise, dan dana bantuan dipisah dari organisasi/event. Buku pribadi milik identitas pimpinan, dan merchandise serta dana bantuan memakai persetujuan antaridentitas.
 
 V0.5 menutup cakupan lokal. Validasi staging Cloudflare Access dan R2, serta aktivasi publikasi dan transaksi nyata, tetap memerlukan persetujuan dan pemeriksaan rilis.
+
+
+## Status V0.6
+
+Alur editorial internal tersedia lokal: PA membuat, merevisi, dan mengajukan draf teks; Pimpinan berbeda identitas menyetujui atau meminta revisi. Draf serta revisi tetap privat. Ekspor snapshot terpisah dan simulasi import/remove pada public-web localhost tersedia. Gift card dan perdagangan simulasi tersedia lokal di Office: Pimpinan menerbitkan kredit sintetis dan Pimpinan/PA dapat membuat pesanan sintetis. Tidak ada transaksi atau efek finansial nyata. Publikasi live dan staging autentikasi tetap di luar checkpoint lokal.
+
+
+## Status V0.7
+
+Operator dapat membuat, meninjau, membackup dan memulihkan satu batch tetap data sintetis, serta menjalankan latihan cleanup D1/R2 lokal terisolasi. Tidak ada pemulihan produksi atau koneksi ke proyek lain.
+
+
+V0.7 juga mempunyai preferensi lokal, D1/Cron dengan deduplikasi per perangkat, retry, pengingat agenda AYN dan briefing harian. Adaptor Web Push development tersedia dalam keadaan off. Perangkat nyata, penerimaan provider, konfigurasi staging dan rilis tidak disimpulkan dari tes sintetis.
+
+
+## Status V0.8
+
+Cakupan lokal mencakup navigasi cepat yang sadar panel/mandat, reflow mobile, fokus keyboard, pemulihan kegagalan modul, pemasangan PWA dengan fallback manual, serta pemuatan chunk privat hanya sesudah login. Tidak ada migrasi baru atau perubahan backend. Instalasi native, staging, dan Web Push pada ponsel nyata tetap menjadi gerbang V0.9.

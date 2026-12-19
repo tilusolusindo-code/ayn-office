@@ -248,3 +248,25 @@ Pengesahan LPJ baru mengisi `finance` untuk pembaca dengan mandat pimpinan aktif
 ## Pemisahan buku kas V0.5
 
 Daftar transaksi, pembuatan transaksi, dan ekspor buku kas menerima `book` dengan nilai `organization` (default), `personal`, `merchandise`, atau `aid`. Hanya organisasi menerima event atau divisi. Jurnal pribadi langsung tercatat bagi subjek pimpinan yang membuatnya. Merchandise dan dana bantuan mengikuti persetujuan serta rekonsiliasi buku kas bersama. Ekspor menyimpan jenis buku pada audit.
+
+## CMS privat V0.6
+
+`GET/POST /api/v1/cms/:mandateId/drafts`, `PATCH /drafts/:id`, `POST /drafts/:id/submit`, dan `POST /drafts/:id/decision` di bawah prefix CMS. Mandat workspace aktif milik Pimpinan/PA dapat melihat draf workspace-nya; mandat event/divisi dan peran lain tidak dapat membaca. PA membuat draf (UUID, slug unik per workspace, judul maksimal 120, teks maksimal 4000) dan hanya subjek pembuat yang mengubah atau mengajukan. Pimpinan dengan subjek berbeda memutuskan; alasan maksimal 500 dan wajib untuk permintaan revisi. PUT/DELETE, publikasi dan rute public-web tidak disediakan.
+
+Daftar memakai cursor UUID dengan maksimal 20 entri. Pembuatan menghasilkan 201, replay identik oleh mandat asal pada versi pertama 200, mutasi 204. Body bukan JSON ditolak 415; validasi 400, ukuran 413, tidak terautentikasi 401, asal mutasi salah 403, scope tersembunyi 404, versi/status/slug bentrok 409. Setiap perubahan menambah revisi dan menyimpan mandat aktor dalam transaksi yang sama. Persetujuan mengunci draf; status internal `approved` bukan terbit. Teks dirender sebagai teks biasa.
+
+### Ekspor snapshot CMS demo
+
+`POST /api/v1/cms/:mandateId/drafts/:id/export-demo` dengan `{version}` hanya tersedia di mode development dengan `ENABLE_DEMO=true`. Asal yang sama, sesi dan mandat workspace Pimpinan aktif wajib. Mengembalikan attachment JSON v1 berisi `schema`, `slug`, `title` dan `content` dari versi terakhir yang disetujui. Versi lama, status belum disetujui, target lintas-workspace dan mode non-demo menghasilkan 404. D1 mencatat ID ekspor, versi dan mandat tanpa menyalin teks ke tabel audit. Ekspor tidak melakukan publikasi; import/remove pada demo Worker adalah operasi operator lokal terpisah.
+
+## Perdagangan simulasi V0.6
+
+- `GET /api/v1/commerce-demo/:mandateId` memberi 20 kartu dan 20 pesanan terbaru dalam workspace. Hanya mandat Pimpinan/PA workspace aktif. Seluruh endpoint tertutup kecuali `APP_MODE=development` dan `ENABLE_DEMO=true`.
+- `POST /gifts` menerbitkan kartu simulasi oleh Pimpinan dengan `{id,credits}` (UUID, 25/50/100 kredit sintetis). `POST /orders` oleh Pimpinan/PA menerima `{id,giftId,items}`; satu sampai tiga SKU yang berbeda dan jumlah 1–5 per SKU. Harga ditetapkan server dari katalog polos; payload tidak menerima harga dari klien. Jika dipilih, satu gift card harus mencukupi total penuh; tanpa kartu, pesanan hanya dicatat sebagai simulasi. Tidak ada pembayaran, pengiriman fisik, voucher riil, atau saldo keuangan.
+- Mutasi memerlukan origin sama, JSON maksimal 4 KiB, dan sesi aktif. 201 baru, 200 pengulangan payload identik oleh mandat asal, 400 input salah, 401 sesi hilang, 403 origin tidak cocok, 404 di luar mode/scope, 409 ID bentrok atau kartu tidak tersedia/saldo kurang, 413 ukuran dan 415 tipe media. Urutan item diabaikan saat replay. Simpan selalu dengan UUID yang sama bila hasil percobaan belum pasti. Unit kredit tidak mempunyai nilai tukar.
+
+## Web Push V0.7 (simulasi dan adaptor development)
+
+`/api/v1/push-demo` hanya aktif dalam mode development dengan `ENABLE_DEMO=true` dan `ENABLE_PUSH_SIMULATION=true`. Sesi Access lokal dan mandat aktif wajib. `GET/PUT/DELETE /device` membaca, mendaftarkan, atau mencabut ID perangkat UUID yang diikat ke sesi. `PUT /preferences` mengatur kategori akses, tugas, persetujuan, agenda lokal dan briefing harian, jam tenang, offset menit perangkat, dan menit briefing lokal. Default kategori mati. `POST /open` menerima tag buram dari klik notifikasi dan hanya mengembalikan tujuan generik agenda/inbox bila sesi/perangkat/pengiriman dan akses sumber masih sesuai. Tag tidak ada di query parameter maupun detail payload yang ditampilkan.
+
+`GET/PUT /browser` tersendiri dan hanya aktif saat adaptor nyata development dikonfigurasi. GET mengembalikan kunci publik VAPID serta status tautan, tidak pernah kunci privat. PUT menerima subscription dari aksi izin perangkat, dengan pemeriksaan scheme, host/path provider dan format kunci. DELETE tersedia untuk mencabut dari perangkat yang sama walau adaptor dinonaktifkan. Mutasi hanya same-origin dan JSON terbatas. Pengiriman internal melalui Cron D1; tidak ada endpoint publik untuk memicu kirim.

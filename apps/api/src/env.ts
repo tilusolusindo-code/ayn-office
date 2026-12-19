@@ -12,6 +12,11 @@ export interface WorkerBindings {
   APP_NAME?: string
   APP_MODE?: string
   ENABLE_DEMO?: string
+  ENABLE_PUSH_SIMULATION?: string
+  ENABLE_WEB_PUSH_TRANSPORT?: string
+  WEB_PUSH_VAPID_SUBJECT?: string
+  WEB_PUSH_VAPID_PUBLIC_KEY?: string
+  WEB_PUSH_VAPID_PRIVATE_KEY?: string
   ACCESS_TEAM_DOMAIN?: string
   ACCESS_AUDIENCE?: string
   GOOGLE_CLIENT_ID?: string

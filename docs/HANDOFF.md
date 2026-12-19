@@ -283,8 +283,14 @@ Uji HTTP PostgreSQL lokal 2/2, regresi D1 Sekretariat 1/1, typecheck, lint, buil
 
 Uji HTTP PostgreSQL 2/2, regresi D1 Sekretariat dan PORA 9/9, pemeriksa paritas 12/12, typecheck, lint dan build Office/Worker staging lulus. Uji memakai Storage sintetis dan membuktikan rollback objek tanpa sisa, penolakan lintas workspace sebelum Storage, penolakan byte rusak, serta akses versi final. Pemeriksa paritas kini memasukkan kedua jenis arsip dan menolak perbedaan versi. Supabase dan Worker live tidak diubah. Latihan impor penuh dan rollback staging belum dijalankan.
 
+## V0.9 · Kandidat rilis gabungan tanpa merge
+
+CMS V0.6, commerce sintetis, demo lokal V0.7, dan Office/PWA V0.8 dibawa dari checkpoint `e91be1f` sebagai perubahan biasa pada branch finalisasi. Office D1/R2 tetap kompatibel dan entrypoint staging PostgreSQL tetap independen. Modul yang belum memakai PostgreSQL tidak beralih diam-diam ke D1: entrypoint staging masih menolak rute yang belum dipindahkan. Worker web publik tetap terisolasi tanpa binding penyimpanan privat.
+
+Uji terarah Vitest 13/13, Playwright 20/20 pada Chromium desktop dan emulasi mobile, typecheck, lint, serta build Office, PostgreSQL staging dan web demo publik lulus. Budget gzip awal 101.039 byte JS dan 4.915 byte CSS; kode workspace dimuat terpisah. Pengujian browser memakai runtime D1/R2 lokal dengan fixture sintetis, bukan staging atau perangkat nyata.
+
 ## Pekerjaan berikutnya
 
 1. Jalankan latihan impor lengkap, rekonsiliasi data/objek dan rollback dengan fixture sintetis. Pertahankan D1/R2 sebagai rollback.
-2. Integrasikan CMS, V0.7, dan V0.8 dari `feat/cms-private-editorial` di branch finalisasi sesuai izin; belum tersedia pada branch berbasis Codex ini. Verifikasi fitur dan ukuran bundle ulang sesudah integrasi.
+2. Port CMS editorial, commerce sintetis dan antrean Push ke PostgreSQL; demo pemulihan lokal D1/R2 belum menggantikan latihan impor/rollback PostgreSQL. Siapkan penyajian UI same-origin untuk staging tertutup.
 3. Sebelum menyatakan V1 siap rilis, buktikan UAT Cloudflare Access dan MFA dalam staging tertutup; verifikasi Google OAuth/Calendar, PWA dan Web Push di Android/iPhone sungguhan. Tidak ada cutover atau deployment production tanpa izin pemilik.

@@ -50,6 +50,9 @@ importers:
       '@ayn/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@block65/webcrypto-web-push':
+        specifier: 2.0.0
+        version: 2.0.0
       hono:
         specifier: ^4.12.0
         version: 4.13.27
@@ -115,6 +118,22 @@ importers:
         specifier: ^8.4.4
         version: 8.4.4(@types/node@24.19.5)(jiti@2.7.0)
 
+  apps/public-web:
+    dependencies:
+      '@ayn/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+    devDependencies:
+      '@cloudflare/vite-plugin':
+        specifier: ^2.0.0
+        version: 2.1.0(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0))(workerd@1.20261210.1)
+      cf:
+        specifier: ^1.1.0
+        version: 1.1.0(@types/node@24.19.5)
+      vite:
+        specifier: ^8.4.4
+        version: 8.4.4(@types/node@24.19.5)(jiti@2.7.0)
+
   apps/runtime-probe:
     devDependencies:
       '@cloudflare/vite-plugin':
@@ -136,6 +155,10 @@ importers:
   packages/core: {}
 
 packages:
+
+  '@block65/webcrypto-web-push@2.0.0':
+    resolution: {integrity: sha512-BMrw8hABq5krABWPy3zFJvBC73HeRkyT/GTZ2AD7wqzo9hd9vO56MstBqjGMIxIw3e4lbRUbYxgihCcfhoTI2g==}
+    engines: {node: '>=22.0.0'}
 
   '@cacheable/memory@2.2.0':
     resolution: {integrity: sha512-CTLKqLItRCEixEAewD3/j9DB3/o96gpTPD4eJ1v+DGOlxZRZncRQkGYqqnAGCscYd6RNeXfGeiuCphsPtqyIfQ==}
@@ -1402,6 +1425,10 @@ packages:
     engines: {node: '>=14.17'}
     hasBin: true
 
+  uint8array-extras@1.6.0:
+    resolution: {integrity: sha512-8iAasVS4wUx0gPLjH8Xtz2PeDzTSiy8QiLGu2DT3X5GU+egFEQhpnbtkehbAwjvDcxIERmCYcysiODFmE3Ud0Q==}
+    engines: {node: '>=18'}
+
   undici-types@7.24.6:
     resolution: {integrity: sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg==}
 
@@ -1547,6 +1574,10 @@ packages:
     resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
 snapshots:
+
+  '@block65/webcrypto-web-push@2.0.0':
+    dependencies:
+      uint8array-extras: 1.6.0
 
   '@cacheable/memory@2.2.0':
     dependencies:
@@ -2694,6 +2725,8 @@ snapshots:
       - tsrs
 
   typescript@5.9.3: {}
+
+  uint8array-extras@1.6.0: {}
 
   undici-types@7.24.6: {}
 

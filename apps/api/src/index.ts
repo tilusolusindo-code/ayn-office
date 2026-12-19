@@ -6,11 +6,15 @@ import { accessRoutes } from './access/routes'
 import { delegationRoutes } from './access/delegation-routes'
 import { notificationRoutes } from './access/notification-routes'
 import { teamRoutes } from './team/routes'
+import { pushDemoRoutes } from './push/routes'
+import { runScheduledPushSimulation } from './push/service'
 import { poraRoutes } from './pora/routes'
 import {poraReportRoutes} from './pora/report-routes'
 import { financeRoutes } from './finance/routes'
 import { archiveRoutes } from './archive-routes'
 import { secretariatRoutes } from './secretariat/routes'
+import { cmsRoutes } from './cms/routes'
+import { commerceDemoRoutes } from './commerce-demo/routes'
 import { approvalRoutes } from './approvals/routes'
 import { runScheduledTeamReminders } from './team/reminders'
 import { agendaRoutes } from './agenda/routes'
@@ -47,11 +51,14 @@ export function createApp(verifyAccess?: ReturnType<typeof createAccessVerifier>
   app.route('/', delegationRoutes(verifyAccess))
   app.route('/', notificationRoutes(verifyAccess))
   app.route('/', teamRoutes(verifyAccess))
+  app.route('/', pushDemoRoutes(verifyAccess))
   app.route('/', approvalRoutes(verifyAccess))
   app.route('/', poraRoutes(verifyAccess))
   app.route('/', poraReportRoutes(verifyAccess))
   app.route('/', financeRoutes(verifyAccess))
   app.route('/', secretariatRoutes(verifyAccess))
+  app.route('/', cmsRoutes(verifyAccess))
+  app.route('/', commerceDemoRoutes(verifyAccess))
   app.route('/', archiveRoutes(verifyAccess))
   app.route('/', agendaRoutes(verifyAccess))
   app.route('/', googleRoutes(verifyAccess, googleFetch))
@@ -71,6 +78,6 @@ export default {
   fetch: createApp().fetch,
   scheduled(_event: ScheduledController, env: WorkerBindings, context: ExecutionContext) {
     context.waitUntil(runScheduledAgendaSync(env))
-    context.waitUntil(runScheduledTeamReminders(env))
+    context.waitUntil(runScheduledTeamReminders(env).finally(()=>runScheduledPushSimulation(env)))
   },
 }
