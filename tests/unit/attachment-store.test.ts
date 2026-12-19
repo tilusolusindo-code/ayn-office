@@ -1,3 +1,4 @@
+import {Miniflare,convertV4MiniflareOptions} from 'miniflare'
 import { expect,it,vi } from 'vitest'
 import { attachmentStore } from '../../apps/api/src/attachment-store'
 
@@ -41,4 +42,65 @@ it('gagal tertutup untuk produksi, URL tidak sah dan respons yang melampaui bata
   await expect(store.get('../bucket')).rejects.toThrow('Invalid attachment key')
   expect(request).not.toHaveBeenCalled()
   await expect(store.get(key)).rejects.toThrow('Invalid attachment size')
+})
+
+it('matches the R2 simulator round-trip and missing-object contract',async()=>{
+  const runtime = new Miniflare(convertV4MiniflareOptions({
+    modules:true,
+    script:'export default { fetch() { return new Response(null, { status: 404 }) } }',
+    r2Buckets:['TASK_ATTACHMENTS'],
+    cf:false,
+  }))
+  const objects = new Map<string,ArrayBuffer>()
+  const bucket = '/storage/v1/object/ayn-office-private'
+  const request:typeof fetch = async (target,init)=>{
+    const headers = new Headers(init?.headers)
+    expect(headers.get('Authorization')).toBe('Bearer synthetic-secret')
+    expect(init?.redirect).toBe('error')
+    const path = new URL(String(target)).pathname
+    if (init?.method==='POST') {
+      expect(headers.get('x-upsert')).toBe('false')
+      objects.set(path.slice(bucket.length+1),init.body as ArrayBuffer)
+      return new Response(null,{status:201})
+    }
+    if (init?.method==='DELETE') {
+      expect(path).toBe(bucket)
+      for (const object of JSON.parse(String(init.body)).prefixes as string[]) objects.delete(object)
+      return new Response(null)
+    }
+    const object = objects.get(path.split('/ayn-office-private/')[1]!)
+    return object ? new Response(object) :
+      Response.json({statusCode:'404',error:'not_found',code:'NoSuchKey'},{status:400})
+  }
+
+  try {
+    const r2 = attachmentStore({APP_MODE:'development',TASK_ATTACHMENTS:await runtime.getR2Bucket('TASK_ATTACHMENTS')})!
+    const supabase = attachmentStore(env,request)!
+    for (const store of [r2,supabase]) {
+      for (const objectKey of [key,key.replace('archive/','finance/'),key.replace('archive/','')]) {
+        const bytes = new Uint8Array([0,2,127,128,255])
+        expect(await store.get(objectKey)).toBeNull()
+        await store.put(objectKey,bytes.buffer)
+        const download = await store.get(objectKey)
+        expect(download?.size).toBe(bytes.byteLength)
+        expect(new Uint8Array(await download!.arrayBuffer())).toEqual(bytes)
+        await store.delete(objectKey)
+        expect(await store.get(objectKey)).toBeNull()
+      }
+    }
+  } finally {
+    await runtime.dispose()
+  }
+})
+
+it('still rejects bucket, credential and malformed errors',async()=>{
+  const request = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({statusCode:'404',code:'NoSuchBucket'},{status:400}))
+    .mockResolvedValueOnce(Response.json({statusCode:'401',code:'NoSuchKey'},{status:400}))
+    .mockResolvedValueOnce(new Response('unparseable',{status:400}))
+    .mockResolvedValueOnce(new Response(null,{status:403}))
+  const store = attachmentStore(env,request)!
+  for (let index=0;index<4;index++) {
+    await expect(store.get(key)).rejects.toThrow('Supabase attachment download failed')
+  }
 })

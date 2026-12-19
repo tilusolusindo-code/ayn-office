@@ -8,7 +8,9 @@ import { fileURLToPath, pathToFileURL, URL } from 'node:url'
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
 
 const { AYN_POSTGRES_URL, SUPABASE_PROJECT_REF, SUPABASE_STORAGE_SERVICE_ROLE_KEY } = process.env
-if (!AYN_POSTGRES_URL || !SUPABASE_PROJECT_REF) throw new Error('Configure the synthetic probe connection via environment variables')
+if (!SUPABASE_PROJECT_REF || !(AYN_POSTGRES_URL || SUPABASE_STORAGE_SERVICE_ROLE_KEY)) {
+  throw new Error('Configure the project ref and credentials for either probe via environment variables')
+}
 const requireOffice = createRequire(new URL('../../apps/office/package.json',import.meta.url))
 const { build } = await import(pathToFileURL(requireOffice.resolve('vite')).href)
 const directory = await mkdtemp(join(tmpdir(),'ayn-office-worker-probe-'))
@@ -37,7 +39,7 @@ try {
     compatibilityFlags:['nodejs_compat'],
     cf:false,
     bindings:{
-      AYN_POSTGRES_URL,
+      ...(AYN_POSTGRES_URL ? {AYN_POSTGRES_URL} : {}),
       SUPABASE_PROJECT_REF,
       ...(SUPABASE_STORAGE_SERVICE_ROLE_KEY ? {SUPABASE_STORAGE_SERVICE_ROLE_KEY} : {}),
     },

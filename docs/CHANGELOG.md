@@ -1,5 +1,10 @@
 # Changelog
 
+## Migrasi PostgreSQL dan Storage · checkpoint 8
+
+- Menyelaraskan hasil baca objek hilang Supabase dengan R2 dan memverifikasi round-trip byte dengan simulator R2 serta mock HTTP.
+- Probe Workerd PostgreSQL dan Storage bisa dijalankan sendiri-sendiri. Konfirmasi koneksi terautentikasi tetap menunggu lingkungan Worker dan secret staging.
+
 ## Migrasi PostgreSQL dan Storage · checkpoint 7
 
 - Port impor dan rekonsiliasi Google meliputi stage atomik, cursor, kandidat, keputusan Google/lokal dan audit agenda. PostgreSQL 17 native memverifikasi empat skenario dengan dua sesi.

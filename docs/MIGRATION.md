@@ -73,3 +73,9 @@ Latihan impor kini membandingkan sembilan tabel IAM. Trigger lifecycle dipasang 
 - Repository pilot menggunakan transaksi untuk stage, impor, serta keputusan. Penguncian baris pull menyelaraskan konsumsi kandidat dan perubahan cursor, dan kunci agenda/outbox mencegah keputusan memakai versi lama atau menimpa pekerjaan yang sedang dikirim.
 - Suite native menggunakan database sintetis baru pada socket PostgreSQL lokal, dua sesi dengan PID berbeda, dan menghapus hanya database uji yang dibuatnya. Jalankan `AYN_TEST_PG_SOCKET=/jalur/socket AYN_TEST_PG_PORT=5432 AYN_TEST_PG_USER=nama_role pnpm exec vitest run --config vitest.postgres.config.ts --maxWorkers=1` pada server lokal terisolasi. Role harness memerlukan izin membuat database.
 - SQL smoke Supabase lulus di proyek AYN Office. Port ini belum memilih PostgreSQL untuk route atau Cron dan belum mengganti transport ke Google.
+
+### Checkpoint kedelapan · Kontrak lampiran dan probe Worker
+
+- Unduhan pada endpoint Storage terautentikasi mengembalikan HTTP 400 dengan kode `NoSuchKey` dan status logis 404 untuk objek hilang. Adapter menormalkan respons tersebut menjadi `null` agar sesuai dengan R2. Kode `NoSuchBucket` dan kegagalan otorisasi tetap gagal pada respons HTTP 400/403.
+- Runner `tests/postgres/run-worker-probe.mjs` memerlukan `SUPABASE_PROJECT_REF` dan menerima masing-masing `AYN_POSTGRES_URL` atau `SUPABASE_STORAGE_SERVICE_ROLE_KEY`. Jika keduanya tersedia, kedua probe tetap berjalan walaupun salah satu gagal. Hasil `not-configured` menandakan probe terkait belum dijalankan.
+- Project API AYN Office menolak baca metadata bucket privat via publishable key. TCP langsung ke host database tidak terjangkau dari sandbox dan pooler menolak TCP. Gunakan Worker diagnostik terisolasi dengan secret proyek AYN Office pada lingkungan yang bisa menjangkau Supavisor sebelum cutover.

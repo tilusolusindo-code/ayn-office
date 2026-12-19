@@ -131,6 +131,12 @@ Migrasi `0008_google_reconciliation.sql` diterapkan ke Supabase AYN Office. `smo
 
 Regresi Vitest 90/90 dan typecheck, lint, build lulus. Setelah perbaikan binding JSON Postgres.js, tes terfokus lulus 11/11 dan suite PostgreSQL 17 native lulus 4/4 dengan dua koneksi fisik. Suite memverifikasi klaim outbox pada baris terpisah, impor satu kali, penolakan keputusan usang setelah perubahan bersaing, dan rollback atomik saat penulisan cursor gagal.
 
+## Checkpoint 8 · Paritas lampiran dan pemisahan probe Worker
+
+Adapter Supabase mengembalikan hasil kosong untuk respons `NoSuchKey` dengan status logis 404 di dalam HTTP 400, seperti R2 untuk objek hilang. Uji membandingkan byte dan metadata R2 Workerd dengan mock HTTP Supabase untuk lampiran tim, keuangan, dan arsip. Kegagalan otorisasi, respons rusak, dan bucket yang salah tetap menghasilkan kegagalan baca. Uji terfokus lulus 17/17. Percobaan regresi paralel berhenti karena crash V8 pada proses Vitest yang menjalankan PGlite. Regresi ulang serial lulus 92/92 dengan `--maxWorkers=1 --testTimeout=45000`.
+
+Probe Workerd kini dapat menjalankan storage-only atau PostgreSQL-only sesuai secret yang tersedia. Uji konfigurasi DSN tidak sah pada Workerd memberi respons terstruktur HTTP 502 tanpa membuka koneksi. Pengujian baca via publishable key di proyek AYN Office tidak dapat membaca metadata bucket privat, dan endpoint unduhan merespons `NoSuchKey` untuk path sintetis yang tidak ada. Uji tulis/baca/hapus terautentikasi masih menunggu Worker Secret Storage. Probe TCP tanpa kredensial menemukan alamat database langsung tidak terjangkau dan pooler Singapore menolak koneksi. Cloudflare Access masih mengembalikan HTTP 403 `not_enabled`. Belum ada cutover ataupun staging.
+
 ## Pekerjaan berikutnya
 
 1. Jalankan probe dari lingkungan dengan akses TCP ke pooler memakai DSN role khusus, lalu uji upload, download dan cleanup Storage dengan Worker Secret proyek AYN Office. Aktifkan Cloudflare Access Free sebelum membuka staging.

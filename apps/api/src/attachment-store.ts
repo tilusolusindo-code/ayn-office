@@ -30,6 +30,12 @@ function supabaseAttachments(projectRef:string,secret:string,request:typeof fetc
     async get(key) {
       const response = await send('authenticated/'+bucket+'/'+objectPath(key),'GET')
       if (response.status===404) return null
+      // The authenticated object endpoint can wrap NoSuchKey in HTTP 400.
+      if (response.status===400) {
+        const error:unknown = await response.json().catch(()=>null)
+        if (error && typeof error==='object' && 'code' in error && error.code==='NoSuchKey' &&
+            'statusCode' in error && String(error.statusCode)==='404') return null
+      }
       if (!response.ok || !response.body) throw new Error('Supabase attachment download failed')
       const reader = response.body.getReader()
       const chunks:Uint8Array[] = []
