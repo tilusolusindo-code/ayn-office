@@ -5,6 +5,8 @@ import {agendaRepository} from '../../apps/api/src/agenda/repository'
 import {postgresAgenda} from '../../apps/api/src/agenda/postgres-agenda'
 import {googleRepository} from '../../apps/api/src/google/repository'
 import {postgresGoogle} from '../../apps/api/src/google/postgres-oauth'
+import {agendaSyncAccess,agendaSyncJobs} from '../../apps/api/src/sync/repository'
+import {postgresAgendaSyncAccess,postgresAgendaSyncJobs} from '../../apps/api/src/sync/postgres-outbox'
 import {startAccessHarness} from '../support/access'
 
 const subjects = ['owner','assistant','outsider','expired'] as const
@@ -18,7 +20,7 @@ let local:Awaited<ReturnType<typeof startAccessHarness>>
 beforeAll(async()=>{
   pg = new PGlite()
   local = await startAccessHarness(undefined,8)
-  for (const name of ['0001_iam_foundation','0005_agenda','0006_google_oauth']) {
+  for (const name of ['0001_iam_foundation','0005_agenda','0006_google_oauth','0007_agenda_google_outbox']) {
     await pg.exec(await readFile(new URL('../../database/postgres/'+name+'.sql',import.meta.url),'utf8'))
   }
   await pg.exec('SET search_path TO ayn_office, pg_catalog')
@@ -136,4 +138,64 @@ it('matches D1 OAuth state and guarded revocation using synthetic sealed values'
   }
   const audit = 'SELECT subject, action FROM google_calendar_audit ORDER BY id'
   expect((await pg.query(audit)).rows).toEqual((await local.database.prepare(audit).all()).results)
+},25000)
+
+it('matches D1 outbox states, lease ownership, retries and private agenda protection',async()=>{
+  const now = Date.now()+3600000
+  const input = {id:'sync-shared',visibility:'office' as const,title:'Google demo',location:'',notes:'',
+    startsAt:new Date(now).toISOString(),endsAt:new Date(now+60000).toISOString()}
+  const slot = {workspace:'office',agenda:input.id,subject:'owner'}
+  const connection = `INSERT INTO google_calendar_connections(subject,workspace_id,google_subject,google_email,
+    refresh_sealed,calendar_id,calendar_name,created_at)
+    VALUES ('owner','office','sync-google','sync-google@example.invalid','sealed-sync','calendar','Kalender',1)`
+  await pg.exec(connection)
+  await local.database.prepare(connection).run()
+  for (const [agenda, access, jobs] of [
+    [agendaRepository(local.database,identity('owner'),token('owner'),'office'),
+      (s:Subject)=>agendaSyncAccess(local.database,identity(s),token(s),'office'),agendaSyncJobs(local.database)],
+    [postgresAgenda(pg,identity('owner'),token('owner'),'office'),
+      (s:Subject)=>postgresAgendaSyncAccess(pg,identity(s),token(s),'office'),postgresAgendaSyncJobs(pg)],
+  ] as const) {
+    const owner = access('owner')
+    const remote = 'remote-synthetic'
+    expect(await agenda.create(input)).toMatchObject({status:'created'})
+    expect(await agenda.create({...input,id:'sync-private',visibility:'principal'})).toMatchObject({status:'created'})
+    expect(await owner.connect('sync-private',true,'private-id')).toBeNull()
+    expect(await owner.status('sync-private')).toBeUndefined()
+    expect(await access('outsider').status(input.id)).toBeUndefined()
+    expect(await owner.status(input.id)).toBeNull()
+    expect(await owner.connect(input.id,true,remote)).toEqual({remote_id:remote})
+    expect(await owner.connect(input.id,true,remote)).toBeNull()
+    expect(await access('assistant').status(input.id)).toMatchObject({state:'queued',canManage:false})
+    expect(await jobs.claim('wrong',{...slot,workspace:'other'})).toBeNull()
+
+    expect(await jobs.claim('first',slot)).toEqual({remote_id:remote})
+    expect(await jobs.claim('second',slot)).toBeNull()
+    expect(await jobs.load(remote,'second')).toBeNull()
+    const job = await jobs.load(remote,'first')
+    expect(job).toMatchObject({version:1,request_meet:1,applied_version:0})
+    if (!job) throw new Error('Missing sync lease')
+    await jobs.finish(job,'second',{meet:'failed',url:null})
+    expect(await jobs.load(remote,'first')).toMatchObject({version:1})
+    await jobs.release(remote,'first',{error:'temporary',blockedVersion:null})
+    expect(await jobs.claim('early',slot)).toBeNull()
+    expect(await owner.status(input.id)).toMatchObject({state:'retry'})
+    expect(await access('assistant').retry(input.id)).toBeNull()
+    expect(await owner.retry(input.id)).toEqual({remote_id:remote})
+    expect(await jobs.claim('retry')).toEqual({remote_id:remote})
+    await jobs.finish(job,'retry',{meet:'ready',url:'https://meet.google.com/abc-defg-hij',clearAccepted:true})
+    expect(await owner.status(input.id)).toMatchObject({state:'synced',meet:'ready',canManage:true})
+
+    expect(await agenda.update(input.id,{...input,notes:'Local only',version:1})).toMatchObject({status:'updated'})
+    expect(await jobs.claim('local-only',slot)).toBeNull()
+    expect(await agenda.update(input.id,{version:2})).toMatchObject({status:'updated'})
+    expect(await owner.status(input.id)).toMatchObject({state:'queued',meet:'none',meetUrl:null})
+    expect(await jobs.claim('cancel',slot)).toEqual({remote_id:remote})
+    const cancelled = await jobs.load(remote,'cancel')
+    if (!cancelled) throw new Error('Missing cancellation lease')
+    expect(cancelled).toMatchObject({version:3,status:'cancelled',applied_version:2})
+    await jobs.finish(cancelled,'cancel',{meet:'none',url:null})
+    expect(await owner.status(input.id)).toMatchObject({state:'cancelled',meet:'none'})
+    await jobs.cooldown(cancelled,90)
+  }
 },25000)

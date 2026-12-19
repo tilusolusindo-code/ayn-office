@@ -1,5 +1,10 @@
 # Changelog
 
+## Migrasi PostgreSQL dan Storage · checkpoint 6
+
+- Pilot PostgreSQL menambahkan antrean keluar Google Calendar dengan klaim baris, pemeriksaan lease, percobaan ulang, dan audit perubahan agenda yang sudah tersedia. Edit yang hanya mengubah catatan atau lokasi tidak mengantrekan patch Google.
+- Skema antrean dan metadata tautan impor diterapkan pada Supabase AYN Office. SQL smoke lulus dengan rollback fixture. Cron dan route aplikasi masih memakai D1.
+
 ## Migrasi PostgreSQL dan Storage · checkpoint 5
 
 - Agenda dan briefing mencakup port PostgreSQL untuk daftar, pencarian konflik, dan mutasi ber-audit. Port penyimpanan OAuth Google mencakup state, grant, pilihan kalender, dan pencabutan.

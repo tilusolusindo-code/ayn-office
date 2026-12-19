@@ -117,8 +117,14 @@ Migrasi `0005_agenda.sql` dan `0006_google_oauth.sql` diterapkan ke proyek Supab
 
 Typecheck, lint, build, dan Vitest 88/88 (`--maxWorkers=2 --testTimeout=45000`) lulus, termasuk dua uji paritas baru. Chromium desktop/emulasi terakhir lulus 32/32 pada `23015ba`; perubahan ini belum dipakai jalur browser.
 
+## Checkpoint 6 · Antrean sinkronisasi agenda ke Google
+
+Pilot `apps/api/src/sync/postgres-outbox.ts` mencakup status, penautan, klaim dengan `FOR UPDATE SKIP LOCKED`, pemeriksaan lease, retry, cooldown, Meet, dan pembatalan. `0007_agenda_google_outbox.sql` diterapkan ke proyek Supabase AYN Office dan menambahkan tabel antrean dan metadata tautan impor. Alur impor dan rekonsiliasi belum dipindah, dan runtime tetap memakai D1/R2.
+
+Paritas dan regresi terfokus agenda/sinkronisasi lulus 7/7. Regresi penuh Vitest lulus 89/89 dengan `--maxWorkers=2 --testTimeout=45000`. Playwright agenda dan Google Calendar di Chromium desktop serta emulasi ponsel lulus 4/4 pada runtime D1. Typecheck, lint dan build lulus. `database/postgres/smoke-google-outbox.sql` lulus pada Supabase, termasuk klaim, trigger edit lokal, dan pembatalan. Pemeriksaan setelah rollback menunjukkan nol workspace, antrean, dan tautan impor, dengan 22 tabel ber-RLS. Uji klaim bersaing dari dua koneksi independen masih tertunda.
+
 ## Pekerjaan berikutnya
 
 1. Jalankan probe dari lingkungan dengan akses TCP ke pooler memakai DSN role khusus, lalu uji upload, download dan cleanup Storage dengan Worker Secret proyek AYN Office. Aktifkan Cloudflare Access Free sebelum membuka staging.
-2. Port outbox agenda, impor serta rekonsiliasi Google, lalu daftar program dengan jumlah LPJ final, tim, keuangan, dokumen dan LPJ. Uji transaksi dengan dua koneksi PostgreSQL independen, latih impor skema penuh dan rekonsiliasi lampiran sebelum mengganti runtime.
+2. Port impor serta rekonsiliasi Google, lalu daftar program dengan jumlah LPJ final, tim, keuangan, dokumen dan LPJ. Uji transaksi dengan dua koneksi PostgreSQL independen, latih impor skema penuh dan rekonsiliasi lampiran sebelum mengganti runtime.
 3. Lanjutkan V0.6 dari draf/persetujuan CMS dan snapshot publik terisolasi, kemudian gift card sintetis dan perdagangan demo.
