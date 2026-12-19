@@ -33,3 +33,16 @@ test('Beranda mempertahankan status kosong dan dapat mencoba lagi setelah API ga
   await expect(decisions.getByText('Tidak ada keputusan yang menunggu Anda.')).toBeVisible()
   await expect(page.getByRole('region',{name:'Jadwal hari ini'}).getByText('Tidak ada agenda aktif hari ini.')).toBeVisible()
 })
+
+test('Persetujuan memakai keputusan yang diizinkan dan memperbarui indikator antrean',async({page})=>{
+  await page.goto('/#approval-title')
+  await page.getByRole('button',{name:'Masuk',exact:true}).click()
+  const approvals=page.getByRole('region',{name:'Persetujuan administratif'})
+  const review=approvals.getByRole('listitem').filter({hasText:'Penyesuaian jadwal koordinasi'})
+  await expect(review).toContainText('Menunggu keputusan')
+  await expect(approvals.getByText('1 perlu Anda tinjau pada halaman ini.')).toBeVisible()
+  await review.getByRole('combobox',{name:'Keputusan',exact:true}).selectOption('approve')
+  await review.getByLabel('Catatan keputusan (opsional)').fill('Disetujui untuk fixture UI.')
+  await review.getByRole('button',{name:'Simpan keputusan'}).click()
+  await expect(review).toContainText('Disetujui · Pengajuan masuk')
+})
