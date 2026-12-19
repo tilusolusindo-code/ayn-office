@@ -33,3 +33,13 @@
 - [Buka staging AYN Office](https://ayn-office-postgres-staging.adityaluthfifatih.workers.dev/). Access hanya mengizinkan identitas pemilik dan mewajibkan Authenticator TOTP khusus aplikasi ini. Audience dan kebijakan Allow tidak berubah. Jangan tambahkan bypass atau tautan preview.
 - Verifikasi anonim dari cloud: halaman utama, health API, manifest, dan service worker mengembalikan HTTP 302 ke login Cloudflare Access. Setelah login, pemilik membuka tautan undangan yang diberikan secara privat di browser yang sama dan memilih **Terima undangan**. Jangan simpan kode authenticator, undangan, atau cookie sesi di repo/log.
 - Data kerja hanya workspace sintetis. UAT terautentikasi untuk UI/API dan smoke PostgreSQL/Storage, Google, PWA serta Push perangkat nyata masih harus dilakukan. Cron kosong. Jika Access tidak berfungsi, tutup hostname sebelum mengubah kebijakan atau deployment.
+
+## Penerus V1 · staging privat terkini
+
+Kandidat UAT V1 aktif pada branch `feat/v1-release-candidate`, Worker
+`cfb3a44a-fce8-415a-bb69-dd21e039bc46`. Sesi dan mandat pemilik yang sudah
+ada tetap digunakan. Root, health, manifest, service worker dan logo
+anonim diarahkan ke Access; Access satu pemilik dan TOTP tetap wajib.
+Tidak ada preview publik, Cron, atau provider nyata. Baseline dan hasil
+uji versi terbaru ada di [HANDOFF](HANDOFF.md#deployment-kandidat-uat-v1--19-desember-2026-wib).
+UAT terautentikasi harus tetap memakai [skenario sintetis](V1_STAGING_UAT.md).

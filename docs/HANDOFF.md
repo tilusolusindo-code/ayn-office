@@ -402,3 +402,23 @@ setelah login, dan sebelum cutover resmi.
   tersisa. Setelah commit, dua agenda dan dua event PORA fixture terkonfirmasi
   pada workspace sintetis. Tidak dibuat akun, mandat, kredensial, atau objek
   Storage; bagian lintas peran memerlukan identitas uji kedua.
+
+### Deployment kandidat UAT V1 · 19 Desember 2026 WIB
+
+- [Staging privat](https://ayn-office-postgres-staging.adityaluthfifatih.workers.dev/)
+  aktif pada commit `6284e88391b7efa683ea019ae1cbda2bbe95d80b`, versi Worker
+  `cfb3a44a-fce8-415a-bb69-dd21e039bc46` (100%), deployment
+  `ca9d31d9-2554-4418-be1b-cb2974f45019`. Versi rollback:
+  `d14e56ff-28f2-4a8b-9006-fa79a3e58938`; perpindahan rollback belum dijalankan.
+- Kebijakan tetap satu pemilik dan TOTP wajib, URL preview nonaktif dan
+  Cron kosong. Root, health API, manifest, service worker dan gambar logo
+  asli masing-masing mengarah ke Access (302) tanpa sesi. Worker memakai
+  PostgreSQL dan Supabase Storage privat seperti baseline, dengan Hyperdrive
+  Push terpisah dan provider sungguhan nonaktif.
+- Build staging dan anggaran frontend lulus: JS awal 101.396 byte gzip
+  dan CSS awal 5.613 byte gzip; dashboard dan MapLibre tetap dimuat
+  terpisah. Pemeriksaan checklist mode gelap lulus setelah penyesuaian warna.
+- Staging tersedia untuk UAT pemilik menggunakan Access dan MFA yang sudah
+  ada. Login pada kandidat ini, Storage autentik, skenario lintas identitas,
+  provider nyata dan PWA pada perangkat fisik belum diverifikasi. Jangan
+  menandai siap production. Lihat [gerbang V1](V1_RELEASE_GATE.md).

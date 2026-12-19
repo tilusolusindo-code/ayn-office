@@ -1,6 +1,6 @@
 # AYN Office V1.0 · Kandidat rilis privat
 
-Status: **persiapan UAT, belum persetujuan production**. Halaman ini memisahkan bukti
+Status: **kandidat tersedia di staging privat untuk UAT, belum siap production**. Halaman ini memisahkan bukti
 lokal dari bukti cloud dan perangkat fisik. Jangan menganggap staging sebagai
 production atau mengubah guard untuk membuat demo terlihat lengkap.
 
@@ -63,6 +63,16 @@ production atau mengubah guard untuk membuat demo terlihat lengkap.
 Audit append-only dan riwayat domain yang sudah ada dipertahankan.
 Tidak ada endpoint audit lintas-workspace baru dan tidak ada perubahan
 retensi data operasional tanpa persetujuan.
+
+## Bukti kandidat staging
+
+Kode `6284e88` aktif pada Worker `cfb3a44a-fce8-415a-bb69-dd21e039bc46`.
+120 skenario Vitest, 12 native PostgreSQL, 15 seed/paritas lampiran, dan
+50 skenario browser terverifikasi; skenario timeout/fixture lama dijalankan
+ulang secara terarah. Uji kontras checklist gelap lulus. Lima rute staging
+anonim mengarah ke Access; bukan bukti UAT setelah login. Tidak ada
+aktivasi Google, provider Push atau Cron, atau cutover production.
+Versi rollback serta detail hasil ada pada [HANDOFF](HANDOFF.md).
 
 ## Gerbang menuju persetujuan final
 
