@@ -31,6 +31,7 @@ export interface AgendaRow {
   owner_subject: string
   title: string
   location: string
+  synthetic_location_id?: AgendaEntry['locationId']
   notes: string
   starts_at: number
   ends_at: number
@@ -45,6 +46,7 @@ export function toEntry(row: AgendaRow): AgendaEntry {
     id: row.id,
     title: row.title,
     location: row.location,
+    ...(row.synthetic_location_id ? {locationId: row.synthetic_location_id} : {}),
     notes: row.notes,
     startsAt: new Date(row.starts_at).toISOString(),
     endsAt: new Date(row.ends_at).toISOString(),
@@ -129,16 +131,16 @@ export function agendaRepository(db: D1Database, identity: AccessIdentity, idHas
       const created = await prepare(`
         INSERT INTO agenda_entries(
           workspace_id, id, owner_subject, visibility, title, location, notes,
-          starts_at, ends_at, status, version, created_at, updated_at, updated_by
+          starts_at, ends_at, status, version, created_at, updated_at, updated_by, synthetic_location_id
         )
         SELECT ?4, ?5, actor.subject, ?6, ?7, ?8, ?9, ?10, ?11, 'scheduled', 1,
-          unixepoch(), unixepoch(), actor.subject
+          unixepoch(), unixepoch(), actor.subject, ?12
         FROM actor WHERE ?6 = 'office' OR actor.principal
         ON CONFLICT(workspace_id, id) DO NOTHING
         RETURNING id, version
       `).bind(
         ...actor, input.id, input.visibility, input.title, input.location, input.notes,
-        Date.parse(input.startsAt), Date.parse(input.endsAt),
+        Date.parse(input.startsAt), Date.parse(input.endsAt), input.locationId ?? null,
       ).first<{ id: string; version: number }>()
       if (created) return { status: 'created' as const, ...created }
 
@@ -146,7 +148,7 @@ export function agendaRepository(db: D1Database, identity: AccessIdentity, idHas
       if (existing?.owner_subject !== identity.subject) return { status: 'hidden' as const }
       const current = toEntry(existing)
       if (current.version === 1 && current.visibility === input.visibility && current.title === input.title
-        && current.location === input.location && current.notes === input.notes
+        && current.location === input.location && (current.locationId ?? null) === (input.locationId ?? null) && current.notes === input.notes
         && current.startsAt === input.startsAt && current.endsAt === input.endsAt) {
         return { status: 'replayed' as const, id: current.id, version: current.version }
       }
@@ -156,10 +158,13 @@ export function agendaRepository(db: D1Database, identity: AccessIdentity, idHas
     async update(id: string, change: AgendaUpdate | { version: number }) {
       const editing = 'title' in change
       const assignments = editing
-        ? 'title = ?7, location = ?8, notes = ?9, starts_at = ?10, ends_at = ?11'
+        ? `title = ?7, location = ?8, notes = ?9, starts_at = ?10, ends_at = ?11,
+          synthetic_location_id = CASE WHEN ?12 = 1 THEN ?13
+            WHEN a.location <> ?8 THEN NULL ELSE a.synthetic_location_id END`
         : "status = 'cancelled'"
       const fields = editing
-        ? [change.title, change.location, change.notes, Date.parse(change.startsAt), Date.parse(change.endsAt)]
+        ? [change.title, change.location, change.notes, Date.parse(change.startsAt), Date.parse(change.endsAt),
+          Number(change.locationId !== undefined), change.locationId ?? null]
         : []
       const updated = await prepare(`
         UPDATE agenda_entries AS a SET ${assignments}, version = version + 1,

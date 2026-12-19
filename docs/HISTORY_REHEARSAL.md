@@ -34,8 +34,8 @@ tertutup, rekonsiliasi semua tabel/objek privat, dan runbook cutover/rollback.
 ## Hasil checkpoint lanjutan
 
 Inventaris lokal menemukan 68 tabel D1 dan 66 tabel PostgreSQL. Latihan
-membuktikan 36 tabel berisi fixture dan 5 objek privat yang sama byte serta
-digest. Sebanyak 22 tabel histori PostgreSQL masih pending, delapan tabel
+membuktikan 39 tabel berisi fixture dan 5 objek privat yang sama byte serta
+digest. Sebanyak 19 tabel histori PostgreSQL masih pending, delapan tabel
 sesi/opt-in/integrasi dimulai ulang tanpa impor, dan dua tabel hanya milik
 simulator D1. Trigger Team Office harus membuat notifikasi dengan penerima,
 cakupan, generasi dan waktu yang cocok sebelum ID/status baca lama
@@ -48,3 +48,9 @@ Latihan juga mempertahankan tiga tabel persetujuan administratif. Transisi
 disetujui, ditolak dan ditarik membandingkan audit (aktor, status asal/akhir,
 waktu dan versi), serta enam notifikasi yang dibuat ulang oleh trigger,
 termasuk dua penanda baca. Skenario ini tidak mengimpor keputusan nyata.
+
+Tiga tabel anggaran ikut direkonsiliasi, termasuk audit keputusan dan ekspor.
+Anggaran event Rp10.000 disetujui sebelum LPJ final dan Rp7.000 setelahnya:
+jumlah live Rp17.000, sedangkan snapshot LPJ tetap Rp10.000. Anggaran program
+dan anggaran event ditolak tidak mengubah snapshot. Latihan gabungan juga
+lulus dengan skema Agenda 0037/0045; tidak ada perubahan database live.

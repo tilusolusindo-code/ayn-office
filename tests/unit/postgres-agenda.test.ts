@@ -23,7 +23,8 @@ let local:Awaited<ReturnType<typeof startAccessHarness>>
 beforeAll(async()=>{
   pg = new PGlite()
   local = await startAccessHarness(undefined,8)
-  for (const name of ['0001_iam_foundation','0005_agenda','0006_google_oauth','0007_agenda_google_outbox','0008_google_reconciliation']) {
+  await local.database.prepare(await readFile(new URL('../../database/migrations/0045_agenda_catalog_location.sql',import.meta.url),'utf8')).run()
+  for (const name of ['0001_iam_foundation','0003_iam_lifecycle','0005_agenda','0006_google_oauth','0007_agenda_google_outbox','0008_google_reconciliation','0009_staging_iam_agenda_role','0037_agenda_catalog_location']) {
     await pg.exec(await readFile(new URL('../../database/postgres/'+name+'.sql',import.meta.url),'utf8'))
   }
   await pg.exec('SET search_path TO ayn_office, pg_catalog')

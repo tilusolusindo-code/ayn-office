@@ -100,8 +100,8 @@ Gunakan `/api/v1/workspaces/:workspaceId/agenda` dengan JWT Access dan cookie se
 | --- | --- |
 | `GET /agenda?from=…&to=…` | Mengembalikan `{entries,next}`, maksimal 30 entri per halaman, untuk interval yang beririsan dengan `[from,to)` hingga 32 hari. Jika `next` terisi, kirim kembali rentang yang sama dengan `afterStart=next.start` dan `afterId=next.id`. |
 | `GET /agenda/:id` | Mengembalikan satu agenda yang dapat diakses. |
-| `POST /agenda` | Membuat agenda dengan `id` UUID klien, `title`, `location`, `notes`, `startsAt`, `endsAt`, dan `visibility`. Ulangan payload yang sama saat versi masih pertama mengembalikan 200 dan ID yang sama. |
-| `PATCH /agenda/:id` | Mengubah judul, lokasi, catatan atau jadwal. Wajib mengirim seluruh field tersebut dan `version` yang sedang diedit. |
+| `POST /agenda` | Membuat agenda dengan `id` UUID klien, `title`, `location`, `notes`, `startsAt`, `endsAt`, dan `visibility`. `locationId` katalog sintetis opsional. Ulangan payload yang sama saat versi masih pertama mengembalikan 200 dan ID yang sama. |
+| `PATCH /agenda/:id` | Mengubah judul, lokasi, catatan atau jadwal. Wajib mengirim seluruh field tersebut dan `version` yang sedang diedit. `locationId:null` melepas titik; tanpa field itu, perubahan teks lokasi juga melepas titik. Lihat [kontrak katalog peta](GIS_AGENDA_CATALOG.md). |
 | `POST /agenda/:id/cancel` | Membatalkan agenda dengan body `{"version":1}` untuk contoh versi pertama. Pembatalan dari versi yang sama aman diulang. |
 
 Contoh waktu kanonis `2027-01-03T09:00:00.000Z`. Akhir harus setelah awal. Mutasi yang berhasil mengembalikan `{id,version}`. Jika versi telah berubah atau agenda dibatalkan, perubahan baru menghasilkan 409. Cakupan `office` dan `principal` dipilih saat membuat agenda. `hasConflict` hanya merepresentasikan agenda aktif lain yang boleh dibaca peminta, dan slot yang hanya bersentuhan di awal atau akhir tidak dianggap benturan.

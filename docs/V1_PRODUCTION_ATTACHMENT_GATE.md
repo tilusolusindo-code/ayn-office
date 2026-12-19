@@ -1,6 +1,6 @@
 # Gerbang lampiran production
 
-**Tetap nonaktif.** Tidak ada scanner yang dikonfigurasi/diverifikasi, bucket,
+**Tetap nonaktif.** Tidak ada scanner yang dikonfigurasi untuk Worker,
 rute, binding, atau perubahan cloud dalam checkpoint ini. Pemeriksaan ekstensi,
 MIME, dan magic bytes yang sudah ada hanya validasi format, bukan antivirus.
 
@@ -70,3 +70,19 @@ transactional dan ACL minimal masih perlu diintegrasikan; tidak ada route yang
 membaca lampiran production. Untuk cleanup, objek hanya boleh dihapus melalui
 [API Storage](https://supabase.com/docs/guides/storage/management/delete-objects),
 bukan menghapus metadata lewat SQL.
+
+## Uji engine lokal, bukan layanan produksi
+
+`AYN_TEST_LOCAL_CLAMSCAN_BIN=/path/to/clamscan node --test tests/attachment-scanner/clamscan-local.test.mjs`
+lulus 2/2, termasuk ClamAV native 1.4.6 dari paket Debian terverifikasi.
+Fixture canary sintetis ditolak, teks biasa diloloskan. Output ambigu, warning,
+batas ukuran dan timeout gagal tertutup. File tidak dikirim ke jaringan.
+Uji memakai satu signature sintetis lokal, bukan definisi antivirus mutakhir
+atau bukti sebuah layanan production dapat digunakan. Transport daemon tidak
+dilanjutkan karena soket lokal dibatasi di lingkungan uji; tidak ada
+endpoint atau service binding dalam checkpoint ini. Worker perlu scanner
+privat yang terus tersedia, pembaruan definisi tervalidasi, dan batas sumber
+daya serta jalur kesehatan yang diverifikasi. Cloudflare Containers berada
+pada [Workers Paid](https://developers.cloudflare.com/workers/platform/pricing/);
+tidak dipilih karena target Rp0. Jangan mengaktifkan upload sebelum ada
+layanan privat tanpa biaya tambahan dan seluruh kontrol lolos uji.

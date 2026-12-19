@@ -12,6 +12,7 @@ import { inspectSyntheticInventory } from './history-inventory.mjs'
 import { chronologicalHistory } from './history-timeline.mjs'
 import { planTeamReplay } from './history-team.mjs'
 import { planApprovalReplay } from './history-approvals.mjs'
+import { planBudgetReplay } from './history-budget.mjs'
 
 const d1Migrations=new URL('../migrations/',import.meta.url)
 const pgMigrations=new URL('./',import.meta.url)
@@ -35,6 +36,7 @@ const orderedTables=['workspaces','identities','mandates','agenda_entries','team
   'team_task_comments','team_task_comment_audit','team_task_comment_notifications','team_task_transfers','team_task_attachments',
   'approval_requests','approval_audit','approval_notifications',
   'pora_programs','pora_events','pora_program_audit','pora_event_audit','access_events',
+  'finance_budget_lines','finance_budget_audit','finance_budget_exports',
   'finance_entries','finance_proofs','finance_entry_audit',
   'pora_event_reports','pora_event_report_audit','pora_report_finance_snapshots','finance_proof_reads','finance_export_audit','pora_report_exports',
   'secretariat_document_versions','secretariat_document_exports','archive_attachments','archive_attachment_reads','cms_draft_revisions',
@@ -57,7 +59,8 @@ const seed=(db)=>{
       ('fixture-relief','synthetic-relief','synthetic-v09','assistant','fixture-owner',${time-120},${time+1200});
     INSERT INTO sessions(id_hash,subject,started_at,expires_at) VALUES ('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','synthetic-owner',${time-60},${time+1000});
     INSERT INTO push_demo_devices VALUES ('old-fixture-device','synthetic-owner','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',${time-60});
-    INSERT INTO agenda_entries VALUES ('synthetic-v09','agenda-fixture','synthetic-owner','office','Synthetic agenda','','',
+    INSERT INTO agenda_entries(workspace_id,id,owner_subject,visibility,title,location,notes,starts_at,ends_at,
+      status,version,created_at,updated_at,updated_by) VALUES ('synthetic-v09','agenda-fixture','synthetic-owner','office','Synthetic agenda','','',
       ${(time+300)*1000},${(time+500)*1000},'scheduled',1,${time},${time},'synthetic-owner');
     INSERT INTO team_tasks(id,assignee_mandate_id,created_by_mandate_id,updated_by_mandate_id,title,description,due_at,created_at)
       VALUES ('task-fixture','fixture-pa','fixture-owner','fixture-owner','Synthetic task','',${time+600},${time});
@@ -105,6 +108,11 @@ const seed=(db)=>{
          'completed','fixture-owner','fixture-owner',${time-50},${time-50}),
       ('synthetic-v09','event-second','program-fixture','Synthetic second event','','',${(time-100)*1000},${(time-80)*1000},
         'completed','fixture-owner','fixture-owner',${time-50},${time-50});
+    INSERT INTO finance_budget_lines(workspace_id,id,event_id,program_id,label,quantity,unit_price_idr,submitted_by,updated_by,updated_at)
+      VALUES ('synthetic-v09','budget-first','event-fixture',NULL,'Synthetic event budget',2,5000,'fixture-pa','fixture-pa',${time-41}),
+             ('synthetic-v09','budget-late','event-fixture',NULL,'Synthetic late budget',1,7000,'fixture-pa','fixture-pa',${time-41}),
+             ('synthetic-v09','budget-refused','event-second',NULL,'Synthetic rejected budget',1,9000,'fixture-pa','fixture-pa',${time-41}),
+             ('synthetic-v09','budget-program',NULL,'program-fixture','Synthetic program budget',1,33000,'fixture-pa','fixture-pa',${time-41});
     INSERT INTO finance_entries(workspace_id,id,event_id,direction,amount_idr,occurred_on,memo,submitted_by,updated_by,updated_at,kind)
       VALUES ('synthetic-v09','expense-fixture','event-fixture','expense',19300,'2026-01-02','Synthetic expense', 'fixture-pa','fixture-pa',${time-40},'reimbursement'),
       ('synthetic-v09','expense-late','event-fixture','expense',6100,'2026-01-02','Synthetic late expense','fixture-pa','fixture-pa',${time-40},'reimbursement'),
@@ -138,8 +146,16 @@ const seed=(db)=>{
     WHERE workspace_id='synthetic-v09' AND id='expense-fixture';
     UPDATE finance_entries SET status='reconciled',paid_on='2026-01-03',note='Synthetic match',version=3,
       updated_by='fixture-owner',updated_at=${time-20} WHERE workspace_id='synthetic-v09' AND id='expense-fixture';
+    UPDATE finance_budget_lines SET status='approved',version=2,updated_by='fixture-owner',updated_at=${time-19},
+      note='Synthetic budget approval' WHERE workspace_id='synthetic-v09' AND id='budget-first';
+    UPDATE finance_budget_lines SET status='approved',version=2,updated_by='fixture-owner',updated_at=${time-18}
+      WHERE workspace_id='synthetic-v09' AND id='budget-program';
+    UPDATE finance_budget_lines SET status='rejected',version=2,updated_by='fixture-owner',updated_at=${time-17},
+      note='Synthetic budget refusal' WHERE workspace_id='synthetic-v09' AND id='budget-refused';
     UPDATE pora_event_reports SET status='final',version=2,updated_by='fixture-owner',updated_at=${time-10}
       WHERE workspace_id='synthetic-v09' AND event_id='event-fixture';
+    UPDATE finance_budget_lines SET status='approved',version=2,updated_by='fixture-owner',updated_at=${time-9}
+      WHERE workspace_id='synthetic-v09' AND id='budget-late';
     UPDATE finance_entries SET status='approved',version=2,updated_by='fixture-owner',updated_at=${time-9}
       WHERE workspace_id='synthetic-v09' AND id='expense-late';
     UPDATE finance_entries SET status='approved',version=2,updated_by='fixture-owner',updated_at=${time-7}
@@ -150,6 +166,9 @@ const seed=(db)=>{
       updated_by='fixture-owner',updated_at=${time-5} WHERE workspace_id='synthetic-v09' AND id='expense-second';
     UPDATE pora_event_reports SET status='final',version=2,updated_by='fixture-owner',updated_at=${time-2}
       WHERE workspace_id='synthetic-v09' AND event_id='event-second';
+    INSERT INTO finance_budget_exports(id,workspace_id,event_id,program_id,division_id,actor_mandate_id,row_count,occurred_at)
+      VALUES ('budget-export-event','synthetic-v09','event-fixture',NULL,NULL,'fixture-owner',2,${time}),
+             ('budget-export-program','synthetic-v09',NULL,'program-fixture',NULL,'fixture-owner',1,${time});
     INSERT INTO finance_export_audit(id,workspace_id,event_id,actor_mandate_id,start_date,end_date,row_count,occurred_at,book_kind)
       VALUES ('cash-export-fixture','synthetic-v09','event-fixture','fixture-owner','2026-01-01','2026-01-04',2,${time},'organization');
     INSERT INTO pora_report_exports VALUES ('report-export-fixture','synthetic-v09','event-fixture',2,'fixture-owner',1,${time});
@@ -192,10 +211,19 @@ try {
   // Reconstruct the tested finance/report histories from their audited versions without
   // disabling triggers or granting runtime permissions. Other histories need their own import plan.
   const derived=new Set(['pora_program_audit','pora_event_audit','access_events','finance_entry_audit',
-    'pora_event_report_audit','pora_report_finance_snapshots','team_task_audit','team_task_comment_audit','approval_audit'])
+    'pora_event_report_audit','pora_report_finance_snapshots','team_task_audit','team_task_comment_audit','approval_audit','finance_budget_audit'])
   const chronologically=(table,parent,id,workspace)=>snapshot[table].rows
     .filter(row=>row.workspace_id===workspace&&row[parent]===id).sort((a,b)=>Number(a.version)-Number(b.version))
+  const mandateById=new Map(snapshot.mandates.rows.map(row=>[row.id,row]))
+  const budgetKey=row=>JSON.stringify([row.workspace_id,row.id])
+  const budgetPlans=new Map(snapshot.finance_budget_lines.rows.map(row=>[budgetKey(row),planBudgetReplay(row,
+    chronologically('finance_budget_audit','line_id',row.id,row.workspace_id),mandateById)]))
+  assert.equal(snapshot.finance_budget_audit.rows.length,[...budgetPlans.values()].reduce((n,p)=>n+1+Number(!!p.decision),0))
   const history=chronologicalHistory([
+    ...snapshot.finance_budget_lines.rows.flatMap(final=>{
+      const item=budgetPlans.get(budgetKey(final)).decision
+      return item?[{kind:'budget-transition',at:item.occurred_at,workspace:final.workspace_id,eventId:final.event_id,item,final}]:[]
+    }),
     ...snapshot.finance_entries.rows.flatMap(final=>
       chronologically('finance_entry_audit','entry_id',final.id,final.workspace_id).slice(1).map(item=>({
         kind:'finance-transition',at:item.occurred_at,workspace:final.workspace_id,eventId:final.event_id,entryId:final.id,item,final,
@@ -222,6 +250,10 @@ try {
       const {item,final}=step
       if(step.kind==='finance-proof') {
         assert.equal((await tx.query(proofInsert,columns.map(key=>item[key]))).affectedRows,1)
+      } else if(step.kind==='budget-transition') {
+        const result=await tx.query("UPDATE finance_budget_lines SET status=$1,note=$2,version=$3,updated_by=$4,updated_at=$5 WHERE workspace_id=$6 AND id=$7 AND status='pending'",
+          [item.status,item.note,item.version,item.actor_mandate_id,item.occurred_at,final.workspace_id,final.id])
+        assert.equal(result.affectedRows,1,'Budget must transition once from pending')
       } else if(step.kind==='finance-transition') {
         await tx.query(`UPDATE finance_entries SET status=$1,note=$2,version=$3,updated_by=$4,updated_at=$5,paid_on=$6
           WHERE workspace_id=$7 AND id=$8`,
@@ -241,7 +273,6 @@ try {
   // Only this assigned-to-assigned synthetic path is modeled. The transfer logs
   // give the original assignee/due date and the generation in which comments
   // must trigger; inserting only final snapshots would lose older notifications.
-  const mandateById=new Map(snapshot.mandates.rows.map(row=>[row.id,row]))
   const approvalPlans=new Map(snapshot.approval_requests.rows.map(row=>[row.id,planApprovalReplay(row,
     snapshot.approval_audit.rows.filter(audit=>audit.request_id===row.id),mandateById)]))
   assert.equal(snapshot.approval_audit.rows.length,[...approvalPlans.values()].reduce((n,p)=>n+1+Number(!!p.decision),0))
@@ -318,6 +349,7 @@ try {
               values={...row,assignee_mandate_id:initialAssignee,due_at:initialDue,
                 version:'1',assignment_generation:'1',updated_by_mandate_id:row.created_by_mandate_id}
             }
+            if (name==='finance_budget_lines') values=budgetPlans.get(budgetKey(row)).initial
             if (name==='finance_entries') {
               const [initial]=chronologically('finance_entry_audit','entry_id',row.id,row.workspace_id)
               assert.equal(initial?.version,'1')
@@ -354,10 +386,12 @@ try {
         assert.equal(sourceApprovalInbox.length,6)
         assert.equal(sourceApprovalInbox.filter(row=>row.was_read).length,2)
         assert.deepEqual((await tx.query(approvalInbox)).rows,sourceApprovalInbox)
-        const finalized=(await tx.query(`SELECT event_id,report_version::int,accepted_expense::int,reconciled_expense::int
+        const finalized=(await tx.query(`SELECT event_id,report_version::int,approved_budget::int,accepted_expense::int,reconciled_expense::int
           FROM pora_report_finance_snapshots ORDER BY event_id`)).rows
-        assert.deepEqual(finalized,[{event_id:'event-fixture',report_version:2,accepted_expense:19300,reconciled_expense:19300},
-          {event_id:'event-second',report_version:2,accepted_expense:4900,reconciled_expense:4900}])
+        assert.deepEqual(finalized,[{event_id:'event-fixture',report_version:2,approved_budget:10000,accepted_expense:19300,reconciled_expense:19300},
+          {event_id:'event-second',report_version:2,approved_budget:0,accepted_expense:4900,reconciled_expense:4900}])
+        const finalEventBudget=(await tx.query("SELECT SUM(quantity*unit_price_idr)::int AS total FROM finance_budget_lines WHERE workspace_id='synthetic-v09' AND event_id='event-fixture' AND status='approved'")).rows[0].total
+        assert.equal(finalEventBudget,17000,'Late approval is retained without rewriting the LPJ')
         assert.equal((await tx.query('SELECT remaining FROM commerce_demo_gifts')).rows[0].remaining,10)
         const manifests={}
         for (const [kind,sql] of Object.entries(projections)) manifests[kind]=(await tx.query(sql)).rows
@@ -394,7 +428,7 @@ try {
   }
   assert.equal(source.prepare('SELECT COUNT(*) AS count FROM push_demo_devices').get().count,1)
   console.log(JSON.stringify({status:'verified',tables,inventory,
-    objects:parity.target.objects,creditsRemaining:10,sourceUnchanged:true,rollbackDatabaseAndFiles:true,requiresNewSessionAndOptIn:true,financeProofRuntimeGuardPreserved:true,lpjSnapshotParity:true,teamTransferGenerationParity:true,approvalDecisionParity:true},null,2))
+    objects:parity.target.objects,creditsRemaining:10,sourceUnchanged:true,rollbackDatabaseAndFiles:true,requiresNewSessionAndOptIn:true,financeProofRuntimeGuardPreserved:true,lpjSnapshotParity:true,teamTransferGenerationParity:true,approvalDecisionParity:true,financeBudgetTimelineParity:true},null,2))
 } finally {
   try {source.close();await target.close()} finally {await rm(root,{recursive:true,force:true})}
 }

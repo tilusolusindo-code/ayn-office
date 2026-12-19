@@ -492,3 +492,21 @@ setelah login, dan sebelum cutover resmi.
   privat offline. Tidak ada perubahan runtime/browser UI. Android dan
   iPhone fisik, Google Calendar dan Push nyata, serta byte Storage staging
   tetap menunggu langkah pada checklist UAT. Tidak ada deploy atau perubahan cloud.
+
+### V1 · Lokasi Agenda, riwayat anggaran, dan uji scanner offline
+
+- [Kontrak GIS Agenda](GIS_AGENDA_CATALOG.md): ID titik katalog opsional
+  persisten, terscope workspace, divalidasi sumber katalog, dan konsisten
+  pada retry. Tidak ada koordinat/alamat yang dikirim ke penyedia eksternal
+  oleh fitur ini. SQLite/PGlite 2/2 lulus, termasuk perubahan titik yang
+  tidak mengirim ulang agenda Google. PostgreSQL 0037 dan D1 lokal 0045
+  belum diterapkan live; tidak ada perubahan frontend. Codex memakai ID
+  eksplisit, bukan menebak dari nama lokasi.
+- Latihan histori dengan skema baru memverifikasi 39 tabel, 5 objek, dan
+  rollback; 19 tabel masih tertunda. Persetujuan anggaran setelah
+  finalisasi tetap tercatat tanpa mengubah snapshot LPJ sebelumnya.
+  Dua tes fokus pencocokan audit anggaran lulus.
+- Scanner offline ClamAV native 1.4.6 membedakan canary sintetis dan teks
+  bersih, gagal tertutup pada hasil meragukan. Dua tes lulus. Belum ada
+  scanner privat yang beroperasi di cloud; tidak memakai Containers berbayar.
+  Proses unduh/unggah production, audit atomik dan retensi belum diaktifkan.

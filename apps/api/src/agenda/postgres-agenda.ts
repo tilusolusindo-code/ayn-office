@@ -20,7 +20,7 @@ const conflict = `a.status='scheduled' AND EXISTS (
     AND other.starts_at<a.ends_at AND other.ends_at>a.starts_at
     AND (other.visibility='office' OR (actor.principal AND other.owner_subject=actor.subject))
 )`
-const entryFields = `a.id,a.owner_subject,a.title,a.location,a.notes,a.starts_at::double precision AS starts_at,
+const entryFields = `a.id,a.owner_subject,a.title,a.location,a.synthetic_location_id,a.notes,a.starts_at::double precision AS starts_at,
   a.ends_at::double precision AS ends_at,a.visibility,a.status,a.version::double precision AS version,
   ${conflict} AS has_conflict`
 const size = 30
@@ -86,20 +86,20 @@ ReturnType<typeof agendaRepository> {
       return db.transaction(async tx=>{
         const {rows} = await tx.query<{id:string;version:number}>(postgresAgendaActor+`
           INSERT INTO ayn_office.agenda_entries(workspace_id,id,owner_subject,visibility,title,location,notes,
-            starts_at,ends_at,status,version,created_at,updated_at,updated_by)
+            starts_at,ends_at,status,version,created_at,updated_at,updated_by,synthetic_location_id)
           SELECT $4,$5,actor.subject,$6,$7,$8,$9,$10,$11,'scheduled',1,
-            ayn_office.epoch_seconds(),ayn_office.epoch_seconds(),actor.subject
+            ayn_office.epoch_seconds(),ayn_office.epoch_seconds(),actor.subject,$12
           FROM actor WHERE $6='office' OR actor.principal
           ON CONFLICT(workspace_id,id) DO NOTHING RETURNING id,version::double precision AS version`,[
           ...credentials,input.id,input.visibility,input.title,input.location,input.notes,
-          Date.parse(input.startsAt),Date.parse(input.endsAt),
+          Date.parse(input.startsAt),Date.parse(input.endsAt),input.locationId??null,
         ])
         if (rows[0]) return {status:'created' as const,...rows[0]}
         const existing = await find(tx,input.id)
         if (existing?.owner_subject!==identity.subject) return {status:'hidden' as const}
         const current = toEntry(existing)
         if (current.version===1 && current.visibility===input.visibility && current.title===input.title &&
-            current.location===input.location && current.notes===input.notes &&
+            current.location===input.location && (current.locationId??null)===(input.locationId??null) && current.notes===input.notes &&
             current.startsAt===input.startsAt && current.endsAt===input.endsAt) {
           return {status:'replayed' as const,id:current.id,version:current.version}
         }
@@ -109,8 +109,13 @@ ReturnType<typeof agendaRepository> {
 
     async update(id:string,change:AgendaUpdate | {version:number}) {
       const editing = 'title' in change
-      const assignments = editing ? 'title=$7,location=$8,notes=$9,starts_at=$10,ends_at=$11' : "status='cancelled'"
-      const fields = editing ? [change.title,change.location,change.notes,Date.parse(change.startsAt),Date.parse(change.endsAt)] : []
+      const assignments = editing
+        ? `title=$7,location=$8,notes=$9,starts_at=$10,ends_at=$11,
+          synthetic_location_id=CASE WHEN $12::integer=1 THEN $13::text
+            WHEN a.location<>$8 THEN NULL ELSE a.synthetic_location_id END`
+        : "status='cancelled'"
+      const fields = editing ? [change.title,change.location,change.notes,Date.parse(change.startsAt),Date.parse(change.endsAt),
+        Number(change.locationId!==undefined),change.locationId??null] : []
       return db.transaction(async tx=>{
         const {rows} = await tx.query<{id:string;version:number}>(postgresAgendaActor+`
           UPDATE ayn_office.agenda_entries a SET ${assignments},version=version+1,
