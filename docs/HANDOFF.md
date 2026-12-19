@@ -1,5 +1,23 @@
 # Development Handoff
 
+## V1 · Vertical slice untuk persetujuan arah desain
+
+Branch `feat/v1-premium-ui` dimulai dari checkpoint UI `eaa5e69`. Tahap A–D mencakup Beranda eksekutif, Agenda, dan Tugas. Persetujuan, GIS, Sekretariat, dan modul lain menunggu persetujuan arah desain untuk Tahap E. Backend, kontrak API, main, branch Dot, dan deployment Cloudflare tetap seperti sebelumnya.
+
+- Beranda menyusun prioritas hari ini, timeline, keputusan, tugas, kegiatan PORA, kas, dan aktivitas berdasarkan respons API. Hitungan dengan `+` menandai halaman lanjutan yang tersedia.
+- Agenda menggunakan kalender WIB, timeline tanggal terpilih, kontrol periode, serta filter, detail, dan editor yang dibuka saat diperlukan. Data API tetap berupa instant UTC. Sheet agenda mempertahankan aksi edit, peta, dan Google Calendar, termasuk pengembalian OAuth.
+- Tugas mengelompokkan tenggat dan status, memakai pencarian halaman aktif, serta membuka checklist, komentar, lampiran, alih tugas, dan perubahan status pada detail. Desktop memakai panel samping dan mobile memakai sheet.
+- Preview pribadi Codex memakai port 3000, build Office lokal, dan Hono/Miniflare dengan fixture `tests/support/executive-fixture.ts`. `/` berisi agenda lintas tengah malam dan lebih dari satu halaman tugas. `/empty` memakai workspace lain yang kosong. `tests/tools/executive-preview.mjs` dapat dijalankan lagi melalui launcher Cloud. Sesi preview hanya berlaku untuk data sintetis dan database dibuat ulang saat proses dimulai.
+
+Build Office, anggaran aset awal, typecheck, lint, tiga uji konversi WIB, serta 24 skenario Playwright terfokus lulus pada rangkaian uji dan retest. Playwright memeriksa 360, 390, 430, 768, dan 1440 px dalam dua tema, fokus setelah detail ditutup, serta workspace berisi data dan kosong. Aplikasi build di preview juga diperiksa dengan sesi sintetis. Preview anonim mengembalikan 401.
+
+### Kebutuhan backend untuk dibahas dengan Dot
+
+- Konfirmasi sumber zona waktu per workspace, validasi IANA, dan default `Asia/Jakarta`. UI saat ini menetapkan Jakarta karena kontrak sesi tidak memuat zona workspace.
+- Bahas agregat dashboard dan pencarian tugas lintas halaman dengan paginasi dan filter server-side. Tugas prioritas sekarang diurutkan berdasarkan tenggat. Prioritas tersimpan, jika disetujui, memerlukan definisi skala, hak edit, dan audit.
+- Untuk Persetujuan dan Sekretariat, cocokkan jenis, riwayat, dan relasi dokumen pendukung yang benar-benar tersedia per mandat sebelum menyusun detail. Jangan menampilkan lampiran atau tahap proses rekaan.
+- Untuk GIS, konfirmasi cakupan GeoJSON resmi, lisensi dan atribusi, serta identitas lokasi yang dapat dipetakan. Preview tetap memakai katalog sintetis yang tersedia.
+
 ## Penyempurnaan UI eksekutif · Kandidat review visual
 
 Branch `feat/premium-executive-ui` memakai kandidat UAT `1d6386c`. Kandidat itu sudah memuat port sekretariat, arsip, CMS, perdagangan simulasi serta antrean Push sampai `0036`. Hasil port paralel pada worktree migrasi tidak diterapkan ulang. D1/R2 tetap baseline rollback.

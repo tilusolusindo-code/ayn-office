@@ -20,6 +20,8 @@ function readReturn() {
 
 let pending = readReturn()
 
+export const hasGoogleReturn=()=>Boolean(pending)
+
 export function takeGoogleReturn() {
   const result = pending
   pending = undefined

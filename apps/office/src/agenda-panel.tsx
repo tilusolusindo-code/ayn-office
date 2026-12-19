@@ -5,22 +5,25 @@ import { AgendaEditor } from './agenda-editor'
 import { AgendaBriefing } from './agenda-briefing'
 import { AgendaGoogle } from './agenda-google'
 import { GoogleCalendarPanel } from './google-calendar'
-import { agendaPeriod, dateInput } from './agenda-period'
+import {hasGoogleReturn} from './google-return'
+import { agendaInstant, agendaPeriod, agendaZone, dateInput, shiftDay } from './agenda-period'
 import type { AgendaPeriod } from './agenda-period'
+import {WorkspaceDetail} from './workspace-sheet'
 import { agendaMapLocationId } from './agenda-map-locations'
 
 const PoraMap = lazy(() => import('./pora-map'))
 
 type Session = ReturnType<typeof sessionResponse.parse>
 type AgendaPage = ReturnType<typeof agendaPage.parse>
-const fullDate = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long' })
-const hour = new Intl.DateTimeFormat('id-ID',{hour:'2-digit',minute:'2-digit'})
-const month = new Intl.DateTimeFormat('id-ID',{month:'long',year:'numeric'})
-const briefDay = new Intl.DateTimeFormat('id-ID',{weekday:'short'})
-const agendaDate = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
+const fullDate = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long',timeZone:agendaZone })
+const hour = new Intl.DateTimeFormat('id-ID',{hour:'2-digit',minute:'2-digit',timeZone:agendaZone})
+const month = new Intl.DateTimeFormat('id-ID',{month:'long',year:'numeric',timeZone:agendaZone})
+const briefDay = new Intl.DateTimeFormat('id-ID',{weekday:'short',timeZone:agendaZone})
+const agendaDate = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short',timeZone:agendaZone })
 
 export function AgendaPanel({ session }: { session: Session }) {
   const [selected, setSelected] = useState('')
+  const [googleOpen,setGoogleOpen]=useState(hasGoogleReturn)
   const [importRevision, setImportRevision] = useState(0)
   const onImported = useCallback(() => setImportRevision((revision) => revision + 1), [])
   const options = new Map<string, { name: string; principal: boolean }>()
@@ -37,7 +40,7 @@ export function AgendaPanel({ session }: { session: Session }) {
   const office = options.get(workspace)!
 
   return (
-    <section className="agenda-panel" aria-labelledby="agenda-title">
+    <section className="agenda-panel slice-page slice-agenda" aria-labelledby="agenda-title">
       <div className="agenda-heading">
         <h2 id="agenda-title">Agenda pimpinan</h2>
         {options.size > 1 && (
@@ -50,78 +53,79 @@ export function AgendaPanel({ session }: { session: Session }) {
         )}
       </div>
       <AgendaCalendar key={workspace} workspace={workspace} principal={office.principal} importRevision={importRevision} />
-      <GoogleCalendarPanel workspace={workspace} onConnected={setSelected} onImported={onImported} />
+      <details className="slice-secondary" open={googleOpen} onToggle={event=>setGoogleOpen(event.currentTarget.open)}>
+        <summary>Pengaturan Google Calendar</summary>
+        <GoogleCalendarPanel workspace={workspace} onConnected={setSelected} onImported={onImported} />
+      </details>
     </section>
   )
 }
 
 function AgendaCalendar({ workspace, principal, importRevision }: { workspace: string; principal: boolean; importRevision: number }) {
-  const [period, setPeriod] = useState<AgendaPeriod>('day')
-  const [date, setDate] = useState(() => dateInput(new Date()))
-  const [editor, setEditor] = useState<'new' | AgendaEntry>()
-  const [refresh, setRefresh] = useState(0)
-  const [briefingRevision, setBriefingRevision] = useState(0)
-  const [message, setMessage] = useState('')
-  const { start, end } = agendaPeriod(date, period)
-  const lastDay = new Date(end)
-  lastDay.setDate(lastDay.getDate() - 1)
-  const previous = new Date(start)
-  previous.setDate(previous.getDate() - 1)
+  const [period,setPeriod]=useState<AgendaPeriod>('week')
+  const [date,setDate]=useState(()=>dateInput(new Date()))
+  const [sheet,setSheet]=useState<'new'|'filter'>()
+  const [status,setStatus]=useState<'all'|'scheduled'|'cancelled'>('all')
+  const [visibility,setVisibility]=useState<'all'|'office'|'principal'>('all')
+  const [refresh,setRefresh]=useState(0)
+  const [briefingRevision,setBriefingRevision]=useState(0)
+  const [message,setMessage]=useState('')
+  const {first,next,start,end}=agendaPeriod(date,period)
+  const calendarTitle=period==='month'?month.format(start):period==='day'?fullDate.format(start):
+    fullDate.formatRange(start,new Date(+end-1))
 
-  return (
-    <>
-      <div className="calendar-toolbar">
-        <div className="calendar-nav" aria-label="Navigasi tanggal">
-          <button type="button" aria-label="Periode sebelumnya" onClick={() => setDate(dateInput(previous))}>‹</button>
-          <button type="button" aria-label="Periode berikutnya" onClick={() => setDate(dateInput(end))}>›</button>
-          <div className="calendar-range">
-            <strong>{period==='month'?month.format(start):fullDate.formatRange(start,lastDay)}</strong>
-            <small>{Intl.DateTimeFormat().resolvedOptions().timeZone}</small>
-          </div>
-        </div>
-        <div className="calendar-actions">
-          <button type="button" onClick={() => setDate(dateInput(new Date()))}>Hari ini</button>
-          <button className="agenda-primary" type="button" onClick={() => { setMessage(''); setEditor('new') }}>Tambah agenda</button>
-        </div>
-        <div className="calendar-filters">
-          <label>Periode<select value={period} onChange={event=>setPeriod(event.target.value as AgendaPeriod)}>
-            <option value="day">Harian</option><option value="week">Mingguan</option><option value="month">Bulanan</option>
-          </select></label>
-          <label>Tanggal<input aria-label="Tanggal agenda" type="date" min="1900-01-01" max="9998-12-31" value={date}
-            onChange={event=>{if (event.target.value&&event.target.validity.valid) setDate(event.target.value)}} /></label>
-        </div>
+  return <>
+    <div className="slice-actions">
+      <div className="slice-segments" role="group" aria-label="Periode">
+        {([['day','Hari'],['week','Minggu'],['month','Bulan']] as const).map(([value,label])=>
+          <button type="button" key={value} aria-pressed={period===value} onClick={()=>setPeriod(value)}>{label}</button>)}
       </div>
-      {message && <p className="agenda-caption" aria-live="polite">{message}</p>}
-      {editor && (
-        <AgendaEditor
-          key={editor === 'new' ? 'new' : editor.id}
-          entry={editor === 'new' ? undefined : editor}
-          date={date}
-          workspace={workspace}
-          principal={principal}
-          onClose={() => { setEditor(undefined); setRefresh((value) => value + 1) }}
-          onSaved={() => { setEditor(undefined); setMessage('Agenda tersimpan.'); setRefresh((value) => value + 1) }}
-        />
-      )}
-      <AgendaList
-        key={`${start.toISOString()}/${end.toISOString()}/${refresh}/${importRevision}`}
-        endpoint={agendaPath(workspace)}
-        from={start.toISOString()}
-        to={end.toISOString()}
-        period={period}
-        date={date}
-        chooseDate={value=>{setDate(value);setPeriod('day')}}
-        onEdit={(entry) => { setMessage(''); setEditor(entry) }}
-        onCancelled={() => setBriefingRevision((value) => value + 1)}
-      />
-      <AgendaBriefing workspace={workspace} revision={refresh + briefingRevision + importRevision} />
-    </>
-  )
+      <div className="slice-action-group">
+        <button type="button" onClick={()=>setSheet('filter')}>{status!=='all'||visibility!=='all'?'Filter aktif':'Filter'}</button>
+        <button className="agenda-primary" type="button" onClick={()=>{setMessage('');setSheet('new')}}>+ Tambah agenda</button>
+      </div>
+    </div>
+    <div className="calendar-navigation">
+      <div className="calendar-range"><strong>{calendarTitle}</strong><small>WIB · {agendaZone}</small></div>
+      <div className="slice-action-group">
+        <button type="button" aria-label="Periode sebelumnya" disabled={first<='1900-01-07'}
+          onClick={()=>setDate(shiftDay(first,-1))}>‹</button>
+        <button type="button" onClick={()=>setDate(dateInput(new Date()))}>Hari ini</button>
+        <button type="button" aria-label="Periode berikutnya" disabled={next>'9998-12-31'}
+          onClick={()=>setDate(next)}>›</button>
+      </div>
+    </div>
+    {message&&<p className="slice-message" role="status">{message}</p>}
+    {sheet==='filter'&&<WorkspaceDetail title="Filter agenda" onClose={()=>setSheet(undefined)}>
+      <div className="agenda-fields">
+        <label>Lompat ke tanggal<input aria-label="Tanggal agenda" type="date" min="1900-01-01" max="9998-12-31" value={date}
+          onChange={event=>{if (event.target.value&&event.target.validity.valid) setDate(event.target.value)}} /></label>
+        <label>Status<select value={status} onChange={event=>setStatus(event.target.value as typeof status)}>
+          <option value="all">Semua status</option><option value="scheduled">Terjadwal</option><option value="cancelled">Dibatalkan</option>
+        </select></label>
+        {principal&&<label>Akses<select value={visibility} onChange={event=>setVisibility(event.target.value as typeof visibility)}>
+          <option value="all">Semua agenda</option><option value="office">Ruang kerja</option><option value="principal">Pribadi</option>
+        </select></label>}
+      </div>
+      <button className="agenda-primary" type="button" onClick={()=>setSheet(undefined)}>Tampilkan agenda</button>
+    </WorkspaceDetail>}
+    {sheet==='new'&&<WorkspaceDetail title="Agenda baru" onClose={()=>setSheet(undefined)}>
+      <AgendaEditor date={date} workspace={workspace} principal={principal} onClose={()=>setSheet(undefined)}
+        onSaved={()=>{setSheet(undefined);setMessage('Agenda tersimpan.');setRefresh(value=>value+1)}}/>
+    </WorkspaceDetail>}
+    <AgendaList key={[start.toISOString(),end.toISOString(),refresh,importRevision].join('/')} endpoint={agendaPath(workspace)} workspace={workspace} principal={principal}
+      from={start.toISOString()} to={end.toISOString()} first={first} next={next}
+      period={period} date={date} chooseDate={setDate} status={status} visibility={visibility}
+      onChanged={()=>setBriefingRevision(value=>value+1)} />
+    <details className="slice-secondary"><summary>Briefing hari ini</summary>
+      <AgendaBriefing workspace={workspace} revision={refresh+briefingRevision+importRevision}/>
+    </details>
+  </>
 }
 
-function AgendaList({ endpoint, from, to, period,date,chooseDate,onEdit,onCancelled }: {
-  endpoint: string; from: string; to: string; onEdit: (entry: AgendaEntry) => void
-  onCancelled: () => void; period:AgendaPeriod; date:string; chooseDate:(value:string)=>void
+function AgendaList({endpoint,workspace,principal,from,to,first,next,period,date,chooseDate,status,visibility,onChanged}:{
+  endpoint:string;workspace:string;principal:boolean;from:string;to:string;first:string;next:string;
+  period:AgendaPeriod;date:string;chooseDate:(value:string)=>void;status:string;visibility:string;onChanged:()=>void
 }) {
   const [page, setPage] = useState<AgendaPage>()
   const [cursor, setCursor] = useState<AgendaPage['next']>(null)
@@ -130,8 +134,16 @@ function AgendaList({ endpoint, from, to, period,date,chooseDate,onEdit,onCancel
   const [cancelling, setCancelling] = useState<string>()
   const [feedback, setFeedback] = useState('')
   const [loadError, setLoadError] = useState('')
-  const [mapOpen, setMapOpen] = useState(false)
-  const mapEntries = (page?.entries ?? []).flatMap((entry) => {
+  const [detail,setDetail]=useState<string>()
+  const [editing,setEditing]=useState(false)
+  const [mapOpen,setMapOpen]=useState(false)
+  const dateRange=agendaPeriod(date,'day')
+  const visible=(page?.entries??[]).filter(entry=>(status==='all'||entry.status===status)&&
+    (visibility==='all'||entry.visibility===visibility))
+  const dayEntries=visible.filter(entry=>Date.parse(entry.startsAt)<+dateRange.end&&Date.parse(entry.endsAt)>+dateRange.start)
+  const selected=page?.entries.find(entry=>entry.id===detail)
+  const mapEntries = dayEntries.flatMap((entry) => {
+
     const locationId = agendaMapLocationId(entry.location)
     return entry.status === 'scheduled' && locationId ? [{ id: entry.id, name: entry.title, locationId }] : []
   })
@@ -172,7 +184,6 @@ function AgendaList({ endpoint, from, to, period,date,chooseDate,onEdit,onCancel
   }, [endpoint, from, to, cursor, revision])
 
   function reload() {
-    setPage(undefined)
     setCursor(null)
     setLoadError('')
     setLoading(true)
@@ -197,7 +208,8 @@ function AgendaList({ endpoint, from, to, period,date,chooseDate,onEdit,onCancel
         if (response.status === 401 || response.status === 404) reload()
       } else {
         setFeedback('Agenda dibatalkan.')
-        onCancelled()
+        setDetail(undefined)
+        onChanged()
         reload()
       }
     } catch {
@@ -207,75 +219,76 @@ function AgendaList({ endpoint, from, to, period,date,chooseDate,onEdit,onCancel
     }
   }
 
-  return (
-    <div className="agenda-list">
-      {period!=='day'&&<CalendarGrid from={from} to={to} period={period} selected={date}
-        entries={page?.entries??[]} chooseDate={chooseDate}/>}
-      {feedback && <p aria-live="polite">{feedback}</p>}
-      {loadError && <p role="alert">{loadError} <button type="button" onClick={reload}>Coba lagi</button></p>}
-      {loading && <p aria-live="polite">Memuat agenda…</p>}
-      {!loading && page?.entries.length === 0 && <p>Belum ada agenda pada periode ini.</p>}
-      {!loadError && mapEntries.length > 0 && <div className="agenda-actions">
-        <button type="button" aria-expanded={mapOpen} onClick={() => setMapOpen((open) => !open)}>
-          {mapOpen ? 'Tutup peta agenda' : 'Lihat peta agenda'}
-        </button>
-      </div>}
-      {!loadError && mapOpen && mapEntries.length > 0 && <Suspense fallback={<p role="status">Memuat peta…</p>}>
-        <PoraMap events={mapEntries} agenda />
+  return <div className={'slice-calendar-layout'+(period==='day'?' slice-calendar-day':'')}>
+    {period!=='day'&&<section className="slice-calendar-surface">
+      <CalendarGrid first={first} next={next} period={period} selected={date} entries={visible} chooseDate={value=>{
+        setDetail(undefined);setMapOpen(false);chooseDate(value)
+      }}/>
+      {page?.next&&<p className="slice-muted">Indikator mengikuti agenda yang sudah dimuat.</p>}
+    </section>}
+    <section className="slice-timeline agenda-list" aria-label="Timeline agenda">
+      <div className="slice-section-head"><div><h3>{fullDate.format(dateRange.start)}</h3>
+        <p>{dayEntries.length} agenda{page?.next?' dimuat':''}</p></div>
+        {mapEntries.length>0&&<button type="button" aria-expanded={mapOpen} onClick={()=>setMapOpen(value=>!value)}>
+          {mapOpen?'Tutup peta agenda':'Lihat peta agenda'}</button>}
+      </div>
+      {feedback&&<p role="status">{feedback}</p>}
+      {loadError&&<p role="alert">{loadError} <button type="button" onClick={reload}>Coba lagi</button></p>}
+      {loading&&<p role="status">Memuat agenda…</p>}
+      {!loadError&&!loading&&!dayEntries.length&&<p className="slice-empty">Belum ada agenda pada tanggal ini.</p>}
+      {mapOpen&&mapEntries.length>0&&<Suspense fallback={<p role="status">Memuat peta…</p>}>
+        <PoraMap events={mapEntries} agenda/>
       </Suspense>}
-      {page?.entries.map((entry) => (
-        <article key={entry.id} className="agenda-item agenda-timeline-item" aria-label={entry.title}>
-          <time dateTime={entry.startsAt} className="agenda-time">{hour.format(new Date(entry.startsAt))}</time>
-          <div>
-            <h3>{entry.title}</h3>
-            <p>{agendaDate.formatRange(new Date(entry.startsAt), new Date(entry.endsAt))}</p>
-            {entry.location && <p>{entry.location}</p>}
-            {entry.notes && <p className="agenda-notes">{entry.notes}</p>}
-            <span className="workspace-status" data-status={entry.status}>{entry.status==='cancelled'?'Dibatalkan':'Terjadwal'}</span>
-            {entry.visibility==='principal'&&<span className="workspace-status">Pribadi</span>}
-            {entry.hasConflict && <p className="agenda-conflict">Berbenturan dengan agenda lain yang dapat diakses.</p>}
-          </div>
-          {entry.status === 'scheduled' && (
-            <div className="agenda-actions">
-              <button type="button" disabled={Boolean(cancelling)} onClick={() => onEdit(entry)}>Ubah</button>
-              <button type="button" disabled={Boolean(cancelling)} onClick={() => void cancel(entry)}>Batalkan</button>
-            </div>
-          )}
-          {entry.visibility === 'office' && (
-            <AgendaGoogle endpoint={`${endpoint}/${entry.id}/google`} scheduled={entry.status === 'scheduled'} />
-          )}
-        </article>
-      ))}
-      {page?.next && !loadError && (
-        <button type="button" disabled={loading || Boolean(cancelling)} onClick={() => {
-          setCursor(page.next)
-          setLoading(true)
-        }}>Muat agenda berikutnya</button>
-      )}
-    </div>
-  )
+      {dayEntries.map(entry=><article key={entry.id} className="timeline-record" aria-label={entry.title}>
+        <time dateTime={entry.startsAt}>{hour.format(new Date(entry.startsAt))}</time>
+        <button type="button" className="slice-record" onClick={()=>{setDetail(entry.id);setEditing(false)}}>
+          <span><strong>{entry.title}</strong><small>{entry.location||'Lokasi belum ditentukan'}</small></span>
+          <span className="timeline-state"><span className="workspace-status" data-status={entry.status}>
+            {entry.status==='cancelled'?'Dibatalkan':'Terjadwal'}</span>
+            {entry.hasConflict&&<small className="agenda-conflict">Bentrok</small>}</span>
+        </button>
+      </article>)}
+      {page?.next&&!loadError&&<button type="button" disabled={loading} onClick={()=>{setCursor(page.next);setLoading(true)}}>
+        Muat agenda berikutnya</button>}
+    </section>
+    {detail&&selected&&<WorkspaceDetail title={selected.title} context={editing?'Edit agenda':'Detail agenda'}
+      onClose={()=>{setDetail(undefined);setEditing(false)}}>
+      {editing?<AgendaEditor entry={selected} date={date} workspace={workspace} principal={principal}
+        onClose={()=>setEditing(false)} onSaved={()=>{setEditing(false);setDetail(undefined);setFeedback('Agenda tersimpan.');onChanged();reload()}}/>:<>
+        <dl className="slice-detail-facts">
+          <div><dt>Waktu · WIB</dt><dd>{agendaDate.formatRange(new Date(selected.startsAt),new Date(selected.endsAt))}</dd></div>
+          <div><dt>Lokasi</dt><dd>{selected.location||'Lokasi belum ditentukan'}</dd></div>
+          <div><dt>Status</dt><dd>{selected.status==='scheduled'?'Terjadwal':'Dibatalkan'}{selected.visibility==='principal'?' · Pribadi':''}</dd></div>
+        </dl>
+        {selected.notes&&<p className="agenda-notes">{selected.notes}</p>}
+        {selected.hasConflict&&<p className="agenda-conflict">Berbenturan dengan agenda lain yang dapat diakses.</p>}
+        {selected.status==='scheduled'&&<div className="slice-action-group">
+          <button type="button" disabled={Boolean(cancelling)} onClick={()=>setEditing(true)}>Ubah</button>
+          <button type="button" disabled={Boolean(cancelling)} onClick={()=>void cancel(selected)}>Batalkan</button>
+        </div>}
+        {selected.visibility==='office'&&<AgendaGoogle endpoint={endpoint+'/'+selected.id+'/google'} scheduled={selected.status==='scheduled'}/>}
+      </>}
+    </WorkspaceDetail>}
+  </div>
 }
 
-function CalendarGrid({from,to,period,selected,entries,chooseDate}:{
-  from:string;to:string;period:'week'|'month';selected:string;entries:AgendaEntry[];chooseDate:(day:string)=>void
+function CalendarGrid({first,next,period,selected,entries,chooseDate}:{
+  first:string;next:string;period:'week'|'month';selected:string;entries:AgendaEntry[];chooseDate:(day:string)=>void
 }) {
-  const start=new Date(from), end=new Date(to), today=dateInput(new Date())
-  const first=new Date(start)
-  if (period==='month') first.setDate(start.getDate()-(start.getDay()+6)%7)
-  const days:Date[]=[]
-  for (const cursor=new Date(first);cursor<end||days.length%7!==0;cursor.setDate(cursor.getDate()+1)) days.push(new Date(cursor))
+  const offset=period==='month'?(new Date(first+'T12:00Z').getUTCDay()+6)%7:0
+  const begin=shiftDay(first,-offset)
+  const today=dateInput(new Date())
+  const days:string[]=[]
+  for (let key=begin;key<next||days.length%7!==0;key=shiftDay(key,1)) days.push(key)
   return <div className="calendar-grid" aria-label={period==='month'?'Kalender bulanan':'Kalender mingguan'}>
-    {days.slice(0,7).map(day=><span className="calendar-weekday" key={dateInput(day)}>{briefDay.format(day)}</span>)}
-    {days.map(day=>{
-      const key=dateInput(day), next=new Date(day)
-      next.setDate(day.getDate()+1)
-      const items=entries.filter(item=>item.status==='scheduled'&&new Date(item.startsAt)<next&&new Date(item.endsAt)>day)
-      const inPeriod=day>=start&&day<end
-      return <button type="button" key={key} className="calendar-day" data-in-period={inPeriod}
+    {days.slice(0,7).map(key=><span className="calendar-weekday" key={key}>{briefDay.format(agendaInstant(key+'T12:00'))}</span>)}
+    {days.map(key=>{
+      const {start,end}=agendaPeriod(key,'day')
+      const marked=entries.some(entry=>Date.parse(entry.startsAt)<+end&&Date.parse(entry.endsAt)>+start)
+      return <button type="button" key={key} className="calendar-day" data-in-period={key>=first&&key<next}
         aria-current={key===today?'date':undefined} aria-pressed={key===selected}
-        aria-label={fullDate.format(day)+(items.length?', '+items.length+' agenda dimuat':'')} onClick={()=>chooseDate(key)}>
-        <span>{day.getDate()}</span>
-        {items.length>0&&<small><i aria-hidden="true"/>{items.length}<span className="sr-only"> agenda</span></small>}
+        aria-label={fullDate.format(new Date(+start+12*3600000))+(marked?', ada agenda':'')} onClick={()=>chooseDate(key)}>
+        <span>{Number(key.slice(-2))}</span>{marked&&<i aria-hidden="true"/>}
       </button>
     })}
   </div>

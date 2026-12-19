@@ -2,7 +2,7 @@ import { agendaCreate, agendaPath, agendaUpdate } from '@ayn/contracts'
 import type { AgendaEntry } from '@ayn/contracts'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { dateTimeInput } from './agenda-period'
+import { agendaInstant,dateTimeInput } from './agenda-period'
 import { agendaMapLocations } from './agenda-map-locations'
 
 interface EditorProps {
@@ -22,8 +22,8 @@ export function AgendaEditor({ entry, date, workspace, principal, onClose, onSav
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    const start = new Date(String(form.get('startsAt')))
-    const end = new Date(String(form.get('endsAt')))
+    const start = agendaInstant(String(form.get('startsAt')))
+    const end = agendaInstant(String(form.get('endsAt')))
     if (!Number.isFinite(+start) || !Number.isFinite(+end) || end <= start) {
       setFeedback('Waktu selesai harus setelah waktu mulai.')
       return
@@ -72,8 +72,8 @@ export function AgendaEditor({ entry, date, workspace, principal, onClose, onSav
       <form onSubmit={save}>
         <fieldset disabled={busy} className="agenda-fields">
           <label className="agenda-span">Judul<input name="title" required maxLength={160} defaultValue={entry?.title} /></label>
-          <label>Mulai<input name="startsAt" type="datetime-local" step="1" required defaultValue={entry ? dateTimeInput(entry.startsAt) : `${date}T09:00`} /></label>
-          <label>Selesai<input name="endsAt" type="datetime-local" step="1" required defaultValue={entry ? dateTimeInput(entry.endsAt) : `${date}T10:00`} /></label>
+          <label>Mulai (WIB)<input name="startsAt" type="datetime-local" step="1" required defaultValue={entry ? dateTimeInput(entry.startsAt) : `${date}T09:00`} /></label>
+          <label>Selesai (WIB)<input name="endsAt" type="datetime-local" step="1" required defaultValue={entry ? dateTimeInput(entry.endsAt) : `${date}T10:00`} /></label>
           <div className="agenda-span">
             <label>Lokasi<input name="location" list="agenda-map-locations" maxLength={160} defaultValue={entry?.location} aria-describedby="agenda-map-location-hint" /></label>
             <datalist id="agenda-map-locations">{agendaMapLocations.map(([id, venue]) => <option key={id} value={venue.name} />)}</datalist>

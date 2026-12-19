@@ -16,6 +16,7 @@ import { OfficeIcon } from './office-icon'
 import type { OfficeIconName } from './office-icon'
 import { OfficeSummary } from './office-summary'
 import './office-workspace.css'
+import './executive-slice.css'
 const GisPanel=lazy(()=>import('./gis-panel'))
 
 const groups=[
@@ -133,11 +134,6 @@ export default function WorkspaceModules({session,focusOnMount,settings}:{sessio
             {items.map(([id,label,caption,icon])=><li key={id}><a href={'#'+id} aria-label={label} onClick={event=>navigate(event,id)}><OfficeIcon name={icon}/><span><strong>{label}</strong><small>{caption}</small></span><OfficeIcon name="arrow"/></a></li>)}
           </ul></section>
         })}
-      </nav>}
-      {active&&<nav className="workspace-return" aria-label="Navigasi modul">
-        <a href={window.location.pathname+window.location.search} onClick={event=>navigate(event,null)}>
-          <span aria-hidden="true">‹</span> Kembali ke ruang kerja
-        </a>
       </nav>}
       <div ref={content} className="workspace-content">
         <div id={settingsId} hidden={active!==settingsId} className="office-settings">

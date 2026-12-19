@@ -175,8 +175,9 @@
 :root {
   color-scheme: light;
   --office-ink: #171717;
-  --office-muted: #62666d;
-  --office-base: #f6f7f9;
+  --office-active-mark: #b91c1c;
+  --office-muted: #667085;
+  --office-base: #f5f6f8;
   --office-surface: #ffffff;
   --office-line: #e4e7eb;
   --office-control: #858b95;
@@ -202,7 +203,7 @@
   --office-surface: #191b1f;
   --office-line: #2d3036;
   --office-control: #727985;
-  --office-soft: #22252a;
+  --office-soft: #23262b;
   --office-hover: #292d33;
   --office-accent: #ff655a;
   --office-action: #b91c1c;
@@ -214,6 +215,7 @@
   --office-map-fill: #48515d;
   --office-map-line: #8e9baa;
   --office-map-marker: #f04438;
+  --office-active-mark: #f04438;
 }
 .entry-card h1 { font-size:1.7rem; color:var(--office-ink); }
 .agenda-panel { border-radius:12px; }

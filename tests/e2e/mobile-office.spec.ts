@@ -46,9 +46,9 @@ test('workspace dapat dinavigasi dengan keyboard dan muat pada 320px tanpa gulir
     await expect(page.getByRole('heading',{name:'Agenda pimpinan'})).toBeFocused()
     await expect(page).toHaveURL(/#agenda-title$/)
     // A role-conditional panel may not become a dead link when hidden.
-    await expect(page.getByRole('navigation',{name:'Navigasi modul'})).toBeVisible()
+    await expect(page.getByRole('link',{name:'Kembali ke ruang kerja'})).toHaveCount(0)
     await expect(page.getByRole('heading',{name:'Team Office'})).toHaveCount(0)
-    await page.getByRole('link',{name:'Kembali ke ruang kerja'}).click()
+    await nav.getByRole('link',{name:'Beranda',exact:true}).click()
     await nav.getByRole('link',{name:'Menu',exact:true}).click()
     await expect(page.getByRole('navigation',{name:'Ruang kerja'}).getByRole('link',{name:'Pengaturan notifikasi',exact:true})).toHaveCount(0)
     await nav.getByRole('link',{name:'Beranda',exact:true}).click()
@@ -56,10 +56,10 @@ test('workspace dapat dinavigasi dengan keyboard dan muat pada 320px tanpa gulir
       await page.emulateMedia({colorScheme:scheme})
       const heading=page.getByRole('heading',{name:'Ringkasan kantor'})
       await expect(heading).toHaveCSS('color',scheme==='dark'?'rgb(245, 245, 245)':'rgb(23, 23, 23)')
-      await expect(page.locator('body')).toHaveCSS('background-color',scheme==='dark'?'rgb(16, 17, 19)':'rgb(246, 247, 249)')
+      await expect(page.locator('body')).toHaveCSS('background-color',scheme==='dark'?'rgb(16, 17, 19)':'rgb(245, 246, 248)')
     }
     await expect(page.locator('.office-wordmark')).toHaveJSProperty('naturalWidth',265)
-    await expect(page.getByRole('region',{name:'Jadwal Anda'}).getByText('Tidak ada agenda aktif di halaman ini.')).toBeVisible()
+    await expect(page.getByRole('region',{name:'Jadwal hari ini'}).getByText('Tidak ada agenda aktif hari ini.')).toBeVisible()
     for (const width of [320,375,768]) {
       await page.setViewportSize({width,height:720})
       const pageWidth=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,client:document.documentElement.clientWidth}))

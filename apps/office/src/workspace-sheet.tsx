@@ -1,0 +1,45 @@
+import {useEffect,useId,useRef,useState} from 'react'
+import type {ReactNode} from 'react'
+
+const wide='(min-width: 1060px)'
+
+export function useWorkspaceWide() {
+  const [matches,setMatches]=useState(()=>matchMedia(wide).matches)
+  useEffect(()=>{
+    const media=matchMedia(wide)
+    const sync=()=>setMatches(media.matches)
+    media.addEventListener('change',sync)
+    return ()=>media.removeEventListener('change',sync)
+  },[])
+  return matches
+}
+
+export function WorkspaceDetail({title,context,onClose,children,inline=false}:{
+  title:string;context?:string;onClose:()=>void;children:ReactNode;inline?:boolean
+}) {
+  const label=useId()
+  const dialog=useRef<HTMLDialogElement>(null)
+  const heading=useRef<HTMLHeadingElement>(null)
+  useEffect(()=>{
+    const element=dialog.current
+    const previous=document.activeElement
+    if (element) element.showModal()
+    else heading.current?.focus({preventScroll:true})
+    return ()=>{
+      element?.close()
+      if (previous instanceof HTMLElement&&previous.isConnected) previous.focus({preventScroll:true})
+    }
+  },[inline])
+
+  const body=<>
+    <header className="detail-heading">
+      <div>{context&&<p>{context}</p>}<h3 id={label} ref={heading} tabIndex={-1}>{title}</h3></div>
+      <button className="slice-icon-action" type="button" aria-label="Tutup panel" onClick={onClose}>×</button>
+    </header>
+    <div className="detail-body">{children}</div>
+  </>
+  return inline
+    ? <aside className="workspace-detail" aria-labelledby={label}>{body}</aside>
+    : <dialog ref={dialog} className="workspace-detail workspace-sheet" aria-labelledby={label}
+        onCancel={event=>{event.preventDefault();onClose()}}>{body}</dialog>
+}

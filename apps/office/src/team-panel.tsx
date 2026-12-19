@@ -8,12 +8,14 @@ import { TaskChecklist } from './team-checklist'
 import { TaskAttachments } from './team-attachments'
 import { TaskComments } from './team-comments'
 import { TaskTransfer } from './team-transfer'
+import { agendaZone,dateInput } from './agenda-period'
+import { WorkspaceDetail,useWorkspaceWide } from './workspace-sheet'
 import type { ChecklistMutation } from './team-checklist'
 
 type Task = TeamTasksPage['entries'][number]
 const labels = { assigned: 'Ditugaskan', in_progress: 'Dikerjakan', submitted: 'Menunggu pemeriksaan', completed: 'Selesai' }
 const managerRoles = new Set(['owner', 'assistant', 'event_lead', 'division_lead'])
-const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
+const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short',timeZone:agendaZone })
 
 export function TeamPanel({ mandates,active }: { mandates: AccessMandate[];active:boolean }) {
   const [selected, setSelected] = useState('')
@@ -21,17 +23,17 @@ export function TeamPanel({ mandates,active }: { mandates: AccessMandate[];activ
   if (!mandate) return null
 
   return (
-    <section className="agenda-panel" aria-labelledby="team-office-title">
+    <section className="agenda-panel slice-page slice-tasks" aria-labelledby="team-office-title">
       <div className="agenda-heading">
         <h2 id="team-office-title">Tugas</h2>
       </div>
       {active && (
-        <div className="mt-4">
-          <label>Mandat Team Office
+        <div>
+          {mandates.length>1&&<label className="task-scope">Mandat Team Office
             <select value={mandate.id} onChange={(event) => setSelected(event.target.value)}>
               {mandates.map((item) => <option key={item.id} value={item.id}>{mandateLabel(item)}</option>)}
             </select>
-          </label>
+          </label>}
           <TeamWorkspace key={mandate.id} mandate={mandate} />
         </div>
       )}
@@ -40,6 +42,9 @@ export function TeamPanel({ mandates,active }: { mandates: AccessMandate[];activ
 }
 
 function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
+  const wide=useWorkspaceWide()
+  const [selected,setSelected]=useState<string>()
+  const [sheet,setSheet]=useState<'new'|'members'|'filter'>()
   const [search,setSearch]=useState('')
   const [statusFilter,setStatusFilter]=useState('all')
   const [view,setView]=useState<'all'|'mine'|'team'>('all')
@@ -68,12 +73,14 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
         const [work, people] = await Promise.all([response.json(), directory?.json()])
         if (controller.signal.aborted) return
         setTasks(teamTasksPage.parse(work))
-        if (directory) setTeam(teamMembersPage.parse(people))
+        if (directory) setTeam(previous=>{
+          const first=teamMembersPage.parse(people)
+          return previous&&previous.entries.length>first.entries.length?previous:first
+        })
       } catch {
         if (!controller.signal.aborted) {
           setTasks(undefined)
-          setTeam(undefined)
-          setError('Data Team Office belum dapat dimuat. Periksa sesi dan coba lagi.')
+            setError('Data Team Office belum dapat dimuat. Periksa sesi dan coba lagi.')
         }
       } finally {
         if (!controller.signal.aborted) setLoading(false)
@@ -139,6 +146,7 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
       form.reset()
       setDraftId(crypto.randomUUID())
       setMessage('Tugas tersimpan.')
+      setSheet(undefined)
       reload()
     } catch {
       setError('Penyimpanan belum dapat dikonfirmasi. Coba ulang untuk memeriksa pengiriman ini.')
@@ -208,102 +216,128 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
     (!query||[task.title,task.assigneeEmail].some(value=>value.toLocaleLowerCase('id').includes(query))))
     .sort((a,b)=>Number(a.status==='completed')-Number(b.status==='completed')||a.dueAt.localeCompare(b.dueAt))
 
-  return (
-    <>
-      {loading && <p className="agenda-caption" role="status">Memuat Team Office…</p>}
-      {error && <p className="agenda-caption" role="alert">{error}</p>}
-      {message && <p className="agenda-caption" role="status">{message}</p>}
-      <section className="mandate-panel" aria-labelledby="team-tasks">
-        <div className="agenda-heading">
-          <h3 id="team-tasks">Daftar penugasan</h3>
-          <button type="button" disabled={busy || loading} onClick={() => reload()}>Perbarui tugas</button>
+  const today=dateInput(new Date())
+  const now=Date.now()
+  const selectedTask=tasks?.entries.find(task=>task.id===selected)
+  const groups=[
+    {name:'Terlambat',items:visibleTasks.filter(task=>task.status!=='completed'&&Date.parse(task.dueAt)<now)},
+    {name:'Hari ini',items:visibleTasks.filter(task=>task.status!=='completed'&&Date.parse(task.dueAt)>=now&&dateInput(new Date(task.dueAt))===today)},
+    {name:'Mendatang',items:visibleTasks.filter(task=>task.status!=='completed'&&Date.parse(task.dueAt)>=now&&dateInput(new Date(task.dueAt))!==today)},
+    {name:'Selesai',items:visibleTasks.filter(task=>task.status==='completed')},
+  ]
+  const overdue=tasks?.entries.filter(task=>task.status!=='completed'&&Date.parse(task.dueAt)<now).length
+  const unfinished=tasks?.entries.filter(task=>task.status!=='completed').length
+
+  return <>
+    <div className="slice-actions">
+      <div className="task-summary">
+        {tasks&&<><strong>{unfinished} aktif</strong><span>{overdue} terlambat{tasks.next||cursor?' · halaman ini':''}</span></>}
+      </div>
+      <div className="slice-action-group">
+        {manager&&<button type="button" onClick={()=>setSheet('members')}>Anggota</button>}
+        {manager&&Boolean(team?.entries.length)&&<button className="agenda-primary" type="button" onClick={()=>setSheet('new')}>+ Tugas baru</button>}
+      </div>
+    </div>
+    {loading&&<p role="status" className="slice-message">Memuat tugas…</p>}
+    {error&&!selectedTask&&!sheet&&<p role="alert" className="slice-message">{error}</p>}
+    {message&&!selectedTask&&!sheet&&<p role="status" className="slice-message">{message}</p>}
+    <div className={'task-workspace'+(selectedTask&&wide?' with-task-detail':'')}>
+      <div className="task-inbox">
+        <div className="task-filters">
+          <input type="search" aria-label="Cari tugas" value={search} placeholder="Cari tugas atau penanggung jawab"
+            onChange={event=>setSearch(event.target.value)}/>
+          <button type="button" onClick={()=>setSheet('filter')}>{view!=='all'||statusFilter!=='all'?'Filter aktif':'Filter'}</button>
         </div>
-        <div className="workspace-filters">
-          <label>Penugasan<select value={view} onChange={event=>setView(event.target.value as typeof view)}>
-            <option value="all">Semua tugas</option><option value="mine">Tugas saya</option>
-            {manager&&<option value="team">Tugas tim</option>}
-          </select></label>
-          <label>Status<select value={statusFilter} onChange={event=>setStatusFilter(event.target.value)}>
-            <option value="all">Semua status</option>
-            {Object.entries(labels).map(([key,label])=><option key={key} value={key}>{label}</option>)}
-          </select></label>
-          <label>Cari tugas<input type="search" value={search} placeholder="Judul atau penanggung jawab"
-            onChange={event=>setSearch(event.target.value)}/></label>
+        {!loading&&tasks&&!visibleTasks.length&&<p className="slice-empty">{tasks.entries.length?
+          'Tidak ada tugas yang cocok pada halaman ini.':'Belum ada tugas pada mandat ini.'}</p>}
+        {groups.filter(group=>group.items.length>0).map(group=><section className="task-group" key={group.name} aria-label={group.name}>
+          <h3>{group.name} <span>{group.items.length}</span></h3>
+          <ul>{group.items.map(task=>{
+            const complete=task.checklist.filter(item=>item.completed).length
+            return <li key={task.id}><button type="button" className="slice-record task-record"
+              aria-expanded={selected===task.id} onClick={()=>setSelected(task.id)}>
+              <i className="task-status-dot" data-status={task.status} aria-hidden="true"/>
+              <span className="task-record-text"><strong>{task.title}</strong>
+                <small>{task.assigneeEmail} · {dateTime.format(new Date(task.dueAt))} WIB</small>
+              </span>
+              <span className="task-record-meta"><span className="workspace-status" data-status={task.status}>{labels[task.status]}</span>
+                {task.checklist.length>0&&<small>{complete}/{task.checklist.length} checklist</small>}
+              </span>
+            </button></li>
+          })}</ul>
+        </section>)}
+        <div className="slice-action-group task-pagination">
+          <button type="button" disabled={busy||loading} onClick={()=>reload(cursor)}>Perbarui tugas</button>
+          {cursor&&<button type="button" disabled={loading} onClick={()=>{setSelected(undefined);reload()}}>Halaman awal</button>}
+          {tasks?.next&&<button type="button" disabled={loading} onClick={()=>{setSelected(undefined);reload(tasks.next)}}>Halaman tugas berikutnya</button>}
         </div>
-        {tasks && !loading && (visibleTasks.length ? (
-          <ul className="agenda-list mt-3">
-            {visibleTasks.map((task) => (
-              <li className="agenda-item" key={task.id}>
-                <div>
-                  <h4>{task.title}</h4>
-                  <p><span className="workspace-status" data-status={task.status}>{labels[task.status]}</span> {task.assigneeEmail}{task.assignmentGeneration > 1 ? ` · Dialihkan ${task.assignmentGeneration - 1} kali` : ''}</p>
-                  <p>Tenggat <time dateTime={task.dueAt}>{dateTime.format(new Date(task.dueAt))}</time></p>
-                  {task.description && <p className="agenda-notes">{task.description}</p>}
-                  <TaskChecklist task={task} busy={busy} mutate={(mutation) => void updateChecklist(task, mutation)} />
-                  <TaskComments key={task.assignmentGeneration} taskPath={base + '/tasks/' + task.id} taskTitle={task.title}
-                    assignmentGeneration={task.assignmentGeneration} />
-                  <TaskAttachments key={'attachments-' + task.assignmentGeneration} taskPath={base + '/tasks/' + task.id}
-                    taskTitle={task.title} assignmentGeneration={task.assignmentGeneration} />
-                  {task.canTransfer && <TaskTransfer task={task} taskPath={base + '/tasks/' + task.id} busy={busy}
-                    onResult={(saved) => {
-                      setMessage(saved ? 'Tugas dialihkan.' : '')
-                      reload(cursor)
-                      if (!saved) setError('Pengalihan atau akses telah berubah. Periksa daftar tugas terbaru.')
-                    }} /> }
-                </div>
-                <div className="agenda-actions">
-                  {task.allowedStatuses.map((status) => (
-                    <button type="button" key={status} disabled={busy} onClick={() => void transition(task, status)}>
-                      {status === 'submitted' ? 'Ajukan pemeriksaan' : status === 'completed' ? 'Setujui tugas'
-                        : task.status === 'submitted' ? 'Kembalikan tugas' : 'Mulai tugas'}
-                    </button>
-                  ))}
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : <p className="workspace-empty">{tasks.entries.length?'Tidak ada tugas yang cocok pada halaman ini.':'Belum ada tugas pada mandat ini.'}</p>)}
-        {tasks?.next && <button type="button" disabled={busy || loading} onClick={() => reload(tasks.next)}>Halaman tugas berikutnya</button>}
-      </section>
-      {manager && team && (
-        <section className="mandate-panel" aria-labelledby="team-directory">
-          <h3 id="team-directory">Direktori anggota langsung</h3>
-          <ul className="agenda-list mt-3">
-            {team.entries.map((person) => (
-              <li className="agenda-item" key={person.mandateId}>
-                <div>
-                  <h4>{person.email}</h4>
-                  <p>{[roleNames[person.role], person.eventName, person.divisionName].filter(Boolean).join(' · ')}</p>
-                  <p>Masa akses sampai {dateTime.format(new Date(person.expiresAt))}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-          {!team.entries.length && <p>Belum ada anggota aktif di bawah mandat ini.</p>}
-          {team.next && <button type="button" disabled={busy || loading} onClick={() => void moreMembers()}>Muat anggota lain</button>}
-          {team.entries.length > 0 && (
-            <form className="agenda-editor" onSubmit={create}>
-              <h3>Buat penugasan</h3>
-              <div className="agenda-fields">
-                <label>Anggota penerima
-                  <select name="assignee" required defaultValue="">
-                    <option value="" disabled>Pilih anggota</option>
-                    {team.entries.map((person) => (
-                      <option key={person.mandateId} value={person.mandateId}>
-                        {[person.email, roleNames[person.role], person.eventName, person.divisionName].filter(Boolean).join(' · ')}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>Tenggat (waktu perangkat)<input type="datetime-local" name="dueAt" required /></label>
-                <label className="agenda-span">Judul tugas<input name="title" maxLength={160} required /></label>
-                <label className="agenda-span">Rincian tugas<textarea name="description" rows={2} maxLength={2000} /></label>
-              </div>
-              <button className="agenda-primary" disabled={busy || loading} type="submit">Simpan tugas</button>
-            </form>
-          )}
-        </section>
-      )}
-    </>
-  )
+      </div>
+      {selectedTask&&<WorkspaceDetail title={selectedTask.title} context="Detail tugas" inline={wide} onClose={()=>setSelected(undefined)}>
+        <dl className="slice-detail-facts">
+          <div><dt>Penanggung jawab</dt><dd>{selectedTask.assigneeEmail}</dd></div>
+          <div><dt>Tenggat · WIB</dt><dd>{dateTime.format(new Date(selectedTask.dueAt))}</dd></div>
+          <div><dt>Status</dt><dd>{labels[selectedTask.status]}{selectedTask.assignmentGeneration>1?
+            ' · Dialihkan '+(selectedTask.assignmentGeneration-1)+' kali':''}</dd></div>
+        </dl>
+        {selectedTask.description&&<p className="agenda-notes">{selectedTask.description}</p>}
+        {error&&<p role="alert">{error}</p>}
+        {message&&<p role="status">{message}</p>}
+        <div className="slice-action-group">
+          <button type="button" disabled={busy||loading} onClick={()=>reload(cursor)}>Perbarui detail</button>
+          {selectedTask.allowedStatuses.map(status=><button type="button" className="agenda-primary" key={status} disabled={busy}
+            onClick={()=>void transition(selectedTask,status)}>
+            {status==='submitted'?'Ajukan pemeriksaan':status==='completed'?'Setujui tugas':
+              selectedTask.status==='submitted'?'Kembalikan tugas':'Mulai tugas'}
+          </button>)}
+        </div>
+        <TaskChecklist task={selectedTask} busy={busy} mutate={mutation=>void updateChecklist(selectedTask,mutation)}/>
+        <TaskComments key={selectedTask.id+':'+selectedTask.assignmentGeneration} taskPath={base+'/tasks/'+selectedTask.id}
+          taskTitle={selectedTask.title} assignmentGeneration={selectedTask.assignmentGeneration}/>
+        <TaskAttachments key={'attachments-'+selectedTask.id+':'+selectedTask.assignmentGeneration} taskPath={base+'/tasks/'+selectedTask.id}
+          taskTitle={selectedTask.title} assignmentGeneration={selectedTask.assignmentGeneration}/>
+        {selectedTask.canTransfer&&<TaskTransfer task={selectedTask} taskPath={base+'/tasks/'+selectedTask.id} busy={busy}
+          onResult={saved=>{setMessage(saved?'Tugas dialihkan.':'');reload(cursor)
+            if (!saved) setError('Pengalihan atau akses telah berubah. Periksa daftar tugas terbaru.')}}/>}
+      </WorkspaceDetail>}
+    </div>
+    {sheet==='filter'&&<WorkspaceDetail title="Filter tugas" onClose={()=>setSheet(undefined)}>
+      <div className="agenda-fields">
+        <label>Penugasan<select value={view} onChange={event=>setView(event.target.value as typeof view)}>
+          <option value="all">Semua tugas</option><option value="mine">Tugas saya</option>
+          {manager&&<option value="team">Tugas tim</option>}
+        </select></label>
+        <label>Status<select value={statusFilter} onChange={event=>setStatusFilter(event.target.value)}>
+          <option value="all">Semua status</option>
+          {Object.entries(labels).map(([key,label])=><option key={key} value={key}>{label}</option>)}
+        </select></label>
+      </div>
+      <button className="agenda-primary" type="button" onClick={()=>setSheet(undefined)}>Tampilkan tugas</button>
+    </WorkspaceDetail>}
+    {sheet==='members'&&<WorkspaceDetail title="Anggota langsung" onClose={()=>setSheet(undefined)}>
+      <ul className="slice-directory">{team?.entries.map(person=><li key={person.mandateId}>
+        <strong>{person.email}</strong><small>{[roleNames[person.role],person.eventName,person.divisionName].filter(Boolean).join(' · ')}</small>
+        <small>Masa akses sampai {dateTime.format(new Date(person.expiresAt))} WIB</small>
+      </li>)}</ul>
+      {team&&!team.entries.length&&<p className="slice-empty">Belum ada anggota aktif di bawah mandat ini.</p>}
+      {error&&<p role="alert">{error}</p>}
+      {team?.next&&<button type="button" disabled={busy} onClick={()=>void moreMembers()}>Muat anggota lain</button>}
+    </WorkspaceDetail>}
+    {sheet==='new'&&<WorkspaceDetail title="Tugas baru" onClose={()=>setSheet(undefined)}>
+      <form onSubmit={create}>
+        <div className="agenda-fields">
+          <label>Anggota penerima<select name="assignee" required defaultValue="">
+            <option value="" disabled>Pilih anggota</option>
+            {team?.entries.map(person=><option key={person.mandateId} value={person.mandateId}>
+              {[person.email,roleNames[person.role],person.eventName,person.divisionName].filter(Boolean).join(' · ')}
+            </option>)}
+          </select></label>
+          <label>Tenggat (waktu perangkat)<input type="datetime-local" name="dueAt" required/></label>
+          <label className="agenda-span">Judul tugas<input name="title" maxLength={160} required/></label>
+          <label className="agenda-span">Rincian tugas<textarea name="description" rows={3} maxLength={2000}/></label>
+        </div>
+        {error&&<p role="alert">{error}</p>}
+        <button className="agenda-primary" disabled={busy||loading} type="submit">Simpan tugas</button>
+      </form>
+    </WorkspaceDetail>}
+  </>
 }
