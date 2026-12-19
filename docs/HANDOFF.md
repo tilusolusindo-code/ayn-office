@@ -319,8 +319,16 @@ Build Office same-origin kini tersedia dengan `AYN_OFFICE_TARGET=postgres-stagin
 
 **Staging cloud belum siap UAT:** deployment masih pada versi sebelumnya, Supabase sampai `0030`, domain Worker/Cron belum aktif, binding runner belum tersedia. Login Cloudflare Access/MFA pada kandidat, Google nyata, dan pengiriman Push perangkat belum dapat dibuktikan. Tidak ada penerapan cloud pada checkpoint ini.
 
+## V0.9 · Kandidat staging terpasang, gerbang MFA tertahan
+
+Kandidat `3256302` dibangun dan dideploy hanya ke Worker privat `ayn-office-postgres-staging`, versi `3d82e5a4-a52d-4089-b684-16fd5a84042e`, deployment `7a46fa60-3521-4097-829a-bab200bcab12` pada 100%. Versi rollback `f58864c7-cbe1-4534-800b-b6d9dae9cf61`. Worker mewarisi Secret Storage versi lama tanpa membaca nilainya, memakai `ASSETS`, Hyperdrive API ke Supabase dan Hyperdrive Push terpisah tanpa cache. Rute workers.dev dan preview tetap nonaktif, Cron kosong, dan permintaan anonim health mengembalikan 404 selama tertutup. Ini bukan verifikasi login atau runtime melalui edge.
+
+Supabase Free AYN Office menerapkan `0031–0036` dalam satu transaksi. Empat belas tabel baru memiliki RLS, runner hanya anggota role pemroses dan bukan role API, bucket `ayn-office-private` privat dengan nol objek. Tidak ada data bisnis asli, konfigurasi production, perubahan Rekhastha, merge, atau layanan berbayar yang diaktifkan.
+
+Aplikasi Access staging sudah hanya mengizinkan satu pemilik. Independent MFA di organisasi Cloudflare belum dikonfigurasi; tidak diubah karena izin terbatas pada staging. Gerbang bersama ini memerlukan pemilik mengizinkan authenticator TOTP tanpa memberlakukan MFA ke seluruh aplikasi. Baru setelah itu set MFA wajib pada aplikasi staging, buktikan login, UI/API dari akun yang diizinkan, dan lakukan smoke PostgreSQL/Storage memakai data sintetis. Jangan buka URL sebelum kebijakan staging diperiksa ulang. [Laporan staging](STAGING_V09_READINESS.md) mencatat langkah dan batasan.
+
 ## Pekerjaan berikutnya
 
 1. Lengkapi paritas histori dan status yang belum tercakup sebelum cutover; latihan impor terarah dengan fixture sintetis sudah lulus. Pertahankan D1/R2 sebagai rollback.
-2. Terapkan kandidat hanya pada staging yang tetap tertutup dan siapkan binding pemroses Push terpisah setelah migrasi staging diverifikasi; tanpa binding ini Cron Push tidak berjalan. Lihat urutan di [laporan staging](STAGING_V09_READINESS.md).
+2. Kandidat dan binding staging sudah terpasang dengan ingress tertutup. Selesaikan prasyarat Independent MFA, kebijakan aplikasi staging, dan UAT terautentikasi. Jangan menyalakan Cron sebelum fixture lolos.
 3. Sebelum menyatakan V1 siap rilis, buktikan UAT Cloudflare Access dan MFA dalam staging tertutup; verifikasi Google OAuth/Calendar, PWA dan Web Push di Android/iPhone sungguhan. Tidak ada cutover atau deployment production tanpa izin pemilik.
