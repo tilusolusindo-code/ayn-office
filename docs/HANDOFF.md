@@ -261,6 +261,10 @@ Supabase menerapkan `0029`–`0030` sebagai `ayn_0029_0030_reimbursements_and_pr
 
 Uji terfokus PostgreSQL staging 2/2 dan baseline Finance 1/1, PostgreSQL native 10/10, typecheck, lint serta kedua build lulus.
 
+## V0.9 · Latihan paritas lampiran privat
+
+Branch finalisasi terpisah dibangun dari checkpoint Codex `a6804df` tanpa merge. Pemeriksa lokal membandingkan identitas dan metadata lampiran Team serta bukti Finance antara dua snapshot, lalu memverifikasi ukuran dan SHA-256 byte pada masing-masing sisi. Data yang hilang, orphan, berubah, duplikat dan snapshot kosong tidak dianggap lulus. Semua 11 tes sintetis lulus dengan `node --test tests/postgres/private-asset-parity.test.mjs`. Belum dijalankan terhadap staging. Lihat [prosedur latihan](../database/postgres/PRIVATE_ASSET_REHEARSAL.md).
+
 ## Pekerjaan berikutnya
 
 1. Port surat, versi dokumen dan arsip privat sekretariat. Lanjutkan latihan impor, rekonsiliasi data/objek dan UAT Access.
