@@ -181,8 +181,14 @@ Migrasi `database/postgres/0009_staging_iam_agenda_role.sql` menyiapkan role gru
 - Rute Google OAuth, sinkronisasi per agenda, impor, dan rekonsiliasi memakai repository PostgreSQL. HTTP sintetis menguji OAuth satu kali, percobaan lintas workspace, permintaan Meet, impor idempotent, perubahan sumber, keputusan berulang dan pencabutan. Transport Google menolak respons redirect tanpa mengikuti lokasi. Regresi serial 100/100, Playwright desktop dan mobile lokal 32/32, typecheck, lint, build kantor dan build staging lulus. Playwright memakai runtime D1/R2 lokal. Login HTTP Access live, secret provider Google, dan aset UI staging belum disiapkan.
 - Worker diagnostik terpisah sudah membuktikan transport PostgreSQL dan Supabase Storage dari edge pada checkpoint 12. Metadata dan otorisasi lampiran PostgreSQL serta secret Storage untuk Worker aplikasi masih tertunda. Tidak ada cutover atau perubahan pada branch Dot.
 
+## Checkpoint 15 · Delegasi dan siklus mandat PostgreSQL staging
+
+Endpoint delegasi memakai PostgreSQL untuk scope, daftar paginasi undangan/mandat, penerbitan, pencabutan, perpanjangan, dan serah terima. Migrasi `0011_staging_delegation_role.sql` diterapkan di Supabase AYN Office. Grant tambahan mencakup metadata penutupan PORA yang dibutuhkan trigger audit. Uji HTTP dengan role staging memeriksa undangan ganda, replay undangan, token tersembunyi dari daftar, versi mandat kedaluwarsa, transfer, penolakan scope asing, dan pencabutan akses.
+
+Regresi serial 100/100, uji terfokus 5/5, Playwright akses desktop dan mobile lokal 6/6, konkurensi PostgreSQL 17 native 4/4, typecheck, lint, build kantor dan build staging lulus. Worker staging tertutup aktif pada versi `6f25d0ca-4b8f-4eb9-95a2-69239c500427`, deployment `dcf68d28-a51f-4818-9d65-334abb4374e5`, dengan rollback ke `883da47e-0ba3-47e5-97a3-9ef60b4eeb1e`. Cloudflare mengonfirmasi hostname dan preview tetap nonaktif. Gunakan cluster native lokal baru untuk regresi berikutnya karena role PostgreSQL bersifat lintas database dalam satu cluster.
+
 ## Pekerjaan berikutnya
 
-1. Lanjutkan delegasi IAM, PORA, tim, keuangan, dokumen dan LPJ. Port metadata lampiran dan audit sebelum memasang secret Storage khusus Worker aplikasi. Latih impor serta rekonsiliasi data dan objek.
+1. Lanjutkan metadata dan audit lampiran PostgreSQL serta runtime Supabase Storage, kemudian PORA, tim, keuangan, dokumen dan LPJ. Latih impor serta rekonsiliasi data dan objek.
 2. Setelah UI dan alur staging siap, verifikasi Access pada hostname tertutup sebelum sesi penguji digunakan. Pertahankan D1/R2 sampai cutover yang disetujui dan terverifikasi.
 3. Tinjau kontrak repository yang menyentuh CMS setelah Dot menyelesaikan `feat/cms-private-editorial` dan pemilik mengizinkan integrasi.

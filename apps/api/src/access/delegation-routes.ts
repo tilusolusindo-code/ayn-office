@@ -2,17 +2,24 @@ import { API_V1, delegatedInvitationCreate, delegatedInvitationsQuery, delegated
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
-import { accessAuth, sameOrigin } from './auth'
+import type {WorkerBindings} from '../env'
+import { accessIdentityAuth, requireD1, sameOrigin } from './auth'
 import type { AccessEnv, AccessVerifier } from './auth'
 import { createAccessVerifier } from './identity'
+import type { AccessIdentity } from './identity'
 import { delegationRepository } from './delegation-repository'
 
 type DelegationEnv = AccessEnv & { Variables: { delegation: ReturnType<typeof delegationRepository> } }
 const base = `${API_V1}/access/delegation/:mandateId`
 
-export function delegationRoutes(verify: AccessVerifier = createAccessVerifier()) {
+type Repositories = (env:WorkerBindings,identity:AccessIdentity,hash:string,mandate:string)=>ReturnType<typeof delegationRepository>
+
+export function delegationRoutes(
+  verify: AccessVerifier = createAccessVerifier(),
+  repository: Repositories = (env,identity,hash,mandate)=>delegationRepository(requireD1(env),identity,hash,mandate),
+) {
   const router = new Hono<DelegationEnv>()
-  const { session } = accessAuth(verify)
+  const { session } = accessIdentityAuth(verify)
 
   const authorize = createMiddleware<DelegationEnv>(async (context, next) => {
     if (context.req.method !== 'GET' && !sameOrigin(context)) {
@@ -22,7 +29,7 @@ export function delegationRoutes(verify: AccessVerifier = createAccessVerifier()
     if (!access) return context.json({ error: { code: 'unauthorized' } }, 401)
     const mandate = delegationId.safeParse(context.req.param('mandateId'))
     if (!mandate.success) return context.json({ error: { code: 'invalid_request' } }, 400)
-    context.set('delegation', delegationRepository(access.db, access.identity, access.idHash, mandate.data))
+    context.set('delegation', repository(context.env, access.identity, access.idHash, mandate.data))
     await next()
   })
 

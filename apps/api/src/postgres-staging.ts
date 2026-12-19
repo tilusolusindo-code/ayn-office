@@ -4,7 +4,8 @@ import type {ExecutionContext} from '@cloudflare/workers-types'
 import {createAccessVerifier} from './access/identity'
 import {accessRoutes} from './access/routes'
 import {notificationRoutes} from './access/notification-routes'
-import {postgresInvitationAcceptance} from './access/postgres-delegation'
+import {delegationRoutes} from './access/delegation-routes'
+import {postgresDelegation,postgresInvitationAcceptance} from './access/postgres-delegation'
 import {postgresNotifications} from './access/postgres-notifications'
 import {postgresSessions} from './access/postgres-sessions'
 import {agendaRoutes} from './agenda/routes'
@@ -50,6 +51,14 @@ export function createPostgresStaging(
   app.route('/',accessRoutes(requestIdentity,env=>{
     const db = database(env)
     return {...postgresSessions(db),acceptInvitation:postgresInvitationAcceptance(db)}
+  }))
+  app.route('/',delegationRoutes(requestIdentity,(env,identity,hash,mandate)=>{
+    const repository=postgresDelegation(database(env),identity,hash,mandate)
+    return {...repository,revoke:repository.revokeInvitation,async issueHandover(id,input){
+      const invitation=await repository.issueHandover(id,input)
+      if (invitation) return {outcome:'issued',invitation}
+      return {outcome:await repository.canManageChild(id)?'conflict':'not_found'}
+    }}
   }))
   app.route('/',notificationRoutes(requestIdentity,(env,identity,hash)=>{
     const inbox = postgresNotifications(database(env),identity,hash)

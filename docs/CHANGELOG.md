@@ -1,5 +1,9 @@
 # Changelog
 
+## Migrasi PostgreSQL dan Storage · delegasi staging
+
+- Menghubungkan daftar scope, mandat dan undangan serta siklus penerbitan, perpanjangan, serah terima dan pencabutan ke PostgreSQL staging dengan audit dan isolasi IAM yang sudah ada.
+
 ## Migrasi PostgreSQL dan Storage · staging Google Calendar
 
 - Menghubungkan rute OAuth Google, impor, rekonsiliasi dan sinkronisasi per agenda ke PostgreSQL dalam Worker staging. Cron kantor dan runtime utamanya tetap pada D1/R2.

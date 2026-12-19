@@ -2,7 +2,7 @@ import {readFile} from 'node:fs/promises'
 import {PGlite} from '@electric-sql/pglite'
 import {createLocalJWKSet,exportJWK,generateKeyPair,SignJWT} from 'jose'
 import {expect,it,vi} from 'vitest'
-import {ACCESS_NOTIFICATIONS_PATH,ACCEPT_INVITATION_PATH,SESSION_PATH,GOOGLE_COMPLETE_PATH,agendaPath,googleCalendarPath} from '../../packages/contracts/src/index'
+import {ACCESS_NOTIFICATIONS_PATH,ACCEPT_INVITATION_PATH,SESSION_PATH,GOOGLE_COMPLETE_PATH,agendaPath,delegationPath,googleCalendarPath} from '../../packages/contracts/src/index'
 import {createAccessVerifier} from '../../apps/api/src/access/identity'
 import {hashToken} from '../../apps/api/src/access/repository'
 import {googleClient} from '../../apps/api/src/google/client'
@@ -23,12 +23,12 @@ it('rejects upstream OAuth redirects without sending credentials to another orig
   expect(request).toHaveBeenCalledExactlyOnceWith('https://oauth2.googleapis.com/token',expect.objectContaining({redirect:'manual'}))
 })
 
-it('runs invite, session, inbox, agenda and Google HTTP flows using only the restricted PostgreSQL role',async()=>{
+it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using only the restricted PostgreSQL role',async()=>{
   const db = new PGlite()
   try {
     for (const name of ['0001_iam_foundation','0003_iam_lifecycle','0004_pora_events',
       '0005_agenda','0006_google_oauth','0007_agenda_google_outbox','0008_google_reconciliation',
-      '0009_staging_iam_agenda_role','0010_staging_google_role']) {
+      '0009_staging_iam_agenda_role','0010_staging_google_role','0011_staging_delegation_role']) {
       await db.exec(await readFile(new URL('../../database/postgres/'+name+'.sql',import.meta.url),'utf8'))
     }
     const invite='a'.repeat(64), now=Math.floor(Date.now()/1000)
@@ -78,6 +78,40 @@ it('runs invite, session, inbox, agenda and Google HTTP flows using only the res
     expect(inbox.entries[0]?.kind).toBe('granted')
     const read = await send(ACCESS_NOTIFICATIONS_PATH+'/'+inbox.entries[0]?.id+'/read',{method:'PATCH'})
     expect(await read.json()).toEqual({readAt:expect.any(String)})
+    const delegation=delegationPath('owner-invite')
+    expect((await send(delegationPath('wrong')+'/scopes')).status).toBe(404)
+    expect(await (await send(delegation+'/scopes')).json()).toMatchObject({
+      roles:expect.arrayContaining([{role:'assistant',scope:'workspace'}]),next:null,
+    })
+    const expiresAt=new Date((now+900)*1000).toISOString()
+    const assistant={email:'other@example.invalid',role:'assistant',scopeId:null,membershipExpiresAt:expiresAt}
+    const issue=await send(delegation+'/invitations',{method:'POST',body:assistant})
+    expect(issue.status).toBe(201)
+    const invitation=await issue.json() as {id:string;token:string}
+    expect((await send(delegation+'/invitations',{method:'POST',body:assistant})).status).toBe(409)
+    const issuedList=await (await send(delegation+'/invitations')).json()
+    expect(issuedList).toMatchObject({entries:[{id:invitation.id,email:assistant.email,status:'active'}],next:null})
+    expect(JSON.stringify(issuedList)).not.toContain(invitation.token)
+    expect((await send(ACCEPT_INVITATION_PATH,{token:evil,method:'POST',body:{token:invitation.token}})).status).toBe(204)
+    expect(await (await send(delegation+'/mandates')).json()).toMatchObject({
+      entries:[{id:invitation.id,email:assistant.email,expiresAt}],next:null,
+    })
+    const renew={expectedExpiresAt:expiresAt,expiresAt:new Date((now+1100)*1000).toISOString()}
+    const member=delegation+'/mandates/'+invitation.id
+    expect((await send(member,{method:'PATCH',body:renew})).status).toBe(204)
+    expect((await send(member,{method:'PATCH',body:renew})).status).toBe(409)
+    const handover=await send(member+'/handover',{method:'POST',body:{email:'successor@example.invalid',expectedExpiresAt:renew.expiresAt}})
+    expect(handover.status).toBe(201)
+    const transfer=await handover.json() as {id:string;token:string}
+    expect((await send(ACCEPT_INVITATION_PATH,{token:await assertion('successor'),method:'POST',body:{token:transfer.token}})).status).toBe(204)
+    expect((await send(member,{method:'DELETE'})).status).toBe(404)
+    expect((await send(delegation+'/mandates/'+transfer.id,{method:'DELETE'})).status).toBe(204)
+    expect(await (await send(delegation+'/mandates')).json()).toEqual({entries:[],next:null})
+    const pending=await send(delegation+'/invitations',{method:'POST',body:{...assistant,email:'cancelled@example.invalid'}})
+    expect(pending.status).toBe(201)
+    const cancelled=await pending.json() as {id:string;token:string}
+    expect((await send(delegation+'/invitations/'+cancelled.id,{method:'DELETE'})).status).toBe(204)
+    expect((await send(ACCEPT_INVITATION_PATH,{token:await assertion('cancelled'),method:'POST',body:{token:cancelled.token}})).status).toBe(403)
     const agenda=agendaPath('office')
     const data={id:crypto.randomUUID(),title:'Synthetic appointment',location:'Fixture',notes:'',visibility:'office',
       startsAt:'2027-01-05T12:00:00.000Z',endsAt:'2027-01-05T13:00:00.000Z'}

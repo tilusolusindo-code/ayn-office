@@ -1,4 +1,5 @@
-import type { DelegatedInvitationCreate, DelegatedMandateHandover, DelegatedMandateRenewal } from '@ayn/contracts'
+import type { DelegatedInvitationCreate, DelegatedInvitationList, DelegatedInvitationsQuery,
+  DelegatedMandateHandover, DelegatedMandateList, DelegatedMandateRenewal, DelegationScopes } from '@ayn/contracts'
 import type { AccessIdentity } from './identity'
 import { hashToken, opaqueToken } from './repository'
 
@@ -19,8 +20,13 @@ const parent = `WITH parent AS (
     AND s.revoked_at IS NULL AND s.expires_at>${now}
     AND EXISTS (SELECT 1 FROM ayn_office.access_delegation_rules r WHERE r.parent_role=m.role)
 )`
+const pageSize = 20
+const utc = (seconds:number|string)=>new Date(Number(seconds)*1000).toISOString()
 const child = `SELECT m.id FROM parent p JOIN ayn_office.active_mandates m ON m.parent_id=p.id WHERE m.id=$5`
 type Issued = {expires_at:number|string; membership_expires_at:number|string}
+type Invitation = DelegatedInvitationList['entries'][number]
+type InvitationRow = Issued & Omit<Invitation,'issuedAt'|'expiresAt'|'membershipExpiresAt'> & {issued_at:number|string}
+type MandateRow = Omit<DelegatedMandateList['entries'][number],'expiresAt'> & {expires_at:number|string}
 const issued = (id:string,token:string,row:Issued) => ({
   id,token,expiresAt:new Date(Number(row.expires_at)*1000).toISOString(),
   membershipExpiresAt:new Date(Number(row.membership_expires_at)*1000).toISOString(),
@@ -48,8 +54,8 @@ export function postgresInvitationAcceptance(db:TransactionClient) {
   }
 }
 
-/** Scoped mutation pilot. A Read Committed transaction must retain one PostgreSQL connection. */
-export function postgresDelegation(db:TransactionClient,identity:AccessIdentity,idHash:string,mandateId:string) {
+/** Scoped delegation. Mutations serialize on the workspace in a Read Committed transaction. */
+export function postgresDelegation(db:TransactionClient & QueryClient,identity:AccessIdentity,idHash:string,mandateId:string) {
   const actor = [idHash,identity.subject,identity.email,mandateId]
   function mutate<T>(denied:T,operation:(tx:QueryClient)=>Promise<T>) {
     return db.transaction(async (tx)=>{
@@ -59,7 +65,87 @@ export function postgresDelegation(db:TransactionClient,identity:AccessIdentity,
     })
   }
 
+  const first = async <Row>(sql:string,params:Param[]=[]) =>
+    (await db.query<Row>(parent+sql,[...actor,...params])).rows[0] ?? null
+
   return {
+    async canDelegate() {
+      return Boolean(await first('SELECT 1 FROM parent'))
+    },
+
+    async canManageChild(id:string) {
+      return Boolean(await first(child,[id]))
+    },
+
+    async scopes(after?:string):Promise<DelegationScopes|null> {
+      const row=await first<{roles:DelegationScopes['roles'];options:DelegationScopes['options']}>(`
+        , options AS (
+          SELECT e.id,e.name FROM parent p JOIN ayn_office.access_events e ON e.workspace_id=p.workspace_id
+          WHERE EXISTS (SELECT 1 FROM ayn_office.access_delegation_rules r WHERE r.parent_role=p.role AND r.scope_kind='event')
+          UNION ALL
+          SELECT d.id,d.name FROM parent p JOIN ayn_office.access_divisions d
+            ON d.workspace_id=p.workspace_id AND d.event_id=p.event_id
+          WHERE EXISTS (SELECT 1 FROM ayn_office.access_delegation_rules r WHERE r.parent_role=p.role AND r.scope_kind='division')
+        ), page AS (
+          SELECT id,name FROM options WHERE $5::text IS NULL OR id COLLATE "C">$5
+          ORDER BY id COLLATE "C" LIMIT $6
+        )
+        SELECT (SELECT jsonb_agg(jsonb_build_object('role',r.child_role,'scope',r.scope_kind) ORDER BY r.child_role)
+          FROM ayn_office.access_delegation_rules r WHERE r.parent_role=p.role) AS roles,
+          (SELECT COALESCE(jsonb_agg(to_jsonb(page) ORDER BY id COLLATE "C"),'[]') FROM page) AS options
+        FROM parent p`,[after??null,pageSize+1])
+      if (!row) return null
+      const options=row.options.slice(0,pageSize)
+      return {roles:row.roles,options,next:row.options.length>pageSize ? options.at(-1)!.id : null}
+    },
+
+    async list(cursor:DelegatedInvitationsQuery):Promise<DelegatedInvitationList|null> {
+      const row=await first<{page:InvitationRow[]}>(`
+        , page AS (
+          SELECT i.id,i.email,i.role,i.issued_at,i.expires_at,i.membership_expires_at,i.replaces_mandate_id AS "replacesMandateId",
+            e.name AS "eventName",d.name AS "divisionName",
+            CASE
+              WHEN i.accepted_at IS NOT NULL THEN 'accepted'
+              WHEN i.revoked_at IS NOT NULL THEN 'revoked'
+              WHEN i.expires_at<=${now} THEN 'expired'
+              WHEN i.replaces_mandate_id IS NOT NULL AND NOT EXISTS
+                (SELECT 1 FROM ayn_office.eligible_mandate_handovers h WHERE h.invitation_id=i.id) THEN 'invalidated'
+              ELSE 'active'
+            END AS status
+          FROM parent p JOIN ayn_office.invitations i ON i.parent_id=p.id
+          LEFT JOIN ayn_office.access_events e ON e.workspace_id=i.workspace_id AND e.id=i.event_id
+          LEFT JOIN ayn_office.access_divisions d ON d.workspace_id=i.workspace_id AND d.event_id=i.event_id AND d.id=i.division_id
+          WHERE $5::numeric IS NULL OR (i.issued_at,i.id COLLATE "C")<($5::numeric,$6::text)
+          ORDER BY i.issued_at DESC,i.id COLLATE "C" DESC LIMIT $7
+        )
+        SELECT (SELECT COALESCE(jsonb_agg(to_jsonb(page) ORDER BY issued_at DESC,id COLLATE "C" DESC),'[]') FROM page) AS page
+        FROM parent`,[cursor.beforeAt?Date.parse(cursor.beforeAt)/1000:null,cursor.beforeId??null,pageSize+1])
+      if (!row) return null
+      const entries=row.page.slice(0,pageSize).map(({issued_at,expires_at,membership_expires_at,...entry})=>({
+        ...entry,issuedAt:utc(issued_at),expiresAt:utc(expires_at),membershipExpiresAt:utc(membership_expires_at),
+      }))
+      const last=row.page.length>pageSize?entries.at(-1):undefined
+      return {entries,next:last?{at:last.issuedAt,id:last.id}:null}
+    },
+
+    async listMandates(after?:string):Promise<DelegatedMandateList|null> {
+      const row=await first<{page:MandateRow[]}>(`
+        , page AS (
+          SELECT m.id,i.email,m.role,e.name AS "eventName",d.name AS "divisionName",m.expires_at
+          FROM parent p JOIN ayn_office.active_mandates m ON m.parent_id=p.id
+          JOIN ayn_office.identities i ON i.subject=m.subject
+          LEFT JOIN ayn_office.access_events e ON e.workspace_id=m.workspace_id AND e.id=m.event_id
+          LEFT JOIN ayn_office.access_divisions d ON d.workspace_id=m.workspace_id AND d.event_id=m.event_id AND d.id=m.division_id
+          WHERE $5::text IS NULL OR m.id COLLATE "C">$5
+          ORDER BY m.id COLLATE "C" LIMIT $6
+        )
+        SELECT (SELECT COALESCE(jsonb_agg(to_jsonb(page) ORDER BY id COLLATE "C"),'[]') FROM page) AS page
+        FROM parent`,[after??null,pageSize+1])
+      if (!row) return null
+      const entries=row.page.slice(0,pageSize).map(({expires_at,...entry})=>({...entry,expiresAt:utc(expires_at)}))
+      return {entries,next:row.page.length>pageSize?entries.at(-1)!.id:null}
+    },
+
     async issue(input:DelegatedInvitationCreate,poraEvent:string|null=null) {
       const id=crypto.randomUUID(),token=opaqueToken(),hash=await hashToken(token)
       const expiry=Math.floor(Date.parse(input.membershipExpiresAt)/1000)
