@@ -243,8 +243,9 @@ Baseline Supabase menerima migrasi skema hingga `0020` saja. `0015`, `0017`, `00
 
 Regresi serial 101/101, PostgreSQL native 10/10, typecheck, lint, build Office dan build staging lulus. Uji native memakai role staging, satu identitas dengan dua mandat, dan query tanpa filter workspace. Uji menolak token berupa digest sesi, tulis lintas workspace dan penulisan audit langsung, serta memastikan scope hilang usai commit dan rollback.
 
+`d762cdf` terverifikasi di GitHub. Supabase menerapkan `0022`–`0025` dalam satu transaksi sebagai `ayn_0022_0025_staging_request_scoped_roles`. Verifikasi cloud menemukan 17 kebijakan scoped, dua pembatas baca PORA, role tanpa BYPASSRLS, dan penolakan grant audit langsung serta isi LPJ. Worker staging aktif pada versi `a174ba03-a13b-403a-aafd-57855c3682b3` (deployment `2069f877-dd16-4bb1-82fb-77cf1e5e331e`) dengan Secret Storage diwariskan. Hostname, preview dan Cron tetap nonaktif. GET anonim mengembalikan 404. UAT Access terautentikasi belum dijalankan. Rollback aplikasi tetap D1/R2.
+
 ## Pekerjaan berikutnya
 
-1. Ganti grant staging yang ditahan dengan kebijakan RLS berlingkup workspace dan mandat. Uji dua workspace sintetis, write lintas workspace, dan audit yang tetap atomik sebelum mengaktifkan Team Office, PORA dan persetujuan pada Worker cloud.
-2. Port buku kas, RAB, bukti dan penggantian biaya sebelum LPJ dengan snapshot realisasi. Lanjutkan dokumen, latihan impor, rekonsiliasi data/objek dan UAT yang dilindungi Access. D1/R2 tetap jalur rollback.
+1. Port buku kas, RAB, bukti dan penggantian biaya sebelum LPJ dengan snapshot realisasi. Lanjutkan dokumen, latihan impor, rekonsiliasi data/objek dan UAT yang dilindungi Access. D1/R2 tetap jalur rollback.
 3. Tinjau kontrak repository yang menyentuh CMS setelah Dot menyelesaikan `feat/cms-private-editorial` dan pemilik mengizinkan integrasi.
