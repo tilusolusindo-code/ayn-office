@@ -601,3 +601,23 @@ Storage Android sudah lulus dan tidak diuji ulang. Tidak ada deployment.
 - [Rencana integrasi visual](V1_VISUAL_INTEGRATION.md) mencatat cabang Codex
   yang benar, konflik manifest/dokumen dan sambungan GIS. Belum ada edit
   desain, persetujuan visual, merge, atau deployment.
+
+### V1 · Replay histori lanjutan, scanner privat, dan preflight provider
+
+- Uji terpisah dengan migrasi SQLite dan PostgreSQL asli memverifikasi empat
+  tabel Sekretariat/checklist dengan baris, timestamp dan digest cocok.
+  PGlite dan PostgreSQL native 17.12 lulus; aktor yang tidak berhak dan
+  digest yang diubah ditolak; rollback menghapus fixture. Tidak mengubah
+  trigger/grant runtime, bukan importir umum, dan inventaris utama tetap 48.
+- Dry-run enam relasi histori Google terhadap PostgreSQL lokal lulus 3/3.
+  Keputusan dan audit dipertahankan sebagai bukti pasif, asosiasi lama
+  tidak dibuka kembali, dan sembilan tabel runtime Google tetap kosong.
+  Rekonsiliasi nyata/deduplikasi kalender lama hanya setelah otorisasi data
+  dan consent. Tidak menyalin token atau memulai ulang antrean.
+- [Scanner privat](PRIVATE_SCANNER_SIDECAR.md) dan transport Worker diuji
+  4/4 dengan clamd native serta 2/2 untuk transport; typecheck terarah lulus.
+  Belum ada host aktif Rp0 terverifikasi, binding atau rollout cloud.
+- [Preflight provider](STAGING_PROVIDER_PREFLIGHT.md) lulus 3/3; memeriksa
+  callback tepat, Access/TOTP, secret berdasarkan nama saja, Cron kosong,
+  dan runner Push terpisah. Google/Push belum aktif. Tidak mengulang
+  UAT Android/Storage, tidak mengubah UI Codex atau deployment mana pun.

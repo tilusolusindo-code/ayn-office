@@ -93,3 +93,65 @@ test('rejects wrong scope without mutating the source and never queries a nonsyn
     assert.equal(source.prepare('SELECT count(*) AS n FROM google_agenda_reviews').get().n,2)
   } finally { source.close() }
 })
+
+// Additional operator dry-run assertions against the actual application DDL.
+test('dry-run reconciles a private decision/audit ledger; never applies queued or provider state', async()=>{
+  const { PGlite }=await import('@electric-sql/pglite')
+  const { reconcileSyntheticGoogleArchive }=await import('../../database/postgres/proposals/google-legacy-reconciliation.mjs')
+  const source=fixture()
+  const target=new PGlite()
+  try {
+    source.exec(`
+      INSERT INTO google_agenda_decisions VALUES
+        ('${workspace}','agenda-shared-id','fixture-tied-revision','synthetic-a',1,'local',10),
+        ('${workspace}','agenda-shared-id','fixture-later-revision','synthetic-a',1,'local',15);
+    `)
+    source.exec('PRAGMA query_only=ON')
+    const archive=snapshotSyntheticGoogleLegacy(source,workspace)
+    const names=['0001_iam_foundation','0003_iam_lifecycle','0004_pora_events','0005_agenda','0006_google_oauth',
+      '0007_agenda_google_outbox','0008_google_reconciliation']
+    for(const name of names) await target.exec(readFileSync(new URL(`../../database/postgres/${name}.sql`,import.meta.url),'utf8'))
+    await target.exec(`
+      INSERT INTO ayn_office.workspaces VALUES ('${workspace}','Synthetic A'),('${otherWorkspace}','Synthetic B');
+      INSERT INTO ayn_office.identities VALUES ('synthetic-a','fixture-a@example.invalid',1),('synthetic-b','fixture-b@example.invalid',1);
+      INSERT INTO ayn_office.agenda_entries(workspace_id,id,owner_subject,visibility,title,location,notes,
+        starts_at,ends_at,status,version,created_at,updated_at,updated_by)
+      VALUES ('${workspace}','agenda-shared-id','synthetic-a','office','Local agenda A','','',1,2,'scheduled',1,1,1,'synthetic-a'),
+        ('${workspace}','agenda-imported','synthetic-a','office','Locally retained imported agenda','','',300,400,'scheduled',1,2,2,'synthetic-a'),
+        ('${otherWorkspace}','agenda-imported','synthetic-b','office','Different workspace agenda','','',3,4,'scheduled',1,1,1,'synthetic-b');
+    `)
+    const run=payload=>target.transaction(async tx=>{
+      await tx.exec('SET TRANSACTION READ ONLY')
+      return reconcileSyntheticGoogleArchive(payload,tx)
+    })
+    const receipt=await run(archive)
+    assert.deepEqual(receipt.counts,{
+      source:archive.counts,businessEvidence:5,inertAssociations:2,discardedPending:3,runtimeRowsToWrite:0,
+    })
+    assert.deepEqual(receipt.ledgers.decisions.buckets.map(({second,order,records})=>[second,order,records.length]),
+      [[10,'ambiguous',2],[15,'single',1]])
+    assert.deepEqual(receipt.ledgers.audit.records.map(({action})=>action),['connected','calendar_selected'])
+    assert.deepEqual(receipt.inertAssociations.importLineage,archive.records.google_calendar_imports)
+    assert.deepEqual(receipt.discardedPending,{candidates:2,reviews:1})
+
+    const invalid=structuredClone(archive)
+    invalid.records.google_calendar_imports[0].event_id='provider-private'
+    await assert.rejects(run(invalid),/Non-allowlisted/)
+    const missing=structuredClone(archive)
+    missing.records.google_calendar_imports[0].imported_by='synthetic-absent-actor'
+    await assert.rejects(run(missing),/Unmapped local/)
+    const impossible=structuredClone(archive)
+    impossible.records.google_agenda_decisions[0].choice='google'
+    await assert.rejects(run(impossible),/omits a historical decision/)
+    await target.exec(`DELETE FROM ayn_office.agenda_audit WHERE workspace_id='${workspace}' AND agenda_id='agenda-imported';
+      DELETE FROM ayn_office.agenda_entries WHERE workspace_id='${workspace}' AND id='agenda-imported';`)
+    await assert.rejects(run(archive),/Unmapped workspace-scoped/)
+    for(const name of [...tables,'google_calendar_connections','google_calendar_pull','google_oauth_states']) {
+      assert.equal((await target.query(`SELECT count(*)::int AS n FROM ayn_office.${name}`)).rows[0].n,0)
+    }
+    assert.equal(source.prepare('SELECT count(*) AS n FROM google_agenda_decisions').get().n,3)
+  } finally {
+    source.close()
+    await target.close()
+  }
+})

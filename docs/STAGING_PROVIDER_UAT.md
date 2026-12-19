@@ -56,3 +56,8 @@ memuat guard lease kandidat. Bukti lokal menguji retry Google dengan event
 ID tetap saat hasil provider tidak pasti, dan Push mengembalikan klaim yang
 terlalu dekat ke expiry sebelum mengirim. Kondisi live dan perilaku layar
 terkunci tetap harus dicatat melalui [checklist pemilik](V1_OWNER_UAT.md).
+
+[Preflight nama binding saja](STAGING_PROVIDER_PREFLIGHT.md) siap diuji
+sebelum jendela provider dibuka. Gunakan metadata staging dari operator;
+jangan salin nilai secret. Lulusnya preflight tidak mengaktifkan Cron atau
+menggantikan consent Google dan verifikasi notifikasi perangkat nyata.

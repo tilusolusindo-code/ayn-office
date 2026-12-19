@@ -196,3 +196,11 @@ paritas operasional atau izin cleanup. [Rencana integrasi Codex](V1_VISUAL_INTEG
 hanya perbandingan baca-saja; menunggu persetujuan visual. PWA iPhone,
 Google/Push nyata, konfigurasi scanner privat, dan regresi kandidat final
 tetap gerbang sebelum production.
+
+Bukti lanjutan: empat tabel surat/checklist lulus replay sintetis terpisah;
+enam tabel Google lulus dry-run metadata saja. [Scanner privat](PRIVATE_SCANNER_SIDECAR.md)
+lulus lokal pada daemon native, tetapi host always-on tanpa biaya tambahan,
+signature resmi live, dan binding/ACL production belum terverifikasi.
+[Preflight provider](STAGING_PROVIDER_PREFLIGHT.md) lulus tanpa membaca
+nilai secret; consent Google, iPhone, Push nyata dan persetujuan desain
+masih terbuka. Tidak ada perubahan staging atau deployment production.

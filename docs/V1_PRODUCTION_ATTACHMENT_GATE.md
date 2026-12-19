@@ -107,3 +107,11 @@ dan versi objek sesaat sebelum tindakan, izin penghapusan, serta prosedur
 pemulihan. Jangan menghapus baris di `storage.objects`; gunakan
 [API Storage setelah otorisasi](https://supabase.com/docs/guides/storage/management/delete-objects).
 Yang tidak punya provenance tidak otomatis dianggap yatim atau boleh dihapus.
+
+[Gateway ClamAV privat dan transport Worker](PRIVATE_SCANNER_SIDECAR.md)
+sekarang tersedia dan lulus tes lokal. Transport daemon yang diuji berjalan
+pada TCP loopback (bukan soket Unix yang ditolak pada uji awal).
+Gateway tidak menerbitkan verdict clean tanpa build yang dipin dan
+definisi segar. Uji dengan signature resmi pada host yang terotorisasi,
+pemasangan Access Service Auth/Tunnel dan ACL/audit/retensi masih wajib.
+Tidak ada route atau konfigurasi production yang dinyalakan.

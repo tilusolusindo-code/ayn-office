@@ -97,3 +97,19 @@ fixture tersebut, bukan importir lengkap histori produksi.
 - Angka replay operasional tetap **48 terverifikasi dan 10 tertunda**.
   Bukti arsip bukan izin cutover atau bukti dataset pengguna sudah aman
   dipindahkan.
+
+## Pemeriksaan lanjutan terhadap 10 tabel yang belum masuk inventaris utama
+
+- `node tests/postgres/history-timestamp-operational.mjs`: empat tabel
+  surat dan checklist lulus uji operasional sintetis terpisah. Validasi
+  transisi melalui trigger yang ada, pertahankan waktu sumber dalam
+  transaksi owner pada fixture yang dibatasi, dan cocokkan seluruh baris
+  serta SHA-256. PGlite dan PostgreSQL native 17.12 lulus. Bukti yang diubah,
+  aktor di luar scope, dan rollback diuji. Tidak ada grant runtime atau
+  perubahan trigger. Sumber umum dan cutover live tidak didukung oleh
+  fixture. Inventaris utama yang dijalankan terpisah tetap 48 tabel.
+- [Enam tabel Google](GOOGLE_LEGACY_ARCHIVE.md) lulus dry-run untuk scope,
+  kronologi dan klasifikasi. Bukti keputusan/audit tetap berbeda dari
+  runtime, dan asosiasi lama tidak diaktifkan. Deduplikasi event lama
+  serta pemilihan sumber data harus diputuskan sebelum menghubungkan
+  ulang Google. Ini tidak membuktikan impor production enam tabel.
