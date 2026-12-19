@@ -41,9 +41,10 @@ production atau mengubah guard untuk membuat demo terlihat lengkap.
   Data staging hanya melalui [fixture dan matriks UAT terarah](V1_STAGING_UAT.md);
   identitas kedua tidak dibuat otomatis dan tidak boleh menyetujui pengajuan
   atas nama pemilik yang sama.
-- **Histori:** latihan terakhir mencakup 32 tabel dan lima objek sintetis,
+- **Histori:** latihan terakhir mencakup 33 tabel dan lima objek sintetis,
   antara lain bukti keuangan rekonsiliasi, lampiran LPJ, snapshot keuangan,
-  audit, komentar, dan notifikasi Team Office terkait. Masih ada 26 tabel histori
+  audit, komentar, dan notifikasi Team Office terkait. Dua transfer melalui tiga generasi menjaga audit dan kotak masuk aktif.
+  Masih ada 25 tabel histori
   PostgreSQL yang belum diverifikasi. Ini bukan importir umum/live. Sebelum cutover: setujui
   cakupan domain, inventaris, urutan lintas event, rekonsiliasi dan pemulihan.
 
@@ -119,4 +120,17 @@ Jangan hapus resource rollback atau jalankan migrasi balik destruktif.
   aktual harus memakai [checklist pemilik](V1_OWNER_UAT.md).
 - [Gerbang produksi lampiran](V1_PRODUCTION_ATTACHMENT_GATE.md) sekarang
   memiliki adapter gagal-tertutup dan proposal kuota atomic yang diuji.
-  Scanner, ACL limiter, retensi dan unduhan masih belum diaktifkan.
+  Bukti unduh lokal juga menolak provenance yang hilang/kedaluwarsa, scope
+  yang berbeda dan byte yang berubah. Scanner, ACL, retensi, audit atomik
+  serta pembukaan unduh pada runtime masih belum aktif.
+
+## Integrasi frontend yang dikerjakan Codex
+
+- `feat/v1-premium-ui` dibuat dari checkpoint Dot `1d6386c` untuk Codex.
+  Dot tidak menulis kode UI di cabang tersebut; pekerjaan release gate tetap
+  pada `feat/v1-release-candidate`.
+- Setelah desain disetujui, tinjau diff dari basis bersama. Pertahankan logo
+  asli, cek perubahan kontrak/dependensi dan pisahkan perubahan backend yang
+  tidak diotorisasi. Integrasikan pada kandidat sebelum regresi final.
+- Readiness production tetap menunggu persetujuan desain, gerbang backend,
+  satu regresi terintegrasi, dan hasil UAT. Tidak ada merge/deployment sekarang.

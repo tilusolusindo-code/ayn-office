@@ -51,3 +51,22 @@ lulus 2 pengujian PGlite. QA pada PostgreSQL native dengan 20 koneksi per
 skenario menegakkan batas aktor (3), ruang kerja (6) dan global (3 kapasitas
 tersisa), total 12 dalam window bersama. Adapter lulus 5 tes terfokus.
 Proposal bukan migrasi bernomor dan tidak boleh dijalankan pada target live.
+
+## Bukti unduh dan referensi domain (lokal)
+
+`readProductionAttachment` hanya mengembalikan snapshot byte yang sama dengan
+ukuran dan digest baris yang sudah diotorisasi oleh server. Ia menolak sebelum
+menghubungi Storage bila bukti clean tidak tersedia, lalu mewajibkan pemeriksaan
+mandat/provenance ulang dan audit durable sebelum mengembalikan byte. Lima skenario
+unit lulus; adapter unggah terkait tetap lulus 5/5. Typecheck terarah lulus.
+
+[Proposal SQL bukti unduh](../database/postgres/proposals/production_attachment_download_evidence.sql)
+memeriksa referensi tugas, bukti keuangan atau arsip yang cocok, workspace, digest,
+ukuran, ID kebijakan dan batas waktu pemindaian. Uji PGlite memakai migrasi aplikasi
+aktual dan data sintetis; tanpa bucket dan tanpa grant runtime. Fungsi hanya
+menjawab cocok/tidak, **bukan** otorisasi mandat, bukti audit atomik, atau izin
+hapus. ID kebijakan aktif dan ambang waktu harus dipilih server. Lapisan audit
+transactional dan ACL minimal masih perlu diintegrasikan; tidak ada route yang
+membaca lampiran production. Untuk cleanup, objek hanya boleh dihapus melalui
+[API Storage](https://supabase.com/docs/guides/storage/management/delete-objects),
+bukan menghapus metadata lewat SQL.

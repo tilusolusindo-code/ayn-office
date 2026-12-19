@@ -460,3 +460,21 @@ setelah login, dan sebelum cutover resmi.
   diuji baca-saja di staging. Nilai awal untuk file fixture: nol metadata
   aplikasi, nol objek privat terkait dan nol audit unduh. Ini bukan
   kegagalan Storage; uji byte setelah login masih menunggu pemilik.
+
+
+### V1 · Jalur kerja Codex dan gerbang backend lokal
+
+- Baseline Codex frontend `feat/v1-premium-ui` dipisahkan pada `1d6386c`.
+  Dot melanjutkan kandidat backend tanpa perubahan UI, API publik, autentikasi,
+  konfigurasi Cloudflare/Supabase, migrasi live, merge, atau deployment.
+- Latihan histori lokal lulus untuk 33 tabel dan 5 objek sintetis; 25 tabel
+  masih pending. Dua transfer Team Office melewati tiga generasi, termasuk
+  kembali ke PA awal. Audit, komentar dan status baca tetap sama; notifikasi
+  lama tidak muncul dalam kotak masuk aktif. Tiga tes perencana replay lulus.
+- Adapter unduh production dan proposal SQL pembuktian referensi lulus lima
+  tes unit, satu uji PGlite memakai migrasi aplikasi, serta typecheck terarah.
+  Lima tes adapter unggah terkait juga lulus. Jalur unduh tetap tidak terpasang;
+  scanner, kebijakan retensi, audit atomik, dan grant runtime belum aktif.
+- Setelah persetujuan tampilan Codex, integrasikan hasilnya hanya ke kandidat
+  terlebih dahulu, lalu jalankan regresi final. Ikuti [gerbang V1](V1_RELEASE_GATE.md)
+  dan [checklist pemilik](V1_OWNER_UAT.md) untuk item yang belum bisa ditutup.

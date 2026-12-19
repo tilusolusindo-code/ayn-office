@@ -34,10 +34,12 @@ tertutup, rekonsiliasi semua tabel/objek privat, dan runbook cutover/rollback.
 ## Hasil checkpoint lanjutan
 
 Inventaris lokal menemukan 68 tabel D1 dan 66 tabel PostgreSQL. Latihan
-membuktikan 32 tabel berisi fixture dan 5 objek privat yang sama byte serta
-digest. Sebanyak 26 tabel histori PostgreSQL masih pending, delapan tabel
+membuktikan 33 tabel berisi fixture dan 5 objek privat yang sama byte serta
+digest. Sebanyak 25 tabel histori PostgreSQL masih pending, delapan tabel
 sesi/opt-in/integrasi dimulai ulang tanpa impor, dan dua tabel hanya milik
 simulator D1. Trigger Team Office harus membuat notifikasi dengan penerima,
 cakupan, generasi dan waktu yang cocok sebelum ID/status baca lama
-dipertahankan. Audit transfer, checklist dan generasi penugasan lanjutan
-masih pending. Tidak ada snapshot atau cutover data sungguhan.
+dipertahankan. Dua transfer tugas berstatus assigned (tiga generasi, termasuk kembali ke
+PA semula) menguji kesetaraan audit, komentar, ID/status baca notifikasi dan
+pembatasan kotak masuk ke generasi aktif. Perubahan status dan checklist tugas
+serta variasi transfer lain masih pending. Tidak ada snapshot atau cutover data sungguhan.

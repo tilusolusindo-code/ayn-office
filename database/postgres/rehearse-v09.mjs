@@ -10,6 +10,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { checkPrivateAssetParity } from './check-private-asset-parity.mjs'
 import { inspectSyntheticInventory } from './history-inventory.mjs'
 import { chronologicalHistory } from './history-timeline.mjs'
+import { planTeamReplay } from './history-team.mjs'
 
 const d1Migrations=new URL('../migrations/',import.meta.url)
 const pgMigrations=new URL('./',import.meta.url)
@@ -30,7 +31,7 @@ const size=(key)=>objects[key].length
 
 // Explicit allowlist: no existing workspace, login state, provider credentials or queues ever opened.
 const orderedTables=['workspaces','identities','mandates','agenda_entries','team_tasks','team_task_audit','team_task_notifications',
-  'team_task_comments','team_task_comment_audit','team_task_comment_notifications','team_task_attachments',
+  'team_task_comments','team_task_comment_audit','team_task_comment_notifications','team_task_transfers','team_task_attachments',
   'pora_programs','pora_events','pora_program_audit','pora_event_audit','access_events',
   'finance_entries','finance_proofs','finance_entry_audit',
   'pora_event_reports','pora_event_report_audit','pora_report_finance_snapshots','finance_proof_reads','finance_export_audit','pora_report_exports',
@@ -46,10 +47,12 @@ const projections={
 }
 const seed=(db)=>{
   db.exec(`INSERT INTO workspaces(id,name) VALUES ('synthetic-v09','Synthetic V0.9');
-    INSERT INTO identities VALUES ('synthetic-owner','owner@example.invalid',${time}),('synthetic-pa','pa@example.invalid',${time});
+    INSERT INTO identities VALUES ('synthetic-owner','owner@example.invalid',${time}),('synthetic-pa','pa@example.invalid',${time}),
+      ('synthetic-relief','relief@example.invalid',${time});
     INSERT INTO mandates(id,subject,workspace_id,role,parent_id,starts_at,expires_at) VALUES
       ('fixture-owner','synthetic-owner','synthetic-v09','owner',NULL,${time-120},${time+3600}),
-      ('fixture-pa','synthetic-pa','synthetic-v09','assistant','fixture-owner',${time-120},${time+1200});
+      ('fixture-pa','synthetic-pa','synthetic-v09','assistant','fixture-owner',${time-120},${time+1200}),
+      ('fixture-relief','synthetic-relief','synthetic-v09','assistant','fixture-owner',${time-120},${time+1200});
     INSERT INTO sessions(id_hash,subject,started_at,expires_at) VALUES ('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','synthetic-owner',${time-60},${time+1000});
     INSERT INTO push_demo_devices VALUES ('old-fixture-device','synthetic-owner','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',${time-60});
     INSERT INTO agenda_entries VALUES ('synthetic-v09','agenda-fixture','synthetic-owner','office','Synthetic agenda','','',
@@ -62,6 +65,20 @@ const seed=(db)=>{
       WHERE task_id='task-fixture' AND kind='task_assigned';
     UPDATE team_task_comment_notifications SET read_at=${time+30}
       WHERE comment_id='task-comment-fixture';
+    INSERT INTO team_task_transfers(task_id,version,assignment_generation,actor_mandate_id,previous_assignee_id,
+      new_assignee_id,previous_status,previous_due_at,new_due_at,reason,occurred_at)
+      VALUES ('task-fixture',2,2,'fixture-owner','fixture-pa','fixture-relief','assigned',
+        ${time+600},${time+900},'Synthetic handoff',${time+40});
+    INSERT INTO team_task_comments(id,task_id,author_mandate_id,body,created_at,assignment_generation)
+      VALUES ('task-comment-relief','task-fixture','fixture-owner','Synthetic note for relief',${time+50},2);
+    UPDATE team_task_notifications SET read_at=${time+55}
+      WHERE task_id='task-fixture' AND assignment_generation=2 AND kind='task_reassigned';
+    INSERT INTO team_task_transfers(task_id,version,assignment_generation,actor_mandate_id,previous_assignee_id,
+      new_assignee_id,previous_status,previous_due_at,new_due_at,reason,occurred_at)
+      VALUES ('task-fixture',3,3,'fixture-owner','fixture-relief','fixture-pa','assigned',
+        ${time+900},${time+1100},'Synthetic return',${time+60});
+    INSERT INTO team_task_comments(id,task_id,author_mandate_id,body,created_at,assignment_generation)
+      VALUES ('task-comment-return','task-fixture','fixture-pa','Synthetic return note',${time+70},3);
     INSERT INTO pora_programs(workspace_id,id,name,description,created_by_mandate_id,updated_by_mandate_id,created_at,updated_at)
       VALUES ('synthetic-v09','program-fixture','Synthetic program','','fixture-owner','fixture-owner',${time-50},${time-50});
     INSERT INTO pora_events(workspace_id,id,program_id,name,description,venue,starts_at_ms,ends_at_ms,status,
@@ -203,6 +220,28 @@ try {
     await tx.query("SELECT set_config('ayn.subject','',true),set_config('ayn.session_token','',true),set_config('ayn.mandate','',true)")
     await tx.query('DELETE FROM sessions WHERE id_hash=$1',[fixtureHash])
   }
+  // Only this assigned-to-assigned synthetic path is modeled. The transfer logs
+  // give the original assignee/due date and the generation in which comments
+  // must trigger; inserting only final snapshots would lose older notifications.
+  const mandateById=new Map(snapshot.mandates.rows.map(row=>[row.id,row]))
+  const teamPlans=new Map(snapshot.team_tasks.rows.map(task=>[task.id,planTeamReplay(task,
+    snapshot.team_task_transfers.rows.filter(row=>row.task_id===task.id),
+    snapshot.team_task_comments.rows.filter(row=>row.task_id===task.id),mandateById)]))
+  async function replayTeam(tx) {
+    const counts=new Map()
+    for (const {steps} of teamPlans.values()) {
+      for (const [name,row] of steps) {
+        const {columns}=snapshot[name]
+        const result=await tx.query('INSERT INTO '+quote(name)+' ('+columns.map(quote).join(',')+') VALUES ('+
+          columns.map((_,i)=>'$'+(i+1)).join(',')+')',columns.map(key=>row[key]))
+        assert.equal(result.affectedRows,1)
+        counts.set(name,(counts.get(name)??0)+1)
+      }
+    }
+    for (const name of ['team_task_comments','team_task_transfers']) {
+      assert.equal(counts.get(name)??0,snapshot[name].rows.length)
+    }
+  }
   // Preserve source notification IDs and read markers only after the target trigger
   // independently produced the same recipient, generation, event and timestamp.
   async function restoreNotificationIdentity(tx,name,columns,rows) {
@@ -231,7 +270,8 @@ try {
       return await target.transaction(async tx=>{
         await tx.exec('SET LOCAL search_path=ayn_office,pg_catalog')
         for (const [name,{columns,rows}] of Object.entries(snapshot)) {
-          if (derived.has(name)||name==='finance_proofs') continue
+          if (derived.has(name)||['finance_proofs','team_task_comments','team_task_transfers'].includes(name)) continue
+          if (name==='team_task_notifications') await replayTeam(tx)
           if (name==='finance_proof_reads') await replayHistory(tx)
           if (name==='team_task_notifications'||name==='team_task_comment_notifications') {
             await restoreNotificationIdentity(tx,name,columns,rows)
@@ -242,6 +282,11 @@ try {
           const command=`INSERT INTO ${quote(name)} (${names.map(quote).join(',')}) VALUES (${placeholders.join(',')})`
           for (const row of rows) {
             let values=row
+            if (name==='team_tasks') {
+              const {initialAssignee,initialDue}=teamPlans.get(row.id)
+              values={...row,assignee_mandate_id:initialAssignee,due_at:initialDue,
+                version:'1',assignment_generation:'1',updated_by_mandate_id:row.created_by_mandate_id}
+            }
             if (name==='finance_entries') {
               const [initial]=chronologically('finance_entry_audit','entry_id',row.id,row.workspace_id)
               assert.equal(initial?.version,'1')
@@ -262,6 +307,14 @@ try {
         for (const [name,{columns,rows}] of Object.entries(snapshot)) {
           assert.deepEqual(canonicalJson((await tx.query(`SELECT ${cells(columns,name)} FROM ${quote(name)}`)).rows,columns),
             canonicalJson(rows,columns),name)
+        }
+        // Raw rows from all generations are retained, but an inbox must not
+        // expose older assignment periods even after the assignee returns.
+        for (const view of ['visible_team_task_notifications','visible_team_comment_notifications']) {
+          const visible=(await tx.query('SELECT id FROM '+quote(view)+' ORDER BY id')).rows.map(row=>row.id)
+          const sourceVisible=source.prepare('SELECT id FROM '+quote(view)+' ORDER BY id').all().map(row=>row.id)
+          assert.equal(visible.length,1)
+          assert.deepEqual(visible,sourceVisible)
         }
         const finalized=(await tx.query(`SELECT event_id,report_version::int,accepted_expense::int,reconciled_expense::int
           FROM pora_report_finance_snapshots ORDER BY event_id`)).rows
@@ -303,7 +356,7 @@ try {
   }
   assert.equal(source.prepare('SELECT COUNT(*) AS count FROM push_demo_devices').get().count,1)
   console.log(JSON.stringify({status:'verified',tables,inventory,
-    objects:parity.target.objects,creditsRemaining:10,sourceUnchanged:true,rollbackDatabaseAndFiles:true,requiresNewSessionAndOptIn:true,financeProofRuntimeGuardPreserved:true,lpjSnapshotParity:true},null,2))
+    objects:parity.target.objects,creditsRemaining:10,sourceUnchanged:true,rollbackDatabaseAndFiles:true,requiresNewSessionAndOptIn:true,financeProofRuntimeGuardPreserved:true,lpjSnapshotParity:true,teamTransferGenerationParity:true},null,2))
 } finally {
   try {source.close();await target.close()} finally {await rm(root,{recursive:true,force:true})}
 }
