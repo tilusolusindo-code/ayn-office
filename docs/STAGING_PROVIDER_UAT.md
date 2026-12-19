@@ -61,3 +61,21 @@ terkunci tetap harus dicatat melalui [checklist pemilik](V1_OWNER_UAT.md).
 sebelum jendela provider dibuka. Gunakan metadata staging dari operator;
 jangan salin nilai secret. Lulusnya preflight tidak mengaktifkan Cron atau
 menggantikan consent Google dan verifikasi notifikasi perangkat nyata.
+
+### Batas waktu Push sungguhan
+
+Untuk build staging browser Push, selain flag dan binding terpisah, atur
+`AYN_STAGING_PUSH_UAT_START_AT` dan `AYN_STAGING_PUSH_UAT_END_AT` sebagai UTC
+canonical (`YYYY-MM-DDTHH:mm:ssZ`). Jendela maksimal 60 menit, belum
+kedaluwarsa saat build, dan jadwal buka tidak lebih dari 24 jam ke depan.
+Worker memverifikasi origin staging dan hanya membuka runner browser Push
+selama jendela aktif, memeriksa lagi sebelum HTTP, serta membatasi timeout
+dan TTL berdasarkan waktu tersisa. Simulasi saja tetap tidak memakai jaringan
+dan tidak memerlukan jendela. Pencabutan subscription tetap tersedia sesudah
+jendela ditutup. Ini bukan pengganti penghentian Cron dan verifikasi UAT
+perangkat nyata; tidak mengubah Google Calendar atau production.
+
+Android dan iPhone fisik sudah memasang PWA pada versi staging yang sama.
+Itu hanya bukti instalasi. Tunggu kesiapan jendela provider untuk menguji
+opt-in, tampilan layar terkunci, deduplikasi dan pencabutan akses; jangan
+mengulang Storage sebagai bagian uji Push.

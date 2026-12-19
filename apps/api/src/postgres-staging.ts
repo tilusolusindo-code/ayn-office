@@ -24,6 +24,7 @@ import { commerceDemoRoutes } from './commerce-demo/routes'
 import { postgresCommerce } from './commerce-demo/postgres-commerce'
 import { pushDemoRoutes } from './push/routes'
 import { pushSimulationEnabled } from './push/repository'
+import { stagingPushUatDeadline } from './push/uat-window'
 import { postgresPushRepository } from './push/postgres-repository'
 import { runPostgresPushSimulation } from './push/postgres-service'
 import {postgresApprovals} from './approvals/postgres-approvals'
@@ -177,7 +178,8 @@ export function createPostgresStaging(
         const sync=connect(env.AYN_HYPERDRIVE)
         context.waitUntil(runAgendaSyncBatch(postgresAgendaSyncJobs(sync),google,googleFetch).finally(()=>sync.close()))
       }
-      if (pushSimulationEnabled(env) && env.AYN_PUSH_HYPERDRIVE
+      if (pushSimulationEnabled(env) && (env.ENABLE_WEB_PUSH_TRANSPORT!=='true'||stagingPushUatDeadline(env))
+        && env.AYN_PUSH_HYPERDRIVE
         && env.AYN_PUSH_HYPERDRIVE.connectionString!==env.AYN_HYPERDRIVE.connectionString) {
         const runner=connect(env.AYN_PUSH_HYPERDRIVE)
         context.waitUntil(runPostgresPushSimulation(runner,env).finally(()=>runner.close()))

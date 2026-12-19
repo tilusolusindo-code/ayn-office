@@ -3,6 +3,7 @@ import type { QueryClient,TransactionClient } from '../access/postgres-delegatio
 import { pushSimulationEnabled } from './repository'
 import type { DemoTransport } from './service'
 import { webPushTransport } from './web-transport'
+import { stagingPushUatDeadline } from './uat-window'
 
 const queue='ayn_office.push_demo_deliveries'
 const eligible='ayn_office.push_demo_eligible_events()'
@@ -12,7 +13,8 @@ const minimumLeaseSeconds=10
 type Delivery={device_id:string;event_id:string}
 export async function runPostgresPushSimulation(db:QueryClient & TransactionClient,env:WorkerBindings,
   fixture:DemoTransport=async()=>202,network:typeof fetch=fetch) {
-  if (!pushSimulationEnabled(env)) return
+  if (!pushSimulationEnabled(env)||
+    (env.ENABLE_WEB_PUSH_TRANSPORT==='true'&&!stagingPushUatDeadline(env))) return
   const browser=webPushTransport(env,network)
   await db.transaction(async tx=>{
     await tx.query(`DELETE FROM ayn_office.push_demo_devices WHERE id IN (SELECT id FROM ayn_office.push_demo_expired_devices LIMIT 100)`)

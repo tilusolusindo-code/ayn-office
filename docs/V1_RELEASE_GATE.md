@@ -205,3 +205,8 @@ signature resmi live, dan binding/ACL production belum terverifikasi.
 [Preflight provider](STAGING_PROVIDER_PREFLIGHT.md) lulus tanpa membaca
 nilai secret; consent Google, iPhone, Push nyata dan persetujuan desain
 masih terbuka. Tidak ada perubahan staging atau deployment production.
+
+Guard jendela Push staging kini diuji lokal dengan awal/akhir UTC (maksimal
+60 menit). Tidak memulai pengiriman jika jendela hilang, belum dibuka, atau
+habis. Google dan Push staging masih nonaktif, role runner terpisah, Cron
+kosong. Belum ada aktivasi, pengujian provider nyata, atau perubahan UI.

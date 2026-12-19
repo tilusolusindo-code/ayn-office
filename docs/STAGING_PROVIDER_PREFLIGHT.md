@@ -26,3 +26,9 @@ dan [rollback terverifikasi](V1_STAGING_UAT.md). Untuk tes lokal:
 ID Hyperdrive HTTP dan runner dipin pada binding staging yang terverifikasi.
 Jika staging sengaja dirotasi, verifikasi ulang scope SQL dan ubah pin lewat
 checkpoint terpisah; ID berbeda tidak dianggap aman otomatis.
+
+Untuk Push nyata, metadata harus menyertakan `pushUatStartAt` dan
+`pushUatEndAt` dalam UTC kanonis `YYYY-MM-DDTHH:mm:ssZ`. Maksimal 60
+menit, harus belum habis, dan mulainya tidak lebih dari 24 jam setelah
+preflight. Nilai harus sama dengan binding build yang akan diaudit.
+Google-only tidak membutuhkan jendela Push.

@@ -14,6 +14,9 @@ export interface WorkerBindings {
   ENABLE_DEMO?: string
   ENABLE_PUSH_SIMULATION?: string
   ENABLE_WEB_PUSH_TRANSPORT?: string
+  AYN_PUSH_UAT_ORIGIN?: string
+  AYN_PUSH_UAT_START_AT?: string
+  AYN_PUSH_UAT_END_AT?: string
   WEB_PUSH_VAPID_SUBJECT?: string
   WEB_PUSH_VAPID_PUBLIC_KEY?: string
   WEB_PUSH_VAPID_PRIVATE_KEY?: string

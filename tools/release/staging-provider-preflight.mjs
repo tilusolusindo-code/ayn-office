@@ -14,6 +14,7 @@ const evidenceKeys=new Set([
   'accountId','worker','origin','mode','accessPrivacyConfirmed','totpRequired','previewUrls',
   'rollbackVersion','currentCron','flags','secretBindingNames','oauthRedirectUri','googleConsoleRedirectUri',
   'httpHyperdriveId','runnerHyperdriveId','knownProductionHyperdriveIds','runnerRoleMembershipConfirmed',
+  'pushUatStartAt','pushUatEndAt',
 ])
 const postgresId=/^[a-f0-9]{32}$/
 const modeFlags=['ENABLE_POSTGRES_STAGING_GOOGLE','ENABLE_WEB_PUSH_TRANSPORT','ENABLE_PUSH_SIMULATION','ENABLE_DEMO']
@@ -21,10 +22,15 @@ const googleSecrets=['GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','GOOGLE_TOKEN_KEY
 const pushSecrets=['WEB_PUSH_VAPID_SUBJECT','WEB_PUSH_VAPID_PUBLIC_KEY','WEB_PUSH_VAPID_PRIVATE_KEY']
 const allowedSecrets=new Set(['SUPABASE_STORAGE_SECRET_KEY',...googleSecrets,...pushSecrets])
 const record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)
+function utcEpoch(value) {
+  if(typeof value!=='string'||value.length!==20||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(value)) return NaN
+  const time=Date.parse(value)
+  return Number.isFinite(time)&&new Date(time).toISOString()===value.slice(0,-1)+'.000Z'?time:NaN
+}
 const id=value=>typeof value==='string'&&value.length===32&&postgresId.test(value)
 
 /** Evaluate a names-only offline snapshot. Never log supplied input. */
-export function stagingProviderPreflight(snapshot) {
+export function stagingProviderPreflight(snapshot,now=Date.now()) {
   if (!record(snapshot)||Object.keys(snapshot).some(key=>!evidenceKeys.has(key))) return {ready:false,checks:['INVALID_EVIDENCE']}
   const errors=[]
   if (snapshot.accountId!==staging.accountId || snapshot.worker!==staging.worker ||
@@ -50,6 +56,12 @@ export function stagingProviderPreflight(snapshot) {
   }
   if (google&&googleSecrets.some(name=>!has(name))) errors.push('MISSING_GOOGLE_SECRET_BINDINGS')
   if (push&&pushSecrets.some(name=>!has(name))) errors.push('MISSING_PUSH_SECRET_BINDINGS')
+  if (push) {
+    const opens=utcEpoch(snapshot.pushUatStartAt),closes=utcEpoch(snapshot.pushUatEndAt)
+    if (!(Number.isFinite(now)&&closes>opens&&closes-opens<=3_600_000&&closes>now&&opens<=now+86_400_000)) {
+      errors.push('PUSH_UAT_WINDOW_INVALID')
+    }
+  }
   const http=snapshot.httpHyperdriveId
   const runner=snapshot.runnerHyperdriveId
   const knownProduction=snapshot.knownProductionHyperdriveIds

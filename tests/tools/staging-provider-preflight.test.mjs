@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath, URL } from 'node:url'
 import { stagingProviderPreflight } from '../../tools/release/staging-provider-preflight.mjs'
 
+const evidenceAt=Date.parse('2026-12-20T01:00:00Z')
 const origin='https://ayn-office-postgres-staging.adityaluthfifatih.workers.dev'
 const google={ENABLE_POSTGRES_STAGING_GOOGLE:true}
 const push={ENABLE_WEB_PUSH_TRANSPORT:true,ENABLE_PUSH_SIMULATION:true,ENABLE_DEMO:true}
@@ -14,6 +15,7 @@ const create=(flags,required=[])=>({
   accountId:'13e2dfb297f8a9691e35439e594d731d',worker:'ayn-office-postgres-staging',
   origin,mode:'development',accessPrivacyConfirmed:true,totpRequired:true,previewUrls:false,
   rollbackVersion:'11111111-2222-3333-4444-555555555555',currentCron:[],
+  pushUatStartAt:'2026-12-20T01:00:00Z',pushUatEndAt:'2026-12-20T01:30:00Z',
   oauthRedirectUri:origin+'/',googleConsoleRedirectUri:origin+'/',
   httpHyperdriveId:'150d76123c9341019f239602b89a05c0',runnerHyperdriveId:'74a53463107a439c9da8856c03f3ab4c',runnerRoleMembershipConfirmed:true,
   knownProductionHyperdriveIds:['c'.repeat(32)], flags,
@@ -22,7 +24,7 @@ const create=(flags,required=[])=>({
 
 test('accepts exact staged metadata with Google or Push independently opted in',()=>{
   for(const [flags,secrets] of [[google,googleSecrets],[push,pushSecrets],[{...google,...push},[...googleSecrets,...pushSecrets]]]) {
-    assert.deepEqual(stagingProviderPreflight(create(flags,secrets)),{ready:true,checks:[]})
+    assert.deepEqual(stagingProviderPreflight(create(flags,secrets),evidenceAt),{ready:true,checks:[]})
   }
 })
 
@@ -43,8 +45,11 @@ test('fails closed for mixed runtime, wrong callback, absent names or shared run
     [{flags:{...push,ENABLE_PUSH_SIMULATION:false}},'PUSH_RUNNER_NOT_ISOLATED'],
     [{knownProductionHyperdriveIds:[good.runnerHyperdriveId]},'HYPERDRIVE_TARGET_INVALID'],
     [{flags:{}},'NO_PROVIDER_REQUESTED'],
+    [{pushUatEndAt:undefined},'PUSH_UAT_WINDOW_INVALID'],
+    [{pushUatEndAt:'2026-12-20T02:01:00Z'},'PUSH_UAT_WINDOW_INVALID'],
+    [{pushUatStartAt:'2026-12-19T23:00:00Z',pushUatEndAt:'2026-12-20T00:00:00Z'},'PUSH_UAT_WINDOW_INVALID'],
   ]) {
-    const result=stagingProviderPreflight({...good,...change})
+    const result=stagingProviderPreflight({...good,...change},evidenceAt)
     assert.equal(result.ready,false)
     assert.ok(result.checks.includes(code),code)
   }

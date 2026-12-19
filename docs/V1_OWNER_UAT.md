@@ -13,14 +13,9 @@ atau menjalankan migrasi. Jangan setujui production lewat checklist ini.
       Buka lokasi katalog pada agenda sintetis dan filter status/wilayah PORA.
       Setelah kandidat Codex diperbarui, cek lagi titik Agenda yang dipilih
       secara eksplisit dan pembaruan aplikasi dari ikon Home Screen.
-- [ ] **Storage dengan browser terautentikasi.** Simpan lampiran
-      `AYN-Office-UAT-Storage.txt` dari percakapan ini. Di staging, buka
-      **Sekretariat → Buka pusat dokumen → Buka [UAT] Notula koordinasi →
-      Buka lampiran arsip**, unggah file sekali, lalu unduh. Pastikan file
-      hasil unduhan bisa dibuka dan kalimatnya sama. Beri tahu bila unduhan
-      gagal atau nama berubah. Saya akan membandingkan bukti digest/ukuran
-      dan audit upload/download pada dokumen sintetis itu. Jangan unggah
-      dokumen lain atau hapus objek lewat dashboard.
+- [x] **Storage staging terautentikasi.** Unggah dan unduh fixture
+      berhasil di Android. Metadata checksum/ukuran, objek privat dan audit
+      cocok. Tidak perlu mengulang upload/download.
 - [x] **PWA Android fisik.** Instalasi sungguhan dikonfirmasi, bukan pintasan.
       Ikon layar utama membuka aplikasi tanpa bilah alamat Chrome.
 - [x] **PWA iPhone fisik.** Login, instalasi PWA dan peluncuran standalone

@@ -1,5 +1,6 @@
 import {bindings,defineConfig} from 'cf/config'
 import {POSTGRES_STAGING_ORIGIN} from '../api/src/postgres-staging-origin.ts'
+import {validStagingPushBuildWindow} from '../api/src/push/uat-window.ts'
 import * as entrypoint from '../api/src/postgres-staging.ts' with {type:'cf-worker'}
 
 export function postgresStagingConfig(withOfficeAssets = false) {
@@ -17,7 +18,14 @@ export function postgresStagingConfig(withOfficeAssets = false) {
   const pushSimulation = process.env.AYN_STAGING_PUSH_SIMULATION === 'true'
   const browserPush = process.env.AYN_STAGING_WEB_PUSH === 'true'
   const google = process.env.AYN_STAGING_GOOGLE_CALENDAR === 'true'
-  if (browserPush && !pushSimulation) throw new Error('Staging Web Push requires the isolated synthetic Push runner')
+  const pushStarts=process.env.AYN_STAGING_PUSH_UAT_START_AT
+  const pushEnds=process.env.AYN_STAGING_PUSH_UAT_END_AT
+  if (browserPush) {
+    if (!pushSimulation) throw new Error('Staging Web Push requires the isolated synthetic Push runner')
+    if (!pushStarts||!pushEnds||!validStagingPushBuildWindow(pushStarts,pushEnds)) {
+      throw new Error('Staging Web Push requires a bounded UTC UAT window of at most one hour')
+    }
+  }
   if ((pushId && (!/^[a-f0-9]{32}$/.test(pushId) || pushId===id || pushId==='62a2c0b759734c7c8bb42d648a3f8228')) ||
       (pushSimulation && !pushId)) {
     throw new Error('Push simulation needs a separate staging-only Hyperdrive role')
@@ -51,8 +59,11 @@ export function postgresStagingConfig(withOfficeAssets = false) {
           GOOGLE_CLIENT_SECRET:bindings.secret(),
           GOOGLE_TOKEN_KEY:bindings.secret(),
         } : {}),
-        ...(browserPush ? {
+        ...(browserPush && pushStarts && pushEnds ? {
           ENABLE_WEB_PUSH_TRANSPORT:bindings.text('true'),
+          AYN_PUSH_UAT_ORIGIN:bindings.text(POSTGRES_STAGING_ORIGIN),
+          AYN_PUSH_UAT_START_AT:bindings.text(pushStarts),
+          AYN_PUSH_UAT_END_AT:bindings.text(pushEnds),
           WEB_PUSH_VAPID_SUBJECT:bindings.secret(),
           WEB_PUSH_VAPID_PUBLIC_KEY:bindings.secret(),
           WEB_PUSH_VAPID_PRIVATE_KEY:bindings.secret(),

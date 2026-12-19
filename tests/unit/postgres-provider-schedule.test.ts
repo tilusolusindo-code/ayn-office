@@ -84,3 +84,23 @@ it('never opens the Push queue with the HTTP connection and preserves dry-run is
   expect(isolated.clients[1]?.close).toHaveBeenCalledOnce()
   expect(isolated.network).not.toHaveBeenCalled()
 })
+
+it('opens no browser-Push runner with a missing or closed staging UAT window',async()=>{
+  const now=Date.now()
+  const utc=(time:number)=>new Date(time).toISOString().replace(/\.\d+Z$/,'Z')
+  const push={...env,ENABLE_DEMO:'true',ENABLE_PUSH_SIMULATION:'true',ENABLE_WEB_PUSH_TRANSPORT:'true',
+    AYN_PUSH_HYPERDRIVE:{connectionString:'postgres://runner.invalid'},
+    AYN_PUSH_UAT_ORIGIN:POSTGRES_STAGING_ORIGIN,AYN_PUSH_UAT_START_AT:utc(now-60_000)}
+  for(const config of [push,{...push,AYN_PUSH_UAT_END_AT:utc(now-1000)}]) {
+    const {schedule,clients,network}=harness()
+    await schedule(config)
+    expect(clients).toHaveLength(1)
+    expect(network).not.toHaveBeenCalled()
+  }
+  const open=harness()
+  await open.schedule({...push,AYN_PUSH_UAT_END_AT:utc(now+600_000)})
+  expect(open.clients).toHaveLength(2)
+  expect(open.clients[1]?.connectionString).toBe('postgres://runner.invalid')
+  expect(open.clients[1]?.close).toHaveBeenCalledOnce()
+  expect(open.network).not.toHaveBeenCalled()
+})

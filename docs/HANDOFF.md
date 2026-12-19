@@ -630,3 +630,15 @@ pembacaan deployment tidak menemukan perubahan versi (`40d484b`,
 Worker `0a148d94-0dd1-4cde-906b-c2cab733f70a`, 100%).
 Tidak ada pengulangan Storage atau deployment. Ini tidak mencakup Push
 browser nyata, Google OAuth, persetujuan desain, atau regresi versi final.
+
+### V1 · Jendela Web Push staging dibatasi
+
+Guard runner dan transport mensyaratkan batas awal/akhir UTC, origin staging
+kanonis, dan durasi maksimum 60 menit. Transport memeriksa lagi sesaat
+sebelum mengirim dan membatasi TTL/deadline permintaan. Uji dua suite fokus
+7/7 dan preflight metadata 3/3 lulus; simulasi tanpa jaringan dipertahankan.
+Pembacaan konfigurasi staging hanya memeriksa nama binding: Google/Web Push
+masih mati, secret provider belum dipasang, runner terpisah dan Cron kosong.
+Hasil PWA Android/iPhone fisik tidak berarti Push sudah lulus pada perangkat.
+Tidak ada perubahan cloud atau production dari checkpoint ini.
+Typecheck terarah untuk modul runtime dan tes yang berubah juga lulus.
