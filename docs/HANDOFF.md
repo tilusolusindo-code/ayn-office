@@ -89,6 +89,7 @@ V0.8 · mobile, aksesibilitas, instalasi PWA dan performa frontend selesai dalam
 ### Penutupan QA dan audit kesiapan integrasi
 
 - Regresi selesai lintas percobaan: Vitest 73/79 di full run + 6/6 timeout lulus pada pengulangan serial; Playwright 42/46 di full run + 4/4 timeout lulus pada pengulangan serial. Uji terarah V0.8 16/16; budget build, typecheck, lint, dan build lulus. Ini bukan satu full run tanpa timeout.
+- Pemeriksaan lanjutan 19 Desember 2026: checkpoint `9fd4a92` sudah mencatat hasil untuk seluruh kasus regresi lokal V0.8. Tidak ada kasus regresi lokal yang masih tertunda dalam catatan, sehingga tidak ada pengujian yang dijalankan ulang. Checkout dari sesi sebelumnya tidak tersedia di komputer cloud saat diperiksa; perubahan lokal yang belum di-commit tidak dapat diverifikasi. Uji staging Cloudflare Access dan perangkat nyata tetap di luar cakupan pemeriksaan ini.
 - [Audit integrasi V0.8](V08_INTEGRATION_READINESS.md) membandingkan UI `33a31f8` dengan migrasi Codex `c0fa117`: rute IAM, Agenda dan Google dengan fixture PostgreSQL tersedia dalam cakupan staging, tetapi login Access/browser live, konfigurasi Google dan aset UI staging, Cron, Storage aplikasi serta migrasi modul lain belum membuktikan paritas. Tidak ada perubahan backend, merge, atau deployment dalam penutupan audit.
 
 ## File, migrasi, dan verifikasi
