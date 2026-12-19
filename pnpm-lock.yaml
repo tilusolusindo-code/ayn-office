@@ -103,6 +103,18 @@ importers:
         specifier: ^8.4.4
         version: 8.4.4(@types/node@24.19.5)(jiti@2.7.0)
 
+  apps/runtime-probe:
+    devDependencies:
+      '@cloudflare/vite-plugin':
+        specifier: ^2.0.0
+        version: 2.1.0(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0))(workerd@1.20261210.1)
+      cf:
+        specifier: ^1.1.0
+        version: 1.1.0(@types/node@24.19.5)
+      vite:
+        specifier: ^8.4.4
+        version: 8.4.4(@types/node@24.19.5)(jiti@2.7.0)
+
   packages/contracts:
     dependencies:
       zod:

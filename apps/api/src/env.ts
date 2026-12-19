@@ -20,6 +20,7 @@ export interface WorkerBindings {
   GOOGLE_TOKEN_KEY?: string
   ATTACHMENT_PROVIDER?: string
   SUPABASE_PROJECT_REF?: string
+  SUPABASE_STORAGE_SECRET_KEY?: string
   SUPABASE_STORAGE_SERVICE_ROLE_KEY?: string
   TASK_ATTACHMENTS?: AttachmentBucket
   DB?: D1Database

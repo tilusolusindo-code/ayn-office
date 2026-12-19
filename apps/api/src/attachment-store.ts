@@ -8,13 +8,13 @@ function objectPath(key:string) {
   return key.split('/').map(encodeURIComponent).join('/')
 }
 
-function supabaseAttachments(projectRef:string,secret:string,request:typeof fetch):AttachmentBucket {
+function supabaseAttachments(projectRef:string,secret:string,request:typeof fetch,legacy:boolean):AttachmentBucket {
   if (!/^[a-z0-9]{20}$/.test(projectRef) || !secret.trim()) throw new Error('Invalid Supabase attachment configuration')
   const base = 'https://' + projectRef + '.supabase.co/storage/v1/object/'
   async function send(path:string,method:string,body?:BodyInit,extra?:HeadersInit) {
     const headers = new Headers(extra)
     headers.set('apikey',secret)
-    headers.set('Authorization','Bearer '+secret)
+    if (legacy) headers.set('Authorization','Bearer '+secret)
     const response = await request(base+path,{method,headers,body,redirect:'error',signal:AbortSignal.timeout(10000)})
     return response
   }
@@ -70,5 +70,9 @@ export function attachmentStore(env:WorkerBindings,request:typeof fetch=fetch):A
   if (env.APP_MODE!=='development') return undefined
   if (!env.ATTACHMENT_PROVIDER || env.ATTACHMENT_PROVIDER==='r2') return env.TASK_ATTACHMENTS
   if (env.ATTACHMENT_PROVIDER!=='supabase') throw new Error('Invalid attachment provider')
-  return supabaseAttachments(env.SUPABASE_PROJECT_REF??'',env.SUPABASE_STORAGE_SERVICE_ROLE_KEY??'',request)
+  if (env.SUPABASE_STORAGE_SECRET_KEY !== undefined) {
+    if (!/^sb_secret_[A-Za-z0-9_-]+$/.test(env.SUPABASE_STORAGE_SECRET_KEY)) throw new Error('Invalid Supabase attachment secret')
+    return supabaseAttachments(env.SUPABASE_PROJECT_REF??'',env.SUPABASE_STORAGE_SECRET_KEY,request,false)
+  }
+  return supabaseAttachments(env.SUPABASE_PROJECT_REF??'',env.SUPABASE_STORAGE_SERVICE_ROLE_KEY??'',request,true)
 }

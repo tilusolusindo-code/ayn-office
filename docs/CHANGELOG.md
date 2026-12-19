@@ -1,5 +1,10 @@
 # Changelog
 
+## Migrasi PostgreSQL dan Storage · checkpoint 9
+
+- Menambahkan transport Hyperdrive pada probe Worker privat dan dukungan secret Storage modern tanpa menyertakan nilainya dalam build.
+- Uji lokal memverifikasi PostgreSQL ber-TLS, Storage sintetis, rollback savepoint, dan pemblokiran akses anonim. Konfigurasi staging dibangun tanpa rute publik, dan runtime aplikasi tetap D1/R2.
+
 ## Migrasi PostgreSQL dan Storage · checkpoint 8
 
 - Menyelaraskan hasil baca objek hilang Supabase dengan R2 dan memverifikasi round-trip byte dengan simulator R2 serta mock HTTP.

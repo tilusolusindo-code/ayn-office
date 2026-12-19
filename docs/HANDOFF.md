@@ -137,8 +137,14 @@ Adapter Supabase mengembalikan hasil kosong untuk respons `NoSuchKey` dengan sta
 
 Probe Workerd kini dapat menjalankan storage-only atau PostgreSQL-only sesuai secret yang tersedia. Uji konfigurasi DSN tidak sah pada Workerd memberi respons terstruktur HTTP 502 tanpa membuka koneksi. Pengujian baca via publishable key di proyek AYN Office tidak dapat membaca metadata bucket privat, dan endpoint unduhan merespons `NoSuchKey` untuk path sintetis yang tidak ada. Uji tulis/baca/hapus terautentikasi masih menunggu Worker Secret Storage. Probe TCP tanpa kredensial menemukan alamat database langsung tidak terjangkau dan pooler Singapore menolak koneksi. Cloudflare Access masih mengembalikan HTTP 403 `not_enabled`. Belum ada cutover ataupun staging.
 
+## Checkpoint 9 · Hyperdrive dan probe staging privat
+
+Worker terpisah ayn-office-runtime-probe dibangun tanpa rute publik, URL preview, atau binding pada D1/R2 aplikasi. Probe hanya menerima POST same-origin dengan assertion Cloudflare Access yang valid. Binding Hyperdrive dan secret Storage modern disiapkan tanpa nilai rahasia di Git. Uji Workerd lokal dengan Hyperdrive simulator, PostgreSQL 17 ber-TLS verify-full dan Storage HTTP sintetis menghasilkan HTTP 200 untuk kedua probe. Permintaan anonim dan lintas origin ditolak. Tes terfokus lulus 16/16. Regresi serial lulus 94/94; typecheck, lint dan build aplikasi lulus. Bundle Worker diagnostik lulus dan manifest memuat binding secret tanpa nilai, tanpa rute, URL preview, maupun binding D1/R2.
+
+Cloudflare mengonfirmasi nol konfigurasi Hyperdrive, Access belum diaktifkan (403), dan daftar langganan tidak dapat diakses tanpa Billing Read. Hyperdrive tersedia pada Workers Free secara produk, sedangkan paket akun harus dikonfirmasi di dashboard. Tidak ada resource cloud yang dibuat pada checkpoint ini. E2E cloud tertunda sampai role PostgreSQL/Hyperdrive, secret Storage, dan Access siap. Detail dan rollback ada di [Deployment](DEPLOYMENT.md). Runtime tetap D1/R2.
+
 ## Pekerjaan berikutnya
 
-1. Jalankan probe dari lingkungan dengan akses TCP ke pooler memakai DSN role khusus, lalu uji upload, download dan cleanup Storage dengan Worker Secret proyek AYN Office. Aktifkan Cloudflare Access Free sebelum membuka staging.
+1. Konfirmasi Workers Free dan aktifkan Access Free. Daftarkan koneksi Hyperdrive dengan role diagnostik, tetapkan Worker Secret Storage dan jalankan probe privat terhadap Supabase AYN Office. Verifikasi cleanup sebelum perubahan runtime.
 2. Port daftar program dengan jumlah LPJ final, tim, keuangan, dokumen dan LPJ. Latih impor skema penuh dan rekonsiliasi lampiran sebelum mengganti runtime.
 3. Lanjutkan V0.6 dari draf/persetujuan CMS dan snapshot publik terisolasi, kemudian gift card sintetis dan perdagangan demo.

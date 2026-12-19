@@ -104,3 +104,13 @@ it('still rejects bucket, credential and malformed errors',async()=>{
     await expect(store.get(key)).rejects.toThrow('Supabase attachment download failed')
   }
 })
+
+it('uses a rotatable Supabase secret in the apikey header and rejects a publishable key',async()=>{
+  const request=vi.fn<typeof fetch>().mockResolvedValue(new Response('fixture'))
+  expect(()=>attachmentStore({...env,SUPABASE_STORAGE_SECRET_KEY:'sb_publishable_fixture'},request)).toThrow()
+  const store=attachmentStore({...env,SUPABASE_STORAGE_SECRET_KEY:'sb_secret_fixture'},request)!
+  expect(await store.get(key)).toMatchObject({size:7})
+  const headers=new Headers(request.mock.calls[0]?.[1]?.headers)
+  expect(headers.get('apikey')).toBe('sb_secret_fixture')
+  expect(headers.has('Authorization')).toBe(false)
+})

@@ -28,6 +28,19 @@ export function openSupabasePostgres(projectRef:string, connectionString:string)
   }))
 }
 
+/** The platform binding supplies the tunnel and origin TLS configuration. */
+export function openHyperdrivePostgres(binding:{connectionString:string}) {
+  return createPostgresClient(postgres(binding.connectionString,{
+    prepare:false,
+    fetch_types:false,
+    max:1,
+    connect_timeout:10,
+    query_timeout:12,
+    queue_timeout:12,
+    onnotice:()=>{},
+  }))
+}
+
 export function createPostgresClient(sql:postgres.Sql):PostgresClient {
   function queryClient(connection:Pick<typeof sql,'unsafe'>):QueryClient {
     return {
