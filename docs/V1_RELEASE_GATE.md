@@ -77,6 +77,7 @@ Versi rollback serta detail hasil ada pada [HANDOFF](HANDOFF.md).
 
 ## Gerbang menuju persetujuan final
 
+- [ ] Persetujuan visual pemilik setelah review kandidat Premium Executive Workspace. Bukti Chromium terang/gelap dan versi staging dicatat di [HANDOFF](HANDOFF.md).
 - [ ] UAT terautentikasi pada versi staging yang diperiksa: MFA, isolasi
       workspace/mandat, seluruh alur inti dan upload/download byte sintetis.
 - [ ] Consent Google Calendar identitas dan kalender uji, sync/Meet, perubahan

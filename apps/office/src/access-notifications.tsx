@@ -118,7 +118,7 @@ function AccessNotificationList() {
                 {scope && <p>{[scope.workspaceName, scope.eventName, scope.divisionName].filter(Boolean).join(' / ')}</p>}
               </div>
               <div className="agenda-actions">
-                <a className="min-h-10 content-center text-sm font-semibold text-burgundy underline" href={approval ? '#approval-title' : task ? '#team-office-title' : '#access-title'}>{approval ? 'Buka persetujuan' : task ? 'Buka Team Office' : 'Buka akses ruang kerja'}</a>
+                <a className="min-h-10 content-center text-sm font-semibold text-office-accent underline" href={approval ? '#approval-title' : task ? '#team-office-title' : '#workspace-account'}>{approval ? 'Buka persetujuan' : task ? 'Buka Team Office' : 'Buka akses ruang kerja'}</a>
                 {!readAt && <button type="button" disabled={Boolean(saving)} onClick={() => void markRead(id)}>Tandai dibaca</button>}
               </div>
             </li>

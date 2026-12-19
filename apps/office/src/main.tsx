@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { officeDefaults } from '../../../configs/defaults'
 import { AccessPanel } from './access-panel'
+import { OfficeIcon } from './office-icon'
+import { initializeTheme } from './office-theme'
 import './styles.css'
 
 type Connection = { state: 'loading' | 'error' } | { state: 'ready'; appName: string }
@@ -10,6 +12,7 @@ type Connection = { state: 'loading' | 'error' } | { state: 'ready'; appName: st
 function App() {
   const [connection, setConnection] = useState<Connection>({ state: 'loading' })
   const [attempt, setAttempt] = useState(0)
+  const [signedIn, setSignedIn] = useState(false)
   const appName = connection.state === 'ready' ? connection.appName : officeDefaults.appName
 
   useEffect(() => {
@@ -49,8 +52,14 @@ function App() {
       <a className="skip-link" href="#main-content">Langsung ke konten</a>
       <header className="office-header">
         <div className="page-width header-content">
-          <img className="office-wordmark" src="/brand/adiyoga-nusjirwan.webp" alt="Adiyoga Nusjirwan" width="76" height="54" />
-          <span>{appName}</span>
+          <a className="office-brand" href={window.location.pathname} aria-label={appName}>
+            <img className="office-wordmark" src="/brand/adiyoga-nusjirwan-compact.webp" alt="" width="44" height="35" />
+            <span>{appName}</span>
+          </a>
+          {signedIn&&<nav className="header-actions" aria-label="Pintasan akun">
+            <a href="#access-notifications-title" aria-label="Notifikasi"><OfficeIcon name="bell" /></a>
+            <a href="#workspace-account" aria-label="Profil dan pengaturan"><OfficeIcon name="person" /></a>
+          </nav>}
         </div>
       </header>
       <main id="main-content" tabIndex={-1} className="page-width">
@@ -58,12 +67,14 @@ function App() {
           connectionProblem={connection.state==='error'||(attempt>0&&connection.state==='loading')}
           retrying={connection.state==='loading'}
           retryConnection={retryHealth}
+          onSessionChange={setSignedIn}
         />
       </main>
     </div>
   )
 }
 
+initializeTheme()
 createRoot(document.getElementById('root')!).render(<App />)
 
 if (window.isSecureContext && 'serviceWorker' in navigator) {

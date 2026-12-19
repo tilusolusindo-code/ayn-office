@@ -1,5 +1,17 @@
 # Development Handoff
 
+## Penyempurnaan UI eksekutif · Kandidat review visual
+
+Branch `feat/premium-executive-ui` memakai kandidat UAT `1d6386c`. Kandidat itu sudah memuat port sekretariat, arsip, CMS, perdagangan simulasi serta antrean Push sampai `0036`. Hasil port paralel pada worktree migrasi tidak diterapkan ulang. D1/R2 tetap baseline rollback.
+
+Header memakai aset logo asli yang dipotong pada margin. Tema terang, gelap, dan sistem berlaku lintas modul. Dashboard membaca agenda, keputusan, tugas, keuangan, dan aktivitas dari API. Agenda punya grid bulanan/mingguan dan daftar waktu. Tugas dan persetujuan terbuka langsung. Pengaturan akun dan pemasangan punya halaman khusus. GIS memakai GeoJSON sintetis, filter wilayah, marker interaktif dan zoom.
+
+Build PostgreSQL staging, typecheck, lint, anggaran aset awal, dan 32 skenario Playwright terfokus lulus setelah retest locator lama. Tujuh halaman dirender di Chromium desktop/mobile dalam dua tema, dengan cek overflow pada 360, 390, 430, 768, dan 1440 px. Paket QA lokal berisi 28 PNG sintetis. Uji proposal pembatasan lampiran juga lulus secara lokal.
+
+Worker privat `ayn-office-postgres-staging` aktif pada versi `61a315d6-4a21-4505-a808-164f4f87077e` (deployment `b15805d3-4de9-46fe-97cc-fc1b4f05e998`) dengan rollback `cfb3a44a-fce8-415a-bb69-dd21e039bc46`. Enam rute anonim mengembalikan 302 ke Access, termasuk API dan aset statis. Kebijakan Access, preview yang nonaktif, Cron yang kosong, dan konfigurasi provider dipertahankan. Fixture PA `ayn-v1-uat-pa-visual` membuat satu tugas dan satu persetujuan di workspace sintetis. Mandat dibatasi maksimum 48 jam dan tidak memiliki sesi login.
+
+Gerbang berikutnya adalah persetujuan visual pemilik pada staging privat, UAT terautentikasi/MFA, uji Google Calendar dengan consent, dan uji Push/PWA pada perangkat fisik. Rincian ada di [gerbang rilis V1](V1_RELEASE_GATE.md).
+
 ## Milestone aktif
 
 V1.0 · persiapan kandidat UAT pada `feat/v1-release-candidate`. Baseline

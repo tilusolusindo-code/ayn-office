@@ -10,8 +10,7 @@ const statuses = { pending: 'Menunggu keputusan', approved: 'Disetujui', rejecte
 const actionNames = { approve: 'Setujui', reject: 'Tolak', withdraw: 'Tarik pengajuan' }
 const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
 
-export function ApprovalPanel({ mandates }: { mandates: AccessMandate[] }) {
-  const [open, setOpen] = useState(false)
+export function ApprovalPanel({ mandates,active }: { mandates: AccessMandate[];active:boolean }) {
   const [selection, setSelection] = useState('')
   const mandate = mandates.find(({ id }) => id === selection) ?? mandates[0]
   if (!mandate) return null
@@ -19,11 +18,8 @@ export function ApprovalPanel({ mandates }: { mandates: AccessMandate[] }) {
     <section className="agenda-panel" aria-labelledby="approval-title">
       <div className="agenda-heading">
         <h2 id="approval-title">Persetujuan administratif</h2>
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? 'Tutup persetujuan' : 'Kelola persetujuan'}
-        </button>
       </div>
-      {open && (
+      {active && (
         <div className="mt-4">
           <label>Mandat persetujuan
             <select value={mandate.id} onChange={(event) => setSelection(event.target.value)}>
@@ -39,6 +35,7 @@ export function ApprovalPanel({ mandates }: { mandates: AccessMandate[] }) {
 
 function ApprovalWorkspace({ mandateId }: { mandateId: string }) {
   const [page, setPage] = useState<ApprovalsPage>()
+  const [filter,setFilter]=useState('all')
   const [cursor, setCursor] = useState<ApprovalsPage['next']>(null)
   const [revision, setRevision] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -126,32 +123,34 @@ function ApprovalWorkspace({ mandateId }: { mandateId: string }) {
     }
   }
 
+  const requests=(page?.entries??[]).filter(item=>filter==='all'||
+    (filter==='history'?item.status!=='pending':item.status===filter))
+    .sort((a,b)=>Number(b.status==='pending'&&b.reviewAvailable)-Number(a.status==='pending'&&a.reviewAvailable)||
+      b.createdAt.localeCompare(a.createdAt))
+
   return (
     <>
       {error && <p className="agenda-caption" role="alert">{error}</p>}
       {message && <p className="agenda-caption" role="status">{message}</p>}
-      {page?.canSubmit && (
-        <form className="agenda-editor" onSubmit={create}>
-          <h3>Ajukan ke atasan langsung</h3>
-          <div className="agenda-fields">
-            <label className="agenda-span">Judul pengajuan<input name="title" required maxLength={160} disabled={busy || loading} /></label>
-            <label className="agenda-span">Rincian pengajuan<textarea name="description" required rows={3} maxLength={2000} disabled={busy || loading} /></label>
-          </div>
-          <button type="submit" className="agenda-primary" disabled={busy || loading}>Kirim pengajuan</button>
-        </form>
-      )}
       <div className="agenda-heading mt-4">
         <h3 className="font-semibold">Daftar pengajuan</h3>
         <button type="button" disabled={busy || loading} onClick={() => { setError(''); reload() }}>Perbarui persetujuan</button>
       </div>
+      <div className="workspace-filters">
+        <label>Status persetujuan<select value={filter} onChange={event=>setFilter(event.target.value)}>
+          <option value="all">Semua pengajuan</option><option value="pending">Menunggu keputusan</option>
+          <option value="approved">Disetujui</option><option value="rejected">Ditolak</option>
+          <option value="history">Riwayat persetujuan</option>
+        </select></label>
+      </div>
       {loading && <p role="status" className="agenda-caption">Memuat persetujuan…</p>}
-      {!loading && page && (page.entries.length ? (
+      {!loading && page && (requests.length ? (
         <ul className="agenda-list mt-3">
-          {page.entries.map((item) => (
+          {requests.map((item) => (
             <li key={item.id} className="agenda-item">
               <div>
                 <h4 className="font-semibold">{item.title}</h4>
-                <p>{statuses[item.status]} · {item.requesterMandateId === mandateId ? 'Pengajuan Anda' : 'Pengajuan masuk'}</p>
+                <p><span className="workspace-status" data-status={item.status}>{statuses[item.status]}</span> · {item.requesterMandateId === mandateId ? 'Pengajuan Anda' : 'Pengajuan masuk'}</p>
                 <p>Pengaju: {item.requesterEmail}</p>
                 <p>Pemeriksa: {item.reviewerEmail}</p>
                 <p>Diajukan <time dateTime={item.createdAt}>{dateTime.format(new Date(item.createdAt))}</time></p>
@@ -167,8 +166,18 @@ function ApprovalWorkspace({ mandateId }: { mandateId: string }) {
             </li>
           ))}
         </ul>
-      ) : <p className="agenda-caption">Belum ada pengajuan untuk mandat ini.</p>)}
+      ) : <p className="workspace-empty">{page.entries.length?'Tidak ada pengajuan yang cocok pada halaman ini.':'Belum ada pengajuan untuk mandat ini.'}</p>)}
       {page?.next && <button type="button" disabled={busy || loading} onClick={() => reload(page.next)}>Halaman pengajuan berikutnya</button>}
+      {page?.canSubmit && (
+        <form className="agenda-editor" onSubmit={create}>
+          <h3>Ajukan ke atasan langsung</h3>
+          <div className="agenda-fields">
+            <label className="agenda-span">Judul pengajuan<input name="title" required maxLength={160} disabled={busy || loading} /></label>
+            <label className="agenda-span">Rincian pengajuan<textarea name="description" required rows={3} maxLength={2000} disabled={busy || loading} /></label>
+          </div>
+          <button type="submit" className="agenda-primary" disabled={busy || loading}>Kirim pengajuan</button>
+        </form>
+      )}
     </>
   )
 }

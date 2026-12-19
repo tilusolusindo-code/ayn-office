@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
+import {URL} from 'node:url'
 import {PGlite} from '@electric-sql/pglite'
 
 const schema=await readFile(new URL('../../database/postgres/proposals/production_attachment_admission.sql',import.meta.url),'utf8')

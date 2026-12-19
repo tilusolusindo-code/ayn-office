@@ -42,7 +42,6 @@ test('pengelola mengalihkan tugas dan penerima lama kehilangan akses', async ({ 
       })
       await target.goto('/#team-office-title')
       await target.getByRole('button',{name:'Masuk',exact:true}).click()
-      await target.getByRole('button',{name:'Buka Team Office'}).click()
     }
     const reviewerTask = page.getByRole('listitem').filter({hasText:'Tugas pengalihan sintetis'})
     const oldTask = former.getByRole('listitem').filter({hasText:'Tugas pengalihan sintetis'})

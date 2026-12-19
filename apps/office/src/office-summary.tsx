@@ -5,6 +5,7 @@ import { mandateLabel } from './access-labels'
 import type { AccessMandate } from './access-labels'
 import { notificationLabels } from './access-notifications'
 import { agendaPeriod, dateInput } from './agenda-period'
+import { OfficeIcon } from './office-icon'
 import { useOfficePage } from './office-page'
 
 const date = new Intl.DateTimeFormat('id-ID', { dateStyle: 'full' })
@@ -18,7 +19,7 @@ type Go = (event: MouseEvent<HTMLAnchorElement>, id: string) => void
 type Page<T> = { page?: T; loading: boolean; error: string; refresh: () => void }
 
 function Block({ label, target, go, children }: { label: string; target: string; go: Go; children: ReactNode }) {
-  return <section className="summary-block" aria-label={label}>
+  return <section className={target==='agenda-title'?'summary-block summary-agenda':'summary-block'} aria-label={label}>
     <header><h3>{label}</h3><a href={'#'+target} onClick={event=>go(event,target)}>Lihat semua</a></header>
     {children}
   </section>
@@ -92,6 +93,22 @@ function ScopedSummary({mandate,go,agendaWorkspace}: {mandate:AccessMandate;go:G
   </>
 }
 
+function Upcoming({workspace,go}:{workspace:string;go:Go}) {
+  const {end:start}=agendaPeriod(dateInput(new Date()),'day')
+  const end=new Date(start)
+  end.setDate(start.getDate()+7)
+  const result=useOfficePage(agendaPath(workspace)+'?'+new URLSearchParams({from:start.toISOString(),to:end.toISOString()}),agendaPage)
+  return <Block label="Agenda mendatang" target="agenda-title" go={go}>
+    <Result result={result}>{page=>{
+      const entries=page.entries.filter(item=>item.status==='scheduled').slice(0,4)
+      return entries.length?<ul className="summary-records">{entries.map(item=><li key={item.id}>
+        <time className="summary-clock" dateTime={item.startsAt}>{short.format(time(item.startsAt))}</time>
+        <div><strong>{item.title}</strong><small>{clock.format(time(item.startsAt))}{item.location?' · '+item.location:''}</small></div>
+      </li>)}</ul>:<p className="summary-state">Belum ada agenda terjadwal dalam tujuh hari ke depan.</p>
+    }}</Result>
+  </Block>
+}
+
 function SummaryFinance({mandate,go}:{mandate:AccessMandate;go:Go}) {
   const cash=useOfficePage(financePath(mandate.id)+'/entries?book=organization',financePage)
   return <Block label="Ringkasan keuangan" target="finance-title" go={go}>
@@ -114,8 +131,8 @@ function SummaryActivity({go}:{go:Go}) {
   </Block>
 }
 
-export function OfficeSummary({mandate,agendaWorkspace,finance,go,heading}:{
-  mandate?:AccessMandate;agendaWorkspace?:string;finance?:AccessMandate;go:Go;heading:Ref<HTMLHeadingElement>
+export function OfficeSummary({mandate,agendaWorkspace,finance,go,heading,links}:{
+  mandate?:AccessMandate;agendaWorkspace?:string;finance?:AccessMandate;go:Go;heading:Ref<HTMLHeadingElement>;links:readonly string[]
 }) {
   return <section className="office-summary" aria-labelledby="workspace-title">
     <header className="office-summary-head">
@@ -123,9 +140,14 @@ export function OfficeSummary({mandate,agendaWorkspace,finance,go,heading}:{
       <h1 ref={heading} id="workspace-title" tabIndex={-1}>Ringkasan kantor</h1>
       {mandate&&<p>{mandateLabel(mandate)}</p>}
     </header>
+    {(links.includes('pora-title')||links.includes('gis-title'))&&<nav className="summary-shortcuts" aria-label="Pintasan operasional">
+      {links.includes('pora-title')&&<a href="#pora-title" onClick={event=>go(event,'pora-title')}><OfficeIcon name="folder"/>Kegiatan PORA</a>}
+      {links.includes('gis-title')&&<a href="#gis-title" onClick={event=>go(event,'gis-title')}><OfficeIcon name="pin"/>Peta wilayah</a>}
+    </nav>}
     <div className="summary-grid">
       {mandate&&<ScopedSummary mandate={mandate} agendaWorkspace={agendaWorkspace} go={go} />}
       {finance&&<SummaryFinance mandate={finance} go={go} />}
+      {agendaWorkspace&&<Upcoming workspace={agendaWorkspace} go={go}/>}
       <SummaryActivity go={go} />
     </div>
   </section>

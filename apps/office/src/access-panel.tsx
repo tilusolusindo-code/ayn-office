@@ -1,9 +1,10 @@
 import { ACCEPT_INVITATION_PATH, SESSION_PATH, invitationClaim, sessionResponse } from '@ayn/contracts'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { InstallApp } from './install-app'
+import { useInstallApp } from './install-app'
 import { mandateLabel } from './access-labels'
 import type { AccessSession } from './access-labels'
 import { clearPushDemoDevice } from './push-device-local'
+import { OfficeThemePicker } from './office-theme'
 import { WorkspaceBoundary } from './workspace-boundary'
 
 const WorkspaceModules=lazy(()=>import('./workspace-modules'))
@@ -20,11 +21,13 @@ interface AccessPanelProps {
   connectionProblem:boolean
   retrying:boolean
   retryConnection:()=>void
+  onSessionChange:(signedIn:boolean)=>void
 }
 
-export function AccessPanel({connectionProblem,retrying,retryConnection}:AccessPanelProps) {
+export function AccessPanel({connectionProblem,retrying,retryConnection,onSessionChange}:AccessPanelProps) {
   const [invitation, setInvitation] = useState<string>()
   const [session, setSession] = useState<AccessSession>()
+  const installation=useInstallApp(Boolean(session))
   const [busy, setBusy] = useState(true)
   const [message, setMessage] = useState('')
   const [focusWorkspace,setFocusWorkspace]=useState(false)
@@ -67,17 +70,7 @@ export function AccessPanel({connectionProblem,retrying,retryConnection}:AccessP
     return () => {active=false;window.clearTimeout(timer);controller.abort()}
   }, [])
 
-  useEffect(() => {
-    function showAccount() {
-      if (['#workspace-account','#access-title'].includes(window.location.hash)) {
-        const account = document.querySelector<HTMLDetailsElement>('#workspace-account')
-        if (account) account.open = true
-      }
-    }
-    showAccount()
-    window.addEventListener('hashchange',showAccount)
-    return () => window.removeEventListener('hashchange',showAccount)
-  },[session])
+  useEffect(()=>onSessionChange(Boolean(session)),[session,onSessionChange])
 
   async function signIn() {
     setBusy(true)
@@ -168,30 +161,35 @@ export function AccessPanel({connectionProblem,retrying,retryConnection}:AccessP
         </section>
       ) : null}
       {session && (
-        <WorkspaceBoundary key={session.email}>
+        <WorkspaceBoundary key={session.email} recovery={
+          <button type="button" disabled={busy} onClick={signOut}>Akhiri sesi aplikasi</button>
+        }>
           <Suspense fallback={<p className="workspace-loading" role="status">Memuat ruang kerja…</p>}>
-            <WorkspaceModules session={session} focusOnMount={focusWorkspace} />
+            <WorkspaceModules session={session} focusOnMount={focusWorkspace} settings={links=>
+              <div className="office-settings-grid">
+                <section><h2>Profil pengguna</h2><p>{session.email}</p></section>
+                <section><h2>Workspace dan mandat</h2><ul>{session.mandates.map(mandate=>
+                  <li key={mandate.id}>{mandateLabel(mandate)}</li>)}</ul></section>
+                <section><h2>Tampilan</h2><OfficeThemePicker /></section>
+                <section><h2>Notifikasi dan integrasi</h2><div className="settings-links">
+                  <a href="#access-notifications-title">Kotak masuk</a>
+                  {links.includes('push-demo-title')&&<a href="#push-demo-title">Preferensi notifikasi</a>}
+                  {session.mandates.some(m=>!m.eventId&&!m.divisionId&&(m.role==='owner'||m.role==='assistant'))&&
+                    <a href="#agenda-title">Google Calendar</a>}
+                </div></section>
+                <section><h2>Pemasangan aplikasi</h2>{installation}</section>
+                <section><h2>Keamanan dan bantuan</h2>
+                  <p>Sesi aplikasi mengikuti akun Cloudflare Access yang diizinkan.</p>
+                  <p className="access-message" aria-live="polite">{message}</p>
+                  {connectionProblem&&<button type="button" onClick={retryConnection} disabled={retrying}>Periksa koneksi</button>}
+                  {invitation&&<button disabled={busy} type="button" onClick={signIn}>Terima undangan</button>}
+                  <button disabled={busy} type="button" onClick={signOut}>Akhiri sesi aplikasi</button>
+                </section>
+              </div>
+            } />
           </Suspense>
         </WorkspaceBoundary>
       )}
-      <details id="workspace-account" className="workspace-account" hidden={!session}>
-        <summary id="access-title">Akun &amp; pemasangan</summary>
-        {session&&<div className="account-body">
-            <p>{session.email}</p>
-            <ul>
-              {session.mandates.map((mandate) => (
-                <li key={mandate.id}>{mandateLabel(mandate)}</li>
-              ))}
-            </ul>
-            {invitation && <p>Gunakan akun Cloudflare Access yang menerima undangan ini.</p>}
-            <p className="access-message" aria-live="polite">{message}</p>
-            {invitation && (
-              <button disabled={busy} type="button" onClick={signIn}>Terima undangan</button>
-            )}
-            <button disabled={busy} type="button" onClick={signOut}>Akhiri sesi aplikasi</button>
-        </div>}
-        <InstallApp visible={Boolean(session)} />
-      </details>
     </>
   )
 }

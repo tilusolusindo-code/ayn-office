@@ -23,6 +23,8 @@ Gunakan `COMMIT` sebagai pengganti `ROLLBACK` hanya setelah latihan berhasil dan
 - **Skenario dua identitas:** pada lingkungan latihan yang sudah memiliki PA sintetis dengan subjek `ayn-v1-uat-pa` dan mandat langsung di bawah pimpinan, seed juga membuat tugas delegasi dan permintaan persetujuan dengan notifikasi dalam aplikasi, draf LPJ, serta draf CMS. Pada staging yang hanya membuka Access bagi pemilik, bagian ini sengaja dilewati. Jangan memperluas Access atau memberi pemilik wewenang menyetujui pengajuan sendiri untuk mengisi kekosongan ini.
 - **Tidak di-seed:** masa berlaku undangan, riwayat perubahan mandat, byte Storage, pelanggan Push, slot token OAuth, instalasi PWA, dan konfigurasi provider. Ujikan lewat jalur aplikasi, dengan akun dan izin penguji yang sudah disetujui. Audit modul yang relevan tercatat oleh trigger biasa, bukan ditulis langsung oleh fixture.
 
+Untuk review visual oleh pemilik, [fixture PA visual](../database/postgres/seed-v1-visual-pa.sql) bisa dijalankan sebelum fixture UAT di transaksi opt-in yang sama. Fixture hanya memberi keanggotaan maksimum 48 jam pada alamat `.invalid` di workspace sintetis yang persis. Tidak ada pendaftaran Access, undangan, sesi, atau perubahan kebijakan. Pimpinan bisa meninjau tugas dan persetujuan contoh. Verifikasi 19 Desember 2026 menemukan masing-masing satu entri dan nol sesi PA setelah latihan rollback dan penerapan pada staging privat.
+
 Pengujian fixture terarah, menggunakan skema lokal sampai 0036: `node --test tests/postgres/seed-v1-uat.test.mjs`. Keberhasilan lokal tidak membuktikan UAT cloud.
 
 ## Daftar cek bukti UAT
