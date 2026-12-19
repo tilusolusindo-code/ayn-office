@@ -17,7 +17,7 @@ export function SecretariatPanel({ mandates }: { mandates: AccessMandate[] }) {
   const available = mandates.filter(({role})=>role==='owner'||role==='assistant')
   const mandate = available.find(({id})=>id===selected) ?? available[0]
   if (!mandate) return null
-  return <section className="agenda-panel" aria-labelledby="secretariat-title">
+  return <section className="agenda-panel office-module" aria-labelledby="secretariat-title">
     <div className="agenda-heading">
       <h2 id="secretariat-title">Sekretariat</h2>
       <button type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?'Tutup register surat':'Buka register surat'}</button>

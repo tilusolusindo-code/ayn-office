@@ -46,20 +46,20 @@ test('workspace dapat dinavigasi dengan keyboard dan muat pada 320px tanpa gulir
     await expect(page.getByRole('heading',{name:'Agenda pimpinan'})).toBeFocused()
     await expect(page).toHaveURL(/#agenda-title$/)
     // A role-conditional panel may not become a dead link when hidden.
-    await expect(page.getByRole('navigation',{name:'Navigasi modul'})).toBeVisible()
+    await expect(page.getByRole('link',{name:'Kembali ke ruang kerja'})).toHaveCount(0)
     await expect(page.getByRole('heading',{name:'Team Office'})).toHaveCount(0)
-    await page.getByRole('link',{name:'Kembali ke ruang kerja'}).click()
+    await nav.getByRole('link',{name:'Beranda',exact:true}).click()
     await nav.getByRole('link',{name:'Menu',exact:true}).click()
     await expect(page.getByRole('navigation',{name:'Ruang kerja'}).getByRole('link',{name:'Pengaturan notifikasi',exact:true})).toHaveCount(0)
     await nav.getByRole('link',{name:'Beranda',exact:true}).click()
     for (const scheme of ['light','dark'] as const) {
       await page.emulateMedia({colorScheme:scheme})
       const heading=page.getByRole('heading',{name:'Ringkasan kantor'})
-      await expect(heading).toHaveCSS('color',scheme==='dark'?'rgb(241, 241, 244)':'rgb(23, 23, 23)')
-      await expect(heading).toHaveCSS('background-color',scheme==='dark'?'rgb(21, 22, 25)':'rgb(245, 246, 248)')
+      await expect(heading).toHaveCSS('color',scheme==='dark'?'rgb(245, 245, 245)':'rgb(23, 23, 23)')
+      await expect(page.locator('body')).toHaveCSS('background-color',scheme==='dark'?'rgb(16, 17, 19)':'rgb(245, 246, 248)')
     }
-    await expect(page.getByRole('img',{name:'Adiyoga Nusjirwan'})).toHaveJSProperty('naturalWidth',1536)
-    await expect(page.getByRole('region',{name:'Jadwal Anda'}).getByText('Tidak ada agenda aktif di halaman ini.')).toBeVisible()
+    await expect(page.locator('.office-wordmark')).toHaveJSProperty('naturalWidth',265)
+    await expect(page.getByRole('region',{name:'Jadwal hari ini'}).getByText('Tidak ada agenda aktif hari ini.')).toBeVisible()
     for (const width of [320,375,768]) {
       await page.setViewportSize({width,height:720})
       const pageWidth=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,client:document.documentElement.clientWidth}))
@@ -67,7 +67,7 @@ test('workspace dapat dinavigasi dengan keyboard dan muat pada 320px tanpa gulir
     }
     const target=await shortcut.boundingBox()
     expect(target?.height).toBeGreaterThanOrEqual(44)
-    await page.locator('#access-title').click()
+    await page.getByRole('navigation',{name:'Pintasan akun'}).getByRole('link',{name:'Profil dan pengaturan'}).click()
     await page.getByRole('button',{name:'Akhiri sesi aplikasi'}).click()
     await expect(page.getByRole('button',{name:'Masuk',exact:true})).toBeFocused()
     await expect(nav).toHaveCount(0)
@@ -78,12 +78,11 @@ test('kegagalan memuat modul tidak menghilangkan kontrol sesi',async({page})=>{
   test.setTimeout(60_000)
   const h=await setup(page)
   try {
-    await page.route(/\/src\/workspace-modules\.tsx(?:\?|$)/,route=>route.abort())
+    await page.route(/(?:\/src\/workspace-modules\.tsx|\/assets\/workspace-modules-[\w-]+\.js)(?:\?|$)/,route=>route.abort())
     await page.goto('/')
     await page.getByRole('button',{name:'Masuk',exact:true}).click()
     await expect(page.getByRole('region',{name:'Pemulihan ruang kerja'})).toBeVisible()
     await expect(page.getByRole('button',{name:'Muat ulang ruang kerja'})).toBeVisible()
-    await page.locator('#access-title').click()
     await expect(page.getByRole('button',{name:'Akhiri sesi aplikasi'})).toBeEnabled()
   } finally {await h.runtime.dispose()}
 })
@@ -107,7 +106,7 @@ test('undangan mobile langsung menampilkan aksi utama dan membuka ruang kerja',a
     await accept.click()
     await expect(page.getByRole('navigation',{name:'Navigasi utama mobile'})).toBeVisible()
     await expect(page.getByText('Cara memasang aplikasi')).toBeHidden()
-    await page.locator('#access-title').click()
+    await page.getByRole('navigation',{name:'Pintasan akun'}).getByRole('link',{name:'Profil dan pengaturan'}).click()
     await expect(page.getByText('Cara memasang aplikasi')).toBeVisible()
     expect((await h.database.prepare("SELECT accepted_at FROM invitations WHERE id='w-invite'").first<{accepted_at:number}>())?.accepted_at).toBeGreaterThan(0)
   } finally {await h.runtime.dispose()}

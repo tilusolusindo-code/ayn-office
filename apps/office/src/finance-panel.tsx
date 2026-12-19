@@ -19,7 +19,7 @@ export function FinancePanel({ mandates }: { mandates: AccessMandate[] }) {
   const [selected, setSelected] = useState('')
   const active = allowed.find(({ id }) => id === selected) ?? allowed[0]
   if (!active) return null
-  return <section className="agenda-panel" aria-labelledby="finance-title">
+  return <section className="agenda-panel office-module" aria-labelledby="finance-title">
     <div className="agenda-heading">
       <h2 id="finance-title">Keuangan</h2>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Tutup buku kas' : 'Buka buku kas'}</button>

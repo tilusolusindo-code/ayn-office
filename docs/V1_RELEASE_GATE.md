@@ -216,3 +216,13 @@ kosong. Belum ada aktivasi, pengujian provider nyata, atau perubahan UI.
 [cutover histori](V1_HISTORY_CUTOVER_PREFLIGHT.md), dan [dry run desain](V1_VISUAL_INTEGRATION.md).
 Satu [checklist pemilik](V1_OWNER_UAT.md) memisahkan tindakan saat ini dari
 uji setelah staging siap. Status production tetap ditahan.
+
+## Kandidat integrasi UI menunggu persetujuan
+
+Preview dari `feat/v1-ui-finalization` mempertahankan Codex `da7b7d9`
+dan backend Dot `5354563`. Tes frontend terfokus lulus pada build sintetis,
+termasuk manifest privat, WIB, navigasi, lokasi eksplisit, fungsi yang
+dibawa sumber desain, dan penyesuaian modul internal. 
+[Preview UI](V1_UI_PREVIEW.md) belum merupakan rilis staging baru atau
+persetujuan desain. Google/Push nyata, scanner privat dan cutover data
+tetap belum lulus. Production menunggu persetujuan final yang eksplisit.

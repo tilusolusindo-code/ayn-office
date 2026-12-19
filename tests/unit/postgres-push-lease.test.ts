@@ -44,7 +44,7 @@ it('does not send with a stale claim and retries once with a real PostgreSQL run
     const network=vi.fn<typeof fetch>()
     const env={APP_MODE:'development',ENABLE_DEMO:'true',ENABLE_PUSH_SIMULATION:'true'}
     async function state() {
-      return (await db.query(`SELECT tag,state,attempts,receiver,lease_id FROM ${queue}`)).rows
+      return (await db.query<{tag:string}>(`SELECT tag,state,attempts,receiver,lease_id FROM ${queue}`)).rows
     }
     async function makeDue() {
       await db.query(`UPDATE ${queue} SET available_at=ayn_office.epoch_seconds()`)

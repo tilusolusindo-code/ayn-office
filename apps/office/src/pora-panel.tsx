@@ -23,7 +23,7 @@ export function PoraPanel({ mandates }: { mandates: AccessMandate[] }) {
   const candidates = mandates.filter((item) => managerRoles.includes(item.role) || eventRoles.includes(item.role))
   const mandate = candidates.find(({id}) => id === selection) ?? candidates[0]
   if (!mandate) return null
-  return <section className="agenda-panel" aria-labelledby="pora-title">
+  return <section className="agenda-panel office-module" aria-labelledby="pora-title">
     <div className="agenda-heading">
       <h2 id="pora-title">PORA Office</h2>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Tutup PORA Office' : 'Buka PORA Office'}</button>

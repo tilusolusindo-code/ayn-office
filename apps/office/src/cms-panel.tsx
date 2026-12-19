@@ -15,7 +15,7 @@ export function CmsPanel({mandates}:{mandates:AccessMandate[]}) {
   const available=mandates.filter(({role,eventId,divisionId})=>(role==='owner'||role==='assistant')&&!eventId&&!divisionId)
   const mandate=available.find(({id})=>id===selected)??available[0]
   if (!mandate) return null
-  return <section className="agenda-panel" aria-labelledby="cms-title">
+  return <section className="agenda-panel office-module" aria-labelledby="cms-title">
     <div className="agenda-heading"><h2 id="cms-title">CMS Website</h2>
       <button type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?'Tutup CMS':'Buka CMS'}</button>
     </div>

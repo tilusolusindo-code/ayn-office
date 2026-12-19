@@ -15,7 +15,7 @@ export function ReimbursementPanel({mandates}:{mandates:AccessMandate[]}) {
   const [selected,setSelected] = useState('')
   const active = allowed.find(({id})=>id===selected)??allowed[0]
   if (!active) return null
-  return <section className="agenda-panel" aria-labelledby="reimbursement-title">
+  return <section className="agenda-panel office-module" aria-labelledby="reimbursement-title">
     <div className="agenda-heading">
       <h2 id="reimbursement-title">Penggantian biaya</h2>
       <button type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?'Tutup penggantian biaya':'Buka penggantian biaya'}</button>

@@ -23,6 +23,8 @@ Gunakan `COMMIT` sebagai pengganti `ROLLBACK` hanya setelah latihan berhasil dan
 - **Skenario dua identitas:** pada lingkungan latihan yang sudah memiliki PA sintetis dengan subjek `ayn-v1-uat-pa` dan mandat langsung di bawah pimpinan, seed juga membuat tugas delegasi dan permintaan persetujuan dengan notifikasi dalam aplikasi, draf LPJ, serta draf CMS. Pada staging yang hanya membuka Access bagi pemilik, bagian ini sengaja dilewati. Jangan memperluas Access atau memberi pemilik wewenang menyetujui pengajuan sendiri untuk mengisi kekosongan ini.
 - **Tidak di-seed:** masa berlaku undangan, riwayat perubahan mandat, byte Storage, pelanggan Push, slot token OAuth, instalasi PWA, dan konfigurasi provider. Ujikan lewat jalur aplikasi, dengan akun dan izin penguji yang sudah disetujui. Audit modul yang relevan tercatat oleh trigger biasa, bukan ditulis langsung oleh fixture.
 
+Untuk review visual oleh pemilik, [fixture PA visual](../database/postgres/seed-v1-visual-pa.sql) bisa dijalankan sebelum fixture UAT di transaksi opt-in yang sama. Fixture hanya memberi keanggotaan maksimum 48 jam pada alamat `.invalid` di workspace sintetis yang persis. Tidak ada pendaftaran Access, undangan, sesi, atau perubahan kebijakan. Pimpinan bisa meninjau tugas dan persetujuan contoh. Verifikasi 19 Desember 2026 menemukan masing-masing satu entri dan nol sesi PA setelah latihan rollback dan penerapan pada staging privat.
+
 Pengujian fixture terarah, menggunakan skema lokal sampai 0036: `node --test tests/postgres/seed-v1-uat.test.mjs`. Keberhasilan lokal tidak membuktikan UAT cloud.
 
 ## Daftar cek bukti UAT
@@ -43,3 +45,11 @@ Catat commit, versi Worker, profil/peran penguji, OS/browser, dan hasil untuk ti
 | Rollback dan rilis | Konfirmasi versi rollback Worker, kompatibilitas skema, dan pertahankan D1/R2 lama; jangan mengubah production atau menandai siap production sebelum seluruh gerbang dibuktikan. |
 
 Ketersediaan identitas penguji berbeda, perangkat fisik, consent OAuth, aktivasi provider, uji Storage melalui browser terautentikasi, dan verifikasi rollback dijaga sebagai gerbang terpisah dari seed.
+
+### Catatan: preview integrasi baru belum berada di staging
+
+Catatan deployment di atas adalah bukti checkpoint visual terdahulu.
+Preview integrasi `feat/v1-ui-finalization` diuji dengan data
+sintetis di komputer kerja, bukan deployment staging. Setelah persetujuan
+tampilan, periksa ulang target aman sesuai [runbook](V1_RELEASE_RUNBOOK.md).
+Tidak ada pengulangan UAT Storage/perangkat untuk versi staging lama.

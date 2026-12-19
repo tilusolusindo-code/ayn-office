@@ -1,5 +1,5 @@
 import type { WorkerBindings } from '../env'
-import { POSTGRES_STAGING_ORIGIN } from '../postgres-staging-origin'
+import { POSTGRES_STAGING_ORIGIN } from '../postgres-staging-origin.ts'
 
 const maxWindowMs=60*60*1000
 const maxBuildLeadMs=24*60*60*1000

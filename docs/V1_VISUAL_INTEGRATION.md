@@ -49,3 +49,13 @@ menyamakan persetujuan arah dengan persetujuan seluruh UI.
    SW, kemudian UAT autentik versi terintegrasi. Bukti staging lama tetap
    historis; ulang yang terdampak, satu regresi final untuk kandidat
    terintegrasi. Tidak ada persetujuan production implisit.
+
+## Kandidat preview integrasi telah dibangun
+
+Tindak lanjut pada branch terpisah menyelesaikan konflik HTML dengan
+tema Codex dan atribut kredensial manifest. Rute Agenda menggunakan
+pilihan lokasi eksplisit di atas migrasi lokal yang sudah ada. Daftar
+tempat dan peta tetap sintetis; tidak ada API eksternal baru. Status ini
+mengganti catatan rencana teknis sebelumnya, bukan persetujuan tampilan
+atau izin promosi. Tidak ada instalasi cloud atau perubahan branch Codex.
+Lihat [bukti preview](V1_UI_PREVIEW.md).

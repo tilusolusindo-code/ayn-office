@@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { DatabaseSync } from 'node:sqlite'
 import { PGlite } from '@electric-sql/pglite'
 import { expect, it } from 'vitest'
-import { agendaCreate, agendaUpdate } from '@ayn/contracts'
+import { agendaCreate, agendaUpdate } from '../../packages/contracts/src/agenda'
 import { agendaRepository } from '../../apps/api/src/agenda/repository'
 import { postgresAgenda } from '../../apps/api/src/agenda/postgres-agenda'
 

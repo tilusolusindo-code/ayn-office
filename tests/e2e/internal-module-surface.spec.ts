@@ -1,0 +1,65 @@
+import {expect,test} from '@playwright/test'
+import {startExecutiveFixture} from '../support/executive-fixture'
+
+const views=[
+  ['persetujuan','approval-title','Persetujuan administratif'],
+  ['pora','pora-title','PORA Office'],
+  ['peta','gis-title','Peta wilayah'],
+  ['keuangan','finance-title','Keuangan'],
+  ['penggantian','reimbursement-title','Penggantian biaya'],
+  ['sekretariat','secretariat-title','Sekretariat'],
+  ['cms','cms-title','CMS Website'],
+  ['undangan','invitation-title','Undangan tim'],
+  ['notifikasi','access-notifications-title','Notifikasi akses, tugas dan persetujuan'],
+  ['push','push-demo-title','Pengaturan notifikasi simulasi'],
+  ['profil','workspace-account','Profil dan pengaturan'],
+] as const
+
+test('surface modul internal memakai tema dan tetap terbaca pada mobile dan desktop',async({page},info)=>{
+  test.setTimeout(75_000)
+  const harness=await startExecutiveFixture()
+  const assertion=await harness.assertion('ui-owner')
+  try {
+    await page.route('**/api/v1/**',async route=>{
+      const req=route.request()
+      const headers=new Headers(await req.allHeaders())
+      headers.set('Cf-Access-Jwt-Assertion',assertion)
+      const body=req.postDataBuffer()
+      const response=await harness.app.request(req.url(),{
+        method:req.method(),headers,body:body?new Uint8Array(body):undefined,
+      },harness.bindings)
+      await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())})
+    })
+    await page.setViewportSize(info.project.name==='mobile'?{width:390,height:844}:{width:1440,height:1000})
+    await page.goto('/')
+    await page.getByRole('button',{name:'Masuk',exact:true}).click()
+    await expect(page.getByRole('heading',{name:'Ringkasan kantor'})).toBeVisible()
+    for (const scheme of ['light','dark'] as const) {
+      await page.emulateMedia({colorScheme:scheme})
+      await expect(page.locator('html')).toHaveAttribute('data-theme',scheme)
+      for (const [id,hash,title] of views) {
+        await page.evaluate(value=>{window.location.hash=value},hash)
+        const heading=page.getByRole('heading',{name:title,exact:true})
+        await expect(heading).toBeVisible()
+        if (id!=='profil') {
+          const styles=await heading.evaluate(element=>{
+            const module=element.closest('.office-module')
+            return module&&getComputedStyle(module).backgroundColor
+          })
+          expect(styles,id).toBe(scheme==='dark'?'rgb(25, 27, 31)':'rgb(255, 255, 255)')
+        }
+        await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1)).toBe(true)
+        if (id==='peta') {
+          const map=page.getByRole('region',{name:'Peta administratif sintetis'})
+          await expect(map.getByText('Koordinasi wilayah Utara',{exact:true}).first()).toBeVisible()
+          await expect(map.getByRole('region',{name:'Peta wilayah dan lokasi sintetis',includeHidden:true})).toHaveAttribute('data-map-state',/ready|fallback/)
+        }
+        if (['persetujuan','keuangan','sekretariat','peta','profil'].includes(id)) {
+          await page.mouse.move(1,1)
+          await page.evaluate(()=>window.scrollTo(0,0))
+          await page.screenshot({path:info.outputPath(scheme+'-'+id+'.png'),animations:'disabled'})
+        }
+      }
+    }
+  } finally {await harness.runtime.dispose()}
+})

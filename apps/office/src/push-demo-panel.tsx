@@ -138,7 +138,7 @@ export function PushDemoPanel() {
     await subscription?.unsubscribe().catch(()=>false)
     setMessage('Pengiriman ke browser ini sudah dinonaktifkan di AYN.')
   }
-  return <section className="agenda-panel push-settings" aria-labelledby="push-demo-title">
+  return <section className="agenda-panel office-module push-settings" aria-labelledby="push-demo-title">
     <h2 id="push-demo-title">Pengaturan notifikasi simulasi</h2>
     <p className="push-intro">Simulasi untuk staging. Izin browser hanya diminta jika Anda memilih mengaktifkan push browser.</p>
     <p>{status.enabled?'Perangkat simulasi aktif.':'Perangkat simulasi belum aktif.'}</p>

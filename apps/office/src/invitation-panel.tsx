@@ -25,7 +25,7 @@ export function InvitationPanel({ mandates }: { mandates: AccessMandate[] }) {
   if (!mandate) return null
 
   return (
-    <section className="agenda-panel invitations" aria-labelledby="invitation-title">
+    <section className="agenda-panel office-module invitations" aria-labelledby="invitation-title">
       <div className="agenda-heading">
         <h2 id="invitation-title">Undangan tim</h2>
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>

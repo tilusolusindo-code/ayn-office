@@ -24,7 +24,7 @@ function isInstalled() {
   return window.matchMedia('(display-mode: standalone)').matches || ios.standalone === true
 }
 
-export function InstallApp({visible}:{visible:boolean}) {
+export function useInstallApp(visible:boolean) {
   const [installed, setInstalled] = useState(isInstalled)
   const [prompt, setPrompt] = useState<InstallPromptEvent>()
   const [state, setState] = useState<InstallState>('idle')

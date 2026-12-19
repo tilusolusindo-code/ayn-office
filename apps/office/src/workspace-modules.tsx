@@ -1,5 +1,5 @@
-import { useEffect,useRef,useState } from 'react'
-import type { MouseEvent } from 'react'
+import { lazy,Suspense,useEffect,useRef,useState } from 'react'
+import type { MouseEvent,ReactNode } from 'react'
 import type { AccessSession } from './access-labels'
 import { AccessNotifications } from './access-notifications'
 import { PushDemoPanel } from './push-demo-panel'
@@ -12,40 +12,53 @@ import { ReimbursementPanel } from './reimbursement-panel'
 import { SecretariatPanel } from './secretariat-panel'
 import { CmsPanel } from './cms-panel'
 import { AgendaPanel } from './agenda-panel'
+import { OfficeIcon } from './office-icon'
+import type { OfficeIconName } from './office-icon'
 import { OfficeSummary } from './office-summary'
 import './office-workspace.css'
+import './office-modules.css'
+import './executive-slice.css'
+const GisPanel=lazy(()=>import('./gis-panel'))
 
 const groups=[
   {label:'Harian',detail:'Agenda, pekerjaan, dan kabar terbaru',items:[
-    ['agenda-title','Agenda','Jadwal dan briefing'],
-    ['access-notifications-title','Notifikasi','Pemberitahuan ruang kerja'],
-    ['team-office-title','Tugas tim','Penugasan dan progres'],
-    ['approval-title','Persetujuan','Permintaan untuk ditinjau'],
+    ['agenda-title','Agenda','Jadwal dan briefing','calendar'],
+    ['access-notifications-title','Notifikasi','Pemberitahuan ruang kerja','bell'],
+    ['team-office-title','Tugas tim','Penugasan dan progres','task'],
+    ['approval-title','Persetujuan','Permintaan untuk ditinjau','approval'],
   ]},
   {label:'Operasional',detail:'Kegiatan dan administrasi kantor',items:[
-    ['pora-title','PORA','Program dan kegiatan'],
-    ['finance-title','Keuangan','Kas dan anggaran'],
-    ['reimbursement-title','Penggantian biaya','Pengajuan dan status'],
-    ['secretariat-title','Sekretariat','Surat dan dokumen'],
+    ['pora-title','PORA','Program dan kegiatan','folder'],
+    ['gis-title','Peta wilayah','Lokasi dan wilayah kegiatan','pin'],
+    ['finance-title','Keuangan','Kas dan anggaran','wallet'],
+    ['reimbursement-title','Penggantian biaya','Pengajuan dan status','wallet'],
+    ['secretariat-title','Sekretariat','Surat dan dokumen','folder'],
   ]},
   {label:'Pengelolaan',detail:'Konten, akses, dan preferensi',items:[
-    ['cms-title','CMS','Konten website'],
-    ['invitation-title','Undangan','Akses anggota tim'],
-    ['push-demo-title','Pengaturan notifikasi','Preferensi dan simulasi'],
+    ['cms-title','CMS','Konten website','screen'],
+    ['invitation-title','Undangan','Akses anggota tim','invite'],
+    ['push-demo-title','Pengaturan notifikasi','Preferensi perangkat','bell'],
+    ['workspace-account','Profil dan pengaturan','Tema, sesi, dan pemasangan','person'],
   ]},
 ] as const
+const settingsId='workspace-account'
 const targets=groups.flatMap(group=>[...group.items])
 const menu='workspace-menu'
-const fromHash=()=>window.location.hash==='#'+menu?menu:targets.find(([id])=>window.location.hash==='#'+id)?.[0]??null
+function fromHash() {
+  const hash=window.location.hash.slice(1)
+  if (hash===menu) return menu
+  if (hash==='access-title') return settingsId
+  return targets.find(([id])=>hash===id)?.[0]??null
+}
 const primary=[
-  [null,'Beranda','M3 10l9-7 9 7v11H3zM9 21v-7h6v7'],
-  ['agenda-title','Agenda','M4 5h16v16H4zM7 3v4m10-4v4M4 10h16'],
-  ['team-office-title','Tugas','M4 4h16v16H4zM8 12l3 3 5-6'],
-  ['approval-title','Persetujuan','M5 3h14v18H5zM8 8h8M8 12h8M8 16h5'],
-  [menu,'Menu','M4 6h16M4 12h16M4 18h16'],
-] as const
+  [null,'Beranda','home'],
+  ['agenda-title','Agenda','calendar'],
+  ['team-office-title','Tugas','task'],
+  ['approval-title','Persetujuan','approval'],
+  [menu,'Menu','menu'],
+] as const satisfies ReadonlyArray<readonly [string|null,string,OfficeIconName]>
 
-export default function WorkspaceModules({session,focusOnMount}:{session:AccessSession;focusOnMount:boolean}) {
+export default function WorkspaceModules({session,focusOnMount,settings}:{session:AccessSession;focusOnMount:boolean;settings:(links:readonly string[])=>ReactNode}) {
   const content=useRef<HTMLDivElement>(null)
   const heading=useRef<HTMLHeadingElement>(null)
   const navStarted=useRef(false)
@@ -56,6 +69,7 @@ export default function WorkspaceModules({session,focusOnMount}:{session:AccessS
   const mandate=session.mandates[0]
   const scoped=session.mandates.filter(item=>item.workspaceId===mandate?.workspaceId)
   const agendaWorkspace=scoped.find(item=>!item.eventId&&!item.divisionId&&(item.role==='owner'||item.role==='assistant'))?.workspaceId
+  const availableGis=session.mandates.some(m=>['owner','assistant','event_lead','division_lead','member'].includes(m.role))
   const finance=scoped.find(item=>item.role==='owner'||item.role==='treasurer')
 
   useEffect(()=>{
@@ -66,7 +80,7 @@ export default function WorkspaceModules({session,focusOnMount}:{session:AccessS
       setLinks(old=>old.length===found.length&&old.every((id,index)=>id===found[index])?old:found)
     }
     function syncHash() {
-      if (['#main-content','#workspace-account','#access-title'].includes(window.location.hash)||window.location.hash.startsWith('#push=')) return
+      if (['#main-content'].includes(window.location.hash)||window.location.hash.startsWith('#push=')) return
       navStarted.current=true
       setSelected(fromHash())
     }
@@ -84,7 +98,7 @@ export default function WorkspaceModules({session,focusOnMount}:{session:AccessS
 
   useEffect(()=>{
     if (!focusOnMount&&!navStarted.current&&!active) return
-    const dest=active?content.current?.querySelector<HTMLElement>('#'+active):heading.current
+    const dest=active?content.current?.querySelector<HTMLElement>(active===settingsId?'#access-title':'#'+active):heading.current
     if (!dest) return
     dest.tabIndex=-1
     dest.focus({preventScroll:true})
@@ -103,38 +117,39 @@ export default function WorkspaceModules({session,focusOnMount}:{session:AccessS
   return (
     <section className="workspace-modules executive-layout" aria-label="Ruang kerja">
       <nav className="executive-sidebar" aria-label="Navigasi desktop">
-        <a href={window.location.pathname} aria-current={!active&&!menuOpen?'page':undefined} onClick={event=>navigate(event,null)}>Beranda</a>
+        <a href={window.location.pathname} aria-current={!active&&!menuOpen?'page':undefined} onClick={event=>navigate(event,null)}><OfficeIcon name="home"/>Beranda</a>
         {groups.map(group=>{
           const items=group.items.filter(([id])=>links.includes(id))
           return items.length>0&&<div className="sidebar-group" key={group.label}><h3>{group.label}</h3>
-            {items.map(([id,label])=><a key={id} href={'#'+id} aria-current={active===id?'page':undefined} onClick={event=>navigate(event,id)}>{label}</a>)}
+            {items.map(([id,label,,icon])=><a key={id} href={'#'+id} aria-current={active===id?'page':undefined} onClick={event=>navigate(event,id)}><OfficeIcon name={icon}/>{label}</a>)}
           </div>
         })}
-        <a href="#workspace-account" onClick={()=>{const account=document.querySelector<HTMLDetailsElement>('#workspace-account');if(account)account.open=true}}>Akun &amp; pemasangan</a>
       </nav>
       <div className="executive-main">
-      {!active&&!menuOpen&&<OfficeSummary mandate={mandate} agendaWorkspace={agendaWorkspace} finance={finance} go={navigate} heading={heading} />}
+      {!active&&!menuOpen&&<OfficeSummary mandate={mandate} agendaWorkspace={agendaWorkspace} finance={finance} go={navigate} heading={heading} links={links} />}
       {menuOpen&&<nav className="executive-menu" aria-labelledby="workspace-title">
         <h1 ref={heading} tabIndex={-1} id="workspace-title">Ruang kerja</h1>
         {groups.map(group=>{
           const items=group.items.filter(([id])=>links.includes(id))
           return items.length>0&&<section key={group.label}><h3>{group.label}</h3><ul>
-            {items.map(([id,label,caption])=><li key={id}><a href={'#'+id} aria-label={label} onClick={event=>navigate(event,id)}><strong>{label}</strong><small>{caption}</small></a></li>)}
+            {items.map(([id,label,caption,icon])=><li key={id}><a href={'#'+id} aria-label={label} onClick={event=>navigate(event,id)}><OfficeIcon name={icon}/><span><strong>{label}</strong><small>{caption}</small></span><OfficeIcon name="arrow"/></a></li>)}
           </ul></section>
         })}
-        <a href="#workspace-account" onClick={()=>{const account=document.querySelector<HTMLDetailsElement>('#workspace-account');if(account)account.open=true}}>Akun &amp; pemasangan</a>
-      </nav>}
-      {active&&<nav className="workspace-return" aria-label="Navigasi modul">
-        <a href={window.location.pathname+window.location.search} onClick={event=>navigate(event,null)}>
-          <span aria-hidden="true">‹</span> Kembali ke ruang kerja
-        </a>
       </nav>}
       <div ref={content} className="workspace-content">
+        <div id={settingsId} hidden={active!==settingsId} className="office-settings">
+          <h1 id="access-title">Profil dan pengaturan</h1>
+          {settings(links)}
+        </div>
         <div hidden={active!=='access-notifications-title'}><AccessNotifications /></div>
         <div hidden={active!=='agenda-title'}><AgendaPanel session={session} /></div>
-        <div hidden={active!=='team-office-title'}><TeamPanel mandates={session.mandates} /></div>
-        <div hidden={active!=='approval-title'}><ApprovalPanel mandates={session.mandates} /></div>
+        <div hidden={active!=='team-office-title'}><TeamPanel mandates={session.mandates} active={active==='team-office-title'} /></div>
+        <div hidden={active!=='approval-title'}><ApprovalPanel mandates={session.mandates} active={active==='approval-title'} /></div>
         <div hidden={active!=='pora-title'}><PoraPanel mandates={session.mandates} /></div>
+        {availableGis&&<div hidden={active!=='gis-title'} className="agenda-panel office-module">
+          <div className="agenda-heading"><h2 id="gis-title">Peta wilayah</h2></div>
+          {active==='gis-title'&&<Suspense fallback={<p role="status">Memuat peta…</p>}><GisPanel mandates={session.mandates}/></Suspense>}
+        </div>}
         <div hidden={active!=='finance-title'}><FinancePanel mandates={session.mandates} /></div>
         <div hidden={active!=='reimbursement-title'}><ReimbursementPanel mandates={session.mandates} /></div>
         <div hidden={active!=='secretariat-title'}><SecretariatPanel mandates={session.mandates} /></div>
@@ -144,11 +159,11 @@ export default function WorkspaceModules({session,focusOnMount}:{session:AccessS
       </div>
       </div>
       <nav className="executive-bottom" aria-label="Navigasi utama mobile">
-        {primary.filter(([id])=>!id||id===menu||links.includes(id)).map(([id,label,path])=><a key={label}
+        {primary.filter(([id])=>!id||id===menu||links.includes(id)).map(([id,label,icon])=><a key={label}
           href={id?'#'+id:window.location.pathname+window.location.search}
           aria-current={(id===menu?menuOpen||Boolean(active&&!primary.some(([key])=>key===active)):id===null?!active&&!menuOpen:active===id)?'page':undefined}
           onClick={event=>navigate(event,id)}>
-          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={path}/></svg>
+          <OfficeIcon name={icon}/>
           <span>{label}</span>
         </a>)}
       </nav>

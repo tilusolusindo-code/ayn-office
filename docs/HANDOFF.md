@@ -660,3 +660,38 @@ Typecheck terarah untuk modul runtime dan tes yang berubah juga lulus.
 - [Runbook rilis](V1_RELEASE_RUNBOOK.md) dan [satu checklist pemilik](V1_OWNER_UAT.md)
   menyatukan keputusan terbuka. PWA Android/iPhone dan Storage tetap
   lulus pada staging yang diuji; tidak diulang. Tidak ada deployment.
+
+## Finalisasi UI untuk tinjauan pemilik
+
+Cabang `feat/v1-ui-finalization` mengintegrasikan basis backend Dot
+`5354563` dengan sumber UI Codex terakhir yang dapat diverifikasi,
+`da7b7d9` pada `feat/v1-premium-ui`. Laporan pekerjaan Codex sesudah
+checkpoint itu menyebut tab detail Tugas dan penanda agenda sedang/akan
+berlangsung, tetapi turn berhenti karena batas penggunaan. Patch lokal
+dan hasil pengecekan logo akhir tidak tersedia untuk diverifikasi.
+Preview ini tidak menganggap pekerjaan lokal tersebut sudah terintegrasi.
+
+- Pertahankan struktur vertical slice Beranda, Agenda WIB, Tugas, sheet
+  mobile, sidebar desktop, tema terang/gelap, dan logo sumber yang sudah
+  digunakan Codex. Ejaan pada label aksesibilitas: Adiyoga Nusyirwan.
+- Terapkan token dan permukaan modul yang sama pada persetujuan, PORA,
+  GIS, kas/anggaran, penggantian biaya, sekretariat/dokumen, CMS/demo,
+  undangan, notifikasi, dan preferensi. Tidak mengganti alur bisnis,
+  aturan mandat, atau autentikasi.
+- Konflik HTML mengambil tema preview Codex, tetapi tetap meminta
+  manifest privat dengan `crossorigin="use-credentials"`. Titik
+  Agenda memakai `locationId` eksplisit; teks venue tetap bebas dan
+  tidak dapat menghidupkan kembali titik yang sengaja dilepas.
+- Build, typecheck, lint terfokus dan budget lulus. JS/CSS awal gzip:
+  102.633 / 6.157 byte. Aturan workspace dimuat bersama modul privat.
+  Build staging sempat gagal pada import Node ESM pembatas Push lama;
+  sufiks eksplisit memperbaiki resolusi tanpa mengubah perilaku.
+- Browser: 18/20 pada run pertama, kemudian dua tes injeksi kegagalan
+  modul lulus setelah matcher juga mengenali nama asset build. Dua ujian
+  modul internal dengan penantian data peta lulus pada desktop/mobile.
+  Google hanya provider tiruan. Uji PWA manifest privat Chromium lulus;
+  instalasi pada perangkat fisik tetap bukti staging sebelumnya.
+- [Preview aktual dan cara reproduksi](V1_UI_PREVIEW.md) menggunakan
+  data sintetis. Belum mengganti staging, belum merge ke main, dan
+  belum ada deployment production. Tunggu persetujuan desain/versi
+  dan persetujuan production yang eksplisit setelah gerbang lain lulus.
