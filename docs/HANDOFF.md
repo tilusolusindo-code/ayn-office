@@ -154,8 +154,14 @@ Konektor Cloudflare mengonfirmasi akun pribadi, organisasi Access aktif, dan keb
 
 Tindakan manual pertama hanya memasang `SUPABASE_STORAGE_SECRET_KEY` dari Supabase AYN Office ke Worker diagnostik melalui dashboard. Konektor Supabase menyediakan publishable key, tanpa operasi pembuatan secret key. Setelah pengguna mengonfirmasi pemasangan, verifikasi nama binding melalui API. Perlindungan Access dan hasil HTTPS anonim harus diverifikasi sebelum menjalankan probe dari sesi terautentikasi. Jangan membuka URL preview. Tidak ada fixture Storage atau workspace yang tersisa saat pemeriksaan.
 
+## Checkpoint 11 · PostgreSQL lulus dari edge dan diagnosis Storage
+
+Secret `SUPABASE_STORAGE_SECRET_KEY` terpasang sebagai `secret_text`, diverifikasi melalui nama binding saja. Probe Cron dari Worker Cloudflare mencatat `postgres: verified` dan `storage: failed`. Koneksi Hyperdrive ke Supabase, parameter SQL, TLS, role terbatas, sesi transaksi tetap, dan rollback savepoint lulus. Bucket masih privat dan kosong saat diperiksa. `workers.dev` dan preview tetap nonaktif. Kebijakan Access masih membatasi satu email pemilik.
+
+Probe sekarang melaporkan tahap dan status HTTP Storage tanpa isi respons, header atau nilai credential. Build Worker, Vitest terfokus 18/18, typecheck, serta lint lulus. Versi diagnostik sementara `0094475e-6759-4cb4-b47f-dc96afe6a7a7` dibatasi oleh jendela Cron, dengan versi rollback yang menyimpan Secret `abf2413f-01ce-4153-a735-e43cf9821e9e`. Ambil hasil diagnostik dan verifikasi schedule kosong, rollback serta cleanup Storage sebelum menutup checkpoint cloud. Runtime aplikasi tetap D1/R2.
+
 ## Pekerjaan berikutnya
 
-1. Tunggu konfirmasi bahwa Secret Storage sudah dipasang di Worker diagnostik. Verifikasi binding, perlindungan Access, dan probe privat PostgreSQL/Storage, termasuk cleanup, sebelum perubahan runtime.
+1. Tuntaskan verifikasi Storage live dari Worker dengan kode diagnostik yang aman. Pertahankan hostname tertutup dan verifikasi cleanup sebelum perubahan runtime.
 2. Port daftar program dengan jumlah LPJ final, tim, keuangan, dokumen dan LPJ. Latih impor skema penuh dan rekonsiliasi lampiran sebelum mengganti runtime.
 3. Lanjutkan V0.6 dari draf/persetujuan CMS dan snapshot publik terisolasi, kemudian gift card sintetis dan perdagangan demo.

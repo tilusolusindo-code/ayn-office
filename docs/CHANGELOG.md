@@ -1,5 +1,10 @@
 # Changelog
 
+## Migrasi PostgreSQL dan Storage · checkpoint 11
+
+- Menjalankan probe edge dari Cron sementara tanpa membuka hostname. PostgreSQL lewat Hyperdrive lulus pada uji edge awal.
+- Menambahkan kode tahap dan status HTTP Storage yang tidak mencatat kredensial atau isi respons.
+
 ## Migrasi PostgreSQL dan Storage · checkpoint 10
 
 - Menyiapkan Access satu pengguna, role diagnostik PostgreSQL yang dibatasi, Hyperdrive tanpa cache, dan deployment Worker probe tertutup pada akun Cloudflare pribadi.

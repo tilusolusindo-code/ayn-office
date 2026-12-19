@@ -3,20 +3,33 @@ import type { AttachmentBucket, WorkerBindings } from './env'
 const maxBytes = 5 * 1024 * 1024
 const bucket = 'ayn-office-private'
 
+type StorageOperation = 'upload'|'download'|'cleanup'|'configuration'
+
+export class SupabaseAttachmentError extends Error {
+  constructor(readonly operation:StorageOperation,readonly status?:number) {
+    super(operation==='configuration' ? 'Invalid Supabase attachment configuration' : 'Supabase attachment '+operation+' failed')
+    this.name = 'SupabaseAttachmentError'
+  }
+}
+
 function objectPath(key:string) {
   if (!/^(?:(?:finance|archive)\/)?[a-f0-9-]{36}$/i.test(key)) throw new Error('Invalid attachment key')
   return key.split('/').map(encodeURIComponent).join('/')
 }
 
 function supabaseAttachments(projectRef:string,secret:string,request:typeof fetch,legacy:boolean):AttachmentBucket {
-  if (!/^[a-z0-9]{20}$/.test(projectRef) || !secret.trim()) throw new Error('Invalid Supabase attachment configuration')
+  if (!/^[a-z0-9]{20}$/.test(projectRef) || !secret.trim()) throw new SupabaseAttachmentError('configuration')
   const base = 'https://' + projectRef + '.supabase.co/storage/v1/object/'
   async function send(path:string,method:string,body?:BodyInit,extra?:HeadersInit) {
     const headers = new Headers(extra)
     headers.set('apikey',secret)
     if (legacy) headers.set('Authorization','Bearer '+secret)
-    const response = await request(base+path,{method,headers,body,redirect:'error',signal:AbortSignal.timeout(10000)})
-    return response
+    try {
+      return await request(base+path,{method,headers,body,redirect:'error',signal:AbortSignal.timeout(10000)})
+    } catch {
+      const operation = method==='POST' ? 'upload' : method==='DELETE' ? 'cleanup' : 'download'
+      throw new SupabaseAttachmentError(operation)
+    }
   }
 
   return {
@@ -24,7 +37,7 @@ function supabaseAttachments(projectRef:string,secret:string,request:typeof fetc
       if (!bytes.byteLength || bytes.byteLength>maxBytes) throw new Error('Invalid attachment size')
       const response = await send(bucket+'/'+objectPath(key),'POST',bytes,
         {'Content-Type':'application/octet-stream','x-upsert':'false'})
-      if (!response.ok) throw new Error('Supabase attachment upload failed')
+      if (!response.ok) throw new SupabaseAttachmentError('upload',response.status)
     },
 
     async get(key) {
@@ -36,7 +49,7 @@ function supabaseAttachments(projectRef:string,secret:string,request:typeof fetc
         if (error && typeof error==='object' && 'code' in error && error.code==='NoSuchKey' &&
             'statusCode' in error && String(error.statusCode)==='404') return null
       }
-      if (!response.ok || !response.body) throw new Error('Supabase attachment download failed')
+      if (!response.ok || !response.body) throw new SupabaseAttachmentError('download',response.status)
       const reader = response.body.getReader()
       const chunks:Uint8Array[] = []
       let size = 0
@@ -61,7 +74,7 @@ function supabaseAttachments(projectRef:string,secret:string,request:typeof fetc
     async delete(key) {
       objectPath(key)
       const response = await send(bucket,'DELETE',JSON.stringify({prefixes:[key]}),{'Content-Type':'application/json'})
-      if (!response.ok) throw new Error('Supabase attachment cleanup failed')
+      if (!response.ok) throw new SupabaseAttachmentError('cleanup',response.status)
     },
   }
 }
@@ -71,7 +84,7 @@ export function attachmentStore(env:WorkerBindings,request:typeof fetch=fetch):A
   if (!env.ATTACHMENT_PROVIDER || env.ATTACHMENT_PROVIDER==='r2') return env.TASK_ATTACHMENTS
   if (env.ATTACHMENT_PROVIDER!=='supabase') throw new Error('Invalid attachment provider')
   if (env.SUPABASE_STORAGE_SECRET_KEY !== undefined) {
-    if (!/^sb_secret_[A-Za-z0-9_-]+$/.test(env.SUPABASE_STORAGE_SECRET_KEY)) throw new Error('Invalid Supabase attachment secret')
+    if (!/^sb_secret_[A-Za-z0-9_-]+$/.test(env.SUPABASE_STORAGE_SECRET_KEY)) throw new SupabaseAttachmentError('configuration')
     return supabaseAttachments(env.SUPABASE_PROJECT_REF??'',env.SUPABASE_STORAGE_SECRET_KEY,request,false)
   }
   return supabaseAttachments(env.SUPABASE_PROJECT_REF??'',env.SUPABASE_STORAGE_SERVICE_ROLE_KEY??'',request,true)

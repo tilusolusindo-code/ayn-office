@@ -1,6 +1,7 @@
 import { createAccessVerifier } from '../api/src/access/identity'
 import { runRuntimeProbe } from '../api/src/runtime-probe'
 import type { RuntimeProbeBindings } from '../api/src/runtime-probe'
+import { createScheduledProbe } from './scheduled'
 
 const denied = () => new Response(null,{status:404,headers:{'Cache-Control':'no-store'}})
 
@@ -14,4 +15,4 @@ export function createPrivateProbe(verify=createAccessVerifier(),run=runRuntimeP
   }
 }
 
-export default {fetch:createPrivateProbe()}
+export default {fetch:createPrivateProbe(),scheduled:createScheduledProbe()}

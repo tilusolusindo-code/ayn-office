@@ -1,4 +1,4 @@
-import { attachmentStore } from './attachment-store'
+import { attachmentStore, SupabaseAttachmentError } from './attachment-store'
 import { openHyperdrivePostgres, openSupabasePostgres } from './postgres/client'
 import type { WorkerBindings } from './env'
 
@@ -50,14 +50,18 @@ async function probeStorage(env:RuntimeProbeBindings,request:typeof fetch) {
   if (!storage) return {storage:'unavailable',status:500}
   const bytes = new TextEncoder().encode(sentinel)
   const objectKey = 'archive/'+crypto.randomUUID()
+  let uploaded = false
   try {
     await storage.put(objectKey,bytes.buffer)
+    uploaded = true
     const object = await storage.get(objectKey)
     if (!object || new TextDecoder().decode(await object.arrayBuffer())!==sentinel) {
       return {storage:'assertion-failed',status:500}
     }
   } finally {
-    await storage.delete(objectKey)
+    // Preserve the first failure while still attempting cleanup for an interrupted upload.
+    if (uploaded) await storage.delete(objectKey)
+    else await storage.delete(objectKey).catch(()=>{})
   }
   const removed = await storage.get(objectKey)
   return {storage:removed ? 'cleanup-failed' : 'verified',status:removed ? 500 : 200}
@@ -82,7 +86,13 @@ export async function runRuntimeProbe(env:RuntimeProbeBindings,request:typeof fe
       ? probePostgres(openHyperdrivePostgres(hyperdrive),'ayn_runtime_probe')
       : probePostgres(openSupabasePostgres(ref,dsn!))).catch(()=>({postgres:'failed',status:502}))
       : {postgres:'not-configured',status:200},
-    key ? probeStorage(env,request).catch(()=>({storage:'failed',status:502})) : {storage:'not-configured',status:200},
+    key ? probeStorage(env,request).catch((error:unknown)=>({
+      storage:'failed',
+      storageCode:error instanceof SupabaseAttachmentError
+        ? error.operation.toUpperCase()+(error.status ? '_HTTP_'+error.status : '')
+        : 'UNKNOWN',
+      status:502,
+    })) : {storage:'not-configured',status:200},
   ])
   const {status:dbStatus,...pg} = database
   const {status:storageStatus,...storage} = attachments
