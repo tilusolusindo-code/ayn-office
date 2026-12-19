@@ -8,6 +8,9 @@ import {delegationRoutes} from './access/delegation-routes'
 import {postgresDelegation,postgresInvitationAcceptance} from './access/postgres-delegation'
 import {postgresNotifications} from './access/postgres-notifications'
 import {postgresSessions} from './access/postgres-sessions'
+import {poraRoutes} from './pora/routes'
+import {postgresPoraEvents} from './pora/postgres-events'
+import {postgresCommittee} from './pora/postgres-committee'
 import {agendaRoutes} from './agenda/routes'
 import {postgresAgenda} from './agenda/postgres-agenda'
 import {validateEnv} from './env'
@@ -86,6 +89,11 @@ export function createPostgresStaging(
     jobs:env=>postgresAgendaSyncJobs(database(env)),
   }))
   app.route('/',teamCollaborationRoutes(requestIdentity,(env,identity,hash,mandate)=>postgresTeamCollaboration(database(env),identity,hash,mandate)))
+  app.route('/',poraRoutes(requestIdentity,(env,identity,hash,mandate)=>{
+    const db=database(env)
+    return {pora:postgresPoraEvents(db,identity,hash,mandate),committee:postgresCommittee(db,identity,hash,mandate),
+      delegation:postgresDelegation(db,identity,hash,mandate)}
+  }))
   app.route('/',teamCoreRoutes(requestIdentity,(env,identity,hash,mandate)=>postgresTeamCore(database(env),identity,hash,mandate)))
   app.route('/',teamAttachmentRoutes(requestIdentity,(env,identity,hash,mandate)=>{
     const bucket=env.ATTACHMENT_PROVIDER==='supabase'&&env.SUPABASE_STORAGE_SECRET_KEY

@@ -7,6 +7,7 @@ import { delegationRoutes } from './access/delegation-routes'
 import { notificationRoutes } from './access/notification-routes'
 import { teamRoutes } from './team/routes'
 import { poraRoutes } from './pora/routes'
+import {poraReportRoutes} from './pora/report-routes'
 import { financeRoutes } from './finance/routes'
 import { archiveRoutes } from './archive-routes'
 import { secretariatRoutes } from './secretariat/routes'
@@ -48,6 +49,7 @@ export function createApp(verifyAccess?: ReturnType<typeof createAccessVerifier>
   app.route('/', teamRoutes(verifyAccess))
   app.route('/', approvalRoutes(verifyAccess))
   app.route('/', poraRoutes(verifyAccess))
+  app.route('/', poraReportRoutes(verifyAccess))
   app.route('/', financeRoutes(verifyAccess))
   app.route('/', secretariatRoutes(verifyAccess))
   app.route('/', archiveRoutes(verifyAccess))

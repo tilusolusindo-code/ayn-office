@@ -1,5 +1,9 @@
 # Changelog
 
+## Migrasi PostgreSQL dan Storage · PORA administratif staging
+
+- Menghubungkan program, event, GIS sintetis, panitia dan penutupan ke PostgreSQL. Daftar program membaca jumlah LPJ final dengan kunci workspace dan event.
+
 ## Migrasi PostgreSQL dan Storage · kolaborasi tugas staging
 
 - Memindahkan komentar, pemindahan penugasan, notifikasi penerima, dan pengingat internal tugas ke PostgreSQL. Notice dan akses file mengikuti generation penugasan aktif.

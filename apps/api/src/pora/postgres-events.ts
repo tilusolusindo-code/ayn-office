@@ -1,4 +1,4 @@
-import type { PoraEventCreate, PoraEventsPage, PoraEventsQuery, PoraEventUpdate, PoraProgramCreate, PoraProgramUpdate } from '@ayn/contracts'
+import type { PoraEventCreate, PoraEventsPage, PoraEventsQuery, PoraEventUpdate, PoraProgramCreate, PoraProgramsPage, PoraProgramUpdate } from '@ayn/contracts'
 import type { AccessIdentity } from '../access/identity'
 import type { QueryClient, TransactionClient } from '../access/postgres-delegation'
 import { postgresPoraActor } from './postgres-scope'
@@ -22,7 +22,7 @@ const transition = (alias:'p'|'e',status:'$9'|'$12') => `
 export function postgresPoraEvents(db:QueryClient & TransactionClient,identity:AccessIdentity,idHash:string,mandateId:string) {
   const credentials=[idHash,identity.subject,identity.email,mandateId]
   type Mutation = 'created'|'replayed'|'updated'|'not_found'|'conflict'
-  function mutate(operation:(tx:QueryClient)=>Promise<Mutation>):Promise<Mutation> {
+  function mutate<T extends Mutation>(operation:(tx:QueryClient)=>Promise<T>):Promise<T|'not_found'> {
     return db.transaction(async tx=>{
       const allowed=await tx.query(actor+`SELECT w.id FROM ayn_office.workspaces w
         JOIN actor a ON a.workspace_id=w.id FOR UPDATE OF w`,credentials)
@@ -36,6 +36,22 @@ export function postgresPoraEvents(db:QueryClient & TransactionClient,identity:A
   }
 
   return {
+    async programs(after?:string):Promise<PoraProgramsPage|null> {
+      const {rows}=await db.query<{entry:PoraProgramsPage['entries'][number]|null}>(actor+`
+        SELECT to_jsonb(page) AS entry FROM actor a LEFT JOIN LATERAL (
+          SELECT p.id,p.name,p.description,p.status,p.version,(
+            SELECT count(*) FROM ayn_office.pora_events e JOIN ayn_office.pora_event_reports r
+              ON r.workspace_id=e.workspace_id AND r.event_id=e.id AND r.status='final'
+            WHERE e.workspace_id=p.workspace_id AND e.program_id=p.id
+          ) AS "finalReports" FROM ayn_office.pora_programs p
+          WHERE p.workspace_id=a.workspace_id AND ($5::text IS NULL OR p.id COLLATE "C">$5)
+          ORDER BY p.id COLLATE "C" LIMIT $6
+        ) page ON true ORDER BY page.id COLLATE "C"`,[...credentials,after??null,pageSize+1])
+      if (!rows.length) return null
+      const entries=rows.slice(0,pageSize).flatMap(row=>row.entry?[row.entry]:[])
+      return {entries,next:rows.length>pageSize?entries.at(-1)!.id:null}
+    },
+
     async events(input:PoraEventsQuery):Promise<PoraEventsPage|null> {
       const {rows}=await db.query<EventPageRow>(postgresPoraActor+`
         SELECT a.can_manage,page.id,to_jsonb(page) AS event FROM scoped_actor a LEFT JOIN LATERAL (

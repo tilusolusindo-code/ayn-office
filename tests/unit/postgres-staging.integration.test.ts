@@ -30,7 +30,8 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
       '0005_agenda','0006_google_oauth','0007_agenda_google_outbox','0008_google_reconciliation',
       '0009_staging_iam_agenda_role','0010_staging_google_role','0011_staging_delegation_role',
       '0012_team_task_attachments','0013_staging_attachments_role','0014_team_core','0015_staging_team_core_role',
-      '0016_team_collaboration','0017_staging_team_collaboration_role']) {
+      '0016_team_collaboration','0017_staging_team_collaboration_role',
+      '0018_pora_report_metadata','0019_staging_pora_role']) {
       await db.exec(await readFile(new URL('../../database/postgres/'+name+'.sql',import.meta.url),'utf8'))
     }
     const invite='a'.repeat(64), outsideInvite='b'.repeat(64), now=Math.floor(Date.now()/1000)
@@ -44,6 +45,7 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
       SET ROLE ayn_staging_iam_agenda;
     `)
     await expect(db.query('SELECT * FROM ayn_office.google_calendar_audit')).rejects.toMatchObject({code:'42501'})
+    await expect(db.query('SELECT results FROM ayn_office.pora_event_reports')).rejects.toMatchObject({code:'42501'})
     await expect(db.query("UPDATE ayn_office.workspaces SET id='changed' WHERE id='office'")).rejects.toMatchObject({code:'42501'})
     const pair=await generateKeyPair('RS256')
     const keys=createLocalJWKSet({keys:[{...await exportJWK(pair.publicKey),kid:'test'}]})
@@ -277,6 +279,34 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     const beforeDenied=storage.mock.calls.length
     expect((await send(download.replace('owner-invite','outside-invite'),{token:outsideToken})).status).toBe(404)
     expect(storage).toHaveBeenCalledTimes(beforeDenied)
+    const outsidePora='/api/v1/pora/outside-invite'
+    const ownerPora='/api/v1/pora/owner-invite'
+    const program={id:crypto.randomUUID(),name:'PORA synthetic',description:'Fixture'}
+    const event={id:crypto.randomUUID(),programId:program.id,name:'Synthetic event',description:'Fixture',venue:'Fixture',
+      startsAt:data.startsAt,endsAt:data.endsAt,locationId:'balai-utara'}
+    expect((await send(outsidePora+'/programs',{token:outsideToken,method:'POST',body:program})).status).toBe(201)
+    expect((await send(outsidePora+'/events',{token:outsideToken,method:'POST',body:event})).status).toBe(201)
+    cookie=ownerCookie
+    expect((await send(ownerPora+'/programs',{method:'POST',body:program})).status).toBe(201)
+    expect((await send(ownerPora+'/events',{method:'POST',body:event})).status).toBe(201)
+    const eventUrl=ownerPora+'/events/'+event.id
+    const divisionId=crypto.randomUUID()
+    expect((await send(eventUrl+'/committee/divisions',{method:'POST',body:{id:divisionId,name:'Synthetic division'}})).status).toBe(201)
+    expect(await (await send(eventUrl+'/committee/divisions')).json()).toMatchObject({canManage:true,entries:[{id:divisionId}]})
+    const {name,description,venue,startsAt,endsAt,locationId}=event
+    const editable={name,description,venue,startsAt,endsAt,locationId}
+    expect((await send(eventUrl,{method:'PATCH',body:{...editable,status:'active',version:1}})).status).toBe(204)
+    expect((await send(eventUrl,{method:'PATCH',body:{...editable,status:'completed',version:2}})).status).toBe(204)
+    expect(await (await send(eventUrl+'/committee/history')).json()).toEqual({entries:[],next:null})
+    expect((await send(eventUrl+'/report')).status).toBe(503)
+    await db.exec(`RESET ROLE;
+      INSERT INTO ayn_office.pora_event_reports(workspace_id,event_id,results,evaluation,follow_up,status,author_mandate_id,updated_by,updated_at)
+        VALUES ('office','${event.id}','fixture','fixture','','final','owner-invite','owner-invite',${now});
+      SET ROLE ayn_staging_iam_agenda;`)
+    expect(await (await send(ownerPora+'/programs')).json()).toMatchObject({entries:[{id:program.id,finalReports:1}]})
+    cookie=outsideSession.headers.get('Set-Cookie')!.split(';')[0]!
+    expect(await (await send(outsidePora+'/programs',{token:outsideToken})).json()).toMatchObject({entries:[{id:program.id,finalReports:0}]})
+    expect(await (await send(outsidePora+'/events',{token:outsideToken})).json()).toMatchObject({entries:[{id:event.id,status:'planned'}]})
     cookie=ownerCookie
     const key=[...objects.keys()][0]!
     objects.set(key,new TextEncoder().encode('corrupt attachment!!').buffer as ArrayBuffer)

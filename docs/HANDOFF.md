@@ -211,6 +211,12 @@ Checkpoint tugas inti `6fd0e3a` terverifikasi di GitHub. Komposisi staging memak
 
 Migrasi repo `0016_team_collaboration.sql` dan `0017_staging_team_collaboration_role.sql` diuji dengan role staging dan data sintetis. Uji terfokus 6/6, regresi serial 100/100, PostgreSQL native 8/8, Playwright lokal IAM/pemindahan desktop dan mobile 8/8, typecheck, lint, serta build Office dan staging lulus. API persetujuan Team Office merupakan modul terpisah dan masih memakai D1.
 
+## Checkpoint 19 · PORA administratif dan kepanitiaan PostgreSQL
+
+Checkpoint kolaborasi `d8c3385` terverifikasi di GitHub. Staging lokal menjalankan rute program, event dengan katalog GIS sintetis, kepanitiaan, undangan dan penutupan event memakai PostgreSQL. Daftar program menghitung LPJ final melalui kunci workspace dan event. Migrasi `0018_pora_report_metadata.sql` menyediakan metadata serta audit LPJ, dan `0019_staging_pora_role.sql` memberi role staging akses hanya pada tiga kolom yang dibutuhkan untuk agregat LPJ. Mutasi dan PDF LPJ masih di Worker kantor D1 sampai snapshot keuangan PostgreSQL siap.
+
+Uji terfokus 12/12, regresi serial 100/100, PostgreSQL native 8/8, Playwright PORA desktop dan mobile D1/R2 2/2, typecheck, lint, serta kedua build lulus. Pengujian memakai ID program dan event identik di dua workspace dan memverifikasi penutupan, hitungan LPJ, serta isi LPJ tetap terisolasi. Percobaan Cron Storage pertama mencatat event 49 detik setelah slot yang dipatok sehingga guard menolaknya. Jadwal awal sudah dikosongkan dan versi baseline dipulihkan sebelum retest. Retest memakai guard jendela waktu dan pengunci pada versi `f951c503-42b1-4103-8f9b-5215c34833e0`, dengan deadline 13.42 UTC dan kedua URL tetap nonaktif.
+
 ## Pekerjaan berikutnya
 
 1. Verifikasi binding Secret pada Worker staging setelah pemilik memasangnya. Jalankan alur lampiran dari edge dengan fixture sintetis dan cleanup. Port tim inti, lalu PORA, keuangan, dokumen dan LPJ. Latih impor serta rekonsiliasi data dan objek.

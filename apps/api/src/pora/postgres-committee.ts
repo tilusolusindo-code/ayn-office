@@ -30,7 +30,7 @@ export function postgresCommittee(db:QueryClient & TransactionClient,identity:Ac
   const credentials = [idHash,identity.subject,identity.email,mandateId]
   type Mutation = 'created'|'replayed'|'updated'|'not_found'|'conflict'
 
-  function mutate(event:string,operation:(tx:QueryClient)=>Promise<Mutation>):Promise<Mutation> {
+  function mutate<T extends Mutation>(event:string,operation:(tx:QueryClient)=>Promise<T>):Promise<T|'not_found'> {
     return db.transaction(async tx=>{
       const result=await tx.query(scope+`SELECT w.id FROM committee c JOIN ayn_office.workspaces w ON w.id=c.workspace_id
         WHERE c.can_manage FOR UPDATE OF w`,[...credentials,event])
