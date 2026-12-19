@@ -61,3 +61,4 @@ export * from './archive'
 
 export * from './cms'
 export * from './public-snapshot'
+export * from './commerce-demo'

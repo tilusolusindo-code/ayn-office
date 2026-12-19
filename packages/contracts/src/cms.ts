@@ -15,7 +15,7 @@ export const cmsDecision = z.discriminatedUnion('decision',[
 export const cmsQuery = z.strictObject({after:cmsId.optional()})
 const cmsEntry = cmsCreate.extend({version,status:z.enum(['draft','in_review','changes_requested','approved']),
   reason:z.string().nullable(),canEdit:z.boolean(),canSubmit:z.boolean(),canDecide:z.boolean()})
-export const cmsPage = z.object({entries:z.array(cmsEntry).max(20),next:cmsId.nullable(),canCreate:z.boolean(),canExport:z.boolean()})
+export const cmsPage = z.object({entries:z.array(cmsEntry).max(20),next:cmsId.nullable(),canCreate:z.boolean(),canExport:z.boolean(),demoEnabled:z.boolean()})
 export type CmsPage = z.infer<typeof cmsPage>
 export type CmsCreate = z.infer<typeof cmsCreate>
 export type CmsEdit = z.infer<typeof cmsEdit>

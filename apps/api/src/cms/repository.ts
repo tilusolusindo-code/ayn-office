@@ -39,7 +39,7 @@ export function cmsRepository(db:D1Database,identity:AccessIdentity,sessionHash:
       const rows = result.results as Row[]
       return {entries:rows.slice(0,20).map(r=>({...r,canEdit:!!r.canEdit,canSubmit:!!r.canSubmit,canDecide:!!r.canDecide})),
         next:rows.length>20 ? rows[19]!.id : null,canCreate:(allowed.results[0] as {role:string}|undefined)?.role==='assistant',
-        canExport:demo&&(allowed.results[0] as {role:string}|undefined)?.role==='owner'}
+        demoEnabled:demo,canExport:demo&&(allowed.results[0] as {role:string}|undefined)?.role==='owner'}
     },
     async create(input:CmsCreate) {
       const args = [...actor,input.id,input.slug,input.title,input.content] as const

@@ -2,7 +2,7 @@
 
 ## Milestone aktif
 
-V0.6 aktif · alur editorial privat dan snapshot Website demo tersedia secara lokal. Staging autentikasi aplikasi serta commerce demo masih tertunda.
+V0.6 · cakupan lokal selesai: editorial privat, snapshot Website demo, gift card dan pesanan sintetis. Staging autentikasi aplikasi belum terverifikasi.
 
 ## Pekerjaan tersimpan
 
@@ -61,6 +61,12 @@ V0.6 aktif · alur editorial privat dan snapshot Website demo tersedia secara lo
 - Endpoint Pimpinan untuk unduh JSON versi terakhir disetujui hanya aktif di development dan demo. Ekspor mencatat mandat dan versi melalui `0039_cms_snapshot_exports.sql`; tidak memindahkan data. Snapshot terdiri dari empat field yang diizinkan, tanpa workspace, mandat, catatan revisi, atau metadata internal.
 - Operator mengimpor/mencabut snapshot sintetis melalui CLI lokal pada [Public Web](../apps/public-web/README.md). Worker yang terpisah tidak mempunyai binding database atau akses ke API privat, gagal tertutup di hostname selain loopback, dan menyajikan teks yang sudah di-escape dengan kebijakan tanpa skrip. Smoke Worker lokal: import → HTTP 200, remove → 404. Regresi 71/71 Vitest, 34/34 Playwright; typecheck, lint, dan build Office/Public Web lulus. SQLite: 39 migrasi, integritas OK, nol pelanggaran foreign key. Tidak ada deployment, pembukaan rute, atau data pengguna asli.
 
+## V0.6 · checkpoint perdagangan sintetis
+
+- Pimpinan menerbitkan gift card 25/50/100 kredit simulasi. Pimpinan/PA dapat mengisi keranjang dengan katalog sintetis, dan menyimpan pesanan dengan atau tanpa gift card. Server mematok harga. Pemakaian kartu harus menutup seluruh total; saldo bersaing dijaga trigger D1. ID permintaan yang sama aman dicoba ulang dengan isi identik.
+- Panel ada di CMS hanya jika demo aktif; API gagal tertutup dalam mode production atau non-demo. Scope workspace dan mandat diperiksa setiap permintaan. Tidak ada gateway, transaksi komersial, data asli, perubahan Rekhastha, atau perubahan branch migrasi.
+- `0040_commerce_simulation.sql`, modul `apps/api/src/commerce-demo`, kontrak `packages/contracts/src/commerce-demo.ts`, serta panel `apps/office/src/commerce-demo.tsx`. Ledger demo tidak terhubung ke Finance atau Public Web. Regresi lokal 72/72 Vitest dan 34/34 Playwright (desktop/emulasi ponsel). Typecheck, lint, dan build kedua Worker lulus. Sebanyak 40 migrasi D1 lokal terverifikasi dan cek SQLite independen menemukan nol pelanggaran foreign key.
+
 ## File, migrasi, dan verifikasi
 
 - Modul `apps/api/src/finance`, panel Finance, kontrak Finance, serta migrasi `0024_finance_cash_ledger.sql` dan `0025_finance_budget_lines.sql`.
@@ -101,5 +107,5 @@ Pemilik membuat repository privat [tilusolusindo-code/ayn-office](https://github
 
 ## Pekerjaan berikutnya
 
-1. Lanjutkan V0.6 ke gift card dan perdagangan simulasi. Pertahankan pemisahan data, nominal sintetis, tidak ada payment gateway, voucher riil, transaksi aktual, atau deployment. Publikasi live tetap memerlukan otorisasi terpisah.
+1. Berikutnya V0.7: pengelolaan data demo dan latihan pemulihan, lalu Web Push lokal dengan deduplikasi. Integrasi Google dan push nyata, staging multi-perangkat, serta publikasi live tetap memerlukan verifikasi/otorisasi terpisah. Branch migrasi tidak dicampur ke branch CMS.
 2. Sebelum penggunaan data nyata atau staging/production, periksa izin serta kebijakan dan biaya penyimpanan, akses dan retensi.

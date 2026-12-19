@@ -1,8 +1,9 @@
-import { cmsCreate, cmsDecision, cmsEdit, cmsPage, cmsPath, publicSnapshot } from '@ayn/contracts'
+import { cmsCreate, cmsDecision, cmsEdit, cmsPage, cmsPath, commerceDemoPath, publicSnapshot } from '@ayn/contracts'
 import type { CmsPage } from '@ayn/contracts'
 import { useRef, useState } from 'react'
 import { mandateLabel } from './access-labels'
 import type { AccessMandate } from './access-labels'
+import { CommerceDemo } from './commerce-demo'
 import { useOfficePage } from './office-page'
 
 type Draft= CmsPage['entries'][number]
@@ -23,12 +24,12 @@ export function CmsPanel({mandates}:{mandates:AccessMandate[]}) {
       {available.length>1 && <label>Mandat CMS<select value={mandate.id} onChange={e=>setSelected(e.target.value)}>
         {available.map(item=><option key={item.id} value={item.id}>{mandateLabel(item)}</option>)}
       </select></label>}
-      <Drafts key={mandate.id} endpoint={cmsPath(mandate.id)} />
+      <Drafts key={mandate.id} endpoint={cmsPath(mandate.id)} commerceEndpoint={commerceDemoPath(mandate.id)} />
     </div>}
   </section>
 }
 
-function Drafts({endpoint}:{endpoint:string}) {
+function Drafts({endpoint,commerceEndpoint}:{endpoint:string;commerceEndpoint:string}) {
   const [after,setAfter]=useState<string>()
   const {page,loading,error,refresh}=useOfficePage(endpoint+(after?'?'+new URLSearchParams({after}):''),cmsPage)
   const pending=useRef(false)
@@ -154,6 +155,7 @@ function Drafts({endpoint}:{endpoint:string}) {
         <button type="button" onClick={resetActions}>Batal</button>
       </form>}
     </article>)}
+    {page?.demoEnabled && <CommerceDemo endpoint={commerceEndpoint} />}
     {after && <button type="button" disabled={busy||loading} onClick={()=>move()}>Halaman pertama CMS</button>}
     {page?.next && <button type="button" disabled={busy||loading} onClick={()=>move(page.next??undefined)}>Halaman selanjutnya CMS</button>}
   </>

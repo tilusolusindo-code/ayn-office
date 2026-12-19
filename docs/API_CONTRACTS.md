@@ -258,3 +258,9 @@ Daftar memakai cursor UUID dengan maksimal 20 entri. Pembuatan menghasilkan 201,
 ### Ekspor snapshot CMS demo
 
 `POST /api/v1/cms/:mandateId/drafts/:id/export-demo` dengan `{version}` hanya tersedia di mode development dengan `ENABLE_DEMO=true`. Asal yang sama, sesi dan mandat workspace Pimpinan aktif wajib. Mengembalikan attachment JSON v1 berisi `schema`, `slug`, `title` dan `content` dari versi terakhir yang disetujui. Versi lama, status belum disetujui, target lintas-workspace dan mode non-demo menghasilkan 404. D1 mencatat ID ekspor, versi dan mandat tanpa menyalin teks ke tabel audit. Ekspor tidak melakukan publikasi; import/remove pada demo Worker adalah operasi operator lokal terpisah.
+
+## Perdagangan simulasi V0.6
+
+- `GET /api/v1/commerce-demo/:mandateId` memberi 20 kartu dan 20 pesanan terbaru dalam workspace. Hanya mandat Pimpinan/PA workspace aktif. Seluruh endpoint tertutup kecuali `APP_MODE=development` dan `ENABLE_DEMO=true`.
+- `POST /gifts` menerbitkan kartu simulasi oleh Pimpinan dengan `{id,credits}` (UUID, 25/50/100 kredit sintetis). `POST /orders` oleh Pimpinan/PA menerima `{id,giftId,items}`; satu sampai tiga SKU yang berbeda dan jumlah 1–5 per SKU. Harga ditetapkan server dari katalog polos; payload tidak menerima harga dari klien. Jika dipilih, satu gift card harus mencukupi total penuh; tanpa kartu, pesanan hanya dicatat sebagai simulasi. Tidak ada pembayaran, pengiriman fisik, voucher riil, atau saldo keuangan.
+- Mutasi memerlukan origin sama, JSON maksimal 4 KiB, dan sesi aktif. 201 baru, 200 pengulangan payload identik oleh mandat asal, 400 input salah, 401 sesi hilang, 403 origin tidak cocok, 404 di luar mode/scope, 409 ID bentrok atau kartu tidak tersedia/saldo kurang, 413 ukuran dan 415 tipe media. Urutan item diabaikan saat replay. Simpan selalu dengan UUID yang sama bila hasil percobaan belum pasti. Unit kredit tidak mempunyai nilai tukar.

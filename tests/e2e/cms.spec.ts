@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { startAccessHarness } from '../support/access'
 
-test('PA mengajukan draf dan pimpinan menyetujui tanpa menerbitkan',async({page,browser,baseURL})=>{
+test('PA dan pimpinan menguji CMS serta checkout sintetis',async({page,browser,baseURL})=>{
   test.setTimeout(60_000)
   const h=await startAccessHarness()
   const owner=await browser.newPage({viewport:page.viewportSize()??undefined})
@@ -17,7 +17,7 @@ test('PA mengajukan draf dan pimpinan menyetujui tanpa menerbitkan',async({page,
     ])
     async function open(target:Page,subject:string) {
       const jwt=await h.assertion(subject)
-      await target.route(/\/api\/v1\/(auth\/session|cms\/)/,async route=>{
+      await target.route(/\/api\/v1\/(auth\/session|cms\/|commerce-demo\/)/,async route=>{
         const request=route.request()
         const headers=new Headers(await request.allHeaders())
         headers.set('Cf-Access-Jwt-Assertion',jwt)
@@ -47,6 +47,21 @@ test('PA mengajukan draf dan pimpinan menyetujui tanpa menerbitkan',async({page,
     expect(JSON.parse(await readFile(await file.path(),'utf8'))).toEqual({
       schema:1,slug:'berita-demo',title:'Berita sintetis',content:'Konten untuk ditinjau, bukan diterbitkan.',
     })
+    await chief.getByRole('button',{name:'Buka perdagangan demo'}).click()
+    const chiefShop=chief.getByRole('region',{name:'Perdagangan demo'})
+    await chiefShop.getByLabel('Kredit gift card demo').selectOption('50')
+    await chiefShop.getByRole('button',{name:'Buat gift card demo'}).click()
+    await expect(chiefShop.getByText(/50\/50 kredit/)).toBeVisible()
+    await pa.getByRole('button',{name:'Buka perdagangan demo'}).click()
+    const paShop=pa.getByRole('region',{name:'Perdagangan demo'})
+    await paShop.getByLabel(/Buku acara sintetis/).fill('1')
+    const card=paShop.getByRole('combobox',{name:'Gift card demo',exact:true})
+    await expect(card.getByRole('option',{name:/50 kredit/})).toHaveCount(1)
+    await card.selectOption({index:1})
+    await paShop.getByRole('button',{name:'Simpan pesanan simulasi'}).click()
+    await expect(paShop.getByText(/25\/50 kredit/)).toBeVisible()
+    await expect(paShop.getByText(/25 kredit · 1 × Buku acara sintetis/)).toBeVisible()
+
 
   } finally { await owner.close();await h.runtime.dispose() }
 })

@@ -40,4 +40,4 @@ V0.5 menutup cakupan lokal. Validasi staging Cloudflare Access dan R2, serta akt
 
 ## Status V0.6
 
-Alur editorial internal tersedia lokal: PA membuat, merevisi, dan mengajukan draf teks; Pimpinan berbeda identitas menyetujui atau meminta revisi. Draf serta revisi tetap privat. Ekspor snapshot terpisah dan simulasi import/remove pada public-web localhost tersedia. Publikasi live, gift card dan perdagangan simulasi belum tersedia.
+Alur editorial internal tersedia lokal: PA membuat, merevisi, dan mengajukan draf teks; Pimpinan berbeda identitas menyetujui atau meminta revisi. Draf serta revisi tetap privat. Ekspor snapshot terpisah dan simulasi import/remove pada public-web localhost tersedia. Gift card dan perdagangan simulasi tersedia lokal di Office: Pimpinan menerbitkan kredit sintetis dan Pimpinan/PA dapat membuat pesanan sintetis. Tidak ada transaksi atau efek finansial nyata. Publikasi live dan staging autentikasi tetap di luar checkpoint lokal.

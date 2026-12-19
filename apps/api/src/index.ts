@@ -11,6 +11,7 @@ import { financeRoutes } from './finance/routes'
 import { archiveRoutes } from './archive-routes'
 import { secretariatRoutes } from './secretariat/routes'
 import { cmsRoutes } from './cms/routes'
+import { commerceDemoRoutes } from './commerce-demo/routes'
 import { approvalRoutes } from './approvals/routes'
 import { runScheduledTeamReminders } from './team/reminders'
 import { agendaRoutes } from './agenda/routes'
@@ -52,6 +53,7 @@ export function createApp(verifyAccess?: ReturnType<typeof createAccessVerifier>
   app.route('/', financeRoutes(verifyAccess))
   app.route('/', secretariatRoutes(verifyAccess))
   app.route('/', cmsRoutes(verifyAccess))
+  app.route('/', commerceDemoRoutes(verifyAccess))
   app.route('/', archiveRoutes(verifyAccess))
   app.route('/', agendaRoutes(verifyAccess))
   app.route('/', googleRoutes(verifyAccess, googleFetch))
