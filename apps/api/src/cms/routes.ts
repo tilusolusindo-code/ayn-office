@@ -2,9 +2,11 @@ import { cmsCreate, cmsDecision, cmsEdit, cmsId, cmsQuery, cmsSubmit, delegation
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
-import { accessAuth, sameOrigin } from '../access/auth'
+import { accessIdentityAuth, requireD1, sameOrigin } from '../access/auth'
 import type { AccessEnv, AccessVerifier } from '../access/auth'
 import { createAccessVerifier } from '../access/identity'
+import type { AccessIdentity } from '../access/identity'
+import type { WorkerBindings } from '../env'
 import { cmsRepository } from './repository'
 
 const demoAllowed=(env:AccessEnv['Bindings'])=>env.APP_MODE==='development'&&env.ENABLE_DEMO==='true'
@@ -14,16 +16,20 @@ const base = '/api/v1/cms/:mandateId/drafts'
 const invalid = {error:{code:'invalid_request'}}
 const missing = {error:{code:'not_found'}}
 
-export function cmsRoutes(verify:AccessVerifier=createAccessVerifier()) {
+export function cmsRoutes(
+  verify:AccessVerifier=createAccessVerifier(),
+  repository:(env:WorkerBindings,identity:AccessIdentity,hash:string,mandate:string)=>ReturnType<typeof cmsRepository> =
+    (env,identity,hash,mandate)=>cmsRepository(requireD1(env),identity,hash,mandate),
+) {
   const router = new Hono<Env>()
-  const {session} = accessAuth(verify)
+  const {session} = accessIdentityAuth(verify)
   const authorize = createMiddleware<Env>(async(context,next)=>{
     if (context.req.method!=='GET' && !sameOrigin(context)) return context.json({error:{code:'forbidden'}},403)
     const access = await session(context)
     if (!access) return context.json({error:{code:'unauthorized'}},401)
     const mandate = delegationId.safeParse(context.req.param('mandateId'))
     if (!mandate.success) return context.json(invalid,400)
-    context.set('cms',cmsRepository(access.db,access.identity,access.idHash,mandate.data))
+    context.set('cms',repository(context.env,access.identity,access.idHash,mandate.data))
     await next()
   })
   const limit=bodyLimit({maxSize:33000,onError:context=>context.json(invalid,413)})

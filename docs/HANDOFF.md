@@ -289,8 +289,14 @@ CMS V0.6, commerce sintetis, demo lokal V0.7, dan Office/PWA V0.8 dibawa dari ch
 
 Uji terarah Vitest 13/13, Playwright 20/20 pada Chromium desktop dan emulasi mobile, typecheck, lint, serta build Office, PostgreSQL staging dan web demo publik lulus. Budget gzip awal 101.039 byte JS dan 4.915 byte CSS; kode workspace dimuat terpisah. Pengujian browser memakai runtime D1/R2 lokal dengan fixture sintetis, bukan staging atau perangkat nyata.
 
+## V0.9 · CMS editorial PostgreSQL
+
+Port `0034_cms_editorial.sql` menambahkan histori revisi append-only, status pengajuan dan keputusan, plus audit ekspor sintetis. RLS memisahkan workspace, SQL membatasi transisi sesuai mandat dan penulis asal, dan owner berbeda identitas menyetujui revisi. Snapshot memakai allowlist yang sama, hanya tersedia bila `ENABLE_DEMO` dipilih secara eksplisit di mode development; persetujuan tidak memublikasikan situs, dan versi lama atau stale tetap ditolak. Jalur D1 memakai kontrak route yang sama.
+
+Uji terarah 3/3 lulus pada runtime PostgreSQL sintetis dan baseline CMS D1, termasuk revisi, replay, slug konflik, persetujuan diri ditolak, lintas workspace, audit ekspor, dan export gate. Typecheck, lint, dan build staging dengan binding sintetis lulus. Tidak ada apply migrasi maupun deployment di cloud.
+
 ## Pekerjaan berikutnya
 
 1. Jalankan latihan impor lengkap, rekonsiliasi data/objek dan rollback dengan fixture sintetis. Pertahankan D1/R2 sebagai rollback.
-2. Port CMS editorial, commerce sintetis dan antrean Push ke PostgreSQL; demo pemulihan lokal D1/R2 belum menggantikan latihan impor/rollback PostgreSQL. Siapkan penyajian UI same-origin untuk staging tertutup.
+2. Port commerce sintetis dan antrean Push ke PostgreSQL; demo pemulihan lokal D1/R2 belum menggantikan latihan impor/rollback PostgreSQL. Siapkan penyajian UI same-origin untuk staging tertutup.
 3. Sebelum menyatakan V1 siap rilis, buktikan UAT Cloudflare Access dan MFA dalam staging tertutup; verifikasi Google OAuth/Calendar, PWA dan Web Push di Android/iPhone sungguhan. Tidak ada cutover atau deployment production tanpa izin pemilik.

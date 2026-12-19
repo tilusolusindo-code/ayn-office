@@ -17,6 +17,8 @@ import { secretariatDocumentRoutes } from './secretariat/routes'
 import { postgresDocuments } from './secretariat/postgres-documents'
 import { archiveRoutes } from './archive-routes'
 import { postgresArchive } from './postgres-archive'
+import { cmsRoutes } from './cms/routes'
+import { postgresCms } from './cms/postgres-cms'
 import {postgresApprovals} from './approvals/postgres-approvals'
 import {poraReportRoutes} from './pora/report-routes'
 import {postgresPoraReport} from './pora/postgres-report'
@@ -143,6 +145,7 @@ export function createPostgresStaging(
       ?attachmentStore(env,storageFetch):undefined
     return postgresArchive(scopedDatabase(env,mandate),kind,bucket)
   }))
+  app.route('/',cmsRoutes(requestIdentity,(env,_identity,_hash,mandate)=>postgresCms(scopedDatabase(env,mandate))))
   app.notFound(()=>unavailable())
   app.onError(()=>unavailable())
 

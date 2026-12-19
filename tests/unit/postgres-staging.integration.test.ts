@@ -34,7 +34,7 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
       '0016_team_collaboration',
       '0018_pora_report_metadata','0020_administrative_approvals','0022_staging_request_scope','0023_staging_pora_scoped',
       '0024_staging_approvals_scoped','0025_staging_team_scoped','0026_finance_cash_ledger','0027_finance_budgets','0028_pora_finance_snapshot',
-      '0029_finance_reimbursements','0030_finance_proofs','0031_secretariat_letters','0032_secretariat_documents','0033_archive_attachments']) {
+      '0029_finance_reimbursements','0030_finance_proofs','0031_secretariat_letters','0032_secretariat_documents','0033_archive_attachments','0034_cms_editorial']) {
       await db.exec(await readFile(new URL('../../database/postgres/'+name+'.sql',import.meta.url),'utf8'))
     }
     const invite='a'.repeat(64), outsideInvite='b'.repeat(64), now=Math.floor(Date.now()/1000)
@@ -244,6 +244,32 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     expect(await (await send(assistantLetters+'/letters',{token:evil})).json()).toMatchObject({
       entries:[{id:letter.id,version:3,status:'archived',canArchive:false}],next:null,
     })
+    const ownerCms='/api/v1/cms/owner-invite/drafts'
+    const assistantCms='/api/v1/cms/'+invitation.id+'/drafts'
+    const article={id:crypto.randomUUID(),slug:'synthetic-editorial',title:'Synthetic article',content:'Private editorial text'}
+    expect((await send(assistantCms,{token:evil,method:'POST',body:article})).status).toBe(201)
+    expect((await send(assistantCms,{token:evil,method:'POST',body:article})).status).toBe(200)
+    expect((await send(assistantCms,{token:evil,method:'POST',body:{...article,id:crypto.randomUUID()}})).status).toBe(409)
+    expect((await send(assistantCms+'/'+article.id+'/submit',{token:evil,method:'POST',body:{version:1}})).status).toBe(204)
+    expect((await send(assistantCms+'/'+article.id+'/decision',{token:evil,method:'POST',body:{version:2,decision:'approve'}})).status).toBe(409)
+    cookie=managingCookie
+    expect(await (await send(ownerCms)).json()).toMatchObject({entries:[{id:article.id,status:'in_review',canDecide:true}],canExport:false})
+    expect((await send(ownerCms+'/'+article.id+'/decision',{method:'POST',body:{version:2,decision:'request_changes',reason:'Revise the fixture'}})).status).toBe(204)
+    cookie=assistantCookie
+    expect((await send(assistantCms+'/'+article.id,{token:evil,method:'PATCH',body:{version:3,title:article.title,content:'Revised synthetic content'}})).status).toBe(204)
+    expect((await send(assistantCms+'/'+article.id+'/submit',{token:evil,method:'POST',body:{version:4}})).status).toBe(204)
+    cookie=managingCookie
+    expect((await send(ownerCms+'/'+article.id+'/decision',{method:'POST',body:{version:5,decision:'approve'}})).status).toBe(204)
+    expect((await send(ownerCms+'/'+article.id+'/decision',{method:'POST',body:{version:5,decision:'approve'}})).status).toBe(409)
+    const exportPath=ownerCms+'/'+article.id+'/export-demo'
+    expect((await send(exportPath,{method:'POST',body:{version:6}})).status).toBe(404)
+    const cmsDemoBindings={...env,...storageBindings,ENABLE_DEMO:'true'}
+    const exportedArticle=await send(exportPath,{method:'POST',body:{version:6},bindings:cmsDemoBindings})
+    expect(exportedArticle.status).toBe(200)
+    expect(await exportedArticle.json()).toEqual({schema:1,slug:article.slug,title:article.title,content:'Revised synthetic content'})
+    expect((await db.query('SELECT id FROM ayn_office.cms_draft_revisions')).rows).toEqual([])
+    await expect(db.query('SELECT export_id FROM ayn_office.cms_snapshot_exports')).rejects.toMatchObject({code:'42501'})
+    cookie=assistantCookie
     const approval={id:crypto.randomUUID(),title:'Synthetic administrative decision',description:'Synthetic request'}
     const assistantApprovals='/api/v1/approvals/'+invitation.id
     const ownerApprovals='/api/v1/approvals/owner-invite'
@@ -424,6 +450,7 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     expect((await send(archiveDownload.replace(invitation.id,'outside-invite'),{token:outsideToken})).status).toBe(404)
     expect(storage).toHaveBeenCalledTimes(beforePrivateRead)
 
+    expect(await (await send('/api/v1/cms/outside-invite/drafts',{token:outsideToken})).json()).toMatchObject({entries:[]})
     const outsidePora='/api/v1/pora/outside-invite'
     const ownerPora='/api/v1/pora/owner-invite'
     const program={id:crypto.randomUUID(),name:'PORA synthetic',description:'Fixture'}
@@ -593,6 +620,7 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     expect((await db.query('SELECT kind FROM ayn_office.archive_attachment_reads ORDER BY kind')).rows)
       .toEqual([{kind:'document'},{kind:'report'}])
     expect((await db.query('SELECT id FROM ayn_office.archive_attachments WHERE id=$1',[failedArchiveId])).rows).toEqual([])
+    expect((await db.query('SELECT draft_id FROM ayn_office.cms_snapshot_exports')).rows).toEqual([{draft_id:article.id}])
     expect((await db.query('SELECT document_id FROM ayn_office.secretariat_document_exports')).rows).toEqual([{document_id:document.id}])
     expect((await db.query('SELECT status FROM ayn_office.secretariat_letter_audit ORDER BY version')).rows)
       .toEqual([{status:'registered'},{status:'assigned'},{status:'archived'}])
