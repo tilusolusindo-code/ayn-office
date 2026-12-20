@@ -1,5 +1,13 @@
 # Development Handoff
 
+## V3.3 · sumber sintetis → snapshot → Executive Report
+
+[Pipeline](../apps/api/src/analytics/synthetic-agenda-pipeline.ts) menghubungkan ledger Agenda fixture ke snapshot 03.00 WIB dan payload Executive Report 06.00 WIB. Manifest mencatat revisi, daftar ID yang diharapkan, cakupan waktu dan waktu pengumuman. Verifikasi satu query mencocokkan himpunan ID, bukan sekadar jumlah. ID ekstra, duplikat, dan fakta di luar hari WIB ditolak; baris yang belum masuk atau watermark belum menutup periode menghasilkan status menunggu, bukan nol. Nol yang lengkap tetap sah. Runner hanya bisa membaca sumber fixture; tidak bisa mengarang kelengkapan dengan menulis ke ledger.
+
+Executive Report membaca snapshot yang direferensikan publikasi, bukan sumber terbaru. Data yang tiba setelah 06.00 menyebabkan laporan tertunda dan dapat diproses setelah lengkap. Revisi yang tiba setelah publikasi memicu konflik pada kunci asal, tanpa menimpa sumber, snapshot atau laporan sebelumnya. Payload berisi rentang, versi metrik, versi sumber, jumlah dan waktu publikasi; tanpa data agenda individu.
+
+Empat tes integrasi PGlite pipeline dan lima regresi rehearsal lama lulus; lint dan typecheck lulus. A10/A11 masih **parsial** (fixture PostgreSQL lokal). Tidak ada perubahan Worker/Cron, API publik/Codex, migrasi cloud, frontend, atau staging. [Gerbang manual](V1_V3_MANUAL_GATES.md) tetap berlaku. Production **NO-GO**.
+
 ## V3.3 · rehearsal snapshot analitik 03.00/06.00 WIB
 
 [Runner rehearsal](../apps/api/src/analytics/wib-snapshot-rehearsal.ts) dan [fixture SQL](../tests/fixtures/wib-analytics-rehearsal.sql) menguji rantai dependensi dengan PostgreSQL lokal terisolasi. Hari bisnis adalah tanggal eksekusi WIB; cakupan snapshot adalah hari WIB sebelumnya yang sudah tutup. Feed harus cocok workspace, periode, dan metrik serta menyatakan cakupan sampai batas tutup (zero yang terbukti sah). Snapshot dan catatan publikasi memiliki kunci workspace/hari/versi metrik. Retry identik tidak menulis ulang; perubahan sumber setelah snapshot adalah konflik, bukan koreksi otomatis. Publikasi menunggu snapshot dengan kunci yang sama; tanggal laporan sebelumnya hanya konteks lama, bukan pengganti angka hari berjalan.

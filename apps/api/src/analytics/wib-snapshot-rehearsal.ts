@@ -18,7 +18,7 @@ function businessDate(value:unknown) {
       !Number.isFinite(Date.parse(value))||new Date(value).toISOString().slice(0,10)!==value)throw new Error('Invalid WIB business date')
   return value
 }
-function parseJob(value:unknown) {
+export function parseWibRehearsalJob(value:unknown) {
   const input=fieldsOnly(value,['synthetic','workspaceId','businessDate','metricVersion','runAt'])
   if(input.synthetic!==true||typeof input.metricVersion!=='string'||!/^v[1-9][0-9]{0,5}$/.test(input.metricVersion))throw new Error('Invalid rehearsal job')
   return {workspaceId:fixtureKey(input.workspaceId),businessDate:businessDate(input.businessDate),metricVersion:input.metricVersion,runAt:instant(input.runAt)}
@@ -30,7 +30,7 @@ function parseSource(value:unknown) {
   return {workspaceId:fixtureKey(input.workspaceId),windowFrom:instant(input.windowFrom),windowToExclusive:instant(input.windowToExclusive),
     completedThrough:instant(input.completedThrough),sourceRevision:fixtureKey(input.sourceRevision),count:input.count}
 }
-type Job=ReturnType<typeof parseJob>
+type Job=ReturnType<typeof parseWibRehearsalJob>
 type Snapshot={captured_at_ms:number;watermark_ms:number;source_revision:string;agenda_count:number}
 type Report={published_at_ms:number}
 const dayMs=86_400_000
@@ -51,7 +51,7 @@ const firstSnapshot=async (db:QueryClient,run:Job)=>(await db.query<Snapshot>(
 export function createWibSnapshotRehearsal(db:QueryClient) {
   return {
     async capture(input:unknown,sourceInput:unknown) {
-      const run=parseJob(input)
+      const run=parseWibRehearsalJob(input)
       const at=Date.parse(run.runAt)
       const schedule=wibRehearsalSchedule(run.businessDate)
       if(at<schedule.analyticsAtMs)return {status:'not_due'} as const
@@ -76,7 +76,7 @@ export function createWibSnapshotRehearsal(db:QueryClient) {
     },
 
     async publish(input:unknown) {
-      const run=parseJob(input)
+      const run=parseWibRehearsalJob(input)
       const at=Date.parse(run.runAt)
       if(at<wibRehearsalSchedule(run.businessDate).reportAtMs)return {status:'not_due'} as const
       const inserted=await db.query<Report>(`
