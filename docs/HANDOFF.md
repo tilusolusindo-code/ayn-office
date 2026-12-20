@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Completion Sprint · XLSX, konsep dokumen, dan konteks lokasi Campaign
+
+A08: XLSX dua sheet dari final Agenda yang sama dengan PDF. Otorisasi diperiksa ulang; tidak ada formula/link eksternal atau data mentah; file dibuka independen dengan OpenPyXL dan jumlah/sumber cocok, serta byte tetap saat data sumber berubah. Dua tes ekspor lulus; fflate dipin lewat pnpm. Belum ada audit download/route runtime, laporan lintas sumber atau UAT HP. V2-10: pencarian hierarki konsep atas metadata fixture (4 tes), bukan pencarian substring atau model; katalog, adapter izin server dan UI belum ada. C01: GET context lokasi PORA pada event persis (2 regresi helper + 2 tes HTTP), bukan link per entri atau klaim kunjungan. [Delta Codex](CODEX_FINAL_INTEGRATION_PIN.md#delta-revisi-codex-belum-diuji-browser) `f5f0b6e` direview; belum diuji browser bersama. [Matriks](V1_V3_ACCEPTANCE_MATRIX.md) **51,5/85 (61%)**, V2 **64%**. Belum ada deployment.
+
 ## Completion Sprint · workflow Campaign, briefing lintas modul dan PDF tahunan
 
 [Kontrak bridge Codex](CODEX_FRONTEND_API_HANDOFF.md): Campaign punya POST plan create/cancel berizin, retry idempoten, audit, dan register proyeksi; lifecycle dan HTTP 5 tes, bridge gabungan 5 tes. V2-12 punya bridge GET baru yang menghitung Agenda kantor, Tugas dalam mandat dan persetujuan actionable tanpa batas halaman pada PostgreSQL terisolasi; 4 tes. A02/A04: evaluasi KPI fixture dengan bukti, definisi dan exact-scope (bukan grant DB); 5 tes. A08: PDF Agenda dari final immutable saja, redaksi, dapat dibuka (1 tes); XLSX dan ekspor runtime belum ada. Google menahan job lama di luar kalender pin sebelum membuka token dan tidak membatalkan event luar/manually edited (3 tes). [Matriks](V1_V3_ACCEPTANCE_MATRIX.md) **51/85 (60%)**; V3.3 **50%**. Tetap perlu koneksi sumber C01, mounting runtime aman, sumber tahunan PORA/keuangan, serta final integration/regresi. Tidak ada perubahan cloud atau deployment.

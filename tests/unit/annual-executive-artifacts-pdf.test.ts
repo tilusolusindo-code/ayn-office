@@ -1,12 +1,22 @@
 import {Buffer} from 'node:buffer'
 import {readFile} from 'node:fs/promises'
 import {PGlite} from '@electric-sql/pglite'
-import {PDFArray,PDFDocument,PDFRawStream,decodePDFRawStream} from 'pdf-lib'
+import {createRequire} from 'node:module'
 import {afterAll,beforeAll,expect,it} from 'vitest'
 import {annualExecutiveArtifactsFixture} from '../../apps/api/src/analytics/annual-executive-artifacts'
 import {exportAnnualExecutiveArtifactPdfFixture} from '../../apps/api/src/analytics/annual-executive-artifacts-pdf'
 import {wibRehearsalSchedule} from '../../apps/api/src/analytics/wib-snapshot-rehearsal'
 
+const {PDFArray,PDFDocument,PDFRawStream,decodePDFRawStream}
+  =createRequire(new URL('../../apps/api/package.json',import.meta.url))('pdf-lib') as {
+    PDFArray:new (...args:never[])=>{asArray:()=>unknown[]};
+    PDFRawStream:new (...args:never[])=>object;
+    decodePDFRawStream:(stream:object)=>{decode:()=>Uint8Array};
+    PDFDocument:{load:(bytes:Uint8Array,options:{updateMetadata:boolean})=>Promise<{
+      getPageCount:()=>number;getCreationDate:()=>Date|undefined;
+      getPages:()=>{node:{Contents:()=>unknown}}[];context:{lookup:(ref:unknown)=>unknown};
+    }>};
+  }
 let db:PGlite
 const workspace='fixture-office'
 const clock=wibRehearsalSchedule('2027-01-01').reportAtMs

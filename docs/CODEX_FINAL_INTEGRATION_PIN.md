@@ -39,3 +39,14 @@ Salin hanya blob berikut dari SHA Codex yang dipin. Tidak ada penghapusan path f
 - Uji intersep bridge dengan `VITE_AYN_V3_FIXTURES=true pnpm exec playwright test tests/e2e/v3-local-bridge.spec.ts` di Vite **dev**, bukan compiled preview. Jangan teruskan kredensial browser nyata. Jalankan tenant/mandat/sesi benar dan salah, review status/sumber/kadaluarsa, dan mutation fixture baru dari pengujian lokal. Versi staging production-like harus **tidak** menampilkan panel fixture atau membuka route fixture. Jangan menjadikan akses lokal sebagai kriteria operasional selesai.
 - Tinjau fokus Agenda (draft/filter, briefing saat cakupan tidak lengkap dan period), analytics, GIS (rentang WIB, halaman/cluster, provenance sintetis), dan aksesibilitas dasar. Codex tidak memiliki panel Annual Report pada SHA ini. UI GIS tidak membuktikan sumber batas resmi atau agregat pemilu.
 - Setelah kandidat lengkap (atau blocker manual terpisah), regresi lokal satu kali dan cek bundle/manifest, Access/TOTP, preview nonaktif, Cron kosong, Hyperdrive/runtime/storage tetap dan rollback. Satu promosi staging privat hanya setelah lulus; tidak ada rollout milestone. UAT fisik digabung final. Production tetap NO-GO.
+
+## Delta revisi Codex, belum diuji browser
+
+HEAD Codex bergeser satu commit ke `f5f0b6ee3a31c5282ea391651f0dc31a07b21356`. Tinjauan read-only terhadap backend `336d810e9a50bca8deaf22efbbbb785a5a2d48fb` tidak menemukan konflik schema pada empat GET lama. Dua helper yang disalin Codex identik dengan blob Dot, jangan duplikasi. Panel baru membandingkan coverage kegiatan dan bukti **fixture frontend** tanpa memanggil API V3 berikutnya. Ini tidak membuktikan pemasangan C02, C04, Briefing atau Annual di UI. Pertahankan pin `2b8cea0` sebagai referensi terdokumentasi; jadikan `f5f0b6e` calon pin local hanya setelah E2E dev dan pemeriksaan omisi fixture pada build compiled.
+
+- `apps/office/src/executive-evidence-comparison.tsx` · `3934cfaebf2522e7ef5735bc3a3e3917f3b595fa`
+- `apps/office/src/executive-report.tsx` · `a636b0341c057be74b90c5ac0d22f3226b460b96`
+- `apps/office/src/gis-activity-coverage.tsx` · `257469247c68863ea7e7299ff8bb59dd707ddc51`
+- `apps/office/src/gis-boundary-replay.tsx` · `3590f53d277b1fe8f10048a324aea1ff943930f8`
+- `apps/office/src/gis-panel.tsx` · `6e6527d02043323f60de817db3713c312782e966`
+- `tests/e2e/v3-local-bridge.spec.ts` · `a66fa1e96dd2a3fc47dff1b6ca63e03d96f1a8c2`
