@@ -308,3 +308,5 @@ Gunakan `POST /api/v1/workspaces/:workspaceId/integrations/google/changes/pull?p
 [Kontrak rehearsal Calendar date-only dan pembagian kepemilikan](CODEX_FRONTEND_API_HANDOFF.md). Rute lama tetap kompatibel.
 
 Kontrak hasil integrasi Calendar terbaru dan batas rilis: [handoff frontend–backend](CODEX_FRONTEND_API_HANDOFF.md). Rute impor bertimestamp lama tetap memakai bentuk asli.
+
+[Kontrak impor permanen kejadian berulang](CODEX_FRONTEND_API_HANDOFF.md) dipisah dari pratinjau baca-saja dan tetap hanya tersedia pada konstruktor PostgreSQL loopback yang diaktifkan eksplisit.

@@ -1,11 +1,12 @@
 import {
-  API_V1, GOOGLE_COMPLETE_PATH, googleAgendaDecision, googleCalendarId, googleCalendarInstant, googleCalendarPage, googleCalendarSelection, googleImportQuery, googleImportSelection, googleOAuthComplete, workspaceId,
+  API_V1, GOOGLE_COMPLETE_PATH, googleAgendaDecision, googleCalendarPage, googleCalendarSelection, googleImportQuery, googleImportSelection, googleOAuthComplete, workspaceId,
 } from '@ayn/contracts'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
-import { z } from 'zod'
-import { accessIdentityAuth, requireD1, sameOrigin } from '../access/auth'
+import type { z } from 'zod'
+import {recurringImportCommand,recurringPreviewInput} from '../../../../packages/contracts/src/google-recurring-import'
+import { accessIdentityAuth, requireD1, sameOrigin, sessionId } from '../access/auth'
 import type {AccessIdentity} from '../access/identity'
 import type {WorkerBindings} from '../env'
 import type { AccessEnv, AccessVerifier } from '../access/auth'
@@ -17,12 +18,13 @@ import { googleRepository } from './repository'
 import { googleImportRepository } from './import-repository'
 import { pullGoogleCalendar } from './import-service'
 import { TimedOccurrenceError } from './recurrence'
+import type { TimedOccurrence } from './recurrence'
+import type { recurringImportStore, RecurringSelection } from './recurring-import-rehearsal'
 
 type GoogleEnv = AccessEnv & {
   Variables: { access: NonNullable<Awaited<ReturnType<ReturnType<typeof accessIdentityAuth>['session']>>>; workspace: string }
 }
 const base = `${API_V1}/workspaces/:workspaceId/integrations/google`
-const recurringPreviewInput = z.strictObject({ seriesId: googleCalendarId, from: googleCalendarInstant, toExclusive: googleCalendarInstant })
 const refreshBinding = (subject: string, workspace: string) => ['google-refresh', subject, workspace] as const
 
 interface GoogleRepositories {
@@ -39,7 +41,7 @@ export function googleRoutes(
   verifyAccess: AccessVerifier = createAccessVerifier(),
   request: typeof fetch = fetch,
   repositories:GoogleRepositories = d1Repositories,
-  features: { timedRecurrencePreview?: boolean } = {},
+  features: { timedRecurrencePreview?: boolean; recurringImport?: (env:WorkerBindings)=>ReturnType<typeof recurringImportStore> } = {},
 ) {
   const router = new Hono<GoogleEnv>()
   const { session } = accessIdentityAuth(verifyAccess)
@@ -227,18 +229,13 @@ export function googleRoutes(
     return context.json(result)
   })
 
-  if (features.timedRecurrencePreview === true) router.post(`${base}/changes/recurring-preview`, origin, authorized, workspaceParam, json, limit, async (context) => {
-    context.header('Cache-Control', 'no-store')
-    const { access: { identity, idHash }, workspace } = context.var
-    const input = recurringPreviewInput.safeParse(await context.req.json().catch(() => null))
-    if (!input.success) return context.json({ error: { code: 'invalid_request' } }, 400)
-    const settings = googleSettings(context.env, new URL(context.req.url).origin)
-    if (!settings?.allowedCalendarId) return context.json({ error: { code: 'not_found' } }, 404)
-    const repository = repositories.connection(context.env, identity, idHash)
+  async function recurringWindow(env:WorkerBindings,url:string,identity:AccessIdentity,idHash:string,workspace:string,
+    input:z.infer<typeof recurringPreviewInput>) {
+    const settings = googleSettings(env,new URL(url).origin)
+    if (!settings?.allowedCalendarId) return null
+    const repository = repositories.connection(env,identity,idHash)
     const grant = await repository.grant(workspace)
-    if (!grant || grant.calendar_id !== settings.allowedCalendarId || grant.google_email !== identity.email) {
-      return context.json({ error: { code: 'not_found' } }, 404)
-    }
+    if (!grant || grant.calendar_id !== settings.allowedCalendarId || grant.google_email !== identity.email) return null
     const assertCurrentGrant = async () => {
       const current = await repository.grant(workspace)
       if (!current || current.calendar_id !== grant.calendar_id || current.sync_generation !== grant.sync_generation
@@ -247,17 +244,74 @@ export function googleRoutes(
     }
     const vault = await googleTokenVault(settings.tokenKey)
     const refresh = await vault.open(grant.refresh_sealed, refreshBinding(identity.subject, workspace))
-    const result = await googleClient(settings, request).timedOccurrences(refresh, grant.calendar_id, input.data, assertCurrentGrant)
-    const ordered = [...result.occurrences].sort((a, b) => a.originalStartAt.localeCompare(b.originalStartAt))
-    const occurrences = await Promise.all(ordered.map(async (item) => {
-      const id = await hashToken(JSON.stringify(['calendar-preview-v1', workspace, identity.subject, grant.google_subject, grant.sync_generation, item.key]))
-      const base = { id, originalStartAt: item.originalStartAt }
-      return item.status === 'cancelled' ? { ...base, status: item.status } : {
-        ...base, status: item.status, title: item.title, startsAt: item.startsAt, endsAt: item.endsAt,
+    const result = await googleClient(settings,request).timedOccurrences(refresh,grant.calendar_id,input,assertCurrentGrant)
+    function id(item:TimedOccurrence) {
+      return hashToken(JSON.stringify(['calendar-preview-v1',workspace,identity.subject,grant!.google_subject,grant!.sync_generation,item.key]))
+    }
+    function revision(item:Extract<TimedOccurrence,{status:'confirmed'}>) {
+      return hashToken(JSON.stringify(['calendar-accept-v1',workspace,identity.subject,grant!.sync_generation,
+        input.seriesId,item.key,item.eventId,item.etag,item.title,item.startsAt,item.endsAt]))
+    }
+    const occurrences=[...result.occurrences].sort((a,b)=>a.originalStartAt.localeCompare(b.originalStartAt))
+    return { source:{googleSubject:grant.google_subject,calendarId:grant.calendar_id,generation:grant.sync_generation,
+      seriesId:input.seriesId}, complete:result.complete,occurrences,id,revision,assertCurrentGrant }
+  }
+
+  const localImport=(url:string,env:WorkerBindings)=>{
+    const parsed=new URL(url)
+    return env.APP_MODE==='development'&&parsed.protocol==='http:'
+      && ['127.0.0.1','localhost','[::1]'].includes(parsed.hostname) ? features.recurringImport?.(env) : undefined
+  }
+
+  if (features.timedRecurrencePreview === true) router.post(`${base}/changes/recurring-preview`, origin, authorized, workspaceParam, json, limit, async context=>{
+    context.header('Cache-Control','no-store')
+    const {access:{identity,idHash},workspace}=context.var
+    const input=recurringPreviewInput.safeParse(await context.req.json().catch(()=>null))
+    if(!input.success)return context.json({error:{code:'invalid_request'}},400)
+    const current=await recurringWindow(context.env,context.req.url,identity,idHash,workspace,input.data)
+    if(!current)return context.json({error:{code:'not_found'}},404)
+    const allowImport=Boolean(localImport(context.req.url,context.env))
+    const occurrences=await Promise.all(current.occurrences.map(async item=>{
+      const base={id:await current.id(item),originalStartAt:item.originalStartAt}
+      return item.status==='cancelled'?{...base,status:item.status}:{
+        ...base,status:item.status,title:item.title,startsAt:item.startsAt,endsAt:item.endsAt,
+        ...(allowImport?{revision:await current.revision(item)}:{}),
       }
     }))
-    await assertCurrentGrant()
-    return context.json({ occurrences, complete: result.complete })
+    await current.assertCurrentGrant()
+    return context.json({occurrences,complete:current.complete})
+  })
+
+  if(features.recurringImport)router.post(`${base}/changes/recurring-import`, origin, authorized, workspaceParam, json, limit, async context=>{
+    context.header('Cache-Control','no-store')
+    const store=localImport(context.req.url,context.env)
+    const token=sessionId(context)
+    if(!store||!token)return context.json({error:{code:'not_found'}},404)
+    const input=recurringImportCommand.safeParse(await context.req.json().catch(()=>null))
+    if(!input.success)return context.json({error:{code:'invalid_request'}},400)
+    const {access:{identity,idHash},workspace}=context.var
+    const scope={workspace,subject:identity.subject,email:identity.email,token,mandateId:input.data.mandateId}
+    if(!await store.allowed(scope))return context.json({error:{code:'not_found'}},404)
+    const current=await recurringWindow(context.env,context.req.url,identity,idHash,workspace,input.data)
+    if(!current)return context.json({error:{code:'not_found'}},404)
+    if(!current.complete)return context.json({error:{code:'conflict'}},409)
+    const selectable=new Map<string,RecurringSelection>()
+    for(const item of current.occurrences){
+      if(item.status!=='confirmed')continue
+      const id=await current.id(item)
+      selectable.set(id,{id,revision:await current.revision(item),eventId:item.eventId,etag:item.etag,title:item.title,
+        originalMs:Date.parse(item.originalStartAt),startMs:Date.parse(item.startsAt),endMs:Date.parse(item.endsAt)})
+    }
+    const selected:RecurringSelection[]=[]
+    for(const choice of input.data.selected){
+      const latest=selectable.get(choice.id)
+      if(!latest||latest.revision!==choice.revision)return context.json({error:{code:'conflict'}},409)
+      selected.push(latest)
+    }
+    await current.assertCurrentGrant()
+    const result=await store.accept(scope,current.source,selected)
+    if(!result)return context.json({error:{code:'conflict'}},409)
+    return context.json(result,result.entries.some(row=>row.status==='created')?201:200)
   })
 
   router.post(`${base}/changes/import`, origin, authorized, workspaceParam, json, limit, async (context) => {

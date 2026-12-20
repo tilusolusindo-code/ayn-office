@@ -66,6 +66,7 @@ import {runAgendaSyncBatch} from './sync/service'
 import {POSTGRES_STAGING_ORIGIN} from './postgres-staging-origin'
 import {postgresGoogle} from './google/postgres-oauth'
 import {googleAllDayImportRehearsal} from './google/all-day-import-rehearsal'
+import {recurringImportStore} from './google/recurring-import-rehearsal'
 import {postgresGoogleImport} from './google/postgres-import'
 import {agendaSyncRoutes} from './sync/routes'
 import {postgresAgendaSyncAccess,postgresAgendaSyncJobs} from './sync/postgres-outbox'
@@ -103,7 +104,7 @@ export function createPostgresStaging(
   googleFetch:typeof fetch = fetch,
   storageFetch?:typeof fetch,
   profile:'development'|'production'='development',
-  localFeatures:{gisFixtureReads?:boolean;googleAllDayImports?:boolean;googleTimedRecurrence?:boolean}={},
+  localFeatures:{gisFixtureReads?:boolean;googleAllDayImports?:boolean;googleTimedRecurrence?:boolean;googleRecurringImports?:boolean}={},
 ) {
   // Internal maps attach runtime objects to the binding snapshot of one request only.
   const requests = new WeakMap<WorkerBindings,{client:Client;requestURL:URL;sessionToken?:string;identity:NonNullable<Awaited<ReturnType<typeof verify>>>}>()
@@ -185,7 +186,11 @@ export function createPostgresStaging(
       const collect=allDayEnabled&&url?.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(url.hostname)
       return postgresGoogleImport(database(env),identity,hash,workspace,calendarPin,collect)
     },
-  },{timedRecurrencePreview:profile==='development'&&localFeatures.googleTimedRecurrence===true}))
+  },{
+    timedRecurrencePreview:profile==='development'&&(localFeatures.googleTimedRecurrence===true||localFeatures.googleRecurringImports===true),
+    ...(profile==='development'&&localFeatures.googleRecurringImports===true
+      ?{recurringImport:(env:WorkerBindings)=>recurringImportStore(database(env))}:{}),
+  }))
   app.route('/',agendaSyncRoutes(requestIdentity,googleFetch,{
     access:(env,identity,hash,workspace)=>postgresAgendaSyncAccess(database(env),identity,hash,workspace),
     jobs:env=>postgresAgendaSyncJobs(database(env)),

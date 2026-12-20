@@ -1,5 +1,11 @@
 # Handoff Frontend–Backend · V1–V3.3
 
+## Calendar · impor permanen seri bertimestamp pada kandidat lokal
+
+- Jalur development loopback yang diaktifkan eksplisit menambahkan `revision` untuk kejadian confirmed di `POST /changes/recurring-preview`. `POST /changes/recurring-import` menerima `{seriesId,from,toExclusive,mandateId,consent:true,selected:[{id,revision}]}`, maksimal 20 kejadian dalam jendela 32 hari. Rute membaca ulang provider yang dipin, menolak halaman terpotong, revisi usang, kejadian batal dan akses yang hilang; permintaan tidak boleh membawa judul atau waktu buatan browser.
+- Respons `{entries:[{id,agendaId,status}]}`; 201 jika ada impor baru, 200 jika semua sudah tersimpan, 409 untuk konflik seluruh kelompok. Salinan menjadi Agenda kantor dengan audit dan linkage impor native; tidak dapat dikirim balik sebagai event baru. Identitas asli seri/slot disimpan sehingga pindah waktu tidak membuat duplikat atau menulis ulang salinan. Satu sumber tidak dapat diimpor sebagai seharian, bertimestamp biasa, dan berulang secara bersamaan. Tidak menyalin tanpa persetujuan, tidak menjadwalkan Cron, tidak mengimpor seri tanpa batas, dan tidak mengubah data Google.
+- Proposal `google_recurring_permanent.sql` bergantung pada proposal seharian. Keduanya di luar ledger otomatis, nonaktif pada Worker bawaan. Belum ada Google live, integrasi UI Codex, bukti UAT eksternal, atau impor recurrence bertipe tanggal saja. Tidak ada perubahan pada frontend, branch Codex, staging, production atau Rekhastha.
+
 ## Integrasi backend Calendar setelah `f130fde`
 
 - **Acara seharian:** pada konstruktor PostgreSQL loopback opt-in, `POST /changes/pull?previewAllDay=yes` mengalir dari provider yang dipin ke kandidat seharian dalam transaksi yang sama dengan pembaruan cursor. Hanya sesi, workspace, kalender, generation dan lease yang valid. Pencabutan/reseleksi di tengah fetch menahan halaman dan cursor. Acara privat, perubahan ke jam, pembatalan, atau pull tanpa opt-in membatalkan kandidat lama jika sumber itu muncul; tidak pernah menghapus salinan historis. Proposal menahan satu sumber agar tidak menjadi salinan timed dan date-only sekaligus. API persetujuan dan baca memakai tanggal sipil asli; kode default tidak memasangnya di cloud.
