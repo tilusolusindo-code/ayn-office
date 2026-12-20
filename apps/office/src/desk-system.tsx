@@ -34,3 +34,15 @@ export function DeskState({kind,title,detail,action,onAction}:{
     {action&&onAction&&<button type="button" onClick={onAction}>{action}</button>}
   </div>
 }
+
+export function DeskPageHeader({id,title,kicker,description,action,icon}:{
+  id:string;title:string;kicker:string;description?:string;action?:ReactNode;icon:OfficeIconName
+}) {
+  return <header className="desk-page-header">
+    <div className="desk-page-identity">
+      <DeskMark name={icon} tone="accent"/>
+      <div><p className="desk-page-kicker">{kicker}</p><h2 id={id}>{title}</h2>{description&&<p className="desk-page-description">{description}</p>}</div>
+    </div>
+    {action&&<div className="desk-page-actions">{action}</div>}
+  </header>
+}

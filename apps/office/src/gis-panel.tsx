@@ -1,3 +1,4 @@
+import './desk-operations.css'
 import { poraEventsPage, poraPath } from '@ayn/contracts'
 import { useState } from 'react'
 import { mandateLabel } from './access-labels'
@@ -11,7 +12,7 @@ export default function GisPanel({ mandates }: { mandates: AccessMandate[] }) {
   const options = mandates.filter(m => ['owner', 'assistant', 'event_lead', 'division_lead', 'member'].includes(m.role))
   const [selection, setSelection] = useState('')
   const selected = options.find(m => m.id === selection) ?? options[0]
-  return <div className="gis-workspace">
+  return <div className="gis-workspace gis-desk">
     <div className="gis-overview">
       <div className="gis-context">
         <OfficeIcon name="pin" />
@@ -44,7 +45,7 @@ function GisEvents({ mandate }: { mandate: string }) {
   const locations = new Set(linked.map(event => event.locationId))
   return <>
     <PoraMap events={page.entries} native />
-    <dl className="gis-stats" aria-label="Ringkasan lokasi pada halaman ini">
+    <dl className="gis-stats ops-strip" aria-label="Ringkasan lokasi pada halaman ini">
       <div><dt>Kegiatan dimuat</dt><dd>{page.entries.length}</dd></div>
       <div><dt>Dengan lokasi</dt><dd>{linked.length}</dd></div>
       <div><dt>Titik kegiatan</dt><dd>{locations.size}</dd></div>

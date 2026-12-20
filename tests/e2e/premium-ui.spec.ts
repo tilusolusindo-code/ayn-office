@@ -60,7 +60,7 @@ test('merender slice eksekutif dalam dua tema dan lima viewport',async({page},in
           if (id==='agenda') {
             const day=await page.locator('.calendar-day').first().boundingBox()
             expect(day?.height).toBeGreaterThanOrEqual(44)
-            expect(day?.width).toBeGreaterThanOrEqual(44)
+            expect(day?.width,scheme+" "+width+"px calendar target").toBeGreaterThanOrEqual(44)
           }
         }
         await page.setViewportSize(viewport)

@@ -5,7 +5,8 @@ import { useOfficePage } from './office-page'
 
 export function FinanceProofPanel({ endpoint }: {endpoint:string}) {
   const [open,setOpen] = useState(false)
-  return <div className="mt-2">
+  return <div className="desk-file-evidence">
+    <div><p className="desk-label">Dokumen pendukung</p><h4>Bukti transaksi</h4></div>
     <button type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?'Tutup bukti transaksi':'Buka bukti transaksi'}</button>
     {open && <ProofView endpoint={endpoint} />}
   </div>
@@ -56,7 +57,7 @@ function ProofView({endpoint}:{endpoint:string}) {
     finally { setBusy(false) }
   }
 
-  return <div className="mt-2">
+  return <div className="desk-file-evidence-body">
     <button type="button" disabled={busy||loading} onClick={refresh}>Perbarui bukti transaksi</button>
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
@@ -66,7 +67,7 @@ function ProofView({endpoint}:{endpoint:string}) {
         ? <p><button type="button" className="break-all underline" disabled={busy} onClick={()=>void download(page.file!.name)}>Unduh {page.file.name}</button></p>
         : <p>{page.file.name} · Penyimpanan file belum tersedia.</p>)
         : <p>Belum ada file bukti transaksi.</p>}
-      {page.canUpload && <form className="agenda-editor" onSubmit={upload}>
+      {page.canUpload && <form className="native-register-form" onSubmit={upload}>
         <label>File bukti (PDF, JPEG, PNG; maksimal 5 MiB)
           <input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" disabled={busy} required />
         </label>

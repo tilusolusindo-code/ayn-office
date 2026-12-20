@@ -1,3 +1,5 @@
+import {DeskPageHeader,DeskState} from './desk-system'
+import './desk-operations.css'
 import { NativeSheet } from './native-ui'
 import { poraEventCreate, poraEventsPage, poraEventUpdate, poraLocations, poraPath, poraProgramCreate, poraProgramsPage, poraProgramUpdate } from '@ayn/contracts'
 import type { PoraEventsPage, PoraProgramsPage, PoraStatus } from '@ayn/contracts'
@@ -18,23 +20,17 @@ const managerRoles = ['owner','assistant']
 const eventRoles = ['event_lead','division_lead','member']
 const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle:'medium',timeStyle:'short' })
 
-export function PoraPanel({ mandates }: { mandates: AccessMandate[] }) {
-  const [open,setOpen] = useState(false)
+export function PoraPanel({ mandates,active }: { mandates: AccessMandate[];active:boolean }) {
   const [selection,setSelection] = useState('')
   const candidates = mandates.filter((item) => managerRoles.includes(item.role) || eventRoles.includes(item.role))
   const mandate = candidates.find(({id}) => id === selection) ?? candidates[0]
   if (!mandate) return null
-  return <section className="agenda-panel office-module" aria-labelledby="pora-title">
-    <div className="agenda-heading">
-      <h2 id="pora-title">PORA Office</h2>
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Tutup PORA Office' : 'Buka PORA Office'}</button>
-    </div>
-    {open && <div className="mt-4 grid gap-4">
-      <label>Mandat PORA<select value={mandate.id} onChange={(event) => setSelection(event.target.value)}>
-        {candidates.map((item) => <option key={item.id} value={item.id}>{mandateLabel(item)}</option>)}
-      </select></label>
-      <PoraWorkspace key={mandate.id} base={poraPath(mandate.id)} manager={managerRoles.includes(mandate.role)} />
-    </div>}
+  return <section className="agenda-panel office-module desk-page pora-desk" aria-labelledby="pora-title">
+    <DeskPageHeader id="pora-title" title="PORA Office" kicker="Operasional kegiatan" icon="folder" description="Program, event, kepanitiaan dan laporan."/>
+    {active&&<><div className="desk-toolbar ops-scope"><label>Mandat PORA<select value={mandate.id} onChange={event=>setSelection(event.target.value)}>
+      {candidates.map(item=><option key={item.id} value={item.id}>{mandateLabel(item)}</option>)}
+    </select></label></div>
+    <PoraWorkspace key={mandate.id} base={poraPath(mandate.id)} manager={managerRoles.includes(mandate.role)}/></>}
   </section>
 }
 
@@ -54,21 +50,22 @@ function Programs({ base }: { base:string }) {
     if (cursor === after) refresh()
     else { setAfter(cursor); refresh() }
   }
-  return <>
-    <div className="agenda-heading">
-      <h3 className="font-semibold">Program</h3>
+  return <div className="pora-stream">
+    <div className="desk-toolbar ops-toolbar">
+      <div><p className="desk-page-kicker">Rencana kerja</p><h3>Program</h3></div><div className="desk-toolbar">
       <button type="button" disabled={loading} onClick={() => move()}>Perbarui program</button>
-    </div>
-    {error && <p role="alert">{error}</p>}
-    {loading && <p role="status">Memuat program…</p>}
+      {page&&!loading&&<button type="button" className="agenda-primary" onClick={()=>setCreating(true)}>Buat program</button>}
+    </div></div>
+    {error&&<DeskState kind="error" title="Daftar program belum tersedia" detail={error} action="Coba lagi" onAction={refresh}/>}
+    {loading&&<DeskState kind="loading" title="Memuat program…"/>}
     {!loading && page && <>
-      <button type="button" className="agenda-primary" onClick={()=>setCreating(true)}>Buat program</button>
+      <PoraCounts kind="Program" entries={page.entries}/>
       <NativeSheet open={creating} title="Buat program" onClose={()=>setCreating(false)}>
         <ProgramEditor endpoint={base + '/programs'} onSaved={() => {setCreating(false);move()}} />
       </NativeSheet>
-      <ul className="agenda-list">
-        {page.entries.length === 0 && <li>Belum ada program.</li>}
-        {page.entries.map((item) => <li key={item.id} className="agenda-item">
+      <ul className="agenda-list desk-worklist ops-worklist">
+        {page.entries.length === 0 && <li><DeskState kind="empty" title="Belum ada program" detail="Buat program sebelum menjadwalkan event."/></li>}
+        {page.entries.map((item) => <li key={item.id} className="agenda-item" data-selected={selected===item.id}>
           <div className="w-full">
             <h4 className="font-semibold">{item.name}</h4>
             <p>{statuses[item.status]} · {item.finalReports} LPJ disahkan</p>
@@ -77,8 +74,9 @@ function Programs({ base }: { base:string }) {
               <button type="button" aria-pressed={selected === item.id} onClick={() => setSelected(item.id)}>Lihat event program</button>
               {isOpen(item.status) && <button type="button" onClick={() => setEditing(editing === item.id ? '' : item.id)}>{editing === item.id ? 'Tutup editor' : 'Ubah program'}</button>}
             </div>
-            {editing === item.id && <ProgramEditor key={item.version} endpoint={base + '/programs/' + item.id} item={item}
-              onSaved={() => { setEditing(''); refresh() }} />}
+            <NativeSheet open={editing===item.id} title="Ubah program" eyebrow="PORA Office" description={item.name} onClose={()=>setEditing('')}>
+              <ProgramEditor key={item.version} endpoint={base+'/programs/'+item.id} item={item} onSaved={()=>{setEditing('');refresh()}}/>
+            </NativeSheet>
           </div>
         </li>)}
       </ul>
@@ -89,7 +87,15 @@ function Programs({ base }: { base:string }) {
       {program && <button type="button" onClick={() => setSelected('')}>Tampilkan semua event</button>}
       <Events key={program?.id ?? 'all'} base={base} program={program} />
     </>}
-  </>
+  </div>
+}
+
+function PoraCounts({entries,kind}:{entries:ReadonlyArray<{status:PoraStatus}>;kind:string}) {
+  return <dl className="ops-strip" aria-label={kind+' pada halaman ini'}>
+    <div><dt>{kind} dimuat</dt><dd>{entries.length}</dd></div>
+    <div><dt>Berjalan</dt><dd>{entries.filter(e=>e.status==='active').length}</dd></div>
+    <div><dt>Selesai</dt><dd>{entries.filter(e=>e.status==='completed').length}</dd></div>
+  </dl>
 }
 
 function Events({ base,program }: {base:string;program?:Program}) {
@@ -104,10 +110,10 @@ function Events({ base,program }: {base:string;program?:Program}) {
   if (after) params.set('after',after)
   const endpoint = base + '/events'
   const {page,loading,error,refresh} = useOfficePage(endpoint + '?' + params,poraEventsPage)
-  function move(cursor?: string) { setAfter(cursor); setEditing(''); setCommittee(''); setMap(''); refresh() }
-  return <section aria-label="Event administratif">
-    <div className="agenda-heading">
-      <h3 className="font-semibold">{program ? 'Event · ' + program.name : 'Event administratif'}</h3>
+  function move(cursor?: string) { setAfter(cursor); setEditing(''); setCommittee(''); setReport(''); setMap(''); refresh() }
+  return <section className="pora-stream" aria-label="Event administratif">
+    <div className="desk-toolbar ops-toolbar">
+      <div><p className="desk-page-kicker">Pelaksanaan</p><h3>{program ? 'Event · ' + program.name : 'Event administratif'}</h3></div>
       <div className="agenda-actions">
         <button type="button" disabled={loading} onClick={() => move()}>Perbarui event</button>
         {page && <button type="button" aria-expanded={map === 'all'} onClick={() => setMap(map === 'all' ? '' : 'all')}>
@@ -115,10 +121,13 @@ function Events({ base,program }: {base:string;program?:Program}) {
         </button>}
       </div>
     </div>
-    {error && <p role="alert">{error}</p>}
-    {loading && <p role="status">Memuat event…</p>}
+    {error&&<DeskState kind="error" title="Daftar event belum tersedia" detail={error} action="Coba lagi" onAction={refresh}/>}
+    {loading&&<DeskState kind="loading" title="Memuat event…"/>}
     {!loading && page && <>
-      {map === 'all' && <Suspense fallback={<p role="status">Memuat peta…</p>}><PoraMap events={page.entries} /></Suspense>}
+      <PoraCounts kind="Event" entries={page.entries}/>
+      <NativeSheet open={map==='all'} title="Peta kegiatan PORA" eyebrow="PORA Office" onClose={()=>setMap('')}>
+        <Suspense fallback={<DeskState kind="loading" title="Memuat peta…"/>}><PoraMap events={page.entries}/></Suspense>
+      </NativeSheet>
       {page.canManage && (program && isOpen(program.status) ?
         <>
           <button type="button" className="agenda-primary" onClick={()=>setCreating(true)}>Buat event</button>
@@ -127,8 +136,8 @@ function Events({ base,program }: {base:string;program?:Program}) {
           </NativeSheet>
         </>
         : !program && <p>Pilih program untuk membuat event.</p>)}
-      <ul className="agenda-list">
-        {page.entries.length === 0 && <li>Belum ada event administratif pada cakupan ini.</li>}
+      <ul className="agenda-list desk-worklist ops-worklist">
+        {page.entries.length === 0 && <li><DeskState kind="empty" title="Belum ada event administratif pada cakupan ini."/></li>}
         {page.entries.map((item) => <li key={item.id} className="agenda-item">
           <div className="w-full">
             <h4 className="font-semibold">{item.name}</h4>
@@ -147,11 +156,18 @@ function Events({ base,program }: {base:string;program?:Program}) {
                 {map === item.id ? 'Tutup peta lokasi' : 'Lihat peta lokasi'}
               </button>}
             </div>
-            {map === item.id && <Suspense fallback={<p role="status">Memuat peta…</p>}><PoraMap events={[item]} mini /></Suspense>}
-            {page.canManage && report === item.id && <PoraReport endpoint={endpoint + '/' + item.id + '/report'} />}
-            {committee === item.id && <PoraCommittee endpoint={endpoint + '/' + item.id + '/committee'} history={page.canManage && !isOpen(item.status)} />}
-            {editing === item.id && <EventEditor key={item.version} endpoint={endpoint + '/' + item.id} programId={item.programId} item={item}
-              onSaved={() => { setEditing(''); refresh() }} />}
+            <NativeSheet open={map===item.id} title="Lokasi event" eyebrow="PORA Office" description={item.name} onClose={()=>setMap('')}>
+              <Suspense fallback={<DeskState kind="loading" title="Memuat peta…"/>}><PoraMap events={[item]} mini/></Suspense>
+            </NativeSheet>
+            <NativeSheet open={page.canManage&&report===item.id} title="LPJ event" eyebrow="PORA Office" description={item.name} onClose={()=>setReport('')}>
+              <PoraReport endpoint={endpoint+'/'+item.id+'/report'}/>
+            </NativeSheet>
+            <NativeSheet open={committee===item.id} title="Kepanitiaan" eyebrow="PORA Office" description={item.name} onClose={()=>setCommittee('')}>
+              <PoraCommittee endpoint={endpoint+'/'+item.id+'/committee'} history={page.canManage&&!isOpen(item.status)}/>
+            </NativeSheet>
+            <NativeSheet open={editing===item.id} title="Ubah event" eyebrow="PORA Office" description={item.name} onClose={()=>setEditing('')}>
+              <EventEditor key={item.version} endpoint={endpoint+'/'+item.id} programId={item.programId} item={item} onSaved={()=>{setEditing('');refresh()}}/>
+            </NativeSheet>
           </div>
         </li>)}
       </ul>

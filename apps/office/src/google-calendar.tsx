@@ -61,7 +61,7 @@ export function GoogleCalendarPanel({ workspace, onConnected, onImported }: {
   }, [onConnected])
 
   return (
-    <section className="google-calendar" aria-labelledby="google-calendar-title">
+    <section className="google-calendar desk-planning-google" aria-labelledby="google-calendar-title">
       <h3 id="google-calendar-title">Google Calendar</h3>
       {completing && <p aria-live="polite">Memeriksa izin Google…</p>}
       {returnMessage && <p aria-live="polite">{returnMessage}</p>}

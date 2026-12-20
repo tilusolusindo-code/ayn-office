@@ -1,6 +1,7 @@
 import { pushBrowserConfig,pushBrowserSubscription,pushClickResult,pushDemoDevice,pushDemoPath,pushDemoStatus } from '@ayn/contracts'
 import { useEffect,useState } from 'react'
 import type { FormEvent } from 'react'
+import {DeskPageHeader,DeskState} from './desk-system'
 import type { PushDemoPreferences } from '@ayn/contracts'
 import { clearPushDemoDevice,pushDeviceKey as deviceKey } from './push-device-local'
 
@@ -71,10 +72,10 @@ export function PushDemoPanel() {
     window.addEventListener('hashchange',follow)
     return ()=>{controller.abort();window.removeEventListener('hashchange',follow)}
   },[])
-  if (!status) return availability!=='hidden'&&(loadError||availability==='retrying')?<section className="agenda-panel office-module push-settings" aria-labelledby="push-demo-title">
-    <h2 id="push-demo-title">Pengaturan notifikasi simulasi</h2>
+  if (!status) return availability!=='hidden'&&(loadError||availability==='retrying')?<section className="agenda-panel office-module push-settings desk-page" aria-labelledby="push-demo-title">
+    <DeskPageHeader id="push-demo-title" title="Pengaturan notifikasi simulasi" kicker="Perangkat" icon="bell"/>
     {loadError?<p role="alert">{loadError} <button type="button" onClick={()=>{setAvailability('retrying');setLoadError('');setTick(n=>n+1)}}>Coba lagi</button></p>
-      :<p role="status">Memuat preferensi perangkat…</p>}
+      :<DeskState kind="loading" title="Memuat preferensi perangkat…"/>}
   </section>:null
 
   async function save(path:string,method:string,body:object) {
@@ -149,11 +150,12 @@ export function PushDemoPanel() {
     await subscription?.unsubscribe().catch(()=>false)
     setMessage('Pengiriman ke browser ini sudah dinonaktifkan di AYN.')
   }
-  return <section className="agenda-panel office-module push-settings" aria-labelledby="push-demo-title">
-    <h2 id="push-demo-title">Pengaturan notifikasi simulasi</h2>
-    <p className="push-intro">Simulasi untuk staging. Izin browser hanya diminta jika Anda memilih mengaktifkan push browser.</p>
-    <p>{status.enabled?'Perangkat simulasi aktif.':'Perangkat simulasi belum aktif.'}</p>
-    <button type="button" disabled={busy} onClick={async()=>{
+  return <section className="agenda-panel office-module push-settings desk-page" aria-labelledby="push-demo-title">
+    <DeskPageHeader id="push-demo-title" title="Pengaturan notifikasi simulasi" kicker="Perangkat" icon="bell"/>
+    <div className="desk-device-strip"><span className="desk-tag">Pengujian staging</span>
+    <h3>{status.enabled?'Perangkat simulasi aktif.':'Perangkat simulasi belum aktif.'}</h3>
+    <p>Simulasi tidak meminta izin notifikasi. Browser hanya meminta izin saat Anda mengaktifkan push untuk uji.</p>
+    <div className="desk-toolbar"><button type="button" disabled={busy} onClick={async()=>{
       if (status.enabled) {
         if (browser?.linked) await browserOptOut()
         if (await save('/device','DELETE',{deviceId:device})) {clearPushDemoDevice();setDevice(crypto.randomUUID())}
@@ -166,18 +168,19 @@ export function PushDemoPanel() {
     {status.enabled&&browser && (browser.linked
       ? <button disabled={busy} type="button" onClick={()=>void browserOptOut()}>Nonaktifkan push browser</button>
       : <button disabled={busy} type="button" onClick={()=>void browserOptIn()}>Izinkan push browser untuk uji</button>)}
-    <form key={JSON.stringify(status.preferences)} onSubmit={preferences}>
+    </div></div>
+    <form className="desk-worklist desk-push-preferences" key={JSON.stringify(status.preferences)} onSubmit={preferences}>
       <fieldset disabled={busy}>
         <legend>Preferensi pengiriman</legend>
-        <label><input name="access" type="checkbox" defaultChecked={status.preferences.access}/> Akses</label>
-        <label><input name="tasks" type="checkbox" defaultChecked={status.preferences.tasks}/> Tugas dan tenggat</label>
-        <label><input name="approvals" type="checkbox" defaultChecked={status.preferences.approvals}/> Persetujuan</label>
-        <label><input name="agenda" type="checkbox" defaultChecked={status.preferences.agenda}/> Agenda lokal (15 menit sebelum mulai)</label>
-        <label><input name="briefing" type="checkbox" defaultChecked={status.preferences.briefing}/> Briefing agenda harian</label>
-        <label>Jam briefing lokal<input name="briefingAt" type="time" required defaultValue={clock(status.preferences.briefingAt)} /></label>
+        <label className="desk-toggle"><input name="access" type="checkbox" defaultChecked={status.preferences.access}/> Akses</label>
+        <label className="desk-toggle"><input name="tasks" type="checkbox" defaultChecked={status.preferences.tasks}/> Tugas dan tenggat</label>
+        <label className="desk-toggle"><input name="approvals" type="checkbox" defaultChecked={status.preferences.approvals}/> Persetujuan</label>
+        <label className="desk-toggle"><input name="agenda" type="checkbox" defaultChecked={status.preferences.agenda}/> Agenda lokal (15 menit sebelum mulai)</label>
+        <label className="desk-toggle"><input name="briefing" type="checkbox" defaultChecked={status.preferences.briefing}/> Briefing agenda harian</label>
+        <div className="desk-push-time"><label>Jam briefing lokal<input name="briefingAt" type="time" required defaultValue={clock(status.preferences.briefingAt)} /></label>
         <label>Mulai jam tenang<input name="quietStart" type="time" defaultValue={clock(status.preferences.quietStart)} /></label>
         <label>Akhir jam tenang<input name="quietEnd" type="time" defaultValue={clock(status.preferences.quietEnd)} /></label>
-        <button>Simpan preferensi simulasi</button>
+        </div><button className="agenda-primary">Simpan preferensi simulasi</button>
       </fieldset>
     </form>
     {loadError&&<p role="alert">{loadError} <button type="button" onClick={()=>{setLoadError('');setTick(n=>n+1)}}>Muat ulang preferensi</button></p>}

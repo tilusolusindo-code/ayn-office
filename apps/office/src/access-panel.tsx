@@ -1,5 +1,8 @@
 import { ACCEPT_INVITATION_PATH, SESSION_PATH, invitationClaim, sessionResponse } from '@ayn/contracts'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import {OfficeIcon} from './office-icon'
+import type {OfficeIconName} from './office-icon'
 import { useInstallApp } from './install-app'
 import { mandateLabel } from './access-labels'
 import type { AccessSession } from './access-labels'
@@ -138,6 +141,7 @@ export function AccessPanel({connectionProblem,retrying,retryConnection,onSessio
     <>
       {!session ? (
         <section className="entry-card" aria-labelledby="entry-title">
+          <div className="entry-label"><OfficeIcon name={invitation?'invite':'person'}/>AYN Office · Akses privat</div>
           <h1 id="entry-title">{invitation ? 'Terima undangan' : 'Masuk ke ruang kerja'}</h1>
           <p className="entry-description">{invitation
             ? 'Gunakan email yang menerima undangan ini.'
@@ -166,25 +170,36 @@ export function AccessPanel({connectionProblem,retrying,retryConnection,onSessio
         }>
           <Suspense fallback={<p className="workspace-loading" role="status">Memuat ruang kerja…</p>}>
             <WorkspaceModules session={session} focusOnMount={focusWorkspace} settings={links=>
-              <div className="office-settings-grid">
-                <section><h2>Profil pengguna</h2><p>{session.email}</p></section>
-                <section><h2>Workspace dan mandat</h2><ul>{session.mandates.map(mandate=>
-                  <li key={mandate.id}>{mandateLabel(mandate)}</li>)}</ul></section>
-                <section><h2>Tampilan</h2><OfficeThemePicker /></section>
-                <section><h2>Notifikasi dan integrasi</h2><div className="settings-links">
-                  <a href="#access-notifications-title">Kotak masuk</a>
-                  {links.includes('push-demo-title')&&<a href="#push-demo-title">Preferensi notifikasi</a>}
-                  {session.mandates.some(m=>!m.eventId&&!m.divisionId&&(m.role==='owner'||m.role==='assistant'))&&
-                    <a href="#agenda-title">Google Calendar</a>}
-                </div></section>
-                <section><h2>Pemasangan aplikasi</h2>{installation}</section>
-                <section><h2>Keamanan dan bantuan</h2>
-                  <p>Sesi aplikasi mengikuti akun Cloudflare Access yang diizinkan.</p>
-                  <p className="access-message" aria-live="polite">{message}</p>
-                  {connectionProblem&&<button type="button" onClick={retryConnection} disabled={retrying}>Periksa koneksi</button>}
-                  {invitation&&<button disabled={busy} type="button" onClick={signIn}>Terima undangan</button>}
-                  <button disabled={busy} type="button" onClick={signOut}>Akhiri sesi aplikasi</button>
-                </section>
+              <div className="desk-settings-hub">
+                <SettingsGroup title="Akun dan akses">
+                  <div className="desk-settings-record">
+                    <h3>Profil pengguna</h3><p>{session.email}</p>
+                  </div>
+                  <SettingsRecord title="Workspace dan mandat" icon="approval">
+                    <ul>{session.mandates.map(mandate=><li key={mandate.id}>{mandateLabel(mandate)}</li>)}</ul>
+                  </SettingsRecord>
+                  <SettingsRecord title="Keamanan dan bantuan" icon="person">
+                    <p>Sesi aplikasi mengikuti akun Cloudflare Access yang diizinkan.</p>
+                    <p className="access-message" aria-live="polite">{message}</p>
+                    <div className="desk-session-actions">
+                      {connectionProblem&&<button type="button" onClick={retryConnection} disabled={retrying}>Periksa koneksi</button>}
+                      {invitation&&<button disabled={busy} type="button" onClick={signIn}>Terima undangan</button>}
+                      <button disabled={busy} className="desk-signout" type="button" onClick={signOut}>Akhiri sesi aplikasi</button>
+                    </div>
+                  </SettingsRecord>
+                </SettingsGroup>
+                <SettingsGroup title="Personalisasi dan perangkat">
+                  <div className="desk-settings-record"><h3>Tampilan</h3><OfficeThemePicker /></div>
+                  <SettingsRecord title="Notifikasi dan integrasi" icon="bell">
+                    <div className="settings-links">
+                      <a href="#access-notifications-title">Kotak masuk</a>
+                      {links.includes('push-demo-title')&&<a href="#push-demo-title">Preferensi notifikasi</a>}
+                      {session.mandates.some(m=>!m.eventId&&!m.divisionId&&(m.role==='owner'||m.role==='assistant'))&&
+                        <a href="#agenda-title">Google Calendar</a>}
+                    </div>
+                  </SettingsRecord>
+                  <SettingsRecord title="Pemasangan aplikasi" icon="screen">{installation}</SettingsRecord>
+                </SettingsGroup>
               </div>
             } />
           </Suspense>
@@ -192,4 +207,16 @@ export function AccessPanel({connectionProblem,retrying,retryConnection,onSessio
       )}
     </>
   )
+}
+
+
+function SettingsGroup({title,children}:{title:string;children:ReactNode}) {
+  return <section className="desk-settings-group" aria-label={title}><h2 className="desk-label">{title}</h2><div className="desk-worklist">{children}</div></section>
+}
+
+function SettingsRecord({title,icon,children}:{title:string;icon:OfficeIconName;children:ReactNode}) {
+  return <details className="desk-settings-record">
+    <summary><span className="desk-settings-label"><OfficeIcon name={icon}/><span>{title}</span></span><OfficeIcon name="arrow"/></summary>
+    <div className="desk-settings-content">{children}</div>
+  </details>
 }

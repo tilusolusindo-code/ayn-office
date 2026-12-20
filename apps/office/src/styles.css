@@ -36,10 +36,12 @@
   .office-header { @apply border-b border-office-line bg-office-surface; }
   .header-content { @apply flex min-h-16 items-center gap-3 text-sm font-semibold tracking-wide; }
   .entry-card {
-    @apply mx-auto mt-8 max-w-md overflow-hidden rounded-2xl border border-office-line border-t-4 border-t-office-accent bg-office-surface p-6 sm:mt-20 sm:p-9;
+    @apply mx-auto mt-8 max-w-md overflow-hidden rounded-2xl border border-office-line bg-office-surface p-6 sm:mt-20 sm:p-9;
     box-shadow: 0 12px 28px -24px #0005;
   }
-  .entry-card h1 { @apply text-[2rem] leading-tight tracking-tight sm:text-4xl; }
+  .entry-card h1 { @apply text-[1.7rem] leading-tight tracking-tight font-bold sm:text-3xl; }
+  .entry-label { display:flex; align-items:center; gap:8px; margin-block-end:12px; font-size:.74rem; font-weight:710; letter-spacing:.055em; color:var(--office-accent); }
+  .entry-label .office-icon { width:16px; height:16px; }
   .entry-description { @apply mt-2 text-sm leading-relaxed text-office-muted; }
   .entry-primary { @apply mt-6 flex min-h-12 w-full items-center justify-center rounded-lg bg-office-action px-4 py-3 text-base font-semibold text-white hover:bg-office-action-hover disabled:bg-office-disabled; }
   .entry-message:not(:empty) { @apply mt-3 rounded border border-office-line bg-office-soft px-3 py-2 text-sm leading-relaxed text-office-accent; }

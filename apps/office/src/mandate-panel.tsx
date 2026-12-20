@@ -1,3 +1,5 @@
+import {DeskState} from './desk-system'
+import {NativeSheet} from './native-ui'
 import { delegatedInvitationIssued, delegatedMandateHandover, delegatedMandateList, delegationPath } from '@ayn/contracts'
 import type { DelegatedMandateList } from '@ayn/contracts'
 import { useEffect, useState } from 'react'
@@ -14,7 +16,7 @@ type MandatePanelProps = { mandate: AccessMandate; onHandover: () => void }
 export function MandatePanel({ mandate, onHandover }: MandatePanelProps) {
   const [open, setOpen] = useState(false)
   return (
-    <section className="mandate-panel" aria-labelledby="mandate-title">
+    <section className="mandate-panel desk-admin-mandates" aria-labelledby="mandate-title">
       <div className="agenda-heading">
         <h3 id="mandate-title">Mandat anggota aktif</h3>
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -150,9 +152,9 @@ function MandateList({ mandate, onHandover }: MandatePanelProps) {
 
   return (
     <>
-      <p>Kelola mandat yang langsung berada di bawah mandat Anda.</p>
-      {loading && <p role="status">Memuat mandat…</p>}
-      {message && <p role="status">{message}</p>}
+      <p className="desk-admin-note">Daftar ini terbatas pada mandat di bawah kewenangan Anda.</p>
+      {loading && <DeskState kind="loading" title="Memuat mandat…"/>}
+      {!change&&message&&<p role="status">{message}</p>}
       {handoverLink && (
         <div className="agenda-editor">
           <label>Tautan serah terima<input readOnly value={handoverLink} onFocus={(event) => event.currentTarget.select()} /></label>
@@ -175,16 +177,18 @@ function MandateList({ mandate, onHandover }: MandatePanelProps) {
         {page?.next && <button type="button" disabled={loading || saving} onClick={() => load(page.next ?? undefined)}>Halaman berikutnya</button>}
       </div>
       {page && !loading && (page.entries.length ? (
-        <ul className="agenda-list mt-3">
+        <ul className="agenda-list desk-worklist">
           {page.entries.map((member) => (
-            <li className="agenda-item" key={member.id}>
+            <li className="agenda-item desk-admin-row desk-admin-access-row" key={member.id}>
               <div>
                 <h4>{member.email}</h4>
                 <p>{[roleNames[member.role], member.eventName, member.divisionName].filter(Boolean).join(' · ')}</p>
                 <p>Akhir mandat <time dateTime={member.expiresAt}>{dateTime.format(new Date(member.expiresAt))}</time></p>
               </div>
-              {change?.member.id === member.id ? (
+              {change?.member.id === member.id && (
+                <NativeSheet open title={change.action==='renew'?'Perpanjang mandat':change.action==='handover'?'Serah terima jabatan':'Cabut mandat'} description={member.email} onClose={()=>{if(!saving)setChange(undefined)}}>
                 <form className="agenda-editor w-full" onSubmit={(event) => void apply(event, change)}>
+                  {message&&<p role="status">{message}</p>}
                   {change.action === 'renew' ? (
                     <>
                       <label>Akhir mandat baru (waktu perangkat)<input name="expiresAt" type="datetime-local" required /></label>
@@ -203,17 +207,17 @@ function MandateList({ mandate, onHandover }: MandatePanelProps) {
                     <button type="button" disabled={saving} onClick={() => setChange(undefined)}>Batal</button>
                   </div>
                 </form>
-              ) : (
+                </NativeSheet>
+              )}
                 <div className="agenda-actions">
                   <button type="button" disabled={saving} onClick={() => setChange({ member, action: 'renew' })}>Perpanjang mandat</button>
                   <button type="button" disabled={saving} onClick={() => setChange({ member, action: 'handover' })}>Serah terima jabatan</button>
                   <button type="button" disabled={saving} onClick={() => setChange({ member, action: 'revoke' })}>Cabut mandat</button>
                 </div>
-              )}
             </li>
           ))}
         </ul>
-      ) : <p>Halaman ini tidak memuat mandat turunan aktif.</p>)}
+      ) : <DeskState kind="empty" title="Halaman ini tidak memuat mandat turunan aktif."/>)}
     </>
   )
 }

@@ -2,6 +2,8 @@ import {expect,test} from '@playwright/test'
 import {startExecutiveFixture} from '../support/executive-fixture'
 
 const views=[
+  ['agenda','agenda-title','Agenda pimpinan'],
+  ['tugas','team-office-title','Tugas'],
   ['persetujuan','approval-title','Persetujuan administratif'],
   ['pora','pora-title','PORA Office'],
   ['peta','gis-title','Peta wilayah'],
@@ -10,7 +12,7 @@ const views=[
   ['sekretariat','secretariat-title','Sekretariat'],
   ['cms','cms-title','CMS Website'],
   ['undangan','invitation-title','Undangan tim'],
-  ['notifikasi','access-notifications-title','Notifikasi akses, tugas dan persetujuan'],
+  ['notifikasi','access-notifications-title','Notifikasi'],
   ['push','push-demo-title','Pengaturan notifikasi simulasi'],
   ['profil','workspace-account','Profil dan pengaturan'],
 ] as const
@@ -41,13 +43,12 @@ test('surface modul internal memakai tema dan tetap terbaca pada mobile dan desk
         await page.evaluate(value=>{window.location.hash=value},hash)
         const heading=page.getByRole('heading',{name:title,exact:true})
         await expect(heading).toBeVisible()
-        if (id!=='profil') {
-          const styles=await heading.evaluate(element=>{
-            const module=element.closest('.office-module')
-            return module&&getComputedStyle(module).backgroundColor
-          })
-          expect(styles,id).toBe(scheme==='dark'?'rgb(25, 27, 31)':'rgb(255, 255, 255)')
-        }
+        const styles=await heading.evaluate(element=>{
+          const theme=element.closest('.desk-theme')
+          const css=theme&&getComputedStyle(theme)
+          return css?.getPropertyValue('--desk-paper').trim()
+        })
+        expect(styles,id).toBe(scheme==='dark'?'#131212':'#f8f7f5')
         await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1)).toBe(true)
         if (id==='keuangan') {
           const open=page.getByRole('button',{name:'Buka buku kas',exact:true})

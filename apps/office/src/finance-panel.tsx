@@ -8,6 +8,7 @@ import type { AccessMandate } from './access-labels'
 import { useOfficePage } from './office-page'
 import { NativeSheet, NativeState } from './native-ui'
 import './office-register.css'
+import './desk-registers.css'
 
 const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 })
 const statuses = { pending: 'Menunggu persetujuan', approved: 'Disetujui', rejected: 'Ditolak', reconciled: 'Direkonsiliasi' }
@@ -22,12 +23,12 @@ export function FinancePanel({ mandates, active: visible }: { mandates: AccessMa
   const [selected, setSelected] = useState('')
   const active = allowed.find(({ id }) => id === selected) ?? allowed[0]
   if (!active) return null
-  return <section className="agenda-panel office-module office-register" aria-labelledby="finance-title">
-    <div className="agenda-heading">
-      <div><h2 id="finance-title">Keuangan</h2><p className="register-intro">Saldo, arus kas, dan transaksi sesuai mandat.</p></div>
+  return <section className="agenda-panel office-module office-register desk-page desk-register-page" aria-labelledby="finance-title">
+    <header className="desk-page-header">
+      <div><p className="desk-page-kicker">Operasional / Buku kas</p><h2 id="finance-title">Keuangan</h2><p className="register-intro">Pantau arus kas, periksa transaksi, dan kelola anggaran sesuai mandat.</p></div>
       <button type="button" aria-expanded={open} onClick={() => setExpanded(!open)}>{open ? 'Tutup buku kas' : 'Buka buku kas'}</button>
-    </div>
-    {open && visible!==false && <div className="mt-4">
+    </header>
+    {open && visible!==false && <div className="desk-register-body">
       {allowed.length > 1 && <label>Mandat keuangan<select value={active.id} onChange={(event) => setSelected(event.target.value)}>
         {allowed.map((item) => <option key={item.id} value={item.id}>{mandateLabel(item)}</option>)}
       </select></label>}
@@ -50,7 +51,7 @@ function FinanceBooks({endpoint,canUsePersonal}:{endpoint:string;canUsePersonal:
       <span><small>Buku kas aktif</small><strong>{currentBook}</strong></span><span className="register-scope-action">Ganti buku kas</span>
     </button>
     <NativeSheet open={scopeOpen} onClose={()=>setScopeOpen(false)} title="Pilih buku kas" eyebrow="Keuangan">
-    <div className="register-toolbar register-scope-fields">
+    <div className="register-toolbar register-scope-fields desk-toolbar desk-register-scope">
     <label>Jenis buku kas<select value={book} onChange={(event)=>{
       const next=financeBook.safeParse(event.target.value)
       if (next.success) {setBook(next.data);setSelected('');setBudgetOpen(false)}
@@ -71,14 +72,17 @@ function FinanceBooks({endpoint,canUsePersonal}:{endpoint:string;canUsePersonal:
     </div>
     <button className="agenda-primary" type="button" onClick={()=>setScopeOpen(false)}>Selesai memilih</button>
     </NativeSheet>
+    <div className="desk-ledger-layout">
     <CashBook key={book+':'+selected} base={endpoint} eventId={selected||null} book={book} />
-    {organization && <section className="mandate-panel" aria-label="Rencana anggaran biaya">
+    {organization && <section className="mandate-panel desk-ledger-budget" aria-label="Rencana anggaran biaya">
       <div className="agenda-heading">
-        <h3>Rencana anggaran biaya</h3>
+        <div><p className="desk-label">Kendali pengeluaran</p><h3>Rencana anggaran biaya</h3></div>
         <button type="button" aria-expanded={budgetOpen} onClick={() => setBudgetOpen(!budgetOpen)}>{budgetOpen ? 'Tutup RAB' : 'Buka RAB'}</button>
       </div>
       {budgetOpen && <BudgetWorkspace key={selected} base={endpoint} eventId={selected||null} />}
+      {!budgetOpen && <p className="register-meta">Lihat anggaran, realisasi, dan sisa dana pada lingkup buku kas yang dipilih.</p>}
     </section>}
+    </div>
   </>
 }
 
@@ -308,9 +312,9 @@ function CashBook({base,eventId,book}:{base:string;eventId:string|null;book:Fina
   const closeDetail=()=>{setDetailId('');setReview(undefined);setFailure('')}
   const closeCompose=()=>{setCompose(false);setFailure('');setDirection('income');setDivisionId('')}
 
-  return <div className="register-section">
-    <div className="agenda-heading">
-      <h3>Ringkasan kas</h3>
+  return <div className="desk-ledger">
+    <div className="desk-register-heading">
+      <div><p className="desk-label">{bookLabels[book]}</p><h3>Ringkasan kas</h3></div>
       <button type="button" disabled={busy || loading} onClick={() => { setReview(undefined); setAfter(undefined); refresh() }}>Perbarui buku kas</button>
     </div>
     {loading && <NativeState kind="loading" title="Memuat buku kas" description="Saldo dan transaksi sedang disiapkan." />}
@@ -318,21 +322,20 @@ function CashBook({base,eventId,book}:{base:string;eventId:string|null;book:Fina
     {failure && !compose && !entry && <p role="alert" className="register-state">{failure}</p>}
     {error && <NativeState kind="error" title="Buku kas belum dapat dimuat" description={error} action="Coba lagi" onAction={refresh} />}
     {page && !loading && <>
-      <dl className="register-totals" aria-label="Saldo dan arus kas">
-        <div className="register-stat register-primary" data-tone={balance<0n?'negative':undefined}><dt>Saldo buku kas</dt><dd>{rupiah.format(balance)}</dd></div>
+      <dl className="register-totals desk-ledger-summary" aria-label="Saldo dan arus kas">
+        <div className="register-stat register-primary" data-tone={balance<0n?'negative':undefined}><dt>Saldo buku kas</dt><dd>{rupiah.format(balance)}</dd><small>Transaksi yang sudah dibukukan</small></div>
         <div className="register-stat" data-tone="income"><dt>Pemasukan</dt><dd>{rupiah.format(income)}</dd></div>
         <div className="register-stat"><dt>Pengeluaran</dt><dd>{rupiah.format(expense)}</dd></div>
       </dl>
-      <p className="register-intro">Saldo berdasarkan transaksi yang sudah dibukukan pada buku kas ini. Pengajuan yang belum dibukukan tampil di daftar, tetapi tidak menambah saldo.</p>
-      <div className="register-actions">
-        <button className="agenda-primary register-action-primary" type="button" onClick={()=>{setFailure('');setCompose(true)}}>+ Transaksi baru</button>
-        <CashExportForm endpoint={endpoint + '/export'} eventId={eventId} book={book} />
-      </div>
-      <section className="register-section" aria-labelledby="cash-recent-title">
-        <h3 id="cash-recent-title">{after||page.next?'Transaksi di halaman ini':'Transaksi terbaru'}</h3>
+      <section className="register-section desk-record-panel" aria-labelledby="cash-recent-title">
+        <div className="desk-register-heading">
+          <div><h3 id="cash-recent-title">{after||page.next?'Transaksi di halaman ini':'Transaksi terbaru'}</h3><p className="register-meta">Pengajuan dicantumkan, tetapi belum memengaruhi saldo.</p></div>
+          <div className="desk-toolbar"><button className="agenda-primary register-action-primary" type="button" onClick={()=>{setFailure('');setCompose(true)}}>+ Transaksi baru</button>
+            <CashExportForm endpoint={endpoint + '/export'} eventId={eventId} book={book} /></div>
+        </div>
         {(after||page.next) && <p className="register-meta">Urutan terbaru berlaku untuk transaksi pada halaman yang ditampilkan.</p>}
         {ordered.length===0 && <NativeState kind="empty" title="Belum ada transaksi pada buku kas ini" description="Catat pemasukan atau pengeluaran dari tombol Transaksi baru." />}
-        <ul className="register-native-list" aria-label="Daftar transaksi">
+        <ul className="register-native-list desk-worklist" aria-label="Daftar transaksi">
           {ordered.map(item=><li key={item.id}><button className="register-native-row" type="button" onClick={()=>{setDetailId(item.id);setReview(undefined);setFailure('')}}>
             <span className="register-row-icon" data-flow={item.direction} aria-hidden="true">{item.direction==='income'?'↙︎':'↗︎'}</span>
             <span className="register-row-title"><strong>{item.memo}</strong><small><time dateTime={item.occurredOn}>{item.occurredOn}</time> · {item.direction==='income'?'Pemasukan':'Pengeluaran'}</small></span>

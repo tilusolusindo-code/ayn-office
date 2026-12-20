@@ -21,7 +21,7 @@ export function TaskChecklist({ task, busy, mutate }: {
   }
 
   return (
-    <section className="mt-3 border-t border-office-line pt-3" aria-label="Checklist tugas">
+    <section className="mt-3 border-t border-office-line pt-3 desk-task-section" aria-label="Checklist tugas">
       <h5 className="text-sm font-semibold">Checklist · {completed}/{task.checklist.length} selesai</h5>
       {task.checklist.length > 0 && (
         <ul className="mt-2 grid gap-2">

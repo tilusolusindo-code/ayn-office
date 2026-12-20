@@ -1,3 +1,5 @@
+import {DeskPageHeader,DeskState} from './desk-system'
+import './desk-admin.css'
 import { NativeSheet } from './native-ui'
 import {
   delegatedInvitationCreate, delegatedInvitationIssued, delegatedInvitationList, delegationPath, delegationScopes,
@@ -26,15 +28,14 @@ export function InvitationPanel({ mandates }: { mandates: AccessMandate[] }) {
   if (!mandate) return null
 
   return (
-    <section className="agenda-panel office-module invitations" aria-labelledby="invitation-title">
-      <div className="agenda-heading">
-        <h2 id="invitation-title">Undangan tim</h2>
+    <section className="agenda-panel office-module invitations desk-page desk-admin" aria-labelledby="invitation-title">
+      <DeskPageHeader id="invitation-title" title="Undangan tim" kicker="Akses ruang kerja" icon="invite" description="Kelola undangan, jabatan, dan masa akses." action={
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? 'Tutup panel undangan' : 'Kelola undangan'}
         </button>
-      </div>
+      }/>
       {open && (
-        <div className="invitation-content">
+        <div className="invitation-content desk-admin-flow">
           {candidates.length > 1 && (
             <label>Mandat pemberi undangan
               <select value={mandate.id} onChange={(event) => setMandateId(event.target.value)}>
@@ -203,9 +204,9 @@ function MandateInvitations({ mandate, handoverRevision }: { mandate: AccessMand
 
   return (
     <>
-      <p className="agenda-caption">{mandateLabel(mandate)}</p>
+      <p className="desk-admin-note">Bertindak sebagai <strong>{mandateLabel(mandate)}</strong>.</p>
       {!creating && message && <p className="agenda-caption" role="status">{message}</p>}
-      {loading && <p className="agenda-caption" role="status">Memuat undangan…</p>}
+      {loading && <DeskState kind="loading" title="Memuat undangan…"/>}
       {!loading && !scopes && <button type="button" onClick={refresh}>Coba muat ulang</button>}
       {selected && <button type="button" className="agenda-primary" disabled={busy} onClick={()=>{setMessage('');setCreating(true)}}>Buat undangan</button>}
       {selected && (
@@ -240,7 +241,7 @@ function MandateInvitations({ mandate, handoverRevision }: { mandate: AccessMand
         </NativeSheet>
       )}
       {issued && (
-        <div className="agenda-editor">
+        <div className="agenda-editor desk-admin-token">
           <label>Tautan undangan<input readOnly value={issued.url} onFocus={(event) => event.currentTarget.select()} /></label>
           <p>Bagikan langsung kepada penerima. Tautan berlaku sampai {dateTime.format(new Date(issued.expiresAt))} dan hanya tampil di panel ini setelah dibuat.</p>
           <div className="agenda-actions">
@@ -255,15 +256,15 @@ function MandateInvitations({ mandate, handoverRevision }: { mandate: AccessMand
             <h3 id="invitation-history">Riwayat undangan</h3>
             <button type="button" disabled={busy} onClick={() => { setMessage(''); refresh() }}>Perbarui riwayat</button>
           </div>
-          {!list.entries.length && <p>Belum ada undangan dari mandat ini.</p>}
-          <ul>
+          {!list.entries.length && <DeskState kind="empty" title="Belum ada undangan dari mandat ini."/>}
+          <ul className="desk-worklist">
             {list.entries.map((entry) => (
-              <li className="agenda-item" key={entry.id}>
+              <li className="agenda-item desk-admin-row desk-admin-access-row" key={entry.id}>
                 <div>
                   <h4>{entry.email}</h4>
                   <p>{[roleNames[entry.role], entry.eventName, entry.divisionName].filter(Boolean).join(' · ')}</p>
                   {entry.replacesMandateId && <p>Serah terima jabatan</p>}
-                  <p>{statusNames[entry.status]} · Akhir akses {dateTime.format(new Date(entry.membershipExpiresAt))}</p>
+                  <p><span className="desk-tag">{statusNames[entry.status]}</span> · Akhir akses {dateTime.format(new Date(entry.membershipExpiresAt))}</p>
                 </div>
                 {entry.status === 'active' && (
                   <div className="agenda-actions">

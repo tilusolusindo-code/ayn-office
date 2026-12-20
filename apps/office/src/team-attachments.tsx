@@ -5,7 +5,7 @@ import type { FormEvent } from 'react'
 
 export function TaskAttachments({ taskPath, taskTitle, assignmentGeneration }: { taskPath: string; taskTitle: string; assignmentGeneration: number }) {
   const [open, setOpen] = useState(false)
-  return <section className="mt-3 border-t border-office-line pt-3" aria-label={'Lampiran ' + taskTitle}>
+  return <section className="mt-3 border-t border-office-line pt-3 desk-task-section" aria-label={'Lampiran ' + taskTitle}>
     <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Tutup lampiran' : 'Buka lampiran'}</button>
     {open && <AttachmentList endpoint={taskPath + '/attachments'} assignmentGeneration={assignmentGeneration} />}
   </section>

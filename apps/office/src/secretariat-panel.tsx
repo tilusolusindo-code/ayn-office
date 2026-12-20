@@ -20,16 +20,20 @@ export function SecretariatPanel({ mandates, active }: { mandates: AccessMandate
   const available = mandates.filter(({role})=>role==='owner'||role==='assistant')
   const mandate = available.find(({id})=>id===selected) ?? available[0]
   if (!mandate) return null
-  return <section className="agenda-panel office-module office-register" aria-labelledby="secretariat-title">
-    <div className="agenda-heading">
-      <div><h2 id="secretariat-title">Sekretariat</h2><p className="register-intro">Surat masuk, surat keluar, dan tindak lanjut disposisi.</p></div>
+  return <section className="agenda-panel office-module office-register desk-page desk-register-page" aria-labelledby="secretariat-title">
+    <header className="desk-page-header">
+      <div><p className="desk-page-kicker">Operasional / Persuratan</p><h2 id="secretariat-title">Sekretariat</h2><p className="register-intro">Kelola disposisi, surat, dan dokumen dalam satu meja kerja.</p></div>
       <button type="button" aria-expanded={open} onClick={()=>setExpanded(!open)}>{open?'Tutup register surat':'Buka register surat'}</button>
-    </div>
-    {open && active!==false && <div className="mt-4">
+    </header>
+    {open && active!==false && <div className="desk-register-body">
+      <div className="desk-toolbar desk-register-scope">
       {available.length>1 && <label>Mandat sekretariat<select value={mandate.id} onChange={(event)=>setSelected(event.target.value)}>
         {available.map((item)=><option key={item.id} value={item.id}>{mandateLabel(item)}</option>)}
       </select></label>}
-      <button type="button" aria-expanded={documents} onClick={()=>setDocuments(!documents)}>{documents?'Tampilkan register surat':'Buka pusat dokumen'}</button>
+      <div className="desk-register-switch" aria-label="Bagian sekretariat">
+        <button type="button" aria-pressed={!documents} onClick={()=>setDocuments(false)}>{documents?'Tampilkan register surat':'Register surat'}</button>
+        <button type="button" aria-pressed={documents} onClick={()=>setDocuments(true)}>{documents?'Pusat dokumen':'Buka pusat dokumen'}</button>
+      </div></div>
       {documents ? <DocumentsPanel key={mandate.id} endpoint={secretariatPath(mandate.id)+'/documents'} />
         : <Register key={mandate.id} endpoint={secretariatPath(mandate.id)} />}
     </div>}
@@ -87,9 +91,9 @@ function Register({ endpoint }: { endpoint:string }) {
   const assigned = ordered.filter(letter=>letter.status==='assigned').length
   const letter=page?.entries.find(item=>item.id===detailId)
   const closeDetail=()=>{setDetailId('');setChange(undefined);setFailure('')}
-  return <div className="register-section">
-    <div className="agenda-heading">
-      <h3>Ringkasan persuratan</h3>
+  return <div className="desk-correspondence">
+    <div className="desk-register-heading">
+      <div><p className="desk-label">Register surat</p><h3>Ringkasan persuratan</h3></div>
       <button type="button" disabled={busy||loading} onClick={()=>move()}>Perbarui register</button>
     </div>
     {message && !letter && <p role="status">{message}</p>}
@@ -97,20 +101,19 @@ function Register({ endpoint }: { endpoint:string }) {
     {error && <NativeState kind="error" title="Register belum dapat dimuat" description={error} action="Coba lagi" onAction={()=>move()} />}
     {loading && <NativeState kind="loading" title="Memuat register surat" description="Surat masuk, surat keluar, dan disposisi sedang disiapkan." />}
     {page && !loading && <>
-      <dl className="register-totals" aria-label="Rekap surat pada halaman ini">
+      <dl className="register-totals desk-correspondence-summary" aria-label="Rekap surat pada halaman ini">
         <div className="register-stat register-primary" data-tone="assigned"><dt>Disposisi aktif</dt><dd>{assigned}</dd></div>
         <div className="register-stat"><dt>Surat masuk</dt><dd>{incoming}</dd></div>
         <div className="register-stat"><dt>Surat keluar</dt><dd>{ordered.length-incoming}</dd></div>
       </dl>
-      <p className="register-intro">Rekap berdasarkan surat yang terlihat pada halaman ini.</p>
-      <div className="register-actions">
-        <button type="button" className="agenda-primary register-action-primary" onClick={()=>{setFailure('');setMessage('');setCompose(true)}}>+ Catat surat</button>
-      </div>
-      <section className="register-section" aria-labelledby="letter-recent-title">
-        <h3 id="letter-recent-title">Aktivitas register</h3>
-        <p className="register-meta">Diurutkan menurut tanggal surat, dengan status disposisi atau arsip saat ini.</p>
+      <p className="register-meta">Rekap berdasarkan surat yang terlihat pada halaman ini.</p>
+      <section className="register-section desk-record-panel" aria-labelledby="letter-recent-title">
+        <div className="desk-register-heading">
+          <div><h3 id="letter-recent-title">Aktivitas register</h3><p className="register-meta">Diurutkan menurut tanggal surat, dengan status disposisi atau arsip saat ini.</p></div>
+          <button type="button" className="agenda-primary register-action-primary" onClick={()=>{setFailure('');setMessage('');setCompose(true)}}>+ Catat surat</button>
+        </div>
         {ordered.length===0 && <NativeState kind="empty" title="Belum ada surat pada register ini" description="Catat surat masuk atau keluar untuk memulai." />}
-        <ul className="register-native-list" aria-label="Daftar surat">
+        <ul className="register-native-list desk-worklist" aria-label="Daftar surat">
           {ordered.map(item=><li key={item.id}><button type="button" className="register-native-row" onClick={()=>{setDetailId(item.id);setChange(undefined);setFailure('');setMessage('')}}>
             <span className="register-row-icon" data-flow={item.direction==='incoming'?'income':'outgoing'} aria-hidden="true">{item.direction==='incoming'?'↙':'↗'}</span>
             <span className="register-row-title"><strong>{item.subject}</strong><small>{item.counterparty} · {item.direction==='incoming'?'Surat masuk':'Surat keluar'}</small></span>

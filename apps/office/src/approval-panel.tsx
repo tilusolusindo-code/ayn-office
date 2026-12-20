@@ -1,3 +1,5 @@
+import {DeskPageHeader,DeskState} from './desk-system'
+import './desk-operations.css'
 import { approvalCreate, approvalDecision, approvalPath, approvalsPage } from '@ayn/contracts'
 import type { ApprovalCreate, ApprovalDecision, ApprovalsPage } from '@ayn/contracts'
 import { useEffect, useState } from 'react'
@@ -18,13 +20,8 @@ export function ApprovalPanel({ mandates,active }: { mandates: AccessMandate[];a
   const mandate = mandates.find(({ id }) => id === selection) ?? mandates[0]
   if (!mandate) return null
   return (
-    <section className="agenda-panel office-module" aria-labelledby="approval-title">
-      <div className="agenda-heading">
-        <div>
-          <h2 id="approval-title">Persetujuan administratif</h2>
-          <p className="approval-muted">Tinjau permintaan masuk dan pantau keputusan atas pengajuan Anda.</p>
-        </div>
-      </div>
+    <section className="agenda-panel office-module desk-page ops-approval" aria-labelledby="approval-title">
+      <DeskPageHeader id="approval-title" title="Persetujuan administratif" kicker="Meja keputusan" icon="approval" description="Tinjau permintaan masuk dan pantau pengajuan Anda."/>
       {active && (
         <div className="approval-workspace">
           <label className="approval-scope">Mandat persetujuan
@@ -41,7 +38,7 @@ export function ApprovalPanel({ mandates,active }: { mandates: AccessMandate[];a
 
 function ApprovalWorkspace({ mandateId }: { mandateId: string }) {
   const [page, setPage] = useState<ApprovalsPage>()
-  const [filter,setFilter]=useState('all')
+  const [filter,setFilter]=useState<'all'|'pending'|'approved'|'rejected'|'history'>('all')
   const [cursor, setCursor] = useState<ApprovalsPage['next']>(null)
   const [revision, setRevision] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -152,7 +149,7 @@ function ApprovalWorkspace({ mandateId }: { mandateId: string }) {
     <>
       {error && !composerOpen && !(detailId&&detail) && <p className="approval-state" role="alert">{error}</p>}
       {message && <p className="approval-state" role="status">{message}</p>}
-      <div className="approval-toolbar">
+      <div className="approval-toolbar desk-toolbar ops-toolbar">
         <div>
           <h3>Daftar pengajuan</h3>
           {!loading && page && <p className="approval-muted">{reviewCount > 0
@@ -166,18 +163,19 @@ function ApprovalWorkspace({ mandateId }: { mandateId: string }) {
       </div>
       {loading && <NativeState kind="loading" title="Memuat persetujuan" description="Menyiapkan antrean untuk mandat ini." />}
       <div className="approval-results" aria-busy={loading}>
-        {page && !loading && <label className="approval-scope">Status persetujuan
-          <select value={filter} onChange={event=>setFilter(event.target.value)}>
-            <option value="all">Semua pengajuan</option><option value="pending">Menunggu keputusan</option>
-            <option value="approved">Disetujui</option><option value="rejected">Ditolak</option>
-            <option value="history">Riwayat persetujuan</option>
-          </select>
-        </label>}
-        {!loading && listError && <div role="alert" className="approval-state">
-          <p>{listError}</p><button type="button" onClick={() => reload(cursor)}>Coba lagi</button>
-        </div>}
+        {page&&!loading&&<>
+          <dl className="ops-strip" aria-label="Ringkasan pengajuan pada halaman ini">
+            <div><dt>Perlu keputusan Anda</dt><dd>{reviewCount}</dd></div>
+            <div><dt>Menunggu keputusan</dt><dd>{page.entries.filter(item=>item.status==='pending').length}</dd></div>
+            <div><dt>Riwayat</dt><dd>{page.entries.filter(item=>item.status!=='pending').length}</dd></div>
+          </dl>
+          <div className="ops-filter" role="group" aria-label="Status persetujuan">
+            {([['all','Semua pengajuan'],['pending','Menunggu keputusan'],['approved','Disetujui'],['rejected','Ditolak'],['history','Riwayat persetujuan']] as const).map(([key,label])=><button key={key} type="button" aria-pressed={filter===key} onClick={()=>setFilter(key)}>{label}</button>)}
+          </div>
+        </>}
+        {!loading&&listError&&<DeskState kind="error" title="Daftar belum tersedia" detail={listError} action="Coba lagi" onAction={()=>reload(cursor)}/>}
         {!loading && page && (requests.length ? (
-          <ul className="approval-list">
+          <ul className="approval-list desk-worklist ops-worklist">
             {requests.map(item => {
               const needsDecision = item.status === 'pending' && item.reviewAvailable &&
                 item.allowedActions.some(action => action === 'approve' || action === 'reject')

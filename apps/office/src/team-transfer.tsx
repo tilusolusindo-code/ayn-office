@@ -16,7 +16,7 @@ export function TaskTransfer({ task, taskPath, busy, onResult }: {
 }) {
   const [open, setOpen] = useState(false)
   return (
-    <section className="mt-3 border-t border-office-line pt-3" aria-label={'Pengalihan ' + task.title}>
+    <section className="mt-3 border-t border-office-line pt-3 desk-task-section" aria-label={'Pengalihan ' + task.title}>
       <button type="button" aria-expanded={open} disabled={busy} onClick={() => setOpen(!open)}>
         {open ? 'Tutup pengalihan' : 'Alihkan tugas'}
       </button>

@@ -1,3 +1,4 @@
+import {DeskState} from './desk-system'
 import './native-agenda-tasks.css'
 import { teamMembersPage, teamPath, teamTaskCreate, teamTasksPage } from '@ayn/contracts'
 import type { TeamMembersPage, TeamTasksPage } from '@ayn/contracts'
@@ -24,9 +25,9 @@ export function TeamPanel({ mandates,active }: { mandates: AccessMandate[];activ
   if (!mandate) return null
 
   return (
-    <section className="agenda-panel slice-page slice-tasks native-tasks" aria-labelledby="team-office-title">
-      <div className="agenda-heading">
-        <h2 id="team-office-title">Tugas</h2>
+    <section className="agenda-panel slice-page slice-tasks native-tasks desk-page desk-planning" aria-labelledby="team-office-title">
+      <div className="agenda-heading desk-page-header">
+        <div><p className="desk-page-kicker">Team Office</p><h2 id="team-office-title">Tugas</h2></div>
       </div>
       {active && (
         <div>
@@ -230,27 +231,27 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
   const unfinished=tasks?.entries.filter(task=>task.status!=='completed').length
 
   return <>
-    <div className="slice-actions">
-      <div className="task-summary">
-        {tasks&&<><strong>{unfinished} aktif</strong><span>{overdue} terlambat{tasks.next||cursor?' · halaman ini':''}</span></>}
+    <div className="slice-actions desk-toolbar">
+      <div className="task-summary desk-task-summary">
+        {tasks&&!loading&&<><div><span className="desk-page-kicker">Beban kerja</span><strong>{unfinished} aktif</strong></div><div data-alert={Boolean(overdue)}><span className="desk-page-kicker">Perlu perhatian</span><strong>{overdue} terlambat</strong></div>{(tasks.next||cursor)&&<small>Halaman ini</small>}</>}
       </div>
       <div className="slice-action-group">
         {manager&&<button type="button" onClick={()=>setSheet('members')}>Anggota</button>}
         {manager&&Boolean(team?.entries.length)&&<button className="agenda-primary" type="button" onClick={()=>setSheet('new')}>+ Tugas baru</button>}
       </div>
     </div>
-    {loading&&<p role="status" className="slice-message">Memuat tugas…</p>}
-    {error&&!selectedTask&&!sheet&&<p role="alert" className="slice-message">{error}</p>}
+    {loading&&<DeskState kind="loading" title="Memuat tugas…"/>}
+    {error&&!selectedTask&&!sheet&&<DeskState kind="error" title={error} action="Coba lagi" onAction={()=>reload(cursor)}/>}
     {message&&!selectedTask&&!sheet&&<p role="status" className="slice-message">{message}</p>}
     <div className={'task-workspace'+(selectedTask&&wide?' with-task-detail':'')}>
-      <div className="task-inbox">
+      <div className="task-inbox desk-worklist">
         <div className="task-filters">
           <input type="search" aria-label="Cari tugas" value={search} placeholder="Cari tugas atau penanggung jawab"
             onChange={event=>setSearch(event.target.value)}/>
           <button type="button" onClick={()=>setSheet('filter')}>{view!=='all'||statusFilter!=='all'?'Filter aktif':'Filter'}</button>
         </div>
-        {!loading&&tasks&&!visibleTasks.length&&<p className="slice-empty">{tasks.entries.length?
-          'Tidak ada tugas yang cocok pada halaman ini.':'Belum ada tugas pada mandat ini.'}</p>}
+        {!loading&&tasks&&!visibleTasks.length&&<DeskState kind="empty" title={tasks.entries.length?
+          'Tidak ada tugas yang cocok pada halaman ini.':'Belum ada tugas pada mandat ini.'}/>}
         {groups.filter(group=>group.items.length>0).map(group=><section className="task-group" key={group.name} aria-label={group.name}>
           <h3>{group.name} <span>{group.items.length}</span></h3>
           <ul>{group.items.map(task=>{

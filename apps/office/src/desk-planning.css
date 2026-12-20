@@ -1,0 +1,52 @@
+/* Calendar and task queue use different information structures on one visual system. */
+.desk-planning .slice-action-group button:not(.agenda-primary),.desk-planning .task-filters button {border-color:var(--desk-line);background:var(--desk-surface);color:var(--desk-ink);}
+.desk-planning .slice-segments {background:var(--desk-subtle);border:1px solid var(--desk-line);}
+.desk-planning .slice-segments button {color:var(--desk-muted);}
+.desk-planning .slice-segments button[aria-pressed="true"] {background:var(--desk-surface);color:var(--desk-ink);}
+.desk-planning .calendar-navigation {margin:0;gap:8px;}
+.desk-planning .slice-calendar-surface,.desk-planning .slice-timeline,.desk-planning .task-inbox {min-width:0;background:var(--desk-surface);border:1px solid var(--desk-line);border-radius:var(--desk-radius);padding:clamp(10px,2vw,16px);}
+.desk-planning .calendar-day[aria-pressed="true"] {background:var(--desk-accent-soft);color:var(--desk-accent);box-shadow:inset 0 0 0 1px currentColor;}
+.desk-planning .calendar-day i {background:var(--desk-accent);}
+.desk-planning .native-agenda-time {color:var(--desk-ink);}
+.desk-planning .native-agenda-time :is(small,.native-agenda-end),.desk-planning .slice-record small {color:var(--desk-muted);}
+.desk-planning .timeline-record,.desk-planning .task-group li+li {border-color:var(--desk-line);}
+.desk-planning.agenda-panel .slice-record:is(:hover,[aria-expanded="true"]) {background:var(--desk-subtle);}
+.desk-planning .task-summary {grid-template-columns:auto auto;align-items:center;gap:6px 10px;}
+.desk-planning .task-summary span,.desk-planning .task-group h3 span {color:var(--desk-muted);}
+.desk-planning .task-group h3 {border-color:var(--desk-line);color:var(--desk-ink);}
+.desk-planning .slice-secondary,.desk-planning-disclosure {border-block-start:1px solid var(--desk-line);color:var(--desk-muted);}
+.desk-planning .slice-secondary summary,.desk-planning-disclosure summary {min-height:44px;color:var(--desk-ink);}
+.desk-planning :is(.desk-task-section,.desk-planning-google) {border-color:var(--desk-line);margin-block-start:16px;padding-block-start:12px;}
+.desk-planning :is(.desk-task-section h4,.desk-task-section h5,.desk-planning-google h3,.desk-planning-editor h3) {color:var(--desk-ink);font-weight:690;}
+.desk-planning :is(.desk-task-section,.desk-planning-google,.desk-planning-editor) :is(button,input,textarea,select) {max-width:100%;}
+.desk-planning .desk-planning-editor .agenda-actions {border-block-start:1px solid var(--desk-line);padding-block-start:12px;}
+@media(max-width:34rem) {
+ .desk-planning .slice-calendar-surface {padding-inline:4px;}
+ .desk-planning .calendar-grid {gap:0;}
+ .desk-planning .task-summary {gap:3px 8px;}
+ .desk-planning .task-filters {align-items:stretch;}
+ .desk-planning .task-filters input {min-width:0;}
+ .desk-planning .calendar-navigation .slice-action-group {justify-content:flex-start;}
+ .desk-planning .calendar-navigation .slice-action-group button:nth-child(2) {flex:1;}
+}
+.desk-planning-caption {padding:4px 2px 0;}
+.desk-planning-caption p:last-child {font-size:.84rem;color:var(--desk-muted);}
+.desk-planning .desk-task-summary {display:flex;flex-wrap:wrap;align-items:stretch;gap:4px 0;}
+.desk-task-summary>div {display:grid;padding-inline:0 14px;line-height:1.2;}
+.desk-task-summary>div+div {border-inline-start:1px solid var(--desk-line);padding-inline:14px;}
+.desk-task-summary strong {font-size:1.05rem;color:var(--desk-ink);}
+.desk-task-summary div[data-alert=true] strong {color:var(--desk-accent);}
+.desk-task-summary small {align-self:end;font-size:.75rem;color:var(--desk-muted);}
+@media(min-width:740px) {
+ .desk-planning .slice-calendar-layout:not(.slice-calendar-day) { grid-template-columns:minmax(330px,1fr) minmax(0,1fr); }
+}
+@media(max-width:380px) {
+ .desk-planning .slice-calendar-surface {padding-inline:2px;}
+}
+.desk-planning .slice-calendar-surface .calendar-grid {
+ grid-template-columns:repeat(7,minmax(44px,1fr)); gap:0; overflow-x:auto; max-inline-size:100%;
+}
+@media(max-width:380px) {
+ .desk-planning .slice-calendar-surface {padding-inline:0;}
+ .desk-planning-caption {padding-inline:6px;}
+}

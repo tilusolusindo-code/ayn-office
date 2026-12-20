@@ -59,7 +59,7 @@ export function PoraReport({ endpoint }: { endpoint: string }) {
     else setFeedback('Isi hasil kegiatan dan evaluasi.')
   }
 
-  return <section className="agenda-editor" aria-label="Laporan pertanggungjawaban">
+  return <section className="ops-report" aria-label="Laporan pertanggungjawaban">
     <div className="agenda-heading"><h5>LPJ event</h5>
       <button type="button" disabled={busy||loading} onClick={()=>{setConfirm(false);refresh()}}>Muat ulang LPJ</button>
     </div>
@@ -81,7 +81,7 @@ export function PoraReport({ endpoint }: { endpoint: string }) {
         <dt>Evaluasi kegiatan</dt><dd className="agenda-notes">{report.evaluation}</dd>
         {report.followUp && <><dt>Tindak lanjut</dt><dd className="agenda-notes">{report.followUp}</dd></>}
       </dl>}
-      {page.finance && <section aria-label="Realisasi keuangan saat pengesahan">
+      {page.finance && <section className="ops-recon" aria-label="Realisasi keuangan saat pengesahan">
         <h6>Realisasi keuangan saat pengesahan</h6>
         <dl>
           <dt>Anggaran disetujui</dt><dd>{rupiah.format(BigInt(page.finance.approvedBudget))}</dd>

@@ -19,6 +19,8 @@ import './office-workspace.css'
 import './office-modules.css'
 import './executive-slice.css'
 import './native-workspace.css'
+import './desk-workspace.css'
+import {DeskMark,DeskPageHeader,DeskState} from './desk-system'
 const GisPanel=lazy(()=>import('./gis-panel'))
 
 const groups=[
@@ -116,7 +118,7 @@ export default function WorkspaceModules({session,focusOnMount,settings}:{sessio
   }
 
   return (
-    <section className="workspace-modules executive-layout native-workspace" aria-label="Ruang kerja">
+    <section className="workspace-modules executive-layout native-workspace" data-workbench={active||menuOpen?true:undefined} aria-label="Ruang kerja">
       <nav className="executive-sidebar" aria-label="Navigasi desktop">
         <a href={window.location.pathname} aria-current={!active&&!menuOpen?'page':undefined} onClick={event=>navigate(event,null)}><OfficeIcon name="home"/>Beranda</a>
         {groups.map(group=>{
@@ -128,31 +130,31 @@ export default function WorkspaceModules({session,focusOnMount,settings}:{sessio
       </nav>
       <div className="executive-main">
       {!active&&!menuOpen&&<OfficeSummary mandate={mandate} agendaWorkspace={agendaWorkspace} finance={finance} go={navigate} heading={heading} links={links} />}
-      {menuOpen&&<nav className="executive-menu" aria-labelledby="workspace-title">
-        <p className="native-kicker">AYN Office</p><h1 ref={heading} tabIndex={-1} id="workspace-title">Ruang kerja</h1>
+      {menuOpen&&<nav className="executive-menu desk-menu desk-theme" aria-labelledby="workspace-title">
+        <header className="desk-page-header"><div><p className="desk-page-kicker">AYN Office</p><h1 ref={heading} tabIndex={-1} id="workspace-title">Ruang kerja</h1><p className="desk-page-description">Buka modul dan pengaturan yang tersedia untuk mandat Anda.</p></div></header>
         {groups.map(group=>{
           const items=group.items.filter(([id])=>links.includes(id))
-          return items.length>0&&<section key={group.label}><h3>{group.label}</h3><ul>
-            {items.map(([id,label,caption,icon])=><li key={id}><a href={'#'+id} aria-label={label} onClick={event=>navigate(event,id)}><OfficeIcon name={icon}/><span><strong>{label}</strong><small>{caption}</small></span><OfficeIcon name="arrow"/></a></li>)}
+          return items.length>0&&<section className="desk-menu-group" key={group.label}><h2 className="desk-label desk-menu-label">{group.label}</h2><ul className="desk-worklist">
+            {items.map(([id,label,caption,icon])=><li key={id}><a href={'#'+id} aria-label={label} onClick={event=>navigate(event,id)}><DeskMark name={icon}/><span><strong>{label}</strong><small>{caption}</small></span><OfficeIcon name="arrow"/></a></li>)}
           </ul></section>
         })}
       </nav>}
-      <div ref={content} className="workspace-content">
-        <div id={settingsId} hidden={active!==settingsId} className="office-settings">
-          <h1 id="access-title">Profil dan pengaturan</h1>
+      <div ref={content} className="workspace-content desk-theme">
+        <div id={settingsId} hidden={active!==settingsId} className="office-settings desk-page">
+          <DeskPageHeader id="access-title" title="Profil dan pengaturan" kicker="Ruang kerja" icon="person" description="Kelola tampilan, mandat, perangkat, dan sesi aplikasi."/>
           {settings(links)}
         </div>
-        <div hidden={active!=='access-notifications-title'}><AccessNotifications /></div>
+        <div hidden={active!=='access-notifications-title'}><AccessNotifications active={active==='access-notifications-title'}/></div>
         <div hidden={active!=='agenda-title'}><AgendaPanel session={session} /></div>
         <div hidden={active!=='team-office-title'}><TeamPanel mandates={session.mandates} active={active==='team-office-title'} /></div>
         <div hidden={active!=='approval-title'}><ApprovalPanel mandates={session.mandates} active={active==='approval-title'} /></div>
-        <div hidden={active!=='pora-title'}><PoraPanel mandates={session.mandates} /></div>
+        <div hidden={active!=='pora-title'}><PoraPanel mandates={session.mandates} active={active==='pora-title'}/></div>
         {availableGis&&<div hidden={active!=='gis-title'} className="agenda-panel office-module">
-          <div className="agenda-heading"><h2 id="gis-title">Peta wilayah</h2></div>
-          {active==='gis-title'&&<Suspense fallback={<p role="status">Memuat peta…</p>}><GisPanel mandates={session.mandates}/></Suspense>}
+          <DeskPageHeader id="gis-title" title="Peta wilayah" kicker="Operasional" icon="pin" description="Jelajahi lokasi agenda dan kegiatan dalam cakupan Anda."/>
+          {active==='gis-title'&&<Suspense fallback={<DeskState kind="loading" title="Memuat peta…"/>}><GisPanel mandates={session.mandates}/></Suspense>}
         </div>}
         <div hidden={active!=='finance-title'}><FinancePanel mandates={session.mandates} active={active==='finance-title'} /></div>
-        <div hidden={active!=='reimbursement-title'}><ReimbursementPanel mandates={session.mandates} /></div>
+        <div hidden={active!=='reimbursement-title'}><ReimbursementPanel mandates={session.mandates} active={active==='reimbursement-title'}/></div>
         <div hidden={active!=='secretariat-title'}><SecretariatPanel mandates={session.mandates} active={active==='secretariat-title'} /></div>
         <div hidden={active!=='cms-title'}><CmsPanel mandates={session.mandates} /></div>
         <div hidden={active!=='invitation-title'}><InvitationPanel mandates={session.mandates} /></div>

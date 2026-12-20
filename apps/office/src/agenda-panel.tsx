@@ -1,3 +1,4 @@
+import {DeskState} from './desk-system'
 import { agendaPage, agendaPath } from '@ayn/contracts'
 import type { AgendaEntry, sessionResponse } from '@ayn/contracts'
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
@@ -7,6 +8,7 @@ import { AgendaGoogle } from './agenda-google'
 import { GoogleCalendarPanel } from './google-calendar'
 import {hasGoogleReturn} from './google-return'
 import './native-agenda-tasks.css'
+import './desk-planning.css'
 import { agendaDayEntries, agendaInstant, agendaPeriod, agendaZone, dateInput, shiftDay } from './agenda-period'
 import type { AgendaPeriod } from './agenda-period'
 import {WorkspaceDetail} from './workspace-sheet'
@@ -41,9 +43,9 @@ export function AgendaPanel({ session }: { session: Session }) {
   const office = options.get(workspace)!
 
   return (
-    <section className="agenda-panel slice-page slice-agenda native-agenda" aria-labelledby="agenda-title">
-      <div className="agenda-heading">
-        <h2 id="agenda-title">Agenda pimpinan</h2>
+    <section className="agenda-panel slice-page slice-agenda native-agenda desk-page desk-planning" aria-labelledby="agenda-title">
+      <div className="agenda-heading desk-page-header">
+        <div><p className="desk-page-kicker">Kalender kantor</p><h2 id="agenda-title">Agenda pimpinan</h2></div>
         {options.size > 1 && (
           <label>
             Ruang kerja
@@ -76,7 +78,7 @@ function AgendaCalendar({ workspace, principal, importRevision }: { workspace: s
     fullDate.formatRange(start,new Date(+end-1))
 
   return <>
-    <div className="slice-actions">
+    <div className="slice-actions desk-toolbar">
       <div className="slice-segments" role="group" aria-label="Periode">
         {([['day','Hari'],['week','Minggu'],['month','Bulan']] as const).map(([value,label])=>
           <button type="button" key={value} aria-pressed={period===value} onClick={()=>setPeriod(value)}>{label}</button>)}
@@ -218,21 +220,22 @@ function AgendaList({endpoint,workspace,principal,from,to,first,next,period,date
 
   return <div className={'slice-calendar-layout'+(period==='day'?' slice-calendar-day':'')}>
     {period!=='day'&&<section className="slice-calendar-surface">
+      <header className="desk-planning-caption"><p className="desk-page-kicker">Pilih tanggal</p><p>Lihat agenda terjadwal di hari yang dipilih.</p></header>
       <CalendarGrid first={first} next={next} period={period} selected={date} entries={visible} chooseDate={value=>{
         setDetail(undefined);setMapOpen(false);chooseDate(value)
       }}/>
       {page?.next&&<p className="slice-muted">Indikator mengikuti agenda yang sudah dimuat.</p>}
     </section>}
-    <section className="slice-timeline agenda-list" aria-label="Timeline agenda">
+    <section className="slice-timeline agenda-list desk-worklist" aria-label="Timeline agenda">
       <div className="slice-section-head"><div><h3>{fullDate.format(dateRange.start)}</h3>
         <p>{dayEntries.length} agenda{page?.next?' dimuat':''}</p></div>
         {mapEntries.length>0&&<button type="button" aria-expanded={mapOpen} onClick={()=>setMapOpen(value=>!value)}>
           {mapOpen?'Tutup peta agenda':'Lihat peta agenda'}</button>}
       </div>
       {feedback&&<p role="status">{feedback}</p>}
-      {loadError&&<p role="alert">{loadError} <button type="button" onClick={reload}>Coba lagi</button></p>}
-      {loading&&<p role="status">Memuat agenda…</p>}
-      {!loadError&&!loading&&!dayEntries.length&&<p className="slice-empty">Belum ada agenda pada tanggal ini.</p>}
+      {loadError&&<DeskState kind="error" title={loadError} action="Coba lagi" onAction={reload}/>}
+      {loading&&<DeskState kind="loading" title="Memuat agenda…"/>}
+      {!loadError&&!loading&&!dayEntries.length&&<DeskState kind="empty" title="Belum ada agenda pada tanggal ini."/>}
       {mapOpen&&mapEntries.length>0&&<Suspense fallback={<p role="status">Memuat peta…</p>}>
         <PoraMap events={mapEntries} agenda/>
       </Suspense>}

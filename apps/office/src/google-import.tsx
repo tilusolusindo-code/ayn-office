@@ -104,7 +104,7 @@ export function GoogleImport({ endpoint, onImported }: { endpoint: string; onImp
   }
 
   return (
-    <details className="agenda-google" onToggle={(event) => {
+    <details className="agenda-google desk-planning-disclosure" onToggle={(event) => {
       if (event.currentTarget.open && !page && !busy) void perform(() => load())
     }}>
       <summary>Impor agenda dari Google</summary>

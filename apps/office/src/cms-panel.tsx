@@ -1,3 +1,5 @@
+import {DeskPageHeader,DeskState} from './desk-system'
+import './desk-admin.css'
 import { NativeSheet } from './native-ui'
 import { cmsCreate, cmsDecision, cmsEdit, cmsPage, cmsPath, commerceDemoPath, publicSnapshot } from '@ayn/contracts'
 import type { CmsPage } from '@ayn/contracts'
@@ -16,12 +18,12 @@ export function CmsPanel({mandates}:{mandates:AccessMandate[]}) {
   const available=mandates.filter(({role,eventId,divisionId})=>(role==='owner'||role==='assistant')&&!eventId&&!divisionId)
   const mandate=available.find(({id})=>id===selected)??available[0]
   if (!mandate) return null
-  return <section className="agenda-panel office-module" aria-labelledby="cms-title">
-    <div className="agenda-heading"><h2 id="cms-title">CMS Website</h2>
+  return <section className="agenda-panel office-module desk-page desk-admin" aria-labelledby="cms-title">
+    <DeskPageHeader id="cms-title" title="CMS Website" kicker="Meja redaksi" icon="screen" description="Kelola naskah, tinjau revisi, dan unduh snapshot internal." action={
       <button type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?'Tutup CMS':'Buka CMS'}</button>
-    </div>
-    {open && <div>
-      <p>PA menyiapkan konten. Pimpinan meninjau. Persetujuan tidak menerbitkan konten ke website.</p>
+    }/>
+    {open && <div className="desk-admin-flow">
+      <p className="desk-admin-note">Persetujuan hanya berlaku di ruang kerja. Konten tidak otomatis terbit.</p>
       {available.length>1 && <label>Mandat CMS<select value={mandate.id} onChange={e=>setSelected(e.target.value)}>
         {available.map(item=><option key={item.id} value={item.id}>{mandateLabel(item)}</option>)}
       </select></label>}
@@ -106,10 +108,12 @@ function Drafts({endpoint,commerceEndpoint}:{endpoint:string;commerceEndpoint:st
   }
 
   return <>
-    {!creating && <p role="status">{message}</p>}
-    {loading && <p role="status">Memuat draf…</p>}
-    {error && <p role="alert">{error}</p>}
+    {!creating&&!editing&&!returning&&message&&<p role="status">{message}</p>}
+    {loading&&<DeskState kind="loading" title="Memuat draf…"/>}
+    {error&&<DeskState kind="error" title="Daftar naskah belum tersedia" detail={error} action="Coba lagi" onAction={refresh}/>}
+    <div className="desk-toolbar desk-admin-toolbar"><h3>Daftar naskah</h3>
     {page?.canCreate && <button type="button" className="agenda-primary" disabled={busy||loading} onClick={()=>{setMessage('');setCreating(true)}}>Buat draf CMS</button>}
+    </div>
     {page?.canCreate && <NativeSheet open={creating} title="Draf baru" onClose={()=>{if(!busy){setCreating(false);setMessage('')}}}>
     <form className="agenda-editor" onSubmit={async e=>{
       e.preventDefault()
@@ -124,12 +128,12 @@ function Drafts({endpoint,commerceEndpoint}:{endpoint:string;commerceEndpoint:st
       <button className="agenda-primary" disabled={busy||loading} type="submit">Simpan draf CMS</button>
     </form>
     </NativeSheet>}
-    {!loading && page?.entries.length===0 && <p>Belum ada draf.</p>}
-    {!loading && page?.entries.map(item=><article key={item.id} className="mt-4">
-      <h3>{item.title}</h3>
-      <p><strong>{labels[item.status]}</strong> · {item.slug} · Versi {item.version}</p>
-      <details><summary>Baca isi</summary><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{item.content}</p></details>
+    {!loading&&page?.entries.length===0&&<DeskState kind="empty" title="Belum ada draf."/>}
+    {!loading&&!!page?.entries.length&&<div className="desk-worklist">{page.entries.map(item=><article key={item.id} className="desk-admin-row">
+      <header className="desk-admin-row-heading"><div><h3>{item.title}</h3><p className="desk-admin-meta">{item.slug} · Versi {item.version}</p></div><strong className="desk-tag" data-tone={item.status==='in_review'?'accent':undefined}>{labels[item.status]}</strong></header>
+      <details className="desk-admin-reading"><summary>Baca isi</summary><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{item.content}</p></details>
       {item.reason && <p>Catatan revisi: {item.reason}</p>}
+      <div className="desk-toolbar desk-admin-actions">
       {page?.canExport && item.status==='approved' && <button type="button" disabled={busy} onClick={()=>void exportDemo(item)}>Unduh snapshot demo</button>}
       {item.canEdit && <button type="button" disabled={busy} onClick={()=>{setEditing(item.id);setReturning(undefined)}}>Ubah draf</button>}
       {item.canSubmit && editing!==item.id && <button type="button" disabled={busy} onClick={async()=>{
@@ -139,27 +143,30 @@ function Drafts({endpoint,commerceEndpoint}:{endpoint:string;commerceEndpoint:st
         <button type="button" disabled={busy} onClick={()=>void approve(item)}>Setujui tanpa menerbitkan</button>
         <button type="button" disabled={busy} onClick={()=>{setReturning(item.id);setEditing(undefined)}}>Minta revisi</button>
       </>}
-      {item.canEdit && editing===item.id && <form onSubmit={async e=>{
+      </div>
+      {item.canEdit && editing===item.id && <NativeSheet open title="Ubah draf" eyebrow="CMS Website" description={item.title} onClose={()=>{if(!busy)resetActions()}}><form className="agenda-editor" onSubmit={async e=>{
         e.preventDefault()
         const input=cmsEdit.safeParse({version:item.version,...Object.fromEntries(new FormData(e.currentTarget))})
         if (!input.success) {setMessage('Periksa judul dan isi draf.');return}
         if (await save(endpoint+'/'+item.id,'PATCH',input.data)) move(after)
       }}>
+        {message&&<p role="status">{message}</p>}
         {fields(item.title,item.content)}
         <button disabled={busy}>Simpan revisi</button>
         <button type="button" onClick={resetActions}>Batal</button>
-      </form>}
-      {item.canDecide && returning===item.id && <form onSubmit={async e=>{
+      </form></NativeSheet>}
+      {item.canDecide && returning===item.id && <NativeSheet open title="Minta revisi" eyebrow="CMS Website" description={item.title} onClose={()=>{if(!busy)resetActions()}}><form className="agenda-editor" onSubmit={async e=>{
         e.preventDefault()
         const input=cmsDecision.safeParse({version:item.version,decision:'request_changes',reason:new FormData(e.currentTarget).get('reason')})
         if (!input.success) {setMessage('Isi alasan revisi.');return}
         if (await save(endpoint+'/'+item.id+'/decision','POST',input.data)) move(after)
       }}>
+        {message&&<p role="status">{message}</p>}
         <label>Alasan revisi<textarea name="reason" required maxLength={500} /></label>
         <button disabled={busy}>Kembalikan untuk revisi</button>
         <button type="button" onClick={resetActions}>Batal</button>
-      </form>}
-    </article>)}
+      </form></NativeSheet>}
+    </article>)}</div>}
     {page?.demoEnabled && <CommerceDemo endpoint={commerceEndpoint} />}
     {after && <button type="button" disabled={busy||loading} onClick={()=>move()}>Halaman pertama CMS</button>}
     {page?.next && <button type="button" disabled={busy||loading} onClick={()=>move(page.next??undefined)}>Halaman selanjutnya CMS</button>}

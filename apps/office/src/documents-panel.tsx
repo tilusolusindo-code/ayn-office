@@ -4,6 +4,9 @@ import type { DocumentDetail, DocumentList } from '@ayn/contracts'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useOfficePage } from './office-page'
+import { DeskMark,DeskState } from './desk-system'
+import { NativeSheet } from './native-ui'
+import { useWorkspaceWide } from './workspace-sheet'
 
 const categories = {
   general:'Umum', assignment_letter:'Surat tugas', committee_decree:'SK kepanitiaan', proposal:'Proposal',
@@ -13,6 +16,7 @@ type Kind = DocumentList['entries'][number]['kind']
 type Selection = {id:string;version?:number}
 
 export function DocumentsPanel({ endpoint }: { endpoint:string }) {
+  const wide=useWorkspaceWide()
   const [kind,setKind] = useState<Kind>('document')
   const [after,setAfter] = useState<string>()
   const [selection,setSelection] = useState<Selection>()
@@ -27,38 +31,48 @@ export function DocumentsPanel({ endpoint }: { endpoint:string }) {
     refresh()
   }
 
-  return <section aria-label="Pusat dokumen">
-    <div className="agenda-heading">
-      <h3>Pusat dokumen</h3>
-      <button type="button" onClick={()=>navigate()}>Perbarui daftar</button>
+  const detail=selection&&<DocumentViewer key={selection.id+':'+(selection.version??'latest')} endpoint={endpoint+'/'+selection.id}
+    version={selection.version} onSelect={(version)=>setSelection({id:selection.id,version})}
+    onClose={()=>setSelection(undefined)} onSaved={refresh} />
+  return <section className="desk-document-center" aria-label="Pusat dokumen">
+    <div className="desk-register-heading">
+      <div><p className="desk-label">Arsip kantor</p><h3>Pusat dokumen</h3><p className="register-meta">Buka versi dokumen, kelola template, atau finalisasi sesuai mandat.</p></div>
+      <div className="desk-toolbar"><button type="button" onClick={()=>navigate()}>Perbarui daftar</button>
+      {page && !loading && <button type="button" className="agenda-primary" aria-expanded={newOpen} onClick={()=>{setSelection(undefined);setNewOpen(true)}}>
+        {kind==='document'?'Buat dokumen':'Buat template'}
+      </button>}</div>
     </div>
-    <div className="agenda-actions">
-      <button type="button" aria-pressed={kind==='document'} onClick={()=>{setKind('document');setNewOpen(false);navigate()}}>Dokumen</button>
-      <button type="button" aria-pressed={kind==='template'} onClick={()=>{setKind('template');setNewOpen(false);navigate()}}>Template</button>
-    </div>
-    {error && <p role="alert">{error}</p>}
-    {loading && <p role="status">Memuat daftar…</p>}
-    {page && !loading && <>
-      <button type="button" aria-expanded={newOpen} onClick={()=>setNewOpen(!newOpen)}>
-        {newOpen?'Tutup formulir':kind==='document'?'Buat dokumen':'Buat template'}
-      </button>
-      {newOpen && <CreateDocument endpoint={endpoint} kind={kind} canRestrict={page.canRestrict}
-        onCreated={(id)=>{setNewOpen(false);setAfter(undefined);setSelection({id});refresh()}} />}
-      {!page.entries.length && <p>{kind==='document'?'Belum ada dokumen.':'Belum ada template.'}</p>}
-      <ul className="agenda-list">{page.entries.map((entry)=><li className="agenda-item" key={entry.id}>
-        <div>
-          <h4>{entry.title}</h4>
-          <p>{categories[entry.category]} · {entry.confidentiality==='confidential'?'Rahasia':'Internal'} · Versi {entry.version}
-            {entry.status==='final'?' · Final':''}</p>
-          <button type="button" onClick={()=>setSelection({id:entry.id})}>Buka {entry.title}</button>
+    <div className="desk-document-layout" data-reading={Boolean(selection)}>
+      <div className="desk-record-panel">
+        <div className="desk-register-switch" aria-label="Jenis arsip">
+          <button type="button" aria-pressed={kind==='document'} onClick={()=>{setKind('document');setNewOpen(false);navigate()}}>Dokumen</button>
+          <button type="button" aria-pressed={kind==='template'} onClick={()=>{setKind('template');setNewOpen(false);navigate()}}>Template</button>
         </div>
-      </li>)}</ul>
-      {after && <button type="button" onClick={()=>navigate()}>Halaman awal</button>}
-      {page.next && <button type="button" onClick={()=>navigate(page.next!)}>Halaman berikutnya</button>}
-    </>}
-    {selection && <DocumentViewer key={selection.id+':'+(selection.version??'latest')} endpoint={endpoint+'/'+selection.id}
-      version={selection.version} onSelect={(version)=>setSelection({id:selection.id,version})}
-      onClose={()=>setSelection(undefined)} onSaved={refresh} />}
+        {error && <DeskState kind="error" title="Daftar arsip belum dapat dimuat" detail={error} action="Muat ulang" onAction={refresh} />}
+        {loading && <DeskState kind="loading" title="Memuat daftar arsip"/>}
+        {page && !loading && <>
+          {!page.entries.length && <DeskState kind="empty" title={kind==='document'?'Belum ada dokumen.':'Belum ada template.'} detail={kind==='document'?'Buat dokumen baru atau gunakan template.':'Simpan template untuk dokumen yang akan digunakan ulang.'} />}
+          <ul className="register-native-list desk-worklist" aria-label={kind==='document'?'Daftar dokumen':'Daftar template'}>
+            {page.entries.map((entry)=><li key={entry.id}><button type="button" className="register-native-row desk-document-row"
+              aria-label={'Buka '+entry.title} aria-pressed={selection?.id===entry.id}
+              onClick={()=>setSelection({id:entry.id})}>
+              <DeskMark name="folder" tone={entry.confidentiality==='confidential'?'accent':'neutral'} />
+              <span className="register-row-title"><strong>{entry.title}</strong><small>{categories[entry.category]} · {entry.confidentiality==='confidential'?'Rahasia':'Internal'} · Versi {entry.version}</small></span>
+              <span className="desk-tag" data-tone={entry.status==='final'?'accent':undefined}>{entry.status==='final'?'Final':'Draf'}</span>
+            </button></li>)}
+          </ul>
+          <div className="desk-toolbar">
+            {after && <button type="button" onClick={()=>navigate()}>Halaman awal</button>}
+            {page.next && <button type="button" onClick={()=>navigate(page.next!)}>Halaman berikutnya</button>}
+          </div>
+        </>}
+      </div>
+      {selection && (wide?detail:<NativeSheet open title="Detail dokumen" eyebrow="Pusat dokumen" onClose={()=>setSelection(undefined)}>{detail}</NativeSheet>)}
+    </div>
+    {page && <NativeSheet open={newOpen} title={kind==='document'?'Buat dokumen':'Buat template'} eyebrow="Pusat dokumen" onClose={()=>setNewOpen(false)}>
+      <CreateDocument endpoint={endpoint} kind={kind} canRestrict={page.canRestrict}
+        onCreated={(id)=>{setNewOpen(false);setAfter(undefined);setSelection({id});refresh()}} />
+    </NativeSheet>}
   </section>
 }
 
@@ -92,7 +106,7 @@ function CreateDocument({ endpoint,kind,canRestrict,onCreated }: {
     finally { setBusy(false) }
   }
 
-  return <form className="agenda-editor" onSubmit={submit}>
+  return <form className="native-register-form" onSubmit={submit}>
     <fieldset className="agenda-fields" disabled={busy}>
       {kind==='document' && <label><input type="checkbox" checked={fromTemplate} onChange={(event)=>{setSource(undefined);setFromTemplate(event.target.checked)}} /> Gunakan template</label>}
       <label>Kategori dokumen<select name="category">{Object.entries(categories).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
@@ -103,7 +117,7 @@ function CreateDocument({ endpoint,kind,canRestrict,onCreated }: {
         <label className="agenda-span">Isi dokumen<textarea name="content" maxLength={5000} required rows={6} /></label>
       </>}
     </fieldset>
-    <button type="submit" disabled={busy||(fromTemplate&&!source)}>Simpan {kind==='document'?'dokumen':'template'}</button>
+    <button type="submit" className="agenda-primary" disabled={busy||(fromTemplate&&!source)}>Simpan {kind==='document'?'dokumen':'template'}</button>
     {error && <p role="alert">{error}</p>}
   </form>
 }
@@ -172,27 +186,31 @@ function DocumentViewer({ endpoint,version,onSelect,onClose,onSaved }: {
     finally {setBusy(false)}
   }
 
-  return <section className="agenda-editor" aria-label="Detail dokumen">
-    <div className="agenda-actions">
+  return <section className="desk-document-reading" aria-label="Detail dokumen">
+    <div className="desk-toolbar">
       <button type="button" onClick={onClose}>Tutup detail</button>
       <button type="button" onClick={()=>{setConfirm(false);refresh()}} disabled={busy}>Perbarui dokumen</button>
       <button type="button" aria-expanded={history} onClick={()=>setHistory(!history)}>Riwayat versi</button>
       {version!==undefined && <button type="button" onClick={()=>onSelect()}>Buka versi terkini</button>}
     </div>
     {history && <History endpoint={endpoint+'/history'} onSelect={onSelect} />}
-    {loading && <p role="status">Memuat dokumen…</p>}
-    {(error||failure) && <p role="alert">{error||failure}</p>}
+    {loading && <DeskState kind="loading" title="Memuat dokumen"/>}
+    {error && <DeskState kind="error" title="Detail dokumen belum dapat dimuat" detail={error} action="Coba lagi" onAction={refresh} />}
+    {failure && <p role="alert">{failure}</p>}
     {page && !loading && <>
-      <h4>{page.title}</h4>
-      <p>Versi {page.version} · {page.status==='final'?'Final':page.kind==='document'?'Draf':'Template'}</p>
-      {page.source && <p>Dibuat dari template versi {page.source.version}.</p>}
-      {page.canEdit && version===undefined ? <form key={page.version} onSubmit={(event)=>void change(event,false)}>
+      <header className="desk-document-metadata">
+        <p className="desk-label">{categories[page.category]} · {page.confidentiality==='confidential'?'Rahasia':'Internal'}</p>
+        <h4>{page.title}</h4>
+        <p>Versi {page.version} · {page.status==='final'?'Final':page.kind==='document'?'Draf':'Template'}</p>
+        {page.source && <p>Dibuat dari template versi {page.source.version}.</p>}
+      </header>
+      {page.canEdit && version===undefined ? <form className="native-register-form" key={page.version} onSubmit={(event)=>void change(event,false)}>
         <fieldset className="agenda-fields" disabled={busy}>
           <label className="agenda-span">Judul versi<input name="title" defaultValue={page.title} maxLength={160} required /></label>
           <label className="agenda-span">Isi versi<textarea name="content" defaultValue={page.content} maxLength={5000} rows={6} required /></label>
         </fieldset>
         <button type="submit" disabled={busy}>Simpan versi baru</button>
-      </form> : <p className="whitespace-pre-wrap break-words">{page.content}</p>}
+      </form> : <p className="desk-document-text">{page.content}</p>}
       {page.kind==='document' && <ArchiveAttachments endpoint={endpoint} version={page.version} />}
       {page.status==='final' && <button type="button" disabled={busy} onClick={()=>void downloadPdf(page)}>Unduh PDF</button>}
       {page.canFinalize && version===undefined && (confirm?<form onSubmit={(event)=>void change(event,true)}>

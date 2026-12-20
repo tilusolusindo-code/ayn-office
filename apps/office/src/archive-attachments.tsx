@@ -5,7 +5,8 @@ import { useOfficePage } from './office-page'
 
 export function ArchiveAttachments({endpoint,version}:{endpoint:string;version:number}) {
   const [open,setOpen] = useState(false)
-  return <section className="mt-3" aria-label="Lampiran arsip">
+  return <section className="desk-file-evidence" aria-label="Lampiran arsip">
+    <div><p className="desk-label">Arsip dokumen</p><h4>Lampiran versi {version}</h4></div>
     <button type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?'Tutup lampiran arsip':'Buka lampiran arsip'}</button>
     {open && <AttachmentList key={version} endpoint={endpoint+'/attachments'} version={version} />}
   </section>
@@ -63,18 +64,18 @@ function AttachmentList({endpoint,version}:{endpoint:string;version:number}) {
     finally {setBusy(false)}
   }
 
-  return <div className="mt-2">
+  return <div className="desk-file-evidence-body">
     <button type="button" disabled={busy||loading} onClick={refresh}>Perbarui lampiran arsip</button>
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
     {loading && <p role="status">Memuat lampiran…</p>}
     {page && !loading && <>
-      <p>{page.entries.length}/{archiveAttachmentLimit} lampiran</p>
-      {page.entries.length>0 && <ul>{page.entries.map((file)=><li key={file.id} className="break-all">
+      <p className="register-meta">{page.entries.length}/{archiveAttachmentLimit} lampiran untuk versi ini</p>
+      {page.entries.length>0 && <ul>{page.entries.map((file)=><li key={file.id} className="desk-file-entry">
         {page.canDownload?<button type="button" disabled={busy} onClick={()=>void download(file.id,file.name)}>Unduh {file.name}</button>:file.name}
         {' · '}Versi {file.version} · {Math.ceil(file.size/1024)} KiB
       </li>)}</ul>}
-      {page.canUpload && <form className="agenda-editor" onSubmit={upload}>
+      {page.canUpload && <form className="native-register-form" onSubmit={upload}>
         <label>File lampiran arsip (maks. 5 MiB)<input name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.txt"
           onChange={()=>setId(crypto.randomUUID())} disabled={busy} required /></label>
         <button type="submit" disabled={busy}>Unggah lampiran arsip</button>

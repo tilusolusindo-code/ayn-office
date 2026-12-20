@@ -9,7 +9,7 @@ const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeSty
 export function TaskComments({ taskPath, taskTitle, assignmentGeneration }: { taskPath: string; taskTitle: string; assignmentGeneration: number }) {
   const [open, setOpen] = useState(false)
   return (
-    <section className="mt-3 border-t border-office-line pt-3" aria-label={'Komentar ' + taskTitle}>
+    <section className="mt-3 border-t border-office-line pt-3 desk-task-section" aria-label={'Komentar ' + taskTitle}>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? 'Tutup komentar' : 'Buka komentar'}
       </button>

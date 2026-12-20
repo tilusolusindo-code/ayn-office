@@ -35,7 +35,7 @@ export function PoraCommittee({ endpoint, history }: { endpoint: string; history
   }
 
   return (
-    <section className="mandate-panel" aria-label="Struktur kepanitiaan">
+    <section className="ops-committee" aria-label="Struktur kepanitiaan">
       <div className="agenda-heading">
         <h5 className="font-semibold">Divisi kepanitiaan</h5>
         <button type="button" disabled={loading} onClick={() => move()}>Perbarui divisi</button>
@@ -86,7 +86,7 @@ function CommitteeHistory({ endpoint }: { endpoint: string }) {
     <h5 className="font-semibold">Riwayat kepanitiaan</h5>
     {loading && <p role="status">Memuat riwayat…</p>}
     {error && <p role="alert">{error}</p>}
-    {!loading && page && (page.entries.length > 0 ? <ul className="agenda-list">
+    {!loading && page && (page.entries.length > 0 ? <ul className="agenda-list desk-worklist ops-worklist">
       {page.entries.map((entry) => <li key={entry.mandateId} className="agenda-item"><div>
         <p className="font-semibold">{entry.email}</p>
         <p>{roleNames[entry.role]} · {entry.divisionName ?? 'Tingkat event'}</p>
@@ -167,7 +167,7 @@ function CommitteeMembers({ endpoint, division, clearDivision }: {
     {loading && <p role="status">Memuat panitia…</p>}
     {error && <p role="alert">{error}</p>}
     {!loading && page && <>
-      {page.entries.length > 0 ? <ul className="agenda-list">
+      {page.entries.length > 0 ? <ul className="agenda-list desk-worklist ops-worklist">
         {page.entries.map((member) => <li key={member.mandateId} className="agenda-item">
           <div>
             <p className="font-semibold">{member.email}</p>

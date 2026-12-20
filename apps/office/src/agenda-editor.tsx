@@ -68,7 +68,7 @@ export function AgendaEditor({ entry, date, workspace, principal, onClose, onSav
   }
 
   return (
-    <section className="agenda-editor" aria-labelledby="agenda-editor-title">
+    <section className="agenda-editor desk-planning-editor" aria-labelledby="agenda-editor-title">
       <h3 id="agenda-editor-title">{entry ? 'Ubah agenda' : 'Tambah agenda'}</h3>
       <form onSubmit={save}>
         <fieldset disabled={busy} className="agenda-fields">
