@@ -19,6 +19,15 @@ Respons API memakai `Cache-Control: no-store`. Health menunjukkan status runtime
 - Statistik menghitung **awal** agenda dengan `visibility=office` dan `status=scheduled` pada batas `[from, toExclusive)`. Agenda dimulai periode sebelumnya tidak dihitung ulang; agenda pribadi dan dibatalkan tidak ikut bahkan bagi pimpinan. Cakupan berarti seluruh baris yang cocok saat permintaan, bukan histori lengkap, snapshot masa lalu, hasil migrasi, atau dampak program.
 - Terpasang pada staging privat build `3e206fe`. Bukti fungsional HTTP memakai PostgreSQL sintetis; smoke edge hanya membuktikan Access dan UAT autentik build baru masih terbuka. [Contoh untuk Codex dan urutan integrasi](CODEX_FRONTEND_API_HANDOFF.md).
 
+## V3.3 · snapshot eksekutif sintetis (kandidat backend)
+
+`GET /api/v1/workspaces/:workspaceId/analytics/executive-snapshot?date=2027-01-01&metricVersion=v1` dan path yang sama dengan akhiran `/status`. Query sama pada keduanya: tanggal bisnis WIB `YYYY-MM-DD`, versi metrik `vN`, tanpa parameter tambahan atau duplikat. Schema dan builder: `executiveSnapshotQuery`, `executiveSnapshotResponse`, `executiveSnapshotStatus`, `executiveSnapshotPath` dan `executiveSnapshotStatusPath` dari `@ayn/contracts`.
+
+- Kandidat router **baca-saja untuk fixture PostgreSQL lokal**, belum dipasang pada Worker staging bersama/production. Jangan arahkan UI nyata ke path ini sebelum ada bukti deployment; Codex dapat memakai mock sesuai schema.
+- Otorisasi memakai identitas Access, sesi aplikasi yang valid, dan mandat level workspace aktif milik pimpinan/PA. Tidak mengambil role dari query/body. Fixture hanya menerima workspace `fixture-*`. Tanpa kredensial dasar: 401. Query invalid: 400. Scope tidak berhak/tidak ditemukan: 404 generik. Kegagalan penyimpanan/validasi: 503, bukan angka nol. Respons `no-store`.
+- `/status`: 200 hanya untuk scope berizin, dengan `state`: `not_due`, `waiting_for_snapshot`, `waiting_for_publication`, atau `published`; `businessDate`, `metricVersion`, `timezone: "Asia/Jakarta"`, `synthetic: true`, `checkedAt`, `captureDueAt`, `publishDueAt`, dan `previousReportDate` atau null. Hanya `published` punya `publishedAt`. Waktu instan memakai UTC ISO; tanggal bisnis memakai WIB. Tanggal lama bukan data untuk hari ini dan status tidak berisi count.
+- Endpoint snapshot: 200 hanya bila ada publikasi yang cocok dengan workspace/tanggal/versi; bila belum, 404 dan pakai status untuk membedakan keadaan. Respons berisi identitas periode/versi yang sama, `metric: "active_office_agenda_starts"`, `sourceRevision`, `publishedAt`, `dataWindow: {from,toExclusive}` (UTC ISO, hari WIB sebelumnya) dan `count`. Nilai 0 valid hanya pada snapshot terbit. Reader tidak membaca ulang sumber atau menjalankan capture/publish/koreksi. Jangan cache respons privat dalam PWA.
+
 ## Identity and Access
 
 Mutasi membutuhkan header `Origin` yang sama dengan origin aplikasi. Identitas browser berasal dari header `Cf-Access-Jwt-Assertion` yang diteruskan Cloudflare Access. JWT dan cookie sesi dibutuhkan pada pembacaan privat.

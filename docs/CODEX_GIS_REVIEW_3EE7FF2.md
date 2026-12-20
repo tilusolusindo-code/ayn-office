@@ -1,0 +1,10 @@
+# Review backend · kandidat GIS Codex 3ee7ff2
+
+Status: **review kode saja**, bukan promosi. Backend yang diperiksa `42cf9626b597f13d74ca1a01a06fde9112b90b9d`; kandidat `integration/codex-frontend-941165b` dipin ke `3ee7ff2b506ab1e0fdc08f049edbca24d6290f16`. Titik temu historis `941165b`. Branch Codex bergerak terpisah; jangan gunakan HEAD bergerak sebagai pengganti checkpoint review.
+
+- Enam blob API, kontrak dan tes Analytics pada `3ee7ff2`, `42cf962`, `8312d7e`, dan `97231ff` identik. Pakai backend terbaru; jangan cherry-pick Analytics ulang.
+- Selisih kandidat terhadap source staging `3e206fe`: `apps/office/cloudflare.config.ts`; `apps/office/src/gis-boundary-replay.tsx`, `apps/office/src/gis-panel.tsx`, `apps/office/src/gis-polish.css`; `tests/e2e/gis-comparison.spec.ts`. Perubahan build config perlu review tersendiri; verifikasi profil staging tidak mewarisi Cron lokal.
+- `gis-boundary-replay.tsx` memakai pipeline komparasi murni dengan batch titik/batas tetap di browser. Fitur jelas sebagai simulasi pimpinan/PA. Tidak mengonsumsi ledger PostgreSQL, watermark/cutoff, atau dua paket checksum; tidak boleh menjadi fallback diam-diam untuk data resmi atau bukti replay historis.
+- Backend sudah memiliki ledger lokal append-only dengan workspace sintetis, cutoff dan replay dua paket provenance yang tervalidasi. [Ledger](../apps/api/src/gis/fixture-location-ledger.ts) bukan endpoint untuk UI; jangan menghubungkan browser langsung ke penyimpanan atau mengambil data resmi. Perbedaan ini adalah batas integrasi, bukan konflik kompilasi yang ditemukan.
+
+Keputusan: tidak promosi. Bila Kandidat GIS akan diintegrasikan, gunakan branch terpisah dari backend terbaru dan delta GIS yang dipin, uji build config + browser filter/reversal/akses dan stempel build, pastikan staging Access, binding dan Cron tidak berubah. UAT Analytics Android yang sudah lulus tidak diulang; cukup skenario GIS yang terdampak. Tidak ada perubahan frontend/branch Codex, deployment, layanan berbayar atau Rekhastha. Production **NO-GO**.

@@ -1,5 +1,11 @@
 # Development Handoff
 
+## V3.3 · kontrak snapshot/status dan review integrasi GIS
+
+[Kontrak API snapshot/status](API_CONTRACTS.md#v33--snapshot-eksekutif-sintetis-kandidat-backend) kini punya implementasi GET baca-saja dalam router fixture lokal. Status membedakan belum waktunya, menunggu snapshot, menunggu publikasi, atau terbit; endpoint payload hanya membaca publikasi pada workspace/tanggal/versi yang sama. Angka nol valid hanya dari snapshot terbit. Kronologi WIB, scope owner/PA, sesi dan RBAC memakai mekanisme existing. Tiga tes HTTP PGlite, lint dan typecheck lulus. Runner, preview koreksi dan histori tetap; tidak ada pemasangan rute di Worker cloud, perubahan schema cloud atau jadwal. A11 masih parsial; [daftar gerbang manual](V1_V3_MANUAL_GATES.md) tetap.
+
+[Review GIS 3ee7ff2](CODEX_GIS_REVIEW_3EE7FF2.md) dipin terhadap backend `42cf962`: enam blob Analytics identik, tidak perlu cherry-pick; replay GIS browser masih simulasi fixture dan belum menggunakan ledger/checksum. Tidak ada perubahan branch Codex, frontend atau staging `3e206fe`. Production **NO-GO**.
+
 ## G06 / A01 · ledger histori lokasi sintetis
 
 [Ledger lokal](../apps/api/src/gis/fixture-location-ledger.ts), [fixture SQL](../tests/fixtures/gis-location-ledger.sql) dan [tes](../tests/unit/fixture-gis-location-ledger.test.ts) menyimpan fakta kegiatan dan versi koreksi terpisah dari batas. Sumber, koordinat/kode administratif atau alasan tidak tersedia, presisi, tanggal kejadian, waktu pencatatan, dan alasan koreksi tersimpan. Retry identik tidak menambah baris; konflik versi, pendahulu hilang, dan perubahan tanggal kejadian ditolak. Role fixture hanya SELECT/INSERT. Revisi yang tercatat kemudian tidak muncul pada cutoff sebelumnya. Pada runtime kelak, sumber waktu pencatatan harus dikendalikan ingestor; fixture belum membuktikan replay histori produksi atau menangani backfill nyata.

@@ -14,6 +14,7 @@
 | Analytics V3.3 · Agenda kantor | [GET analytics/agenda](API_CONTRACTS.md#v33--analytics-agenda-kantor), `agendaAnalyticsPath`, `agendaAnalyticsQuery`, `agendaAnalyticsResponse` dari `@ayn/contracts`. | Teruji dengan PostgreSQL sintetis dan aktif di staging privat `3e206fe` pada branch integrasi terpisah. UAT autentik belum ditutup; pakai contoh/mocks untuk pengujian lokal. |
 | GIS V3.1 | [Kontrak lokasi existing](GIS_AGENDA_CATALOG.md) untuk staging. [Rekonsiliasi geografi fixture](../packages/contracts/src/geographic-history.ts) hanya internal. | Belum ada endpoint Dynamic Dapil, GIS histori, statistik elektoral atau impor batas resmi. Jangan membuka rute rekaan ataupun menganggap fixture sebagai data resmi. |
 | Campaign Operations V3.2 | Gunakan kontrak Agenda/Tugas/PORA yang sudah tersedia hanya untuk modul asal. | Belum ada kontrak aktif register kampanye, coverage atau heatmap kampanye. |
+| Snapshot/Status Eksekutif V3.3 | [Path, status, dan schema](API_CONTRACTS.md#v33--snapshot-eksekutif-sintetis-kandidat-backend) untuk mock baca-saja. | Router fixture PostgreSQL lokal teruji, belum dipasang di Worker staging atau production. Ini snapshot Agenda kantor, bukan laporan tahunan. |
 | Annual Executive Report V3.3 | Analitik Agenda ini boleh jadi sumber terbatas, bukan snapshot laporan atau indikator dampak. | Belum ada endpoint laporan tahunan, PDF/Excel tahunan, manifest snapshot, atau job analitik 03.00 / laporan 06.00 WIB. |
 
 ### Contoh Analytics Agenda untuk mock Codex
