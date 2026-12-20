@@ -43,6 +43,7 @@ function GisEvents({ mandate }: { mandate: string }) {
   const linked = page.entries.filter(event => event.locationId)
   const locations = new Set(linked.map(event => event.locationId))
   return <>
+    <PoraMap events={page.entries} native />
     <dl className="gis-stats" aria-label="Ringkasan lokasi pada halaman ini">
       <div><dt>Kegiatan dimuat</dt><dd>{page.entries.length}</dd></div>
       <div><dt>Dengan lokasi</dt><dd>{linked.length}</dd></div>
@@ -55,7 +56,6 @@ function GisEvents({ mandate }: { mandate: string }) {
       <span><i aria-hidden="true" /> Batas wilayah</span>
       <span><i aria-hidden="true" /> Titik katalog</span>
     </div>
-    <PoraMap events={page.entries} />
     {(page.next || after) && <div className="gis-paging">
       {after && <button type="button" onClick={() => setAfter(undefined)}>Kembali ke awal</button>}
       {page.next && <button type="button" onClick={() => setAfter(page.next ?? undefined)}>Kegiatan berikutnya</button>}

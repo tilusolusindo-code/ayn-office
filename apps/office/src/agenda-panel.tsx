@@ -6,7 +6,8 @@ import { AgendaBriefing } from './agenda-briefing'
 import { AgendaGoogle } from './agenda-google'
 import { GoogleCalendarPanel } from './google-calendar'
 import {hasGoogleReturn} from './google-return'
-import { agendaInstant, agendaPeriod, agendaZone, dateInput, shiftDay } from './agenda-period'
+import './native-agenda-tasks.css'
+import { agendaDayEntries, agendaInstant, agendaPeriod, agendaZone, dateInput, shiftDay } from './agenda-period'
 import type { AgendaPeriod } from './agenda-period'
 import {WorkspaceDetail} from './workspace-sheet'
 import { agendaMapMarkers } from './agenda-map-locations'
@@ -40,7 +41,7 @@ export function AgendaPanel({ session }: { session: Session }) {
   const office = options.get(workspace)!
 
   return (
-    <section className="agenda-panel slice-page slice-agenda" aria-labelledby="agenda-title">
+    <section className="agenda-panel slice-page slice-agenda native-agenda" aria-labelledby="agenda-title">
       <div className="agenda-heading">
         <h2 id="agenda-title">Agenda pimpinan</h2>
         {options.size > 1 && (
@@ -140,7 +141,7 @@ function AgendaList({endpoint,workspace,principal,from,to,first,next,period,date
   const dateRange=agendaPeriod(date,'day')
   const visible=(page?.entries??[]).filter(entry=>(status==='all'||entry.status===status)&&
     (visibility==='all'||entry.visibility===visibility))
-  const dayEntries=visible.filter(entry=>Date.parse(entry.startsAt)<+dateRange.end&&Date.parse(entry.endsAt)>+dateRange.start)
+  const dayEntries=agendaDayEntries(visible,dateRange.start,dateRange.end)
   const selected=page?.entries.find(entry=>entry.id===detail)
   const mapEntries = agendaMapMarkers(dayEntries)
 
@@ -236,8 +237,11 @@ function AgendaList({endpoint,workspace,principal,from,to,first,next,period,date
         <PoraMap events={mapEntries} agenda/>
       </Suspense>}
       {dayEntries.map(entry=><article key={entry.id} className="timeline-record" aria-label={entry.title}>
-        <time dateTime={entry.startsAt}>{hour.format(new Date(entry.startsAt))}</time>
-        <button type="button" className="slice-record" onClick={()=>{setDetail(entry.id);setEditing(false)}}>
+        <div className="native-agenda-time">
+          {Date.parse(entry.startsAt)<+dateRange.start?<small>Lanjutan</small>:<time dateTime={entry.startsAt}>{hour.format(new Date(entry.startsAt))}</time>}
+          {Date.parse(entry.endsAt)>+dateRange.end?<small>Berlanjut</small>:<time className="native-agenda-end" dateTime={entry.endsAt}>{hour.format(new Date(entry.endsAt))}</time>}
+        </div>
+        <button type="button" className="slice-record" aria-haspopup="dialog" onClick={()=>{setDetail(entry.id);setEditing(false)}}>
           <span><strong>{entry.title}</strong><small>{entry.location||'Lokasi belum ditentukan'}</small></span>
           <span className="timeline-state"><span className="workspace-status" data-status={entry.status}>
             {entry.status==='cancelled'?'Dibatalkan':'Terjadwal'}</span>
@@ -259,7 +263,7 @@ function AgendaList({endpoint,workspace,principal,from,to,first,next,period,date
         {selected.notes&&<p className="agenda-notes">{selected.notes}</p>}
         {selected.hasConflict&&<p className="agenda-conflict">Berbenturan dengan agenda lain yang dapat diakses.</p>}
         {selected.status==='scheduled'&&<div className="slice-action-group">
-          <button type="button" disabled={Boolean(cancelling)} onClick={()=>setEditing(true)}>Ubah</button>
+          <button type="button" disabled={Boolean(cancelling)} onClick={()=>setEditing(true)}>Ubah agenda</button>
           <button type="button" disabled={Boolean(cancelling)} onClick={()=>void cancel(selected)}>Batalkan</button>
         </div>}
         {selected.visibility==='office'&&<AgendaGoogle endpoint={endpoint+'/'+selected.id+'/google'} scheduled={selected.status==='scheduled'}/>}

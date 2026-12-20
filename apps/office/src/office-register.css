@@ -15,24 +15,55 @@
 .office-register .register-stat + .register-stat:not(.register-primary):last-child { border-inline-start:1px solid var(--office-line); }
 .office-register .register-section { margin-top:18px; }
 .office-register .register-section h3 { color:var(--office-ink); font-size:1rem; font-weight:700; margin:0; }
-.office-register .register-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:baseline; gap:4px 8px; }
-.office-register .register-row strong { color:var(--office-ink); font-weight:680; overflow-wrap:anywhere; }
-.office-register .register-row .register-money { text-align:end; font-variant-numeric:tabular-nums; font-size:.9rem; overflow-wrap:anywhere; }
+.office-register .register-money { font-variant-numeric:tabular-nums; }
 .office-register .register-money[data-tone="income"] { color:var(--office-positive); }
 .office-register .register-meta { margin-block:4px; font-size:.79rem; line-height:1.4; overflow-wrap:anywhere; }
-.office-register .register-list { padding:0; margin-block:10px; border-inline:none; border-radius:0; }
-.office-register .register-list .agenda-item { padding:10px 0; }
-.office-register .register-list .agenda-item + .agenda-item { border-top:1px solid var(--office-line); }
 .office-register .register-state { margin-block:10px; padding:10px 12px; background:var(--office-soft); border-radius:8px; overflow-wrap:anywhere; }
 .office-register .register-state button { margin-block-start:7px; }
 .office-register .register-state p { margin:0; }
-.office-register .register-state a { color:var(--office-accent); font-weight:650; }
 .office-register .register-actions { display:flex; flex-wrap:wrap; gap:8px; }
-.office-register .register-section :is(.register-editor,.agenda-editor) { margin-block:12px 0; }
-.office-register .register-entry-label { display:inline-flex; color:var(--office-accent); min-height:44px; align-items:center; font-weight:650; text-decoration:underline; text-underline-offset:3px; }
-.office-register #cash-entry-editor, .office-register #letter-entry-editor { scroll-margin-top:5rem; }
 @media (min-width:640px) {
   .office-register .register-totals { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .office-register .register-primary { grid-column:auto; border-bottom:0; border-inline-end:1px solid var(--office-line); }
   .office-register .register-stat { padding:15px 16px; }
 }
+
+/* Compact transaction and correspondence rows open read/action sheets rather than embedding forms. */
+.office-register .register-native-list { margin:8px 0 12px; list-style:none; padding:0; border-block:1px solid var(--office-line); }
+.office-register .register-native-list li+li { border-top:1px solid var(--office-line); }
+.office-register button.register-native-row {
+  width:100%; min-height:64px; display:grid; grid-template-columns:30px minmax(0,1fr) auto; align-items:center;
+  gap:10px; padding:9px 2px; background:transparent; border:0; border-radius:6px; text-align:start;
+}
+.office-register button.register-native-row:hover,.office-register button.register-native-row:focus-visible { background:var(--office-hover); }
+.office-register .register-row-icon {
+  display:grid; width:30px; height:30px; place-content:center; border-radius:50%; border:1px solid var(--office-line);
+  background:var(--office-soft); color:var(--office-muted); font-size:1rem;
+}
+.office-register .register-row-icon[data-flow="income"] { color:var(--office-positive); }
+.office-register :is(.register-row-title,.register-row-end) { display:grid; gap:2px; min-width:0; overflow-wrap:anywhere; }
+.office-register .register-row-title strong { color:var(--office-ink); font-size:.91rem; font-weight:700; line-height:1.22; }
+.office-register :is(.register-row-title,.register-row-end) small { color:var(--office-muted); font-size:.74rem; line-height:1.25; font-weight:540; }
+.office-register .register-row-end { justify-items:end; text-align:right; max-width:clamp(95px,28vw,150px); }
+.office-register .register-row-end .workspace-status { display:inline; margin:1px 0 0; padding:2px 5px; white-space:normal; }
+.office-register .register-row-end .workspace-status[data-status="pending"] { color:var(--office-warning); }
+.office-register .register-row-end .workspace-status[data-status="rejected"] { color:var(--office-danger); }
+.office-register .register-row-end .workspace-status:is([data-status="approved"],[data-status="reconciled"]) { color:var(--office-positive); }
+.office-register .register-action-primary { padding-inline:15px; }
+.office-register .register-actions { margin-block:12px; }
+.native-register-form { display:grid; gap:12px; margin-block:8px; }
+.native-register-form .agenda-fields { margin:0; }
+.native-register-form > button[type="submit"] { justify-self:start; }
+.register-detail-kpi { display:grid; gap:3px; padding:14px; border-radius:8px; background:var(--office-soft); }
+.register-detail-kpi p { color:var(--office-muted); font-size:.85rem; }
+.register-detail-kpi .register-money { font-size:1.5rem; font-variant-numeric:tabular-nums; }
+.register-detail-kpi .register-money[data-tone="income"] { color:var(--office-positive); }
+.register-detail-fields { display:grid; gap:10px; border-block:1px solid var(--office-line); padding-block:10px; }
+.register-detail-fields > div { display:grid; grid-template-columns:minmax(85px,1fr) minmax(0,2fr); gap:8px; }
+.register-detail-fields dt { color:var(--office-muted); }
+.register-detail-fields dd { color:var(--office-ink); font-weight:640; min-width:0; overflow-wrap:anywhere; }
+@media (min-width:640px) {
+  .office-register button.register-native-row { grid-template-columns:36px minmax(0,1fr) auto; padding-inline:8px; }
+  .office-register .register-row-icon { width:36px; height:36px; }
+}
+

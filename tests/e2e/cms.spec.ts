@@ -31,6 +31,8 @@ test('PA dan pimpinan menguji CMS serta checkout sintetis',async({page,browser,b
       return target.getByRole('region',{name:'CMS Website'})
     }
     const pa=await open(page,'pa')
+    await expect(pa.getByLabel('Slug',{exact:true})).toHaveCount(0)
+    await pa.getByRole('button',{name:'Buat draf CMS'}).click()
     await pa.getByLabel('Slug',{exact:true}).fill('berita-demo')
     await pa.getByLabel('Judul',{exact:true}).fill('Berita sintetis')
     await pa.getByLabel('Isi konten',{exact:true}).fill('Konten untuk ditinjau, bukan diterbitkan.')

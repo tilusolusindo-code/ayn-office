@@ -16,6 +16,7 @@ let currentTheme:Theme='system'
 function applyTheme(theme:Theme) {
   currentTheme=theme
   document.documentElement.dataset.theme=theme==='system'?(systemTheme.matches?'dark':'light'):theme
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content',document.documentElement.dataset.theme==='dark'?'#191b1f':'#ffffff')
   window.dispatchEvent(new Event('ayn-theme-change'))
 }
 

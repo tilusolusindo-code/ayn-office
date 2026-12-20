@@ -1,3 +1,4 @@
+import './native-agenda-tasks.css'
 import { teamMembersPage, teamPath, teamTaskCreate, teamTasksPage } from '@ayn/contracts'
 import type { TeamMembersPage, TeamTasksPage } from '@ayn/contracts'
 import { useEffect, useState } from 'react'
@@ -23,7 +24,7 @@ export function TeamPanel({ mandates,active }: { mandates: AccessMandate[];activ
   if (!mandate) return null
 
   return (
-    <section className="agenda-panel slice-page slice-tasks" aria-labelledby="team-office-title">
+    <section className="agenda-panel slice-page slice-tasks native-tasks" aria-labelledby="team-office-title">
       <div className="agenda-heading">
         <h2 id="team-office-title">Tugas</h2>
       </div>
@@ -214,7 +215,7 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
     (view==='all'||(view==='mine'?task.assigneeMandateId===mandate.id:task.assigneeMandateId!==mandate.id))&&
     (statusFilter==='all'||task.status===statusFilter)&&
     (!query||[task.title,task.assigneeEmail].some(value=>value.toLocaleLowerCase('id').includes(query))))
-    .sort((a,b)=>Number(a.status==='completed')-Number(b.status==='completed')||a.dueAt.localeCompare(b.dueAt))
+    .sort((a,b)=>Number(a.status==='completed')-Number(b.status==='completed')||Date.parse(a.dueAt)-Date.parse(b.dueAt)||a.id.localeCompare(b.id))
 
   const today=dateInput(new Date())
   const now=Date.now()
@@ -258,7 +259,7 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
               aria-expanded={selected===task.id} onClick={()=>setSelected(task.id)}>
               <i className="task-status-dot" data-status={task.status} aria-hidden="true"/>
               <span className="task-record-text"><strong>{task.title}</strong>
-                <small>{task.assigneeEmail} · {dateTime.format(new Date(task.dueAt))} WIB</small>
+                <small>{task.assigneeEmail}<span className="native-task-date"><time dateTime={task.dueAt}>{dateTime.format(new Date(task.dueAt))} WIB</time></span></small>
               </span>
               <span className="task-record-meta"><span className="workspace-status" data-status={task.status}>{labels[task.status]}</span>
                 {task.checklist.length>0&&<small>{complete}/{task.checklist.length} checklist</small>}

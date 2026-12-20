@@ -1,3 +1,4 @@
+import { NativeSheet } from './native-ui'
 import {
   delegatedInvitationCreate, delegatedInvitationIssued, delegatedInvitationList, delegationPath, delegationScopes,
 } from '@ayn/contracts'
@@ -53,6 +54,7 @@ function MandateInvitations({ mandate, handoverRevision }: { mandate: AccessMand
   const [scopes, setScopes] = useState<DelegationScopes>()
   const [list, setList] = useState<DelegatedInvitationList>()
   const [role, setRole] = useState('')
+  const [creating, setCreating] = useState(false)
   const [issued, setIssued] = useState<{ id: string; url: string; expiresAt: string }>()
   const [confirming, setConfirming] = useState<string>()
   const [loading, setLoading] = useState(true)
@@ -158,6 +160,7 @@ function MandateInvitations({ mandate, handoverRevision }: { mandate: AccessMand
       const url = new URL(window.location.pathname, window.location.origin)
       url.hash = new URLSearchParams({ undangan: result.token }).toString()
       setIssued({ id: result.id, url: url.href, expiresAt: result.expiresAt })
+      setCreating(false)
       form.reset()
       refresh()
     } catch {
@@ -201,12 +204,14 @@ function MandateInvitations({ mandate, handoverRevision }: { mandate: AccessMand
   return (
     <>
       <p className="agenda-caption">{mandateLabel(mandate)}</p>
-      {message && <p className="agenda-caption" role="status">{message}</p>}
+      {!creating && message && <p className="agenda-caption" role="status">{message}</p>}
       {loading && <p className="agenda-caption" role="status">Memuat undangan…</p>}
       {!loading && !scopes && <button type="button" onClick={refresh}>Coba muat ulang</button>}
+      {selected && <button type="button" className="agenda-primary" disabled={busy} onClick={()=>{setMessage('');setCreating(true)}}>Buat undangan</button>}
       {selected && (
+        <NativeSheet open={creating} title="Buat undangan" onClose={()=>{if(!mutating){setCreating(false);setMessage('')}}}>
         <form className="agenda-editor" onSubmit={issue}>
-          <h3>Buat undangan</h3>
+          {message && <p className="agenda-caption" role="status">{message}</p>}
           <div className="agenda-fields">
             <label>Email penerima<input required name="email" type="email" maxLength={254} autoComplete="off" /></label>
             <label>Jabatan penerima
@@ -232,6 +237,7 @@ function MandateInvitations({ mandate, handoverRevision }: { mandate: AccessMand
             {scopeRequired && scopes?.next && <button type="button" onClick={() => void loadPage('scopes')} disabled={busy}>Muat cakupan lain</button>}
           </div>
         </form>
+        </NativeSheet>
       )}
       {issued && (
         <div className="agenda-editor">

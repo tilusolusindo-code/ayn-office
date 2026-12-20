@@ -18,6 +18,7 @@ import { OfficeSummary } from './office-summary'
 import './office-workspace.css'
 import './office-modules.css'
 import './executive-slice.css'
+import './native-workspace.css'
 const GisPanel=lazy(()=>import('./gis-panel'))
 
 const groups=[
@@ -115,7 +116,7 @@ export default function WorkspaceModules({session,focusOnMount,settings}:{sessio
   }
 
   return (
-    <section className="workspace-modules executive-layout" aria-label="Ruang kerja">
+    <section className="workspace-modules executive-layout native-workspace" aria-label="Ruang kerja">
       <nav className="executive-sidebar" aria-label="Navigasi desktop">
         <a href={window.location.pathname} aria-current={!active&&!menuOpen?'page':undefined} onClick={event=>navigate(event,null)}><OfficeIcon name="home"/>Beranda</a>
         {groups.map(group=>{
@@ -128,7 +129,7 @@ export default function WorkspaceModules({session,focusOnMount,settings}:{sessio
       <div className="executive-main">
       {!active&&!menuOpen&&<OfficeSummary mandate={mandate} agendaWorkspace={agendaWorkspace} finance={finance} go={navigate} heading={heading} links={links} />}
       {menuOpen&&<nav className="executive-menu" aria-labelledby="workspace-title">
-        <h1 ref={heading} tabIndex={-1} id="workspace-title">Ruang kerja</h1>
+        <p className="native-kicker">AYN Office</p><h1 ref={heading} tabIndex={-1} id="workspace-title">Ruang kerja</h1>
         {groups.map(group=>{
           const items=group.items.filter(([id])=>links.includes(id))
           return items.length>0&&<section key={group.label}><h3>{group.label}</h3><ul>
@@ -150,9 +151,9 @@ export default function WorkspaceModules({session,focusOnMount,settings}:{sessio
           <div className="agenda-heading"><h2 id="gis-title">Peta wilayah</h2></div>
           {active==='gis-title'&&<Suspense fallback={<p role="status">Memuat peta…</p>}><GisPanel mandates={session.mandates}/></Suspense>}
         </div>}
-        <div hidden={active!=='finance-title'}><FinancePanel mandates={session.mandates} /></div>
+        <div hidden={active!=='finance-title'}><FinancePanel mandates={session.mandates} active={active==='finance-title'} /></div>
         <div hidden={active!=='reimbursement-title'}><ReimbursementPanel mandates={session.mandates} /></div>
-        <div hidden={active!=='secretariat-title'}><SecretariatPanel mandates={session.mandates} /></div>
+        <div hidden={active!=='secretariat-title'}><SecretariatPanel mandates={session.mandates} active={active==='secretariat-title'} /></div>
         <div hidden={active!=='cms-title'}><CmsPanel mandates={session.mandates} /></div>
         <div hidden={active!=='invitation-title'}><InvitationPanel mandates={session.mandates} /></div>
         <div hidden={active!=='push-demo-title'}><PushDemoPanel /></div>

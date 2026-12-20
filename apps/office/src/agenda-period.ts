@@ -59,3 +59,9 @@ export function agendaPeriod(date:string,period:AgendaPeriod) {
   }
   return {first,next,start:boundary(first),end:boundary(next)}
 }
+
+/** Overlap uses a half-open WIB day; overnight entries precede same-day starts. */
+export function agendaDayEntries<T extends { id:string; startsAt:string; endsAt:string }>(entries:readonly T[], start:Date, end:Date) {
+  return entries.filter(entry=>Date.parse(entry.startsAt)<+end&&Date.parse(entry.endsAt)>+start)
+    .sort((a,b)=>Date.parse(a.startsAt)-Date.parse(b.startsAt)||a.id.localeCompare(b.id))
+}

@@ -5,6 +5,7 @@ import type { FormEvent } from 'react'
 import { mandateLabel } from './access-labels'
 import type { AccessMandate } from './access-labels'
 import { OfficeIcon } from './office-icon'
+import { NativeSheet, NativeState } from './native-ui'
 import './approval-polish.css'
 
 type Entry = ApprovalsPage['entries'][number]
@@ -48,6 +49,9 @@ function ApprovalWorkspace({ mandateId }: { mandateId: string }) {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [listError, setListError] = useState('')
+  const [composerOpen, setComposerOpen] = useState(false)
+  const [detailId, setDetailId] = useState<string>()
+  const detail = page?.entries.find(item => item.id === detailId)
   const [draftId, setDraftId] = useState(() => crypto.randomUUID())
   const base = approvalPath(mandateId)
 
@@ -96,6 +100,7 @@ function ApprovalWorkspace({ mandateId }: { mandateId: string }) {
     const success = await save(base, 'POST', parsed.data)
     if (success) {
       form.reset()
+      setComposerOpen(false)
       setDraftId(crypto.randomUUID())
       setMessage('Pengajuan tersimpan.')
       reload()
@@ -130,6 +135,7 @@ function ApprovalWorkspace({ mandateId }: { mandateId: string }) {
   async function decide(item: Entry, decision: ApprovalDecision) {
     if (await save(base + '/' + item.id, 'PATCH', decision)) {
       setMessage('Keputusan tersimpan.')
+      setDetailId(undefined)
       reload(cursor)
     }
   }
@@ -144,7 +150,7 @@ function ApprovalWorkspace({ mandateId }: { mandateId: string }) {
 
   return (
     <>
-      {error && <p className="approval-state" role="alert">{error}</p>}
+      {error && !composerOpen && !(detailId&&detail) && <p className="approval-state" role="alert">{error}</p>}
       {message && <p className="approval-state" role="status">{message}</p>}
       <div className="approval-toolbar">
         <div>
@@ -153,9 +159,12 @@ function ApprovalWorkspace({ mandateId }: { mandateId: string }) {
             ? `${reviewCount} perlu Anda tinjau pada halaman ini.`
             : 'Tidak ada keputusan untuk Anda pada halaman ini.'}</p>}
         </div>
-        <button type="button" disabled={busy || loading} onClick={() => { setError(''); reload() }}>Perbarui persetujuan</button>
+        <div className="approval-toolbar-actions">
+          <button type="button" disabled={busy || loading} onClick={() => { setError(''); reload() }}>Perbarui persetujuan</button>
+          {page?.canSubmit && <button type="button" className="agenda-primary" disabled={busy || loading} onClick={() => { setError(''); setComposerOpen(true) }}>Buat pengajuan</button>}
+        </div>
       </div>
-      {loading && <p role="status" className="approval-state">Memuat persetujuan untuk mandat ini…</p>}
+      {loading && <NativeState kind="loading" title="Memuat persetujuan" description="Menyiapkan antrean untuk mandat ini." />}
       <div className="approval-results" aria-busy={loading}>
         {page && !loading && <label className="approval-scope">Status persetujuan
           <select value={filter} onChange={event=>setFilter(event.target.value)}>
@@ -181,18 +190,9 @@ function ApprovalWorkspace({ mandateId }: { mandateId: string }) {
                     </div>
                     <time className="approval-muted" dateTime={item.createdAt}>{dateTime.format(new Date(item.createdAt))}</time>
                   </div>
-                  <p className="approval-notes">{item.description}</p>
-                  <dl className="approval-people">
-                    <div><dt>Pengaju</dt><dd>{item.requesterEmail}</dd></div>
-                    <div><dt>Pemeriksa</dt><dd>{item.reviewerEmail}</dd></div>
-                  </dl>
-                  {item.decisionNote && <p className="approval-notes"><strong>Catatan keputusan:</strong> {item.decisionNote}</p>}
-                  {item.status === 'pending' && !item.reviewAvailable && (
-                    <p className="approval-state">Mandat pemeriksa tidak lagi berlaku. Tarik pengajuan sebelum membuat yang baru.</p>
-                  )}
-                  {item.allowedActions.length > 0 && (
-                    <DecisionForm key={item.version} item={item} busy={busy} decide={(decision) => void decide(item, decision)} />
-                  )}
+                  <button className="approval-open" type="button" aria-haspopup="dialog" onClick={() => { setError(''); setDetailId(item.id) }}>
+                    {needsDecision ? 'Tinjau pengajuan' : 'Lihat detail pengajuan'} <OfficeIcon name="arrow" />
+                  </button>
                 </li>
               )
             })}
@@ -204,19 +204,35 @@ function ApprovalWorkspace({ mandateId }: { mandateId: string }) {
         </div>)}
         {page?.next && <button type="button" disabled={busy || loading} onClick={() => reload(page.next)}>Halaman pengajuan berikutnya</button>}
       </div>
-      {page?.canSubmit && (
+      <NativeSheet open={Boolean(detailId && detail)} onClose={() => { if(!busy){setDetailId(undefined);setError('')} }}
+        title={detail?.title ?? 'Detail pengajuan'} eyebrow="Persetujuan" description={detail && statuses[detail.status]}>
+        {detail && <div className="approval-detail">
+          {error && <p role="alert" className="approval-state">{error}</p>}
+                  <p className="approval-notes">{detail.description}</p>
+                  <dl className="approval-people">
+                    <div><dt>Pengaju</dt><dd>{detail.requesterEmail}</dd></div>
+                    <div><dt>Pemeriksa</dt><dd>{detail.reviewerEmail}</dd></div>
+                  </dl>
+                  {detail.decisionNote && <p className="approval-notes"><strong>Catatan keputusan:</strong> {detail.decisionNote}</p>}
+                  {detail.status === 'pending' && !detail.reviewAvailable && (
+                    <p className="approval-state">Mandat pemeriksa tidak lagi berlaku. Tarik pengajuan sebelum membuat yang baru.</p>
+                  )}
+                  {detail.allowedActions.length > 0 && (
+                    <DecisionForm key={detail.version} item={detail} busy={busy} decide={(decision) => void decide(detail, decision)} />
+                  )}
+        </div>}
+      </NativeSheet>
+      <NativeSheet open={Boolean(composerOpen && page?.canSubmit)} onClose={() => { if(!busy){setComposerOpen(false);setError('')} }}
+        title="Ajukan ke atasan langsung" eyebrow="Persetujuan" description="Sertakan informasi yang diperlukan untuk mengambil keputusan.">
         <form className="approval-composer" onSubmit={create}>
-          <div>
-            <h3>Ajukan ke atasan langsung</h3>
-            <p className="approval-muted">Sertakan informasi yang diperlukan untuk mengambil keputusan.</p>
-          </div>
+          {error && <p role="alert" className="approval-state">{error}</p>}
           <div className="approval-fields">
             <label>Judul pengajuan<input name="title" required maxLength={160} disabled={busy || loading} /></label>
             <label>Rincian pengajuan<textarea name="description" required rows={3} maxLength={2000} disabled={busy || loading} /></label>
           </div>
           <button type="submit" className="agenda-primary" disabled={busy || loading}>Kirim pengajuan</button>
         </form>
-      )}
+      </NativeSheet>
     </>
   )
 }

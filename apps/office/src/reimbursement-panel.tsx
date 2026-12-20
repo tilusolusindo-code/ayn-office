@@ -1,3 +1,4 @@
+import { NativeSheet } from './native-ui'
 import { financeEvents, financePath, reimbursementCreate, reimbursementPage } from '@ayn/contracts'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
@@ -33,6 +34,7 @@ function Claims({base}:{base:string}) {
   const [after,setAfter] = useState<string>()
   const [eventAfter,setEventAfter] = useState<string>()
   const [eventId,setEventId] = useState('')
+  const [creating,setCreating] = useState(false)
   const [id,setId] = useState(()=>crypto.randomUUID())
   const [busy,setBusy] = useState(false)
   const [notice,setNotice] = useState('')
@@ -53,6 +55,7 @@ function Claims({base}:{base:string}) {
       const response = await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input.data)})
       if (!response.ok) {setNotice('Pengajuan belum tersimpan. Periksa event dan mandat aktif.');return}
       setNotice('Penggantian biaya diajukan.')
+      setCreating(false)
       form.reset()
       setId(crypto.randomUUID())
       setEventId('')
@@ -63,7 +66,11 @@ function Claims({base}:{base:string}) {
   }
 
   return <>
+    {page && <button type="button" className="agenda-primary" disabled={loading||busy} onClick={()=>{setNotice('');setCreating(true)}}>Buat pengajuan</button>}
+    {page && <NativeSheet open={creating} title="Buat pengajuan" onClose={()=>{if(!busy){setCreating(false);setNotice('')}}}>
     <form className="agenda-editor" onSubmit={submit}>
+      {notice && <p role="status">{notice}</p>}
+      {events.error && <p role="alert">{events.error}</p>}
       <fieldset className="agenda-fields" disabled={busy||loading||!page}>
         <label>Lingkup penggantian<select value={eventId} onChange={(event)=>setEventId(event.target.value)} disabled={events.loading}>
           <option value="">Organisasi</option>
@@ -75,11 +82,12 @@ function Claims({base}:{base:string}) {
         <label>Tanggal biaya<input name="date" type="date" required /></label>
         <label>Keterangan biaya<input name="memo" maxLength={200} required /></label>
       </fieldset>
-      <button type="submit" disabled={busy||loading||!page}>Ajukan penggantian biaya</button>
+      <button className="agenda-primary" type="submit" disabled={busy||loading||!page}>Ajukan penggantian biaya</button>
     </form>
+    </NativeSheet>}
     <button type="button" disabled={loading||busy} onClick={()=>{setAfter(undefined);refresh()}}>Perbarui pengajuan saya</button>
-    {notice && <p role="status">{notice}</p>}
-    {(error||events.error) && <p role="alert">{error||events.error}</p>}
+    {!creating && notice && <p role="status">{notice}</p>}
+    {(error||(!creating&&events.error)) && <p role="alert">{error||events.error}</p>}
     {loading && <p role="status">Memuat pengajuan…</p>}
     {!loading && page && <>
       {!page.entries.length && <p>Belum ada pengajuan.</p>}

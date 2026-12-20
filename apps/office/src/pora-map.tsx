@@ -5,6 +5,8 @@ import { Map, NavigationControl, setWorkerUrl } from 'maplibre-gl'
 import type { GeoJSONSource, GeoJSONSourceSpecification } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-csp-worker.js?url'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { NativeSheet, NativeState } from './native-ui'
+import { OfficeIcon } from './office-icon'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
 type Event = { id: string; name: string; locationId?: PoraLocationId | null; status?: PoraStatus }
@@ -16,7 +18,7 @@ const regions = Object.entries(poraRegions) as [Region, (typeof poraRegions)[Reg
 const venues = Object.entries(poraLocations) as [PoraLocationId, (typeof poraLocations)[PoraLocationId]][]
 const syntheticBounds: [[number, number], [number, number]] = [[107.49, -6.985], [107.59, -6.866]]
 
-export default function PoraMap({ events, mini = false, agenda = false }: { events: Event[]; mini?: boolean; agenda?: boolean }) {
+export default function PoraMap({ events, mini = false, agenda = false, native = false }: { events: Event[]; mini?: boolean; agenda?: boolean; native?: boolean }) {
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<Map>(null)
   const [mode, setMode] = useState<'loading' | 'ready' | 'fallback'>('loading')
@@ -24,6 +26,7 @@ export default function PoraMap({ events, mini = false, agenda = false }: { even
   const [showRegions, setShowRegions] = useState(true)
   const [showVenues, setShowVenues] = useState(true)
   const [selected,setSelected]=useState<PoraLocationId>()
+  const [drawer,setDrawer]=useState<'filters'|'locations'|'detail'>()
   const [status, setStatus] = useState<PoraStatus | ''>('')
   const visibleEvents = useMemo(() => status ? events.filter((event) => event.status === status) : events, [events, status])
   const onlyLinked = mini || agenda || Boolean(status)
@@ -58,7 +61,10 @@ export default function PoraMap({ events, mini = false, agenda = false }: { even
       map.once('load', () => setMode('ready'))
       map.on('click','venue-dot',event=>{
         const id=event.features?.[0]?.properties.id
-        if (typeof id==='string'&&Object.hasOwn(poraLocations,id)) setSelected(id as PoraLocationId)
+        if (typeof id==='string'&&Object.hasOwn(poraLocations,id)) {
+          setSelected(id as PoraLocationId)
+          if(native) setDrawer('detail')
+        }
       })
       map.on('mouseenter','venue-dot',()=>{ if (map) map.getCanvas().style.cursor='pointer' })
       map.on('mouseleave','venue-dot',()=>{ if (map) map.getCanvas().style.cursor='' })
@@ -80,7 +86,7 @@ export default function PoraMap({ events, mini = false, agenda = false }: { even
       map?.remove()
       mapRef.current = null
     }
-  }, [])
+  }, [native])
 
   useEffect(() => {
     const map = mapRef.current
@@ -107,14 +113,12 @@ export default function PoraMap({ events, mini = false, agenda = false }: { even
   const focused=visibleVenues.find(([id])=>id===selected)
   function focusVenue(id:PoraLocationId) {
     setSelected(id)
+    if(native) setDrawer('detail')
     const map=mapRef.current
     if (mode==='ready'&&map) map.easeTo({center:poraLocations[id].coordinates,zoom:Math.max(map.getZoom(),13),duration:0})
   }
 
-  return <section className="mandate-panel gis-map" aria-label={agenda ? 'Peta agenda sintetis' : mini ? 'Peta lokasi event' : 'Peta administratif sintetis'}>
-    <h4 className="font-semibold">{agenda ? 'Peta agenda (sintetis)' : mini ? 'Lokasi event (sintetis)' : 'Peta administratif (sintetis)'}</h4>
-    {!mini && <p>Peta mencakup {agenda ? 'agenda terjadwal' : 'kegiatan PORA'} yang sudah dimuat dan memiliki lokasi katalog. Ini bukan peta navigasi.</p>}
-    {!mini && <div className="agenda-fields">
+  const filters = <div className="agenda-fields">
       <label>Wilayah sintetis<select value={region} onChange={(event) => setRegion(event.target.value as Region | '')}>
         <option value="">Semua wilayah</option>
         {regions.map(([id, item]) => <option key={id} value={id}>{item.name}</option>)}
@@ -130,7 +134,52 @@ export default function PoraMap({ events, mini = false, agenda = false }: { even
         <button type="button" aria-pressed={showRegions} onClick={() => setShowRegions(!showRegions)}>Batas wilayah</button>
         <button type="button" aria-pressed={showVenues} onClick={() => setShowVenues(!showVenues)}>Titik lokasi</button>
       </div>
-    </div>}
+    </div>
+
+  if (native) {
+    const locationList = visibleVenues.length ? <ul className="gis-location-index">
+      {visibleVenues.map(([id, item]) => <li key={id}>
+        <button type="button" aria-haspopup="dialog" onClick={() => focusVenue(id)}>
+          <OfficeIcon name="pin" />
+          <span><strong>{item.name}</strong><small>{poraRegions[item.region].name}</small></span>
+          <OfficeIcon name="arrow" />
+        </button>
+      </li>)}
+    </ul> : <NativeState kind="empty" title="Tidak ada lokasi pada filter ini" description="Pilih wilayah atau status lain." />
+    return <section className="mandate-panel gis-map gis-native-map" aria-label="Peta administratif sintetis">
+      <div className="gis-map-viewport">
+        <div ref={container} role="region" aria-label="Peta wilayah dan lokasi sintetis" data-map-state={mode}
+          className={mode === 'fallback' ? 'hidden' : 'gis-canvas'} />
+        {mode === 'loading' && <NativeState kind="loading" title="Memuat peta…" />}
+        {mode === 'fallback' && <NativeState kind="empty" title="Peta interaktif tidak tersedia" description="Daftar lokasi tetap dapat digunakan pada perangkat ini." />}
+      </div>
+      <div className="gis-map-actions">
+        <button type="button" aria-haspopup="dialog" onClick={() => setDrawer('filters')}>Filter peta{region || status ? ' · Aktif' : ''}</button>
+        <button type="button" aria-haspopup="dialog" onClick={() => setDrawer('locations')}>Daftar lokasi · {visibleVenues.length}</button>
+        {mode === 'ready' && <button type="button" onClick={() => mapRef.current?.fitBounds(region ? poraRegions[region].bounds : syntheticBounds, {padding:24,duration:0})}>Pusatkan peta</button>}
+      </div>
+      {mode === 'fallback' && locationList}
+      <NativeSheet key={drawer} open={Boolean(drawer)} onClose={() => setDrawer(undefined)} eyebrow="Peta wilayah"
+        title={drawer==='filters'?'Filter peta':drawer==='detail'?(focused?.[1].name ?? 'Detail lokasi'):'Daftar lokasi'}
+        description={drawer==='detail'&&focused ? poraRegions[focused[1].region].name : undefined}>
+        {drawer==='filters' && <div className="gis-sheet-filters">{filters}</div>}
+        {drawer==='locations' && locationList}
+        {drawer==='detail' && focused && <div className="gis-location-detail">
+          <p><strong>Koordinat katalog</strong><br />{focused[1].coordinates[1]}, {focused[1].coordinates[0]}</p>
+          <h3>Kegiatan di lokasi ini</h3>
+          {visibleEvents.some(event=>event.locationId===focused[0]) ?
+            <ul>{visibleEvents.filter(event=>event.locationId===focused[0]).map(event=><li key={event.id}>{event.name}</li>)}</ul> :
+            <NativeState kind="empty" title="Tidak ada kegiatan terkait" description="Tidak ada kegiatan yang dimuat untuk lokasi dan filter ini." />}
+          <button type="button" onClick={() => setDrawer('locations')}>Kembali ke daftar lokasi</button>
+        </div>}
+      </NativeSheet>
+    </section>
+  }
+
+  return <section className="mandate-panel gis-map" aria-label={agenda ? 'Peta agenda sintetis' : mini ? 'Peta lokasi event' : 'Peta administratif sintetis'}>
+    <h4 className="font-semibold">{agenda ? 'Peta agenda (sintetis)' : mini ? 'Lokasi event (sintetis)' : 'Peta administratif (sintetis)'}</h4>
+    {!mini && <p>Peta mencakup {agenda ? 'agenda terjadwal' : 'kegiatan PORA'} yang sudah dimuat dan memiliki lokasi katalog. Ini bukan peta navigasi.</p>}
+    {!mini && filters}
     <div ref={container} role="region" aria-label="Peta wilayah dan lokasi sintetis" data-map-state={mode}
       className={mode === 'fallback' ? 'hidden' : 'gis-canvas'} />
     {mode === 'loading' && <p role="status">Memuat peta…</p>}

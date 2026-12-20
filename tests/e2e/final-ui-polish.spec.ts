@@ -1,6 +1,23 @@
-import {expect,test} from '@playwright/test'
+import {expect,test as base} from '@playwright/test'
+import {startExecutiveFixture} from '../support/executive-fixture'
 
-test('Beranda mengikuti dua ringkasan pada vertical slice Codex',async({page},info)=>{
+const test=base.extend<{isolated: void}>({
+  isolated:[async({page},use,info)=>{
+    const h=await startExecutiveFixture()
+    const assertion=await h.assertion(info.title.includes('status kosong')?'ui-empty-owner':'ui-owner')
+    try{
+      await page.route('**/api/v1/**',async route=>{
+        const req=route.request(),headers=new Headers(await req.allHeaders()),body=req.postDataBuffer()
+        headers.set('Cf-Access-Jwt-Assertion',assertion)
+        const response=await h.app.request(req.url(),{method:req.method(),headers,body:body?new Uint8Array(body):undefined},h.bindings)
+        await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())})
+      })
+      await use(undefined)
+    } finally {await h.runtime.dispose()}
+  },{auto:true}],
+})
+
+test('Beranda menampilkan dua ringkasan prioritas',async({page},info)=>{
   await page.setViewportSize(info.project.name==='mobile'?{width:390,height:844}:{width:1440,height:1000})
   await page.goto('/')
   await page.getByRole('button',{name:'Masuk',exact:true}).click()
@@ -23,7 +40,7 @@ test('Beranda mempertahankan status kosong dan dapat mencoba lagi setelah API ga
   let first=true
   await page.route('**/api/v1/approvals/**',async route=>{
     if (first&&route.request().method()==='GET') {first=false;await route.fulfill({status:503,body:'Unavailable'});return}
-    await route.continue()
+    await route.fallback()
   })
   await page.getByRole('button',{name:'Masuk',exact:true}).click()
   const decisions=page.getByRole('region',{name:'Perlu keputusan',exact:true})
@@ -40,8 +57,12 @@ test('Persetujuan memakai keputusan yang diizinkan dan memperbarui indikator ant
   const review=approvals.getByRole('listitem').filter({hasText:'Penyesuaian jadwal koordinasi'})
   await expect(review).toContainText('Menunggu keputusan')
   await expect(approvals.getByText('1 perlu Anda tinjau pada halaman ini.')).toBeVisible()
-  await review.getByRole('combobox',{name:'Keputusan',exact:true}).selectOption('approve')
-  await review.getByLabel('Catatan keputusan (opsional)').fill('Disetujui untuk fixture UI.')
-  await review.getByRole('button',{name:'Simpan keputusan'}).click()
+  await expect(approvals.getByRole('combobox',{name:'Keputusan',exact:true})).toHaveCount(0)
+  await review.getByRole('button',{name:'Tinjau pengajuan'}).click()
+  const detail=page.getByRole('dialog',{name:'Penyesuaian jadwal koordinasi'})
+  await detail.getByRole('combobox',{name:'Keputusan',exact:true}).selectOption('approve')
+  await detail.getByLabel('Catatan keputusan (opsional)').fill('Disetujui untuk fixture UI.')
+  await detail.getByRole('button',{name:'Simpan keputusan'}).click()
+  await expect(detail).toHaveCount(0)
   await expect(review).toContainText('Disetujui · Pengajuan masuk')
 })

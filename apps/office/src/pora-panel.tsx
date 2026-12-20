@@ -1,3 +1,4 @@
+import { NativeSheet } from './native-ui'
 import { poraEventCreate, poraEventsPage, poraEventUpdate, poraLocations, poraPath, poraProgramCreate, poraProgramsPage, poraProgramUpdate } from '@ayn/contracts'
 import type { PoraEventsPage, PoraProgramsPage, PoraStatus } from '@ayn/contracts'
 import { lazy, Suspense, useState } from 'react'
@@ -42,6 +43,7 @@ function PoraWorkspace({ base,manager }: { base:string; manager:boolean }) {
 }
 
 function Programs({ base }: { base:string }) {
+  const [creating,setCreating] = useState(false)
   const [after,setAfter] = useState<string>()
   const [selected,setSelected] = useState('')
   const [editing,setEditing] = useState('')
@@ -60,7 +62,10 @@ function Programs({ base }: { base:string }) {
     {error && <p role="alert">{error}</p>}
     {loading && <p role="status">Memuat program…</p>}
     {!loading && page && <>
-      <ProgramEditor endpoint={base + '/programs'} onSaved={() => move()} />
+      <button type="button" className="agenda-primary" onClick={()=>setCreating(true)}>Buat program</button>
+      <NativeSheet open={creating} title="Buat program" onClose={()=>setCreating(false)}>
+        <ProgramEditor endpoint={base + '/programs'} onSaved={() => {setCreating(false);move()}} />
+      </NativeSheet>
       <ul className="agenda-list">
         {page.entries.length === 0 && <li>Belum ada program.</li>}
         {page.entries.map((item) => <li key={item.id} className="agenda-item">
@@ -88,6 +93,7 @@ function Programs({ base }: { base:string }) {
 }
 
 function Events({ base,program }: {base:string;program?:Program}) {
+  const [creating,setCreating] = useState(false)
   const [after,setAfter] = useState<string>()
   const [editing,setEditing] = useState('')
   const [committee,setCommittee] = useState('')
@@ -114,7 +120,12 @@ function Events({ base,program }: {base:string;program?:Program}) {
     {!loading && page && <>
       {map === 'all' && <Suspense fallback={<p role="status">Memuat peta…</p>}><PoraMap events={page.entries} /></Suspense>}
       {page.canManage && (program && isOpen(program.status) ?
-        <EventEditor endpoint={endpoint} programId={program.id} onSaved={() => move()} />
+        <>
+          <button type="button" className="agenda-primary" onClick={()=>setCreating(true)}>Buat event</button>
+          <NativeSheet open={creating} title="Buat event" onClose={()=>setCreating(false)}>
+            <EventEditor endpoint={endpoint} programId={program.id} onSaved={() => {setCreating(false);move()}} />
+          </NativeSheet>
+        </>
         : !program && <p>Pilih program untuk membuat event.</p>)}
       <ul className="agenda-list">
         {page.entries.length === 0 && <li>Belum ada event administratif pada cakupan ini.</li>}
@@ -201,7 +212,7 @@ function ProgramEditor({ endpoint,item,onSaved }: { endpoint:string;item?:Progra
     if (await save(result.data) && !item) { form.reset();setId(crypto.randomUUID()) }
   }
   return <form className="agenda-editor" onSubmit={submit}>
-    <h3>{item ? 'Ubah program' : 'Buat program'}</h3>
+    {item && <h3>Ubah program</h3>}
     <fieldset disabled={busy} className="agenda-fields">
       <label className="agenda-span">Nama program<input name="name" required maxLength={160} defaultValue={item?.name} /></label>
       <label className="agenda-span">Rincian program<textarea name="description" maxLength={2000} rows={3} defaultValue={item?.description} /></label>
@@ -236,7 +247,7 @@ function EventEditor({ endpoint,programId,item,onSaved }: {endpoint:string;progr
     if (await save(result.data) && !item) { form.reset();setId(crypto.randomUUID()) }
   }
   return <form className="agenda-editor" onSubmit={submit}>
-    <h3>{item ? 'Ubah event' : 'Buat event'}</h3>
+    {item && <h3>Ubah event</h3>}
     <fieldset disabled={busy} className="agenda-fields">
       <label className="agenda-span">Nama event<input name="name" required maxLength={160} defaultValue={item?.name} /></label>
       <label>Mulai (waktu perangkat)<input name="startsAt" type="datetime-local" step="0.001" required defaultValue={localValue(item?.startsAt)} /></label>

@@ -6,13 +6,15 @@ import { mandateLabel } from './access-labels'
 import type { AccessMandate } from './access-labels'
 import { DocumentsPanel } from './documents-panel'
 import { useOfficePage } from './office-page'
+import { NativeSheet, NativeState } from './native-ui'
 import './office-register.css'
 
 type Letter = LettersPage['entries'][number]
 const labels = {registered:'Tercatat',assigned:'Didisposisikan',archived:'Diarsipkan'}
 
-export function SecretariatPanel({ mandates }: { mandates: AccessMandate[] }) {
-  const [open,setOpen] = useState(false)
+export function SecretariatPanel({ mandates, active }: { mandates: AccessMandate[]; active?:boolean }) {
+  const [expanded,setExpanded] = useState<boolean>()
+  const open=expanded??active??false
   const [selected,setSelected] = useState('')
   const [documents,setDocuments] = useState(false)
   const available = mandates.filter(({role})=>role==='owner'||role==='assistant')
@@ -21,9 +23,9 @@ export function SecretariatPanel({ mandates }: { mandates: AccessMandate[] }) {
   return <section className="agenda-panel office-module office-register" aria-labelledby="secretariat-title">
     <div className="agenda-heading">
       <div><h2 id="secretariat-title">Sekretariat</h2><p className="register-intro">Surat masuk, surat keluar, dan tindak lanjut disposisi.</p></div>
-      <button type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?'Tutup register surat':'Buka register surat'}</button>
+      <button type="button" aria-expanded={open} onClick={()=>setExpanded(!open)}>{open?'Tutup register surat':'Buka register surat'}</button>
     </div>
-    {open && <div className="mt-4">
+    {open && active!==false && <div className="mt-4">
       {available.length>1 && <label>Mandat sekretariat<select value={mandate.id} onChange={(event)=>setSelected(event.target.value)}>
         {available.map((item)=><option key={item.id} value={item.id}>{mandateLabel(item)}</option>)}
       </select></label>}
@@ -39,6 +41,9 @@ function Register({ endpoint }: { endpoint:string }) {
   const [draft,setDraft] = useState(()=>crypto.randomUUID())
   const [busy,setBusy] = useState(false)
   const [failure,setFailure] = useState('')
+  const [message,setMessage] = useState('')
+  const [compose,setCompose] = useState(false)
+  const [detailId,setDetailId] = useState('')
   const [change,setChange] = useState<{letter:Letter;action:'assign'|'archive'}>()
   const path = endpoint + '/letters'
   const {page,error,loading,refresh} = useOfficePage(path + (after?'?' + new URLSearchParams({after}):''),lettersPage)
@@ -47,6 +52,7 @@ function Register({ endpoint }: { endpoint:string }) {
     if (busy) return false
     setBusy(true)
     setFailure('')
+    setMessage('')
     try {
       const response = await fetch(target,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
       if (response.ok) return true
@@ -65,26 +71,31 @@ function Register({ endpoint }: { endpoint:string }) {
     if (await save(path,input.data)) {
       form.reset()
       setDraft(crypto.randomUUID())
+      setCompose(false)
+      setMessage('Surat tercatat di register.')
       move()
     }
   }
 
   async function archive(event:FormEvent<HTMLFormElement>,letter:Letter) {
     event.preventDefault()
-    if (await save(path + '/' + letter.id + '/archive',{version:letter.version})) move(after)
+    if (await save(path + '/' + letter.id + '/archive',{version:letter.version})) {setMessage('Surat diarsipkan.');move(after)}
   }
 
   const ordered = (page?.entries??[]).toSorted((left,right)=>right.letterDate.localeCompare(left.letterDate))
   const incoming = ordered.filter(letter=>letter.direction==='incoming').length
   const assigned = ordered.filter(letter=>letter.status==='assigned').length
-  return <div className="register-section" aria-busy={loading}>
+  const letter=page?.entries.find(item=>item.id===detailId)
+  const closeDetail=()=>{setDetailId('');setChange(undefined);setFailure('')}
+  return <div className="register-section">
     <div className="agenda-heading">
       <h3>Ringkasan persuratan</h3>
       <button type="button" disabled={busy||loading} onClick={()=>move()}>Perbarui register</button>
     </div>
-    {failure && <p role="alert" className="register-state">{failure}</p>}
-    {error && <p role="alert" className="register-state">Register belum dapat dimuat. {error}</p>}
-    {loading && <p role="status" className="register-state">Memuat surat masuk, surat keluar, dan disposisi…</p>}
+    {message && !letter && <p role="status">{message}</p>}
+    {failure && !compose && !letter && <p role="alert" className="register-state">{failure}</p>}
+    {error && <NativeState kind="error" title="Register belum dapat dimuat" description={error} action="Coba lagi" onAction={()=>move()} />}
+    {loading && <NativeState kind="loading" title="Memuat register surat" description="Surat masuk, surat keluar, dan disposisi sedang disiapkan." />}
     {page && !loading && <>
       <dl className="register-totals" aria-label="Rekap surat pada halaman ini">
         <div className="register-stat register-primary" data-tone="assigned"><dt>Disposisi aktif</dt><dd>{assigned}</dd></div>
@@ -92,38 +103,26 @@ function Register({ endpoint }: { endpoint:string }) {
         <div className="register-stat"><dt>Surat keluar</dt><dd>{ordered.length-incoming}</dd></div>
       </dl>
       <p className="register-intro">Rekap berdasarkan surat yang terlihat pada halaman ini.</p>
-      <a className="register-entry-label" href="#letter-entry-editor" onClick={event=>{event.preventDefault(); const form=document.getElementById('letter-entry-editor'); form?.scrollIntoView({block:'start'}); form?.querySelector('select')?.focus({preventScroll:true})}}>Ke formulir surat</a>
+      <div className="register-actions">
+        <button type="button" className="agenda-primary register-action-primary" onClick={()=>{setFailure('');setMessage('');setCompose(true)}}>+ Catat surat</button>
+      </div>
       <section className="register-section" aria-labelledby="letter-recent-title">
         <h3 id="letter-recent-title">Aktivitas register</h3>
         <p className="register-meta">Diurutkan menurut tanggal surat, dengan status disposisi atau arsip saat ini.</p>
-      {ordered.length===0 && <p className="register-state">Belum ada surat pada register ini. Catat surat masuk atau keluar untuk memulai.</p>}
-      <ul className="agenda-list register-list">{ordered.map((letter)=><li className="agenda-item" key={letter.id}><div className="w-full">
-        <div className="register-row"><strong>{letter.subject}</strong>
-          <span className="workspace-status" data-status={letter.status==='assigned'?'pending':undefined}>{labels[letter.status]}</span>
-        </div>
-        <p className="register-meta">{letter.direction==='incoming'?'Surat masuk':'Surat keluar'} · {letter.reference} · <time dateTime={letter.letterDate}>{letter.letterDate}</time></p>
-        <p className="register-meta">{letter.counterparty}</p>
-        {letter.summary && <p className="agenda-notes">{letter.summary}</p>}
-        {letter.assigneeEmail && <p>Disposisi untuk {letter.assigneeEmail} · {letter.instruction}</p>}
-        <div className="agenda-actions">
-          {letter.canAssign && <button type="button" disabled={busy} onClick={()=>setChange({letter,action:'assign'})}>Disposisikan surat</button>}
-          {letter.canArchive && <button type="button" disabled={busy} onClick={()=>setChange({letter,action:'archive'})}>Arsipkan surat</button>}
-        </div>
-        {change?.letter.id===letter.id && (change.action==='assign'
-          ? <AssignmentForm endpoint={endpoint} version={letter.version} busy={busy} onCancel={()=>setChange(undefined)}
-            onSave={async (body)=>{if(await save(path+'/'+letter.id+'/assign',body)) move(after)}} />
-          : <form className="agenda-editor" onSubmit={(event)=>void archive(event,letter)}>
-            <p>Arsip tetap dapat dibaca di register.</p>
-            <div className="agenda-actions">
-              <button type="submit" disabled={busy}>Ya, arsipkan surat</button>
-              <button type="button" disabled={busy} onClick={()=>setChange(undefined)}>Batal</button>
-            </div>
-          </form>)}
-      </div></li>)}</ul>
+        {ordered.length===0 && <NativeState kind="empty" title="Belum ada surat pada register ini" description="Catat surat masuk atau keluar untuk memulai." />}
+        <ul className="register-native-list" aria-label="Daftar surat">
+          {ordered.map(item=><li key={item.id}><button type="button" className="register-native-row" onClick={()=>{setDetailId(item.id);setChange(undefined);setFailure('');setMessage('')}}>
+            <span className="register-row-icon" data-flow={item.direction==='incoming'?'income':'outgoing'} aria-hidden="true">{item.direction==='incoming'?'↙':'↗'}</span>
+            <span className="register-row-title"><strong>{item.subject}</strong><small>{item.counterparty} · {item.direction==='incoming'?'Surat masuk':'Surat keluar'}</small></span>
+            <span className="register-row-end"><small><time dateTime={item.letterDate}>{item.letterDate}</time></small>
+              <small className="workspace-status" data-status={item.status==='assigned'?'pending':undefined}>{labels[item.status]}</small></span>
+          </button></li>)}
+        </ul>
         {page.next && <button type="button" disabled={busy} onClick={()=>move(page.next!)}>Surat berikutnya</button>}
       </section>
-      <form id="letter-entry-editor" className="agenda-editor register-editor" onSubmit={register}>
-        <h3>Catat surat</h3>
+    </>}
+    <NativeSheet open={compose} onClose={()=>{setCompose(false);setFailure('')}} title="Catat surat" eyebrow="Sekretariat" description="Lengkapi identitas surat masuk atau keluar.">
+      <form className="native-register-form" onSubmit={register}>
         <fieldset className="agenda-fields" disabled={busy}>
           <label>Arah surat<select name="direction"><option value="incoming">Surat masuk</option><option value="outgoing">Surat keluar</option></select></label>
           <label>Nomor surat<input name="reference" required maxLength={100} /></label>
@@ -134,7 +133,36 @@ function Register({ endpoint }: { endpoint:string }) {
         </fieldset>
         <button type="submit" className="agenda-primary" disabled={busy}>Simpan surat</button>
       </form>
-    </>}
+      {failure && <p role="alert">{failure}</p>}
+    </NativeSheet>
+    {letter && <NativeSheet open onClose={closeDetail} title={letter.subject} eyebrow={letter.direction==='incoming'?'Surat masuk':'Surat keluar'}>
+      <dl className="register-detail-fields">
+        <div><dt>Nomor surat</dt><dd>{letter.reference}</dd></div>
+        <div><dt>Tanggal surat</dt><dd><time dateTime={letter.letterDate}>{letter.letterDate}</time></dd></div>
+        <div><dt>{letter.direction==='incoming'?'Instansi pengirim':'Instansi tujuan'}</dt><dd>{letter.counterparty}</dd></div>
+        <div><dt>Status</dt><dd><span className="workspace-status" data-status={letter.status==='assigned'?'pending':undefined}>{labels[letter.status]}</span></dd></div>
+      </dl>
+      {message && <p role="status">{message}</p>}
+      {failure && <p role="alert">{failure}</p>}
+        {letter.summary && <p className="agenda-notes">{letter.summary}</p>}
+        {letter.assigneeEmail && <p>Disposisi untuk {letter.assigneeEmail} · {letter.instruction}</p>}
+        <div className="agenda-actions">
+          {letter.canAssign && <button type="button" disabled={busy} onClick={()=>setChange({letter,action:'assign'})}>Disposisikan surat</button>}
+          {letter.canArchive && <button type="button" disabled={busy} onClick={()=>setChange({letter,action:'archive'})}>Arsipkan surat</button>}
+        </div>
+        {change?.letter.id===letter.id && (change.action==='assign'
+          ? <AssignmentForm endpoint={endpoint} version={letter.version} busy={busy} onCancel={()=>setChange(undefined)}
+            onSave={async (body)=>{if(await save(path+'/'+letter.id+'/assign',body)) {setMessage('Disposisi dikirim.');move(after)}}} />
+          : <form className="agenda-editor" onSubmit={(event)=>void archive(event,letter)}>
+            <p>Arsip tetap dapat dibaca di register.</p>
+            <div className="agenda-actions">
+              <button type="submit" disabled={busy}>Ya, arsipkan surat</button>
+              <button type="button" disabled={busy} onClick={()=>setChange(undefined)}>Batal</button>
+            </div>
+          </form>)}
+
+    </NativeSheet>}
+
   </div>
 }
 

@@ -24,3 +24,12 @@
   .approval-decision { grid-template-columns:minmax(12rem,1fr) minmax(0,2fr); align-items:start; }
   .approval-decision :is(button,[role=alert]) { grid-column:1/-1; }
 }
+
+.approval-toolbar-actions { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; }
+.approval-record { grid-template-columns:minmax(0,1fr) auto; align-items:center; }
+.approval-open { display:inline-flex; align-items:center; justify-content:center; gap:.25rem; max-inline-size:100%; }
+.approval-open .office-icon { inline-size:.9rem; block-size:.9rem; flex:none; }
+.approval-detail { display:grid; gap:.8rem; overflow-wrap:anywhere; }
+.approval-detail .approval-decision,.approval-composer { grid-template-columns:1fr; }
+.approval-detail :is(select,textarea),.approval-composer :is(input,textarea) { box-sizing:border-box; inline-size:100%; min-block-size:44px; padding:.5rem; border:1px solid var(--office-control); border-radius:7px; background:var(--office-surface); color:var(--office-ink); }
+@media(max-width:640px) { .approval-record { grid-template-columns:1fr; } .approval-open { justify-self:start; } }

@@ -1,3 +1,4 @@
+import { NativeSheet } from './native-ui'
 import { cmsCreate, cmsDecision, cmsEdit, cmsPage, cmsPath, commerceDemoPath, publicSnapshot } from '@ayn/contracts'
 import type { CmsPage } from '@ayn/contracts'
 import { useRef, useState } from 'react'
@@ -35,6 +36,7 @@ function Drafts({endpoint,commerceEndpoint}:{endpoint:string;commerceEndpoint:st
   const pending=useRef(false)
   const [busy,setBusy]=useState(false)
   const [message,setMessage]=useState('')
+  const [creating,setCreating]=useState(false)
   const [draftId,setDraftId]=useState(()=>crypto.randomUUID())
   const [editing,setEditing]=useState<string>()
   const [returning,setReturning]=useState<string>()
@@ -104,21 +106,24 @@ function Drafts({endpoint,commerceEndpoint}:{endpoint:string;commerceEndpoint:st
   }
 
   return <>
-    <p role="status">{message}</p>
+    {!creating && <p role="status">{message}</p>}
     {loading && <p role="status">Memuat draf…</p>}
     {error && <p role="alert">{error}</p>}
-    {!loading && page?.canCreate && <form onSubmit={async e=>{
+    {page?.canCreate && <button type="button" className="agenda-primary" disabled={busy||loading} onClick={()=>{setMessage('');setCreating(true)}}>Buat draf CMS</button>}
+    {page?.canCreate && <NativeSheet open={creating} title="Draf baru" onClose={()=>{if(!busy){setCreating(false);setMessage('')}}}>
+    <form className="agenda-editor" onSubmit={async e=>{
       e.preventDefault()
       const form=e.currentTarget
       const input=cmsCreate.safeParse({id:draftId,...Object.fromEntries(new FormData(form))})
       if (!input.success) {setMessage('Periksa slug, judul, dan isi draf.');return}
-      if (await save(endpoint,'POST',input.data)) {form.reset();setDraftId(crypto.randomUUID());move()}
+      if (await save(endpoint,'POST',input.data)) {form.reset();setDraftId(crypto.randomUUID());setCreating(false);move()}
     }}>
-      <h3>Draf baru</h3>
+      {message && <p role="status">{message}</p>}
       <label>Slug<input name="slug" required minLength={2} maxLength={80} pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="contoh-berita" /></label>
       {fields()}
-      <button disabled={busy}>Simpan draf CMS</button>
-    </form>}
+      <button className="agenda-primary" disabled={busy||loading} type="submit">Simpan draf CMS</button>
+    </form>
+    </NativeSheet>}
     {!loading && page?.entries.length===0 && <p>Belum ada draf.</p>}
     {!loading && page?.entries.map(item=><article key={item.id} className="mt-4">
       <h3>{item.title}</h3>

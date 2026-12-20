@@ -14,17 +14,18 @@ export function useWorkspaceWide() {
   return matches
 }
 
-export function WorkspaceDetail({title,context,onClose,children,inline=false}:{
-  title:string;context?:string;onClose:()=>void;children:ReactNode;inline?:boolean
+export function WorkspaceDetail({title,context,description,onClose,children,inline=false}:{
+  title:string;context?:string;description?:string;onClose:()=>void;children:ReactNode;inline?:boolean
 }) {
   const label=useId()
+  const descriptionId=useId()
   const dialog=useRef<HTMLDialogElement>(null)
   const heading=useRef<HTMLHeadingElement>(null)
   useEffect(()=>{
     const element=dialog.current
     const previous=document.activeElement
-    if (element) element.showModal()
-    else heading.current?.focus({preventScroll:true})
+    if(element&&!element.open) element.showModal()
+    heading.current?.focus({preventScroll:true})
     return ()=>{
       element?.close()
       if (previous instanceof HTMLElement&&previous.isConnected) previous.focus({preventScroll:true})
@@ -36,10 +37,10 @@ export function WorkspaceDetail({title,context,onClose,children,inline=false}:{
       <div>{context&&<p>{context}</p>}<h3 id={label} ref={heading} tabIndex={-1}>{title}</h3></div>
       <button className="slice-icon-action" type="button" aria-label="Tutup panel" onClick={onClose}>×</button>
     </header>
-    <div className="detail-body">{children}</div>
+    <div className="detail-body">{description&&<p id={descriptionId} className="native-sheet-description">{description}</p>}{children}</div>
   </>
   return inline
-    ? <aside className="workspace-detail" aria-labelledby={label}>{body}</aside>
-    : <dialog ref={dialog} className="workspace-detail workspace-sheet" aria-labelledby={label}
+    ? <aside className="workspace-detail" aria-labelledby={label} aria-describedby={description?descriptionId:undefined}>{body}</aside>
+    : <dialog ref={dialog} className="workspace-detail workspace-sheet" aria-labelledby={label} aria-describedby={description?descriptionId:undefined}
         onCancel={event=>{event.preventDefault();onClose()}}>{body}</dialog>
 }

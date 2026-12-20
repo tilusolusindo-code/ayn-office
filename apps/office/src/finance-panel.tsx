@@ -6,6 +6,7 @@ import type { FormEvent } from 'react'
 import { mandateLabel } from './access-labels'
 import type { AccessMandate } from './access-labels'
 import { useOfficePage } from './office-page'
+import { NativeSheet, NativeState } from './native-ui'
 import './office-register.css'
 
 const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 })
@@ -14,18 +15,19 @@ const actions = { approve: 'Setujui', reject: 'Tolak', reconcile: 'Cocokkan bukt
 const bookLabels:Record<FinanceBook,string> = {organization:'Organisasi dan event',personal:'Pribadi',merchandise:'Merchandise',aid:'Dana bantuan'}
 type Entry = FinancePage['entries'][number]
 
-export function FinancePanel({ mandates }: { mandates: AccessMandate[] }) {
+export function FinancePanel({ mandates, active: visible }: { mandates: AccessMandate[]; active?:boolean }) {
   const allowed = mandates.filter((item) => item.role === 'owner' || item.role === 'treasurer')
-  const [open, setOpen] = useState(false)
+  const [expanded, setExpanded] = useState<boolean>()
+  const open=expanded??visible??false
   const [selected, setSelected] = useState('')
   const active = allowed.find(({ id }) => id === selected) ?? allowed[0]
   if (!active) return null
   return <section className="agenda-panel office-module office-register" aria-labelledby="finance-title">
     <div className="agenda-heading">
       <div><h2 id="finance-title">Keuangan</h2><p className="register-intro">Saldo, arus kas, dan transaksi sesuai mandat.</p></div>
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Tutup buku kas' : 'Buka buku kas'}</button>
+      <button type="button" aria-expanded={open} onClick={() => setExpanded(!open)}>{open ? 'Tutup buku kas' : 'Buka buku kas'}</button>
     </div>
-    {open && <div className="mt-4">
+    {open && visible!==false && <div className="mt-4">
       {allowed.length > 1 && <label>Mandat keuangan<select value={active.id} onChange={(event) => setSelected(event.target.value)}>
         {allowed.map((item) => <option key={item.id} value={item.id}>{mandateLabel(item)}</option>)}
       </select></label>}
@@ -113,6 +115,7 @@ function BudgetBook({ endpoint,scope }: { endpoint:string;scope:BudgetScope }) {
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState('')
   const [rejecting, setRejecting] = useState('')
+  const [newBudget,setNewBudget]=useState(false)
   const params = new URLSearchParams()
   if (scope.eventId) params.set('eventId',scope.eventId)
   if (scope.programId) params.set('programId',scope.programId)
@@ -144,6 +147,7 @@ function BudgetBook({ endpoint,scope }: { endpoint:string;scope:BudgetScope }) {
     if (await save(endpoint,'POST',input.data)) {
       form.reset()
       setDraft(crypto.randomUUID())
+      setNewBudget(false)
       setAfter(undefined)
       refresh()
     }
@@ -185,7 +189,9 @@ function BudgetBook({ endpoint,scope }: { endpoint:string;scope:BudgetScope }) {
       <p>Anggaran disetujui {rupiah.format(BigInt(page.approvedBudget))} · Realisasi {rupiah.format(BigInt(page.actualExpense))}
         {' · '}Sisa {rupiah.format(BigInt(page.approvedBudget) - BigInt(page.actualExpense))}</p>
       <button type="button" disabled={busy} onClick={()=>void download()}>Unduh CSV RAB</button>
-      <form className="agenda-editor" onSubmit={submit}>
+      <button type="button" className="agenda-primary" onClick={()=>{setFailure('');setNewBudget(true)}}>Tambah baris RAB</button>
+      <NativeSheet open={newBudget} onClose={()=>{setNewBudget(false);setFailure('')}} title="Tambah baris RAB" eyebrow="Rencana anggaran biaya">
+      <form className="native-register-form" onSubmit={submit}>
         <fieldset className="agenda-fields" disabled={busy}>
           <label className="agenda-span">Uraian anggaran<input name="label" maxLength={160} required /></label>
           <label>Kuantitas<input name="quantity" type="number" min={1} max={100_000} step={1} required /></label>
@@ -193,6 +199,8 @@ function BudgetBook({ endpoint,scope }: { endpoint:string;scope:BudgetScope }) {
         </fieldset>
         <button type="submit" className="agenda-primary" disabled={busy}>Ajukan baris RAB</button>
       </form>
+        {failure && <p role="alert">{failure}</p>}
+      </NativeSheet>
       {page.entries.length === 0 && <p className="register-state">Belum ada baris RAB pada lingkup ini. Ajukan baris pertama saat rincian biaya sudah tersedia.</p>}
       <ul className="agenda-list">{page.entries.map((entry) => <li className="agenda-item" key={entry.id}><div>
         <h4 className="font-semibold">{entry.label}</h4>
@@ -221,6 +229,8 @@ function BudgetBook({ endpoint,scope }: { endpoint:string;scope:BudgetScope }) {
 function CashBook({base,eventId,book}:{base:string;eventId:string|null;book:FinanceBook}) {
   const endpoint = base+'/entries'
   const [divisionId,setDivisionId] = useState('')
+  const [compose,setCompose]=useState(false)
+  const [detailId,setDetailId]=useState('')
   const [direction,setDirection] = useState<'income'|'expense'>('income')
   const [after, setAfter] = useState<string>()
   const [draft, setDraft] = useState(() => crypto.randomUUID())
@@ -260,6 +270,7 @@ function CashBook({base,eventId,book}:{base:string;eventId:string|null;book:Fina
       setDirection('income')
       setDivisionId('')
       setDraft(crypto.randomUUID())
+      setCompose(false)
       setAfter(undefined)
       setMessage(book==='personal'?'Catatan pribadi tersimpan.':'Transaksi diajukan.')
       refresh()
@@ -285,15 +296,19 @@ function CashBook({base,eventId,book}:{base:string;eventId:string|null;book:Fina
   const balance = income - expense
   const ordered = (page?.entries??[]).toSorted((left,right)=>right.occurredOn.localeCompare(left.occurredOn))
 
-  return <div className="register-section" aria-busy={loading}>
+  const entry=page?.entries.find(item=>item.id===detailId)
+  const closeDetail=()=>{setDetailId('');setReview(undefined);setFailure('')}
+  const closeCompose=()=>{setCompose(false);setFailure('');setDirection('income');setDivisionId('')}
+
+  return <div className="register-section">
     <div className="agenda-heading">
       <h3>Ringkasan kas</h3>
       <button type="button" disabled={busy || loading} onClick={() => { setReview(undefined); setAfter(undefined); refresh() }}>Perbarui buku kas</button>
     </div>
-    {loading && <p role="status" className="register-state">Memuat saldo dan transaksi buku kas…</p>}
-    {message && <p role="status">{message}</p>}
-    {failure && <p role="alert" className="register-state">{failure}</p>}
-    {error && <div className="register-state"><p role="alert">Ringkasan kas dan transaksi belum dapat dimuat. {error}</p></div>}
+    {loading && <NativeState kind="loading" title="Memuat buku kas" description="Saldo dan transaksi sedang disiapkan." />}
+    {message && !entry && <p role="status">{message}</p>}
+    {failure && !compose && !entry && <p role="alert" className="register-state">{failure}</p>}
+    {error && <NativeState kind="error" title="Buku kas belum dapat dimuat" description={error} action="Coba lagi" onAction={refresh} />}
     {page && !loading && <>
       <dl className="register-totals" aria-label="Saldo dan arus kas">
         <div className="register-stat register-primary" data-tone={balance<0n?'negative':undefined}><dt>Saldo buku kas</dt><dd>{rupiah.format(balance)}</dd></div>
@@ -302,19 +317,46 @@ function CashBook({base,eventId,book}:{base:string;eventId:string|null;book:Fina
       </dl>
       <p className="register-intro">Saldo berdasarkan transaksi yang sudah dibukukan pada buku kas ini. Pengajuan yang belum dibukukan tampil di daftar, tetapi tidak menambah saldo.</p>
       <div className="register-actions">
-        <a className="register-entry-label" href="#cash-entry-editor" onClick={event=>{event.preventDefault(); const form=document.getElementById('cash-entry-editor'); form?.scrollIntoView({block:'start'}); form?.querySelector('select')?.focus({preventScroll:true})}}>Ke formulir transaksi</a>
+        <button className="agenda-primary register-action-primary" type="button" onClick={()=>{setFailure('');setCompose(true)}}>+ Transaksi baru</button>
         <CashExportForm endpoint={endpoint + '/export'} eventId={eventId} book={book} />
       </div>
       <section className="register-section" aria-labelledby="cash-recent-title">
         <h3 id="cash-recent-title">{after||page.next?'Transaksi di halaman ini':'Transaksi terbaru'}</h3>
         {(after||page.next) && <p className="register-meta">Urutan terbaru berlaku untuk transaksi pada halaman yang ditampilkan.</p>}
-        {ordered.length === 0 && <p className="register-state">Belum ada transaksi pada buku kas ini. Gunakan formulir untuk mencatat transaksi pertama.</p>}
-      <ul className="agenda-list register-list">
-        {ordered.map((entry) => <li className="agenda-item" key={entry.id}><div className="w-full">
-          <div className="register-row"><strong>{entry.memo}</strong>
-            <strong className="register-money" data-tone={entry.direction}>{entry.direction==='income'?'+':'−'}{rupiah.format(entry.amountIdr)}</strong>
-          </div>
-          <p className="register-meta"><time dateTime={entry.occurredOn}>{entry.occurredOn}</time> · {entry.direction==='income'?'Pemasukan':'Pengeluaran'} <span className="workspace-status" data-status={entry.status}>{entry.book==='personal'?'Tercatat':statuses[entry.status]}</span></p>
+        {ordered.length===0 && <NativeState kind="empty" title="Belum ada transaksi pada buku kas ini" description="Catat pemasukan atau pengeluaran dari tombol Transaksi baru." />}
+        <ul className="register-native-list" aria-label="Daftar transaksi">
+          {ordered.map(item=><li key={item.id}><button className="register-native-row" type="button" onClick={()=>{setDetailId(item.id);setReview(undefined);setFailure('')}}>
+            <span className="register-row-icon" data-flow={item.direction} aria-hidden="true">{item.direction==='income'?'↙':'↗'}</span>
+            <span className="register-row-title"><strong>{item.memo}</strong><small><time dateTime={item.occurredOn}>{item.occurredOn}</time> · {item.direction==='income'?'Pemasukan':'Pengeluaran'}</small></span>
+            <span className="register-row-end"><strong className="register-money" data-tone={item.direction}>{item.direction==='income'?'+':'−'}{rupiah.format(item.amountIdr)}</strong>
+              <small className="workspace-status" data-status={item.status}>{item.book==='personal'?'Tercatat':statuses[item.status]}</small></span>
+          </button></li>)}
+        </ul>
+        {page.next && <button type="button" disabled={busy} onClick={() => { setAfter(page.next!); setReview(undefined); refresh() }}>Transaksi berikutnya</button>}
+      </section>
+    </>}
+    <NativeSheet open={compose} onClose={closeCompose} title={book==='personal'?'Catat transaksi pribadi':'Ajukan transaksi'} eyebrow={bookLabels[book]} description="Masukkan tanggal, nilai rupiah, dan keterangan untuk buku kas ini.">
+      <form className="native-register-form" onSubmit={submit}>
+        <fieldset className="agenda-fields" disabled={busy}>
+          <label>Jenis transaksi<select value={direction} onChange={(event)=>{setDirection(event.target.value==='expense'?'expense':'income');setDivisionId('')}}><option value="income">Pemasukan</option><option value="expense">Pengeluaran</option></select></label>
+          {eventId && direction==='expense' && <ScopePicker base={base} eventId={eventId} selected={divisionId}
+            onSelect={setDivisionId} label="Divisi pengeluaran" empty="Tanpa divisi" />}
+          <label>Jumlah rupiah<input name="amount" type="number" required min={1} max={1_000_000_000_000} step={1} /></label>
+          <label>Tanggal transaksi<input name="occurredOn" type="date" required /></label>
+          <label>Keterangan transaksi<input name="memo" required maxLength={200} /></label>
+        </fieldset>
+        <button type="submit" className="agenda-primary" disabled={busy}>{book==='personal'?'Simpan catatan pribadi':'Ajukan transaksi'}</button>
+      </form>
+      {failure && <p role="alert">{failure}</p>}
+    </NativeSheet>
+    {entry && <NativeSheet open onClose={closeDetail} title={entry.memo} eyebrow="Detail transaksi">
+      <div className="register-detail-kpi">
+        <p>{entry.direction==='income'?'Pemasukan':'Pengeluaran'}</p>
+        <strong className="register-money" data-tone={entry.direction}>{entry.direction==='income'?'+':'−'}{rupiah.format(entry.amountIdr)}</strong>
+        <p><time dateTime={entry.occurredOn}>{entry.occurredOn}</time> · <span className="workspace-status" data-status={entry.status}>{entry.book==='personal'?'Tercatat':statuses[entry.status]}</span></p>
+      </div>
+      {failure && <p role="alert">{failure}</p>}
+      {message && <p role="status">{message}</p>}
           {entry.kind==='reimbursement' && <p>Penggantian biaya{entry.paidOn?' · Dibayar '+entry.paidOn:entry.status==='approved'?' · Menunggu pembayaran':''}</p>}
           {entry.note && <p>{entry.note}</p>}
           {entry.direction==='expense' && <FinanceProofPanel endpoint={endpoint+'/'+entry.id+'/proof'} />}
@@ -333,23 +375,9 @@ function CashBook({base,eventId,book}:{base:string;eventId:string|null;book:Fina
               <button type="button" disabled={busy} onClick={() => setReview(undefined)}>Batal</button>
             </div>
           </form>}
-        </div></li>)}
-      </ul>
-        {page.next && <button type="button" disabled={busy} onClick={() => { setAfter(page.next!); setReview(undefined); refresh() }}>Transaksi berikutnya</button>}
-      </section>
-      <form id="cash-entry-editor" className="agenda-editor register-editor" onSubmit={submit}>
-        <h4>{book==='personal'?'Catat transaksi pribadi':'Ajukan transaksi'}</h4>
-        <fieldset className="agenda-fields" disabled={busy}>
-          <label>Jenis transaksi<select value={direction} onChange={(event)=>{setDirection(event.target.value==='expense'?'expense':'income');setDivisionId('')}}><option value="income">Pemasukan</option><option value="expense">Pengeluaran</option></select></label>
-          {eventId && direction==='expense' && <ScopePicker base={base} eventId={eventId} selected={divisionId}
-            onSelect={setDivisionId} label="Divisi pengeluaran" empty="Tanpa divisi" />}
-          <label>Jumlah rupiah<input name="amount" type="number" required min={1} max={1_000_000_000_000} step={1} /></label>
-          <label>Tanggal transaksi<input name="occurredOn" type="date" required /></label>
-          <label>Keterangan transaksi<input name="memo" required maxLength={200} /></label>
-        </fieldset>
-        <button type="submit" className="agenda-primary" disabled={busy}>{book==='personal'?'Simpan catatan pribadi':'Ajukan transaksi'}</button>
-      </form>
-    </>}
+
+    </NativeSheet>}
+
   </div>
 }
 
@@ -382,8 +410,9 @@ function CashExportForm({endpoint,eventId,book}:{endpoint:string;eventId:string|
   }
 
   return <>
-    <button type="button" aria-expanded={open} onClick={()=>setOpen(!open)} disabled={busy}>{open?'Tutup ekspor':'Ekspor buku kas'}</button>
-    {open && <form className="agenda-editor" onSubmit={download}>
+    <button type="button" aria-expanded={open} onClick={()=>setOpen(true)} disabled={busy}>Ekspor buku kas</button>
+    <NativeSheet open={open} onClose={()=>{setOpen(false);setFailure('')}} title="Ekspor buku kas" eyebrow="Keuangan">
+      <form className="native-register-form" onSubmit={download}>
       <p>CSV memuat transaksi yang disetujui dan direkonsiliasi dalam buku kas ini.</p>
       <fieldset className="agenda-fields" disabled={busy}>
         <label>Tanggal awal ekspor<input name="start" type="date" required /></label>
@@ -391,6 +420,7 @@ function CashExportForm({endpoint,eventId,book}:{endpoint:string;eventId:string|
       </fieldset>
       <button type="submit" disabled={busy}>Unduh CSV</button>
       {failure && <p role="alert">{failure}</p>}
-    </form>}
+      </form>
+    </NativeSheet>
   </>
 }

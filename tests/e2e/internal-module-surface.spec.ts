@@ -63,7 +63,12 @@ test('surface modul internal memakai tema dan tetap terbaca pada mobile dan desk
         }
         if (id==='peta') {
           const map=page.getByRole('region',{name:'Peta administratif sintetis'})
-          await expect(map.getByText('Koordinasi wilayah Utara',{exact:true}).first()).toBeVisible()
+          await map.getByRole('button',{name:/Daftar lokasi/}).click()
+          const list=page.getByRole('dialog',{name:'Daftar lokasi',exact:true})
+          await list.getByRole('button',{name:/Balai Kegiatan Utara/}).click()
+          const detail=page.getByRole('dialog',{name:'Balai Kegiatan Utara',exact:true})
+          await expect(detail.getByText('Koordinasi wilayah Utara',{exact:true})).toBeVisible()
+          await detail.getByRole('button',{name:'Tutup panel'}).click()
           const canvas=map.getByRole('region',{name:'Peta wilayah dan lokasi sintetis',includeHidden:true})
           await expect(canvas).toHaveAttribute('data-map-state',/ready|fallback/)
           if (await canvas.getAttribute('data-map-state')==='ready') {
