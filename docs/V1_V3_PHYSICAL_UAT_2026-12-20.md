@@ -18,3 +18,9 @@
 - Browser mereproduksi akar masalah: indikator dengan `data-agenda=false` memiliki warna merah hasil aturan CSS umum (`rgb(185, 28, 28)`). Koreksi membatasi indikator berwarna hanya pada hari aktif dan menguji warna CSS, bukan hanya atribut. Tanggal luar bulan menyatakan perlu dibuka untuk memuat jadwal.
 - Aplikasi memakai metadata grafit/putih, tetapi warna bar Android yang terpasang masih perlu verifikasi fisik. [Chromium](https://chromium.googlesource.com/chromium/src/%2B/refs/heads/main/chrome/android/java/src/org/chromium/chrome/browser/customtabs/BaseCustomTabActivity.java) membedakan pengaturan bar oleh Chrome/WebAPK; [panduan pembaruan manifest](https://web.dev/articles/manifest-updates) menjelaskan kapan perubahan sampai ke aplikasi terpasang. Tidak ada perubahan keamanan atau instruksi instal ulang.
 - Ketebalan judul/row hanya disesuaikan di modul internal pada layar kecil. Tidak mematikan zoom, pengaturan [Bold Text iOS](https://support.apple.com/guide/iphone/make-text-easier-to-read-iph3c076905a/ios), atau indikator fokus kontrol. WebKit lokal bukan pengganti setting iOS fisik.
+
+## UAT Android PWA · Analytics Agenda 11.05 WIB
+
+20 Desember 2026, 11.05 WIB: pemilik menguji PWA Android sambil login dengan mandat Pimpinan pada UAT kandidat staging `3e206fe` (label build di HP tidak dilaporkan terpisah). Laporan Eksekutif tampil; harian 20 Desember = 2, bulanan Desember = 2, kuartal IV = 2, tahunan 2026 = 2. Dark mode dan filter periode berfungsi. Ini bukti positif fisik atas skenario/pengguna tersebut; bukan uji iPhone, mandat PA/lintas workspace, pesan gagal, jumlah bucket, fokus keyboard, atau hasil snapshot terjadwal.
+
+Jangan ulangi pemeriksaan ini, instalasi PWA, atau Storage tanpa dampak regresi. Analytics yang dilihat merupakan ringkasan Agenda kantor pada staging, bukan Annual Executive Report atau publikasi snapshot otomatis.

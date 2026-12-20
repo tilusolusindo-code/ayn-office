@@ -1,5 +1,11 @@
 # Development Handoff
 
+## UAT PWA Android · Analytics Agenda · 20 Desember 2026, 11.05 WIB
+
+20 Desember 2026, 11.05 WIB: pemilik menguji PWA Android sambil login dengan mandat Pimpinan pada UAT kandidat staging `3e206fe` (label build di HP tidak dilaporkan terpisah). Laporan Eksekutif tampil; harian 20 Desember = 2, bulanan Desember = 2, kuartal IV = 2, tahunan 2026 = 2. Dark mode dan filter periode berfungsi. Ini bukti positif fisik atas skenario/pengguna tersebut; bukan uji iPhone, mandat PA/lintas workspace, pesan gagal, jumlah bucket, fokus keyboard, atau hasil snapshot terjadwal.
+
+[Bukti fisik](V1_V3_PHYSICAL_UAT_2026-12-20.md) · [matriks 85](V1_V3_ACCEPTANCE_MATRIX.md) · [gerbang manual](V1_V3_MANUAL_GATES.md). Jangan ulangi skenario yang lulus tanpa dampak regresi. A03 masih parsial karena bukti terbatas pada Agenda kantor satu cakupan; skor tidak berubah dari UAT ini saja. Tidak ada perubahan staging, frontend atau production.
+
 ## Staging privat · integrasi Codex 515cdd0
 
 [Staging](https://ayn-office-postgres-staging.adityaluthfifatih.workers.dev/?build=3e206fe) memakai `3e206fe8c9ac2d5d99128c86dfa4f164cdb563f9` pada branch `integration/v3-private-515cdd0`, Worker `37eb32ba-88ad-4673-8d69-a65da42c99e3`, deployment `8ed3945e-0fd8-4368-a44d-2b918b419063`, trafik 100%. Rollback kode ke Worker `1d0a76a0-db0e-4899-94da-4c4f68cbab2b` (build `4bba853`); konfigurasi dan basis data tidak berubah. [Catatan kandidat](https://github.com/tilusolusindo-code/ayn-office/blob/3e206fe8c9ac2d5d99128c86dfa4f164cdb563f9/docs/STAGING_INTEGRATION_515CDD0.md): sembilan blob frontend/tes Codex dipakai persis, tanpa perubahan pada branch Codex atau pengulangan cherry-pick API.

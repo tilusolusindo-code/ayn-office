@@ -1,6 +1,6 @@
 # Matriks penerimaan AYN Office V1–V3.3 · 85 kriteria
 
-**Cakupan bukti:** roadmap dasar `379bd72`, backend sampai `941165b`, dan kandidat frontend Codex `515cdd0` dengan salinan patch API `8312d7e` (asal `97231ff`). Kandidat terpadu `3e206fe` aktif di staging privat. Bukti browser/API lokal dan redirect anonim terverifikasi; UAT perangkat/autentik build baru tetap terpisah. Production **NO-GO**; pekerjaan sintetis tidak mengesahkan data nyata, konfigurasi penyedia, atau jadwal cloud.
+**Cakupan bukti:** roadmap dasar `379bd72`, backend sampai `941165b`, dan kandidat frontend Codex `515cdd0` dengan salinan patch API `8312d7e` (asal `97231ff`). Kandidat terpadu `3e206fe` aktif di staging privat. Bukti browser/API lokal dan redirect anonim terverifikasi. UAT autentik PWA Android sebagai Pimpinan lulus pada cakupan yang dicatat; role/perangkat lain dan gerbang produksi tetap terpisah. Production **NO-GO**; pekerjaan sintetis tidak mengesahkan data nyata, konfigurasi penyedia, atau jadwal cloud.
 
 Satu baris berbobot satu. Selesai = 1; sebagian selesai/parsial = 0,5; belum dikerjakan/terblokir = 0; bulatkan ke persen terdekat. Nomor dua digit dan judul baseline dipertahankan dari laporan *AYN Office – Roadmap dan Bukti V1–V3* (acuan `f3449e5`); awalan versi membedakan nomor berulang. Judul V3.x di tabel baseline adalah nomenklatur lama, bukan ruang lingkup baru G/C/A. Skor ini ukuran penerimaan berbasis bukti, bukan kesiapan produksi.
 
@@ -16,6 +16,8 @@ Satu baris berbobot satu. Selesai = 1; sebagian selesai/parsial = 0,5; belum dik
 
 
 ## Bukti yang ditambahkan setelah laporan baseline
+
+- [UAT pemilik 11.05 WIB](V1_V3_PHYSICAL_UAT_2026-12-20.md#uat-android-pwa--analytics-agenda-1105-wib): 20 Desember 2026, 11.05 WIB: pemilik menguji PWA Android sambil login dengan mandat Pimpinan pada UAT kandidat staging `3e206fe` (label build di HP tidak dilaporkan terpisah). Laporan Eksekutif tampil; harian 20 Desember = 2, bulanan Desember = 2, kuartal IV = 2, tahunan 2026 = 2. Dark mode dan filter periode berfungsi. Ini bukti positif fisik atas skenario/pengguna tersebut; bukan uji iPhone, mandat PA/lintas workspace, pesan gagal, jumlah bucket, fokus keyboard, atau hasil snapshot terjadwal.
 
 - Validasi G03 fixture: checksum/metadata rilis diuji pada dua versi sebelum replay. Checksum bukan sertifikasi penerbit atau persetujuan input resmi.
 
@@ -131,7 +133,7 @@ Lihat [roadmap](V2_V3_PRODUCT_ROADMAP.md), [HANDOFF](HANDOFF.md), [kontrak Codex
 | --- | --- | --- |
 | A01 | Fakta kegiatan ber-ID dan versi dapat dipanggil lintas tahun. Fixture dua tahun membuktikan batas tahun WIB, tidak ada duplikat, dan perubahan Dapil tidak menghapus sejarah. | Belum, 0 |
 | A02 | Evaluasi dampak mengaitkan indikator dengan baseline, target, metode, sumber/bukti dan reviewer. Keluaran kegiatan tidak disebut dampak tanpa metodologi; nilai tidak tersedia dibedakan dari nol. | Belum, 0: LPJ naratif per event adalah fondasi, belum menyediakan model evaluasi dampak. |
-| A03 | Statistik bulanan, kuartalan dan tahunan cocok dengan rincian fixture; periode WIB, definisi, coverage, data terlambat, dan aturan pembetulan terlihat. | Parsial, 0,5: agregat lokal bulan/kuartal/tahun dan cakupan eksplisit; Laporan Eksekutif memakai API Agenda berizin untuk satu bulan WIB. Backend Agenda kantor kini menghasilkan 12/4/1 bucket WIB dari satu tahun PostgreSQL (fixture teruji, belum staging). UI Analytics bulan/kuartal/tahun aktif dari kandidat terpadu `3e206fe`; UAT autentik build baru belum dicatat; agregasi lintas modul, snapshot terbit di runtime, dan kebijakan koreksi tetap terbuka. |
+| A03 | Statistik bulanan, kuartalan dan tahunan cocok dengan rincian fixture; periode WIB, definisi, coverage, data terlambat, dan aturan pembetulan terlihat. | Parsial, 0,5: agregat lokal bulan/kuartal/tahun dan cakupan eksplisit; Laporan Eksekutif memakai API Agenda berizin untuk satu bulan WIB. Backend Agenda kantor menghasilkan 12/4/1 bucket WIB dari satu tahun PostgreSQL pada kandidat terpadu `3e206fe`; UAT PWA Android Pimpinan lulus untuk konsistensi harian/bulanan/kuartalan/tahunan, tema gelap, dan filter periode; agregasi lintas modul, snapshot terbit di runtime, dan kebijakan koreksi tetap terbuka. |
 | A04 | Evaluasi organisasi dan divisi menggunakan indikator terdefinisi dalam mandat yang berlaku. Hasil agregat dapat ditelusuri tanpa membuka detail divisi bagi pihak tanpa hak. | Belum, 0 |
 | A05 | Bandingkan periode dan wilayah berdasar definisi, cakupan dan versi geografis yang tercatat. Jika dasar berbeda, tandai tidak sebanding atau hitung ulang transparan; jangan campur statistik elektoral dengan kinerja organisasi. | Belum, 0 |
 | A06 | Annual Executive Report menampilkan ringkasan, definisi, sumber dan keterbatasan. Hasil tahunan mempunyai draf, tinjauan eksplisit dan snapshot final yang tidak ditimpa oleh data terlambat; ikuti mandat pimpinan/PA. | Parsial, 0,5: laporan eksekutif berizin tersedia, bukan laporan tahunan berversi. |
