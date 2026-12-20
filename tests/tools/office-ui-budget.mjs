@@ -2,10 +2,12 @@ import console from 'node:console'
 import process from 'node:process'
 import { readFile,readdir } from 'node:fs/promises'
 import { posix } from 'node:path'
-import { URL } from 'node:url'
+import { fileURLToPath,URL } from 'node:url'
 import { gzipSync } from 'node:zlib'
+import {verifyApprovalRehearsalExcluded} from './approval-rehearsal-boundary.mjs'
 
 const root=new URL('../../apps/office/.cloudflare/output/v1/workers/default/assets/',import.meta.url)
+const approvalBoundary=await verifyApprovalRehearsalExcluded(fileURLToPath(new URL('../',root)))
 const html=await readFile(new URL('index.html',root),'utf8')
 const initial=[...html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g)].map(match=>match[1].slice(1))
 const entry=initial.filter(path=>path.endsWith('.js'))
@@ -33,5 +35,5 @@ const totals=[...seen].reduce((out,[name,size])=>{
   return out
 },{js:0,css:0})
 const limits={js:115000,css:6500}
-console.log(JSON.stringify({initialGzipBytes:totals,limits,privateChunk,initialAssets:[...seen.keys()]},null,2))
+console.log(JSON.stringify({initialGzipBytes:totals,limits,privateChunk,approvalBoundary,initialAssets:[...seen.keys()]},null,2))
 if (totals.js>limits.js||totals.css>limits.css) process.exitCode=1

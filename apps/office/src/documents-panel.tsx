@@ -83,7 +83,7 @@ export function DocumentsPanel({ endpoint }: { endpoint:string }) {
   }
   const label=kind==='document'?'Cari dokumen':'Cari template'
 
-  const detail=selection&&<DocumentViewer key={selection.id+':'+(selection.version??'latest')} endpoint={endpoint+'/'+selection.id} collectionEndpoint={endpoint}
+  const detail=selection&&<DocumentViewer key={selection.id+':'+(selection.version??'latest')} documentId={selection.id} kind={kind} collectionEndpoint={endpoint}
     version={selection.version} onSelect={(version)=>setSelection({id:selection.id,version})}
     onClose={()=>setSelection(undefined)} onSaved={refresh} />
   return <section className="files-browse" aria-label="Pusat dokumen">
@@ -209,10 +209,13 @@ function TemplatePicker({ endpoint,source,onSelect }: {endpoint:string;source?:S
   </div>
 }
 
-function DocumentViewer({ endpoint,collectionEndpoint,version,onSelect,onClose,onSaved }: {
-  endpoint:string;collectionEndpoint:string;version?:number;onSelect:(version?:number)=>void;onClose:()=>void;onSaved:()=>void
+function DocumentViewer({ documentId,kind,collectionEndpoint,version,onSelect,onClose,onSaved }: {
+  documentId:string;kind:Kind;collectionEndpoint:string;version?:number;onSelect:(version?:number)=>void;onClose:()=>void;onSaved:()=>void
 }) {
-  const {page,loading,error,refresh} = useOfficePage(endpoint+(version?'?version='+version:''),documentDetail)
+  const endpoint=collectionEndpoint+'/'+documentId
+  const {page:received,loading,error,refresh} = useOfficePage(endpoint+(version?'?version='+version:''),documentDetail)
+  const page=received&&exactVersion(received,{id:documentId,kind},version??received.version)
+  const detailError=error||(!loading&&received&&!page?'Respons tidak cocok dengan arsip atau versi yang dipilih.':'')
   const [busy,setBusy] = useState(false)
   const [confirm,setConfirm] = useState(false)
   const [failure,setFailure] = useState('')
@@ -261,9 +264,9 @@ function DocumentViewer({ endpoint,collectionEndpoint,version,onSelect,onClose,o
       <button className="files-text-button" type="button" aria-expanded={history} onClick={()=>setHistory(!history)}>Riwayat versi</button>
       {version!==undefined && <button type="button" onClick={()=>onSelect()}>Buka versi terkini</button>}
     </div>
-    {history&&page&&!loading&&!error&&<History key={page.id+':'+page.version} endpoint={endpoint} document={page} onSelect={onSelect}/>}
+    {history&&page&&!loading&&<History key={page.id+':'+page.version} endpoint={endpoint} document={page} onSelect={onSelect}/>}
     {loading && <DeskState kind="loading" title="Memuat dokumen"/>}
-    {error && <DeskState kind="error" title="Detail dokumen belum dapat dimuat" detail={error} action="Coba lagi" onAction={refresh} />}
+    {detailError && <DeskState kind="error" title="Detail dokumen belum dapat dimuat" detail={detailError} action="Coba lagi" onAction={()=>{setConfirm(false);refresh()}} />}
     {failure && <p role="alert">{failure}</p>}
     {page && !loading && <>
       <header className="desk-document-metadata">

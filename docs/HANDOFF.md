@@ -1,5 +1,16 @@
 # Development Handoff
 
+## Penguatan kandidat mandiri setelah `3a240bf`
+
+- **Calendar:** uji browser terarah di desktop dan viewport seluler memakai agenda sintetis, zona Los Angeles, dan API fixture. Kegagalan GET 503 bisa dicoba ulang tanpa memanggil provider; pratinjau dan konfirmasi tetap memakai WIB, pembatalan konfirmasi tidak menulis, dan GET 401 membersihkan pratinjau. Ini tidak menguji OAuth atau kalender nyata. Uji memakai konfigurasi loopback khusus, bukan suite default.
+- **Persetujuan:** UI tindak lanjut simulasi hanya dikompilasi saat Vite development dengan opt-in khusus. Konfigurasi rehearsal menolak mode build agar tidak menghasilkan paket release. `qa:ui-budget` sekarang memeriksa juga bahwa HTML, chunk browser dan bundle Worker yang dapat dipromosikan tidak menyertakan marker, aset atau endpoint simulasi ini. Gate diuji terpisah atas output lokal; tidak menjalankan deployment.
+- **A09:** unduhan PDF/XLSX menahan file dan audit persiapan jika basis arsip berubah selama render. Pemeriksaan internal mencakup sumber pengesahan yang sudah ada dan tanggal hingga mikrodetik; hash/identitas tidak diekspor dan tidak menambah SELECT atas catatan audit.
+- **Sekretariat:** pembaca dokumen memeriksa ID, jenis dan versi historis sebelum menampilkan isi, provenance atau aksi. Respons yang tidak sesuai tidak dapat membuka preview; retry tetap meminta versi yang dipilih. Tidak ada perubahan grant, scanner, atau retensi.
+
+**Bukti uji:** guard paket lulus 5 tes Node dan diperiksa pada build staging lokal dengan variabel opt-in simulasi sengaja diisi. Uji baru A09 lulus terpisah di PGlite/Hono. Chromium Calendar lulus desktop dan emulasi seluler; Sekretariat dan pemisahan formulir Persetujuan lulus desktop. Pengujian mobile untuk dua perubahan terakhir belum lulus penuh karena batas waktu runner. Semua ini bukti sintetis, bukan UAT atau provider live.
+
+**Penerimaan dan rilis:** tetap **60,5/85**. Kode dan bukti lokal bukan runtime login, restore PostgreSQL 17/ACL Storage, data kabupaten atau kunjungan resmi, maupun UAT fisik. Staging `3e206fe` tidak dipromosikan; production **NO-GO**, Google live dan Cron tetap nonaktif, tanpa biaya tambahan atau perubahan Rekhastha.
+
 ## Penutupan parsial setelah `f5f6ad1`
 
 - **G05 dan A05 selesai pada cakupan fixture sintetis.** Peta menampilkan receipt replay historis yang benar-benar dipersistenkan oleh operator terpisah. Kondisi terlambat menghasilkan cut-off baru; fakta dan hasil lama tetap. Laporan Eksekutif membandingkan dua wilayah atau dua periode dengan dasar sumber, periode WIB, versi/checksum batas, dan cakupan yang sebanding; menahan delta ketika dasar berbeda. Kedua alur lulus Chromium desktop/seluler dan tes terarah. Gate geografi resmi dan UAT staging dipisahkan.

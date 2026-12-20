@@ -4,6 +4,8 @@ Acuan: [matriks V1–V3.3](V1_V3_ACCEPTANCE_MATRIX.md) pada `4f4115a`, 57,5/85 (
 
 ## Tiga indikator yang berbeda
 
+Batch setelah `3a240bf` menambah bukti browser Calendar, pemeriksaan pemisahan paket Persetujuan simulasi, validasi identitas pembaca Sekretariat dan audit basis arsip pada unduhan final. Tidak ada ID tambahan yang ditutup. Gate scanner, sumber/versioning resmi, langkah restorasi dan UAT aktual tidak diganti bukti fixture.
+
 1. **Implementasi fitur:** inventaris bukti terbaru 49 selesai, 23 parsial, 13 terblokir berdasarkan kriteria, termasuk kriteria nonfitur. Untuk batch ini nilai fitur berdasarkan perilaku yang ditambah dan kriteria tertulis, bukan jumlah commit. Mandiri sasaran berarti dapat ditutup jika seluruh bukti dalam lingkup tertulis lulus, bukan sudah lulus.
 2. **Pengujian otomatis:** cek matriks/backlog 8/8; lint delta, typecheck kandidat dan build offline lulus. Startup 100.234 B JS / 5.827 B CSS gzip (batas 115.000 / 6.500). Bukti terarah mencakup browser sintetis G05/A05/V3-08, preview V2-10 dengan Hono/PGlite + RLS, rekonsiliasi PORA 8/8, unduhan asli yang dibuka Poppler/OpenPyXL dan simulasi pemicu WIB. Tidak ada klaim regresi final menyeluruh, UAT fisik, atau verifikasi Google live.
 3. **Rilis / UAT aktual:** staging aktif tetap `3e206fe`, promosi **HOLD**, production **NO-GO**. Restore PG17 actual + DDL/izin, ACL Storage HTTP terisolasi, receipt login asli v7, regresi kandidat gabungan dan UAT role/perangkat/provider yang relevan belum ditutup. Tidak boleh mengganti bukti ini dengan data fixture.

@@ -1,5 +1,7 @@
 # Persiapan promosi staging privat · Dot dan Codex
 
+**Pemeriksaan paket sebelum promosi:** pada kandidat setelah `3a240bf`, jalankan `pnpm qa:ui-budget` atas build yang sama dengan paket yang akan diperiksa. Selain anggaran awal, pemeriksa harus lulus pemisahan HTML/chunk browser/bundle Worker dari UI dan endpoint Persetujuan simulasi. Jangan mengganti atau menimpa file setelah pemeriksaan. Gagal pemeriksaan = HOLD; lulus bukan izin deploy dan tidak menggantikan bukti restore, ACL Storage, receipt login runtime, atau UAT. Formulir simulasi diuji dengan `AYN_APPROVAL_TASK_REHEARSAL=1 pnpm exec playwright test --config playwright.approval-rehearsal.config.ts` pada loopback development; ini bukan konfigurasi build rilis.
+
 **Keputusan saat ini: HOLD staging kandidat, production NO-GO.** Kandidat setelah PR #1 memakai [urutan 0038–0048 dan receipt v7](STAGING_PR1_0048_RELEASE.md). Bagian di bawah merekam persiapan sebelumnya untuk `b435310`/v6; jangan mengambil pin historis untuk build PR #1. Build terakhir yang terverifikasi menerima trafik adalah `3e206fe`; kandidat aplikasi tetap `b43531074b714c1400f4434e2933edf19af4743d` sampai ada perubahan kode aplikasi. Perubahan tool pemeriksaan rilis ini tidak mengubah Worker, artefak, DDL, data, akses, atau binding.
 
 Uji terfokus lokal: **8/8 lulus** pada Node test dan PGlite, termasuk penolakan receipt lama, role runner, grup NOLOGIN, dan sesi administrator yang hanya mengganti role. Tidak mengulang regresi aplikasi, latihan backup, atau UAT.

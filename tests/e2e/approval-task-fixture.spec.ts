@@ -8,7 +8,7 @@ import {sessionCookie} from '../../apps/api/src/access/auth'
 
 test('approved rehearsal creates a single audited task after explicit browser confirmation',async({page})=>{
   test.setTimeout(85_000)
-  test.skip(process.env.AYN_APPROVAL_TASK_REHEARSAL!=='1','Requires the explicit disposable executive preview')
+  test.skip(process.env.AYN_APPROVAL_TASK_REHEARSAL!=='1','Use playwright.approval-rehearsal.config.ts for the disposable loopback fixture')
   const db=new PGlite()
   const now=Math.floor(Date.now()/1000),expiry=now+86_400,token='4'.repeat(64)
   const approval=crypto.randomUUID()
@@ -36,6 +36,16 @@ test('approved rehearsal creates a single audited task after explicit browser co
     const app=fixtureApprovalTaskRoutes(async assertion=>assertion==='synthetic'?
       {subject:'ui-owner',email:'ui-owner@example.invalid',expiresAt:expiry}:undefined,
       (_env,mandate)=>scopePostgres(native,'ui-owner',token,mandate))
+    // Session presentation is local to the rehearsal. No worker or provider logins are used.
+    let signedIn=false
+    await page.route('**/api/v1/health',route=>route.fulfill({json:{status:'ok',appName:'AYN Office rehearsal'}}))
+    await page.route('**/api/v1/auth/session',route=>{
+      if(route.request().method()==='POST') signedIn=true
+      return signedIn?route.fulfill({json:{email:'ui-owner@example.invalid',mandates:[{
+        id:'ui-owner',workspaceId:'fixture-office',workspaceName:'Synthetic',role:'owner',
+        eventId:null,eventName:null,divisionId:null,divisionName:null,expiresAt:new Date(expiry*1000).toISOString(),
+      }]}}):route.fulfill({status:401,json:{error:{code:'unauthorized'}}})
+    })
     // Only presentation is bridged: the confirmed write goes to the actual restricted-role Hono/PGlite fixture.
     await page.route('**/api/v1/approvals/ui-owner',route=>route.fulfill({json:{canSubmit:false,next:null,entries:[{
       id:approval,title:'Persetujuan simulasi selesai',description:'Rincian rahasia simulasi',
@@ -61,7 +71,7 @@ test('approved rehearsal creates a single audited task after explicit browser co
     })
     await page.goto('/')
     await page.getByRole('button',{name:'Masuk',exact:true}).click()
-    await expect(page.getByRole('heading',{name:'Ringkasan hari ini'})).toBeVisible()
+    await expect(page.getByRole('heading',{name:'Ringkasan hari ini'})).toBeVisible({timeout:20000})
     await page.evaluate(()=>{location.hash='approval-title'})
     await page.getByRole('button',{name:'Lihat detail pengajuan'}).click()
     const detail=page.getByRole('dialog')

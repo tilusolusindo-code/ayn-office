@@ -12,7 +12,8 @@ import { NativeSheet } from './native-ui'
 import './approval-polish.css'
 import './premium-planning.css'
 
-const FixtureFollowUp=lazy(()=>import('./fixture-approval-task-form'))
+const FixtureFollowUp=import.meta.env.DEV&&import.meta.env.VITE_AYN_TEST_APPROVAL_FOLLOW_UP==='1'
+  ?lazy(()=>import('./fixture-approval-task-form')):null
 
 type Entry = ApprovalsPage['entries'][number]
 const statuses = { pending: 'Menunggu keputusan', approved: 'Disetujui', rejected: 'Ditolak', withdrawn: 'Ditarik' }
@@ -228,7 +229,7 @@ function ApprovalWorkspace({ mandateId,initialItem }: { mandateId: string;initia
                   {detail.status === 'pending' && !detail.reviewAvailable && (
                     <p className="approval-state">Mandat pemeriksa tidak lagi berlaku. Tarik pengajuan sebelum membuat yang baru.</p>
                   )}
-                  {detail.status==='approved' && detail.reviewAvailable &&
+                  {FixtureFollowUp && detail.status==='approved' && detail.reviewAvailable &&
                     location.origin.startsWith('http://127.0.0.1:') &&
                     document.querySelector('meta[name="ayn-local-approval-follow-up"]')?.getAttribute('content')===mandateId &&
                     <Suspense fallback={<p role="status">Memuat tindak lanjut simulasi…</p>}>
