@@ -25,8 +25,12 @@ import './final-visual-polish.css'
 import {DeskMark,DeskPageHeader,DeskState} from './desk-system'
 import {executiveReportId,executiveReportMandates} from './executive-report-model'
 import type {ExecutiveDestination,ExecutiveTarget} from './executive-queue'
+import {campaignMandates} from './v3-fixture-ui'
 const ExecutiveReport=lazy(()=>import('./executive-report'))
 const GisPanel=lazy(()=>import('./gis-panel'))
+const v3FixturesEnabled=import.meta.env.DEV&&import.meta.env.VITE_AYN_V3_FIXTURES==='true'
+const CampaignRegisterPanel=v3FixturesEnabled?lazy(()=>import('./campaign-register-panel')):null
+const campaignId='campaign-register-title'
 
 const groups=[
   {label:'Harian',detail:'Agenda, pekerjaan, dan kabar terbaru',items:[
@@ -37,6 +41,7 @@ const groups=[
   ]},
   {label:'Operasional',detail:'Kegiatan dan administrasi kantor',items:[
     [executiveReportId,'Laporan eksekutif','Ringkasan berizin dan sumber angka','folder'],
+    ...(v3FixturesEnabled?[[campaignId,'Operasi kampanye sintetis','Register kegiatan dan kunjungan','folder']] as const:[]),
     ['pora-title','PORA','Program dan kegiatan','folder'],
     ['gis-title','Peta wilayah','Lokasi dan wilayah kegiatan','pin'],
     ['finance-title','Keuangan','Kas dan anggaran','wallet'],
@@ -211,6 +216,12 @@ export default function WorkspaceModules({session,focusOnMount,settings}:{sessio
           <DeskPageHeader id={executiveReportId} title="Laporan eksekutif" kicker="Sumber data kantor" icon="folder"/>
           {active===executiveReportId&&<Suspense fallback={<DeskState kind="loading" title="Memuat laporan…"/>}>
             <ExecutiveReport mandates={session.mandates} go={navigate} drill={drill}/>
+          </Suspense>}
+        </section>}
+        {CampaignRegisterPanel&&campaignMandates(session.mandates).length>0&&<section hidden={active!==campaignId} className="agenda-panel office-module desk-page" aria-labelledby={campaignId}>
+          <DeskPageHeader id={campaignId} title="Operasi kampanye sintetis" kicker="Latihan lokal" icon="folder"/>
+          {active===campaignId&&<Suspense fallback={<DeskState kind="loading" title="Memuat register…"/>}>
+            <CampaignRegisterPanel mandates={session.mandates}/>
           </Suspense>}
         </section>}
         {availableGis&&<div hidden={active!=='gis-title'} className="agenda-panel office-module premium-map-route">

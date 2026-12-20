@@ -1,5 +1,16 @@
 # Development Handoff
 
+## V3.2/V3.3 · register lokal dan status publikasi
+
+Basis penilaian [matriks dan handoff Dot `164537b`](https://github.com/tilusolusindo-code/ayn-office/blob/164537bcebcf30286d69bf6ca85daf3440a8f179/docs/CODEX_FRONTEND_API_HANDOFF.md). Dua file schema frontend disalin persis dari commit itu. Pola integrasi berikutnya: gunakan schema yang sudah ada pada basis Dot dan terapkan delta frontend, tanpa menerapkan kembali cherry-pick Analytics `8312d7e`.
+
+- **C01**: panel register membaca mandat sebelum register. Scope workspace/event dicocokkan dengan sesi, periode WIB 1–92 hari memakai akhir eksklusif, filter jenis/status dan cursor dipertahankan pada halaman berikutnya. Rencana, realisasi dan bukti nonpersonal dipisah. Belum ada tautan sumber berizin atau API tulis untuk C02.
+- **A10/A11**: panel snapshot Agenda membaca status dahulu. Hanya publikasi terbit dengan tanggal, versi, waktu terbit dan cakupan WIB yang cocok menampilkan angka. Selagi menunggu, publikasi sebelumnya bisa dibuka secara eksplisit dengan tanggalnya. Belum ada API Annual Executive Report lintas modul, penyimpanan/penerbitan tahunan, ekspor, atau penjadwalan cloud.
+
+Kedua panel hanya aktif pada Vite development dengan `VITE_AYN_V3_FIXTURES=true` dan workspace sintetis. Uji E2E `tests/e2e/v3-local-bridge.spec.ts` memakai bridge Dot di worktree integrasi terpisah pada `164537b`, dengan persona sintetis dan tanpa meneruskan kredensial browser. V1-24 ditunda sampai UAT perangkat di staging; V2-12 masih membutuhkan definisi, sumber data berizin dan cakupan KPI lintas modul. Tidak ada ID rilis penuh yang dapat ditutup dari bridge baca-saja. Production **NO-GO**.
+
+Bukti: 9 tes router/bridge PGlite dan 2 skenario Chromium desktop/mobile lulus. Lint terfokus, typecheck, build dan anggaran startup (105.790 B JS / 5.647 B CSS gzip) lulus. Inspeksi aset browser build mode produksi memastikan panel dan path fixture dibuang walau flag lokal disetel. Untuk E2E ulang pada basis Dot yang sudah diberi delta frontend: `CLOUDFLARE_CF_FETCH_ENABLED=false VITE_AYN_V3_FIXTURES=true pnpm exec playwright test tests/e2e/v3-local-bridge.spec.ts --workers=1`.
+
 ## Frontend Codex · tanggal laporan dan ketepatan briefing
 
 [Matriks `42cf962`](CODEX_FRONTEND_CRITERIA.md) menjadi acuan penilaian. V1-24: tanggal Laporan Eksekutif dapat dikosongkan dan diedit tanpa nilai dipulihkan paksa. Input memberi deskripsi validasi dan Agenda resmi menyembunyikan ringkasan yang tidak cocok sampai tanggal valid. V2-12: Beranda memeriksa endpoint briefing berizin jika halaman pertama belum lengkap dan tidak berisi agenda tersisa. Linimasa menandai cakupan parsial, kegagalan briefing dapat dicoba ulang, dan briefing pada panel Agenda dimuat saat panel aktif dan bagian briefing dibuka.
