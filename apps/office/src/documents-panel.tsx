@@ -6,6 +6,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useOfficePage } from './office-page'
 import {exactSourceMetadata,sourceHistoryPath} from './document-provenance'
+import {findSavedDocumentText} from './document-text-search'
 import type {DocumentSource} from './document-provenance'
 import { DeskState } from './desk-system'
 import { NativeSheet } from './native-ui'
@@ -270,6 +271,7 @@ function DocumentViewer({ endpoint,collectionEndpoint,version,onSelect,onClose,o
         <p>Versi {page.version} · {page.status==='final'?'Final':page.kind==='document'?'Draf':'Template'}</p>
         {page.kind==='document'&&page.source&&<TemplateProvenance key={page.source.id+':'+page.source.version} source={page.source} endpoint={collectionEndpoint}/>}
       </header>
+      <DocumentTextFind key={page.id+':'+page.version} text={page.content} version={page.version}/>
       {page.canEdit && version===undefined ? <form className="native-register-form" key={page.version} onSubmit={(event)=>void change(event,false)}>
         <fieldset className="agenda-fields" disabled={busy}>
           <label className="agenda-span">Judul versi<input name="title" defaultValue={page.title} maxLength={160} required /></label>
@@ -285,6 +287,29 @@ function DocumentViewer({ endpoint,collectionEndpoint,version,onSelect,onClose,o
         <button type="button" disabled={busy} onClick={()=>setConfirm(false)}>Batal</button>
       </form>:<button type="button" disabled={busy} onClick={()=>setConfirm(true)}>Finalisasi dokumen</button>)}
     </>}
+  </section>
+}
+
+function DocumentTextFind({text,version}:{text:string;version:number}) {
+  const [open,setOpen]=useState(false)
+  const [query,setQuery]=useState('')
+  const result=open?findSavedDocumentText(text,query):undefined
+  return <section aria-label="Pencarian isi dokumen">
+    <button className="files-text-button" type="button" aria-expanded={open} onClick={()=>{setOpen(!open);setQuery('')}}>
+      <FileGlyph type="search"/> {open?'Tutup pencarian isi':'Cari di isi dokumen'}
+    </button>
+    {open&&<div>
+      <label>Cari teks tersimpan<input type="search" autoComplete="off" value={query} onChange={event=>setQuery(event.target.value)} maxLength={100}/></label>
+      <p className="files-search-scope">Isi tersimpan versi {version} saja; tidak termasuk perubahan yang belum disimpan atau lampiran.</p>
+      {query.trim()&&result&&<>
+        <p className="files-search-scope" role="status">{result.total===0?'Teks tidak ditemukan.':
+          result.total+' cocok'+(result.entries.length<result.total?' · menampilkan '+result.entries.length:'')+'.'}</p>
+        {result.entries.length>0&&<ol aria-label="Hasil pencarian isi">
+          {result.entries.map((item,index)=><li key={index}><small>Baris {item.line}</small>
+            <p className="desk-document-text">{item.left}<mark>{item.match}</mark>{item.right}</p></li>)}
+        </ol>}
+      </>}
+    </div>}
   </section>
 }
 
