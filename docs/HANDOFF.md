@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Desain V1 dikunci · Production NO-GO
+
+Pemilik menyetujui desain V1; koreksi minor aktif di [staging privat](https://ayn-office-postgres-staging.adityaluthfifatih.workers.dev/?build=3ceab00). SHA 3ceab00cf05df3cc7293fee70c068776be6147d0, Worker 65785aa0-0393-4951-8699-e865f3f36b13, deployment a787756c-c98a-4e2c-a0d0-b8236a2e8e95, rollback 13993be6-5d42-4607-a138-8b66f7ce19b6. Enam skenario browser lulus; bar sistem/keyboard perangkat fisik belum disahkan. Root, aset, manifest, dan health tetap di balik Cloudflare Access. [Satu checklist operator dan pemilik](V1_DESIGN_LOCK_RELEASE_CHECKLIST.md) menggantikan daftar tersebar: Google/Push nyata, scanner privat, histori, dan target production yang belum tersedia. Tidak ada provisioning, migrasi nyata, atau deploy production.
+
 ## UI V1 — pemolesan terakhir, UAT final
 
 Pemilik menyetujui fondasi visual 0d9a017; Beranda dan logo tetap utuh. [Staging privat](https://ayn-office-postgres-staging.adityaluthfifatih.workers.dev/?build=35a1897) aktif 100%; sumber 35a18971ca13897db3478ddfb732e1037605e639; Worker 13993be6-5d42-4607-a138-8b66f7ce19b6; deployment ce7b0dcc-be86-458e-9ef6-93ab1cd4f782; rollback e6ec702b-6a87-4b51-8ec3-62f3f15b3bd6. [Checklist UAT perangkat](V1_FINAL_VISUAL_POLISH.md). 14 tes browser terfokus lulus; bar sistem dan keyboard fisik Android/iPhone masih harus diperiksa. Aset/manifest/health tetap ditutup Cloudflare Access. Backend byte-identik, tidak ada aktivasi penyedia atau perubahan production.
