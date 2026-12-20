@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Completion Sprint · typecheck monorepo pada kandidat lokal
+
+Typecheck gabungan exact backend `c9e889c` + overlay frontend/test Codex `f5f0b6e` menemukan modul fixture yang mengimpor `zod` tanpa dependency langsung di `@ayn/api`. Menambahkan **versi 4.6.7 yang sudah dipakai dan terkunci di workspace**, hanya satu deklarasi dan importer lock; pnpm 11.25.0 `--lockfile-only --offline` lulus. `tsc -p tsconfig.json` kemudian exit 0 pada sumber kandidat dan subset tes yang dimaterialkan. Regresi jadwal Google/Push **4/4** lulus pada worktree gabungan, termasuk pin kalender wajib, tanpa Cron, Secret atau provider nyata. Ini belum regresi browser lengkap atau izin promosi staging. Matriks tetap **51,5/85 (61%)**.
+
 ## Completion Sprint · workflow laporan dan operator GIS
 
 A06/A09: [router fixture](../apps/api/src/analytics/annual-executive-artifact-routes.ts) menyelesaikan draft → permintaan review eksplisit → keputusan owner berbeda → final. Draft tidak berubah setelah data tambahan, draft belum lengkap tidak bisa final; 2 tes PGlite HTTP. G05: [router operator fixture](../apps/api/src/gis/geographic-replay-operator-fixture-routes.ts) menyimpan replay terotorisasi satu kali dan GET terpisah membaca artefak yang sama; masukan 2 KiB, idempotensi, cutoff drift 409, blokir akses/mode salah; 2 tes PGlite HTTP. C01: [bridge mandiri](../tests/support/v3-campaign-lineage-fixture.ts) siap dipakai tanpa jaringan; 4 tes PGlite dan typecheck terfokus. [Kontrak](CODEX_FRONTEND_API_HANDOFF.md) diperbarui. Tidak mengubah kode Codex, runtime staging/production atau jadwal; [matriks](V1_V3_ACCEPTANCE_MATRIX.md) **51,5/85 (61%)** karena kriteria operasional tetap terbuka.
