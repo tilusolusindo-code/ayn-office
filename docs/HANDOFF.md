@@ -1,5 +1,11 @@
 # Development Handoff
 
+## Staging · koreksi UAT fisik `05d5fbb`
+
+[Staging privat](https://ayn-office-postgres-staging.adityaluthfifatih.workers.dev/?build=05d5fbb) aktif 100% dari `05d5fbb5da05bd5287816ca1397e2d2a579d0658` (Worker `4c057ba5-2ce3-4f84-ae46-b1215e8dc7c2`, deployment `d01da860-780f-4dcd-a044-c477f6c746f3`, rollback aplikasi `068345d6-4d86-4915-bc30-b55a23503051` dari `4620310`). Tujuh rute edge tetap 302 ke Access. Kebijakan satu akun + TOTP, preview off, Cron kosong dan sebelas binding sesuai, API byte-identik. Label **Profil dan pengaturan → Keamanan dan bantuan → Build staging** berasal dari SHA yang disisipkan pada HTML saat packaging oleh `stampStagingBuild`, bukan query URL.
+
+Verifikasi: 8 unit, 1 uji stempel artefak, 14 skenario Chromium desktop/mobile dan 6 skenario WebKit dengan viewport iPhone 11 melalui HTTPS sintetis. WebKit bukan perangkat iOS fisik. Dua tema menunjukkan warna penanda hanya pada tanggal beragenda. Startup 104.608 B JS dan 6.246 B CSS gzip; typecheck/lint terfokus lulus. [Bukti fisik dan agregat kalender](V1_V3_PHYSICAL_UAT_2026-12-20.md) serta [blocker manual](V1_V3_MANUAL_GATES.md). Production NO-GO.
+
 ## Koreksi perangkat dan dua alur independen
 
 Temuan angka titik kalender direproduksi pada CSS, lalu dibatasi ke tanggal yang benar-benar aktif. Hitung staging baca-saja menemukan 19 dan 20 Desember pada filter Ruang kerja. Date field laporan/tenggat ditahan pada kontainer, fokus tetap tersedia untuk kontrol, judul internal tidak punya bingkai merah, teks/ikon/cap WIB dirapikan. Label build disisipkan hanya pada HTML staging dengan SHA sumber lengkap. Beranda dan design system V1 tetap menjadi acuan. V2 menambah perbandingan dua versi dokumen tersimpan yang diverifikasi ulang berdasarkan mandat; V3 memperjelas status serah terima dan tautan kedaluwarsa dari halaman yang diizinkan. Tidak ada model, OCR, aksi otomatis, migrasi nyata, atau deployment production.

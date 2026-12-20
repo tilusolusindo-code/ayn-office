@@ -48,6 +48,13 @@ Prioritas: **P0** dikerjakan tanpa provider/hosting/data nyata; **P1** sesudah k
 - **V3.3:** Komparasi PORA/Agenda kantor berjalan pada tanggal WIB yang sama, mencatat angka masing-masing halaman menurut wilayah dan menghitung titik bersama sekali. Keduanya harus selesai sebelum angka gabungan tampil. Tidak memakai agenda pribadi, geocoding, pengiriman data atau batas wilayah resmi.
 - **V2.4/V3.4 dan V3.1:** model/otomasi belum dinyalakan, metrik/saran baru masih perlu keputusan, dan pemulihan production tidak bisa disimpulkan dari rollback staging. [Daftar blocker manual V1–V3](V1_V3_MANUAL_GATES.md).
 
+### Increment UAT fisik berikutnya
+
+- **V1:** Android meluluskan scroll dengan keyboard, penghitung Tugas dan waktu Notifikasi. iPhone 11 meluluskan safe area/dark mode dan empat alur yang dicoba. Kalender diperiksa terhadap dua tanggal beragenda kantor di workspace sintetis; CSS yang mewarnai tanggal kosong dikoreksi. Retest koreksi UAT perangkat dan bar sistem tetap terbuka. 
+- **V2.3:** Compare dua versi tersimpan memeriksa ulang izin untuk keduanya, lalu menampilkan perubahan teks terbatas secara lokal. Tidak membuka lampiran, OCR, maupun mengirim data.
+- **V3.2:** Riwayat serah terima membedakan menunggu, diterima, atau ditutup dari halaman undangan tersedia; tidak menyatakan mandat penerus masih aktif. Tidak ada aksi otomatis.
+- [Bukti UAT fisik dan pemeriksaan baca-saja](V1_V3_PHYSICAL_UAT_2026-12-20.md) · [daftar blocker manual terpadu](V1_V3_MANUAL_GATES.md).
+
 ## Urutan kerja hari ini
 
 1. Pertahankan bukti [UAT Android pada `04604c9`](V1_ANDROID_UAT_2026-12-20.md). Kembangkan P0 pada branch V2/V3, simpan checkpoint terpisah, dan jalankan pengujian terfokus tanpa mengulang suite backend lama.
