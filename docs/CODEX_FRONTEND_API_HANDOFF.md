@@ -10,8 +10,8 @@
 
 | Area | Kontrak untuk frontend | Status |
 | --- | --- | --- |
-| Agenda V1/V2 | Endpoint Agenda v1 dan perilaku pagination tetap. Mode bulanan yang sudah aktif menggunakan halaman pertama dengan label cakupan. | Staging aktif dari `4bba853`. Jangan ubah makna angka menjadi total jika `next` tidak null. |
-| Analytics V3.3 · Agenda kantor | [GET analytics/agenda](API_CONTRACTS.md#v33--analytics-agenda-kantor), `agendaAnalyticsPath`, `agendaAnalyticsQuery`, `agendaAnalyticsResponse` dari `@ayn/contracts`. | Terimplementasi di branch backend dan teruji dengan PostgreSQL sintetis. Belum dipromosikan ke staging bersama; gunakan contoh/mocks berstruktur sama. |
+| Agenda V1/V2 | Endpoint Agenda v1 dan perilaku pagination tetap. Mode bulanan yang sudah aktif menggunakan halaman pertama dengan label cakupan. | Tampilan dasar dimulai dari `4bba853`; kandidat terpadu kini `3e206fe`. Jangan ubah makna angka menjadi total jika `next` tidak null. |
+| Analytics V3.3 · Agenda kantor | [GET analytics/agenda](API_CONTRACTS.md#v33--analytics-agenda-kantor), `agendaAnalyticsPath`, `agendaAnalyticsQuery`, `agendaAnalyticsResponse` dari `@ayn/contracts`. | Teruji dengan PostgreSQL sintetis dan aktif di staging privat `3e206fe` pada branch integrasi terpisah. UAT autentik belum ditutup; pakai contoh/mocks untuk pengujian lokal. |
 | GIS V3.1 | [Kontrak lokasi existing](GIS_AGENDA_CATALOG.md) untuk staging. [Rekonsiliasi geografi fixture](../packages/contracts/src/geographic-history.ts) hanya internal. | Belum ada endpoint Dynamic Dapil, GIS histori, statistik elektoral atau impor batas resmi. Jangan membuka rute rekaan ataupun menganggap fixture sebagai data resmi. |
 | Campaign Operations V3.2 | Gunakan kontrak Agenda/Tugas/PORA yang sudah tersedia hanya untuk modul asal. | Belum ada kontrak aktif register kampanye, coverage atau heatmap kampanye. |
 | Annual Executive Report V3.3 | Analitik Agenda ini boleh jadi sumber terbatas, bukan snapshot laporan atau indikator dampak. | Belum ada endpoint laporan tahunan, PDF/Excel tahunan, manifest snapshot, atau job analitik 03.00 / laporan 06.00 WIB. |
@@ -34,7 +34,7 @@
 - Gunakan sesi dan fetch same-origin dengan `cache: 'no-store'`. Jangan simpan respons privat di localStorage atau cache PWA.
 - Buat state loading, error, kosong dan non-otorisasi terpisah. **Nol pada respons 200** berarti tidak ada baris aktif yang cocok dalam database saat itu; 401/404/503 bukan nol. Jangan jatuhkan diam-diam hitungan parsial frontend ke angka total.
 - Tampilkan tahun dan periode WIB, serta jelaskan bahwa statistik ini merangkum entri Agenda kantor yang **dimulai** pada periode pilihan dan masih aktif. Jangan interpretasikan angka sebagai dampak program, dukungan politik atau indikator cakupan geografi.
-- Jangan mengganti alur staging yang bekerja sampai endpoint tersedia dan UAT lintas branch lulus.
+- Pertahankan fallback saat endpoint tidak tersedia. UAT autentik kandidat masih terbuka.
 
 ## Gerbang sebelum integrasi
 

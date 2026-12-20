@@ -1,6 +1,6 @@
 # AYN Office V1–V3.3 · daftar tindakan manual
 
-Ini daftar keputusan/pengujian yang belum bisa dibuktikan secara mandiri. Bukan permintaan untuk membuka production. Jangan kirim password, OTP, OAuth secret, VAPID private key, token, dokumen asli, atau dump di chat.
+Ini daftar keputusan/pengujian yang belum bisa dibuktikan secara mandiri. Pada [staging `3e206fe`](https://ayn-office-postgres-staging.adityaluthfifatih.workers.dev/?build=3e206fe), cek Analytics Agenda 12/4/1 bucket WIB dan navigasi keyboard memakai satu sesi pemilik; hasil browser/edge tidak menggantikan UAT autentik. Bukan permintaan untuk membuka production. Jangan kirim password, OTP, OAuth secret, VAPID private key, token, dokumen asli, atau dump di chat.
 
 | Prioritas | Yang dibutuhkan | Bukti agar lulus |
 | --- | --- | --- |

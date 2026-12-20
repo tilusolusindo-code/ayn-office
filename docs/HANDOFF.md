@@ -1,5 +1,11 @@
 # Development Handoff
 
+## Staging privat · integrasi Codex 515cdd0
+
+[Staging](https://ayn-office-postgres-staging.adityaluthfifatih.workers.dev/?build=3e206fe) memakai `3e206fe8c9ac2d5d99128c86dfa4f164cdb563f9` pada branch `integration/v3-private-515cdd0`, Worker `37eb32ba-88ad-4673-8d69-a65da42c99e3`, deployment `8ed3945e-0fd8-4368-a44d-2b918b419063`, trafik 100%. Rollback kode ke Worker `1d0a76a0-db0e-4899-94da-4c4f68cbab2b` (build `4bba853`); konfigurasi dan basis data tidak berubah. [Catatan kandidat](https://github.com/tilusolusindo-code/ayn-office/blob/3e206fe8c9ac2d5d99128c86dfa4f164cdb563f9/docs/STAGING_INTEGRATION_515CDD0.md): sembilan blob frontend/tes Codex dipakai persis, tanpa perubahan pada branch Codex atau pengulangan cherry-pick API.
+
+Bukti kandidat: empat tes HTTP PostgreSQL/RBAC dan enam skenario browser desktop/seluler, lint, typecheck dan budget JS/CSS lulus. Verifikasi cloud: delapan rute anonim termasuk Analytics diarahkan ke Access yang sama; kebijakan satu akun/TOTP, 11 binding, preview off dan **Cron kosong** tetap. Verifikasi itu bukan sesi autentik pemilik. UAT fokus: **Laporan Eksekutif → Analitik agenda kantor → Bulanan, Kuartalan, Tahunan**, dan uji fokus keyboard tanpa pindah rute. Tidak perlu mengulang Storage/PWA tanpa regresi. Data sintetis saja; Google/Push live dan jadwal snapshot/publikasi tetap nonaktif. Production **NO-GO**.
+
 ## V3.1 · provenance dua versi batas sintetis
 
 [Validator G03](../packages/contracts/src/geographic-boundary-provenance.ts) mewajibkan metadata rilis fixture, versi/periode/CRS/atribusi, geometri persegi terbatas dan checksum konten. Wrapper memvalidasi **kedua versi** sebelum replay dan membawa provenance keduanya bersama keluaran. Checksum bukan tanda tangan penerbit; status keluaran tidak pernah resmi. Tidak mengubah koordinat/histori sumber, tidak ada proteksi akses baru, endpoint, impor nyata atau migrasi. Bukti 5 tes terfokus, lint dan typecheck. G03 parsial, G09 tetap terblokir. [Matriks](V1_V3_ACCEPTANCE_MATRIX.md) menjadi **45/85 poin (53%)**; V3.1 **28%**, kelompok lain tetap. Staging runtime tidak memakai helper offline ini.
