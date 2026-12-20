@@ -1,3 +1,4 @@
+/* global structuredClone */
 import process from 'node:process'
 import { URL } from 'node:url'
 import assert from 'node:assert/strict'
@@ -217,6 +218,7 @@ try {
   assert.deepEqual(grants,{letter_write:false,checklist_retime:false})
   await pg.transaction(tx=>rehearse(tx,source,authoritativeHash))
   assert.equal((await pg.query('SELECT count(*)::int AS n FROM ayn_office.sessions')).rows[0].n,0)
+  if(process.env.AYN_SYNTH_HISTORY_PROOF==='1')process.stdout.write('AYN_HISTORY_RECEIPT '+JSON.stringify({kind:'operational-timestamps',tables:recordNames.filter(name=>name!=='team_tasks')})+'\n')
   process.stdout.write('Verified bounded operational replay: letter/disposition + checklist audit exact timestamps and digest; unauthorized actor, altered evidence, and rollback checked.\n')
 } finally {
   sqlite.close()

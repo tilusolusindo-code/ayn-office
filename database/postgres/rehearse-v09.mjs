@@ -8,6 +8,7 @@ import { URL } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
 import { PGlite } from '@electric-sql/pglite'
 import { checkPrivateAssetParity } from './check-private-asset-parity.mjs'
+import { verifyIndependentSyntheticRestore } from './synthetic-restore-evidence.mjs'
 import { inspectSyntheticInventory } from './history-inventory.mjs'
 import { chronologicalHistory } from './history-timeline.mjs'
 import { planTeamReplay } from './history-team.mjs'
@@ -664,7 +665,8 @@ try {
     assert.deepEqual(canonical(source.prepare('SELECT '+cells(columns,name)+' FROM '+quote(name)).all()),canonical(rows))
   }
   assert.equal(source.prepare('SELECT COUNT(*) AS count FROM push_demo_devices').get().count,1)
-  console.log(JSON.stringify({status:'verified',tables,inventory,
+  const independentRestore=await verifyIndependentSyntheticRestore({root,source,target,committedDir:join(root,'commit-target'),sourceJson,sourceDir,projections})
+  console.log(JSON.stringify({status:'verified',tables,inventory,independentRestore,
     objects:parity.target.objects,creditsRemaining:10,sourceUnchanged:true,rollbackDatabaseAndFiles:true,requiresNewSessionAndOptIn:true,financeProofRuntimeGuardPreserved:true,lpjSnapshotParity:true,teamTransferGenerationParity:true,approvalDecisionParity:true,financeBudgetTimelineParity:true,poraAccessClosureParity:true,agendaEvidenceReplay:true,cmsRevisionExportParity:true,iamNotificationAuditLinkParity:true,teamAttachmentAuditParity:true},null,2))
 } finally {
   try {source.close();await target.close()} finally {await rm(root,{recursive:true,force:true})}

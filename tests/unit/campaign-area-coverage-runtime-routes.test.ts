@@ -77,18 +77,21 @@ function request(path:string,actor:Person|null='owner',options:{
 }
 
 it('reads native authorized synthetic area counts and masks area cells for event-scoped readers',async()=>{
-  const read=await request(endpoint('owner-mandate')+period+'&kind=activity')
+  const read=await request(endpoint('owner-mandate')+period+'&kind=activity&includePlanComparison=yes')
   expect(read.status).toBe(200)
   expect(read.headers.get('Cache-Control')).toBe('no-store')
   const data=runtimeCampaignAreaCoverage.parse(await read.json())
   expect(data).toMatchObject({metric:'current_linked_campaign_activity',locationCatalog:'synthetic',
-    state:'current_links_complete',completedEntries:1,cells:[{area:'north',count:1},{area:'south',count:0}]})
+    state:'current_links_complete',completedEntries:1,plannedAreaComparison:{status:'known',plannedAreas:1,areasWithCompletion:1,areasWithoutCompletion:0},cells:[{area:'north',count:1},{area:'south',count:0}]})
   expect(JSON.stringify(data)).not.toContain(agenda)
   expect(JSON.stringify(data)).not.toContain('Never published')
-  const restricted=await request(endpoint('lead-mandate')+period,'lead')
+  const previousConsumer=await request(endpoint('owner-mandate')+period)
+  expect(previousConsumer.status).toBe(200)
+  expect(await previousConsumer.json()).not.toHaveProperty('plannedAreaComparison')
+  const restricted=await request(endpoint('lead-mandate')+period+'&includePlanComparison=yes','lead')
   expect(restricted.status).toBe(200)
   expect(runtimeCampaignAreaCoverage.parse(await restricted.json())).toMatchObject({
-    state:'location_scope_unavailable',cells:null,attributedEntries:null,
+    state:'location_scope_unavailable',cells:null,attributedEntries:null,plannedAreaComparison:null,
   })
 })
 
@@ -108,6 +111,7 @@ it('fails closed before repository access when feature is off or request is not 
     [await request(endpoint('owner-mandate',other)+period),404],
     [await request(path+'&from=2026-01-04'),400],
     [await request(path+'&context=unknown'),400],
+    [await request(path+'&includePlanComparison=no'),400],
     [await request(path,'owner',{method:'POST',unavailable:true}),404],
     [await request(path,'owner',{unavailable:true}),503],
   ]
@@ -116,4 +120,47 @@ it('fails closed before repository access when feature is off or request is not 
     expect(result.headers.get('Cache-Control')).toBe('no-store')
     expect(await result.json()).not.toHaveProperty('cells')
   }
+})
+
+it('counts comparable planned areas with zero completed records and withholds a denominator for shared/unmapped plans',async()=>{
+  const register=postgresCampaignRegister(scope())
+  const links=postgresCampaignSourceLinks(scope())
+  const add=async(n:number)=>{
+    const result=await register.command(office,campaign,{action:'create',entryId:id(n),requestId:id(n+100),
+      expectedVersion:0,kind:'activity',title:'Synthetic plan',startsAt:'2026-01-02T18:00:00.000Z',endsAt:'2026-01-02T19:00:00.000Z'})
+    expect(result.status).toBe('recorded')
+  }
+  const read=async(query=period)=>{
+    const response=await request(endpoint('owner-mandate') +query+'&includePlanComparison=yes')
+    expect(response.status).toBe(200)
+    return runtimeCampaignAreaCoverage.parse(await response.json())
+  }
+  await db.exec('RESET ROLE')
+  try {
+    await db.query(`INSERT INTO ayn_office.agenda_entries
+      (workspace_id,id,owner_subject,visibility,title,location,notes,starts_at,ends_at,status,version,created_at,updated_at,updated_by,synthetic_location_id)
+      VALUES($1,$2,'owner','office','Synthetic south','Not inferred','Never published',1,2,'scheduled',1,1,1,'owner','taman-selatan')`,[office,id(4)])
+  }finally{
+    await db.exec('SET ROLE ayn_staging_iam_agenda')
+  }
+  await add(19)
+  expect((await register.command(office,campaign,{action:'cancel',entryId:id(19),requestId:id(52),expectedVersion:1})).status).toBe('recorded')
+  await add(20)
+  expect(await links.attach(office,campaign,id(20),{kind:'agenda',sourceId:id(4),requestId:id(50)})).toBe('recorded')
+  expect((await read()).plannedAreaComparison).toMatchObject({
+    status:'known',plannedAreas:2,areasWithCompletion:1,areasWithoutCompletion:1,eligiblePlanEntries:2,mappedPlanEntries:2,
+    areas:[{area:'north',plannedEntries:1,completedEntries:1},{area:'south',plannedEntries:1,completedEntries:0}],
+  })
+  expect((await read('?from=2026-01-04&toExclusive=2026-01-05')).plannedAreaComparison).toMatchObject({
+    status:'no_eligible_plans',eligiblePlanEntries:0,plannedAreas:null,
+  })
+  await add(21)
+  await add(22)
+  expect(await links.attach(office,campaign,id(22),{kind:'agenda',sourceId:agenda,requestId:id(51)})).toBe('recorded')
+  const incomplete=await read()
+  expect(incomplete.plannedAreaComparison).toMatchObject({
+    status:'incomplete',plannedAreas:null,areasWithCompletion:null,areasWithoutCompletion:null,areas:null,
+    eligiblePlanEntries:4,mappedPlanEntries:1,sharedPlanEntries:2,unmappedPlanEntries:1,
+  })
+  expect(incomplete).toMatchObject({state:'current_links_complete',completedEntries:1})
 })

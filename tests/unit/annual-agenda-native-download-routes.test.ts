@@ -3,12 +3,13 @@ import {createRequire} from 'node:module'
 import {PGlite} from '@electric-sql/pglite'
 import {expect,it} from 'vitest'
 import {annualAgendaArtifactPath} from '../../packages/contracts/src/annual-agenda-runtime'
-import {annualAgendaDownloadPath} from '../../packages/contracts/src/annual-agenda-download'
+import {annualAgendaDownloadPath,annualAgendaManifestPath,annualAgendaManifestResponse} from '../../packages/contracts/src/annual-agenda-download'
 import type {AnnualAgendaDownloadFormat} from '../../packages/contracts/src/annual-agenda-download'
 import {annualAgendaRuntimeRoutes} from '../../apps/api/src/analytics/annual-agenda-runtime-routes'
 import {annualAgendaNativeDownloadRoutes} from '../../apps/api/src/analytics/annual-agenda-native-download-routes'
 import {hashToken} from '../../apps/api/src/access/repository'
 import {sessionCookie} from '../../apps/api/src/access/auth'
+import {createPostgresStaging} from '../../apps/api/src/postgres-staging'
 
 const {strFromU8,unzipSync}=createRequire(new URL('../../apps/api/package.json',import.meta.url))('fflate') as {
   strFromU8:(bytes:Uint8Array)=>string;unzipSync:(bytes:Uint8Array)=>Record<string,Uint8Array>;
@@ -64,12 +65,35 @@ it('serves the signed-off native archive only; logs each finite download without
         body:opts.body,
       },{...env,APP_MODE:opts.mode??env.APP_MODE})
     }
+    const worker=createPostgresStaging(verify,()=>({
+      query:db.query.bind(db),transaction:db.transaction.bind(db),close:async()=>{},
+    }))
+    const fetchManifest=(actor:Actor,ws=workspace,mandate='annual-'+actor,enabled=true)=>worker.fetch(
+      new Request(origin+annualAgendaManifestPath(ws,artifact,mandate),
+        {headers:{'Cf-Access-Jwt-Assertion':actor,Cookie:sessionCookie+'='+token(actor)}}),
+      {...env,AYN_HYPERDRIVE:{connectionString:'postgresql://fixture.invalid/staging'},
+        ...(enabled?{ENABLE_POSTGRES_STAGING_V33:'true'}:{})},
+    )
     expect((await launch('pa',{action:'capture',year})).status).toBe(204)
+    expect((await fetchManifest('pa')).status).toBe(404)
     expect((await fetchFile('pdf','pa')).status).toBe(404)
     expect((await launch('pa',{action:'request_review'})).status).toBe(204)
     expect((await launch('owner',{action:'review',decision:'approve'})).status).toBe(204)
     expect((await fetchFile('xlsx','owner')).status).toBe(404)
     expect((await launch('owner',{action:'finalize'})).status).toBe(204)
+    expect((await fetchManifest('pa','annual-other')).status).toBe(404)
+    expect((await fetchManifest('pa',workspace,'annual-owner')).status).toBe(404)
+    expect((await fetchManifest('outside')).status).toBe(404)
+    expect((await fetchManifest('pa',workspace,'annual-pa',false)).status).toBe(404)
+    const manifest=await fetchManifest('pa')
+    expect(manifest.status).toBe(200)
+    expect(manifest.headers.get('cache-control')).toBe('private, no-store')
+    const rawManifest=await manifest.text()
+    expect(rawManifest).not.toMatch(/example\.invalid|Sensitive location|Private memo|FORMULA|annual-owner|annual-pa/)
+    expect(annualAgendaManifestResponse.parse(JSON.parse(rawManifest))).toMatchObject({
+      annual:2,quarterly:[1,0,0,1],approvedByRole:'owner',separationOfDuties:true,
+      sourceRecordVersions:'not_recorded',attachments:'not_included',lateDataPolicy:'final_not_recomputed',
+    })
 
     for(const options of [
       {disabled:true},{mode:'production'},{ws:'annual-other'},{mandate:'annual-owner'},
@@ -99,6 +123,8 @@ it('serves the signed-off native archive only; logs each finite download without
     const source=strFromU8(secondSheet)
     expect(summary).toContain('<c r="B7" t="n"><v>2</v></c>')
     expect(source).toContain('Tidak mencakup agenda pribadi, kas, dampak')
+    expect(source).toContain('agenda-scheduled-wib-start-v1')
+    expect(source).toContain('Disahkan Pimpinan berbeda')
     expect(summary+source).not.toMatch(/<f[\s>]|example\.invalid|annual-office|annual-art|Sensitive location|Private memo|FORMULA/)
 
     await expect(db.query("UPDATE ayn_office.annual_agenda_download_audit SET format='pdf'")).rejects.toMatchObject({code:'42501'})
@@ -111,6 +137,7 @@ it('serves the signed-off native archive only; logs each finite download without
     ])
     await row('after-capture',Date.parse(year+'-01-02T00:00:00+07:00'))
     await db.exec('SET ROLE ayn_staging_iam_agenda')
+    expect(await (await fetchManifest('pa')).text()).toBe(rawManifest)
     expect(new Uint8Array(await (await fetchFile('pdf','pa')).arrayBuffer())).toEqual(pdfBytes)
     expect(new Uint8Array(await (await fetchFile('xlsx','owner')).arrayBuffer())).toEqual(xlsxBytes)
 

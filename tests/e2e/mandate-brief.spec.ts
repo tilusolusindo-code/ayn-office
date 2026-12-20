@@ -7,12 +7,16 @@ test('Organization shows direct scoped expiry and preserves the explicit renewal
       {id:'two',email:'later@example.invalid',role:'member',eventName:null,divisionName:null,expiresAt:expiry(24)},
       {id:'one',email:'soon@example.invalid',role:'assistant',eventName:null,divisionName:null,expiresAt:expiry(3)},
     ],next:'more',
+    summary:{observedAt:new Date().toISOString(),active:25,endingWithin7Days:3,endingWithin30Days:6},
   }}))
   await page.goto('/')
   await page.getByRole('button',{name:'Masuk',exact:true}).click()
   await page.evaluate(()=>{location.hash='invitation-title'})
   await page.getByRole('button',{name:'Mandat aktif',exact:true}).click()
   const mandates=page.getByRole('region',{name:'Mandat anggota aktif'})
+  const full=mandates.getByRole('region',{name:'Ringkasan mandat langsung',exact:true})
+  await expect(full).toContainText('25 mandat langsung aktif')
+  await expect(full).toContainText('7 hari: 3 · 30 hari: 6')
   await expect(mandates.getByRole('region',{name:'Ringkasan halaman mandat'})).toContainText('2 mandat langsung di halaman ini')
   await mandates.getByRole('button',{name:/7 hari · 1/}).click()
   await expect(mandates.getByText('soon@example.invalid')).toBeVisible()

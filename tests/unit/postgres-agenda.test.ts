@@ -218,12 +218,15 @@ it('matches D1 for incremental Google import, cursor reset and reconciliation',a
     fingerprint:'fingerprint-'+revision,link,echo:false,
   })
   const outcomes = []
-  for (const [repo,agenda,sync,outsider,execute] of [
+  for (const [repo,agenda,sync,outsider,wrongPin,exactPin,execute] of [
     [googleImportRepository(local.database,actor,hash,'office'),agendaRepository(local.database,actor,hash,'office'),
       agendaSyncAccess(local.database,actor,hash,'office'),googleImportRepository(local.database,actor,hash,'other'),
+      googleImportRepository(local.database,actor,hash,'office','other-calendar'),
+      googleImportRepository(local.database,actor,hash,'office','calendar'),
       async (statement:string)=>{await local.database.prepare(statement).run()}],
     [postgresGoogleImport(pg,actor,hash,'office'),postgresAgenda(pg,actor,hash,'office'),
       postgresAgendaSyncAccess(pg,actor,hash,'office'),postgresGoogleImport(pg,actor,hash,'other'),
+      postgresGoogleImport(pg,actor,hash,'office','other-calendar'),postgresGoogleImport(pg,actor,hash,'office','calendar'),
       async (statement:string)=>{await pg.exec(statement)}],
   ] as const) {
     const due = () => execute("UPDATE google_calendar_pull SET next_at=0 WHERE subject='assistant'")
@@ -234,7 +237,9 @@ it('matches D1 for incremental Google import, cursor reset and reconciliation',a
     expect((await repo.wait())?.seconds).toBeGreaterThan(0)
     expect(await repo.stage('stale',1,[change('omit','v1')],null,'bad')).toBe(false)
     expect(await repo.stage('page-1',1,[change('external','v1')],'page-2',null)).toBe(true)
-    expect(await repo.list({})).toMatchObject({moreFromGoogle:true,entries:[{id:'external'}]})
+    expect(await exactPin.list({})).toMatchObject({moreFromGoogle:true,entries:[{id:'external'}]})
+    expect(await wrongPin.list({})).toBeNull()
+    expect(await wrongPin.importEvent('external','v1','must-not-import')).toBeNull()
     await due()
     expect(await repo.claim('page-2')).toMatchObject({page_token:'page-2'})
     expect(await repo.stage('page-2',1,[],null,'cursor-1')).toBe(true)
@@ -258,6 +263,7 @@ it('matches D1 for incremental Google import, cursor reset and reconciliation',a
     const review = await repo.list({})
     expect(review?.reviews.map(r=>r.agendaId)).toEqual(['import-agenda','linked-agenda'])
     expect(await sync.status('linked-agenda')).toMatchObject({state:'review'})
+    expect(await wrongPin.decide({agendaId:'import-agenda',revision:'v2',localVersion:1,choice:'google'})).toBeNull()
     expect(await repo.decide({agendaId:'import-agenda',revision:'v2',localVersion:2,choice:'google'})).toBeNull()
     expect(await repo.decide({agendaId:'import-agenda',revision:'v2',localVersion:1,choice:'google'})).toEqual({agenda_id:'import-agenda'})
     expect(await repo.decide({agendaId:'linked-agenda',revision:'edit',localVersion:1,choice:'local'})).toEqual({agenda_id:'linked-agenda'})

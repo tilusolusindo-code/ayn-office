@@ -151,21 +151,30 @@ export function postgresDelegation(db:TransactionClient & QueryClient,identity:A
     },
 
     async listMandates(after?:string):Promise<DelegatedMandateList|null> {
-      const row=await first<{page:MandateRow[]}>(`
-        , page AS (
+      const row=await first<{page:MandateRow[];observed_at:number|string;active:number;week:number;month:number}>(`
+        , clock AS (SELECT ${now} AS observed_at),
+        direct AS (
           SELECT m.id,i.email,m.role,e.name AS "eventName",d.name AS "divisionName",m.expires_at
-          FROM parent p JOIN ayn_office.active_mandates m ON m.parent_id=p.id
+          FROM parent p JOIN ayn_office.active_mandates m ON m.parent_id=p.id AND m.workspace_id=p.workspace_id
           JOIN ayn_office.identities i ON i.subject=m.subject
           LEFT JOIN ayn_office.access_events e ON e.workspace_id=m.workspace_id AND e.id=m.event_id
           LEFT JOIN ayn_office.access_divisions d ON d.workspace_id=m.workspace_id AND d.event_id=m.event_id AND d.id=m.division_id
-          WHERE $5::text IS NULL OR m.id COLLATE "C">$5
-          ORDER BY m.id COLLATE "C" LIMIT $6
+        ), page AS (
+          SELECT * FROM direct WHERE $5::text IS NULL OR id COLLATE "C">$5
+          ORDER BY id COLLATE "C" LIMIT $6
         )
-        SELECT (SELECT COALESCE(jsonb_agg(to_jsonb(page) ORDER BY id COLLATE "C"),'[]') FROM page) AS page
-        FROM parent`,[after??null,pageSize+1])
+        SELECT (SELECT COALESCE(jsonb_agg(to_jsonb(page) ORDER BY id COLLATE "C"),'[]') FROM page) AS page,
+          clock.observed_at,totals.active,totals.week,totals.month
+        FROM parent CROSS JOIN clock CROSS JOIN LATERAL (
+          SELECT count(*)::int AS active,
+            count(*) FILTER (WHERE expires_at<=clock.observed_at+7*86400)::int AS week,
+            count(*) FILTER (WHERE expires_at<=clock.observed_at+30*86400)::int AS month
+          FROM direct
+        ) totals`,[after??null,pageSize+1])
       if (!row) return null
       const entries=row.page.slice(0,pageSize).map(({expires_at,...entry})=>({...entry,expiresAt:utc(expires_at)}))
-      return {entries,next:row.page.length>pageSize?entries.at(-1)!.id:null}
+      return {entries,next:row.page.length>pageSize ? entries.at(-1)!.id : null,
+        summary:{observedAt:utc(row.observed_at),active:row.active,endingWithin7Days:row.week,endingWithin30Days:row.month}}
     },
 
     async issue(input:DelegatedInvitationCreate,poraEvent:string|null=null) {

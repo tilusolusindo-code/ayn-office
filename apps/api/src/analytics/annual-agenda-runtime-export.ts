@@ -1,14 +1,11 @@
-import type {AnnualAgendaDownloadFormat} from '../../../../packages/contracts/src/annual-agenda-download'
+import type {AnnualAgendaDownloadFormat,AnnualAgendaManifest} from '../../../../packages/contracts/src/annual-agenda-download'
 import {annualAgendaWorkbook} from './annual-agenda-workbook'
 import type {XlsxCell} from './annual-agenda-workbook'
 
-export type SealedAnnualAgenda={year:number;capturedAt:string;finalizedAt:string;monthly:readonly number[]}
 const source='Entri Agenda kantor aktif pada saat pengambilan; waktu mulai dihitung dalam WIB.'
 const boundaries='Tidak mencakup agenda pribadi, kas, dampak, atau histori di luar Agenda kantor.'
-export async function renderSealedAnnualAgenda(archive:SealedAnnualAgenda,format:AnnualAgendaDownloadFormat) {
-  const {year,monthly,capturedAt,finalizedAt}=archive
-  const quarter=Array.from({length:4},(_,i)=>monthly.slice(i*3,i*3+3).reduce((a,b)=>a+b,0))
-  const annual=quarter.reduce((a,b)=>a+b,0)
+export async function renderSealedAnnualAgenda(archive:AnnualAgendaManifest,format:AnnualAgendaDownloadFormat) {
+  const {year,monthly,capturedAt,finalizedAt,quarterly:quarter,annual}=archive
   const title='Laporan tahunan Agenda kantor '+year
   const summary:XlsxCell[][]=[
     [title],['Status','Arsip final'],['Tahun',year],['Zona waktu','Asia/Jakarta (WIB)'],
@@ -19,6 +16,10 @@ export async function renderSealedAnnualAgenda(archive:SealedAnnualAgenda,format
   const provenance:XlsxCell[][]=[
     ['Sumber',source],['Diambil (UTC)',capturedAt],['Final (UTC)',finalizedAt],
     ['Cakupan',boundaries],['Sifat arsip','Angka tidak dihitung ulang saat unduh.'],
+    ['Definisi',archive.definitionVersion],['Tinjauan diminta (UTC)',archive.reviewRequestedAt],
+    ['Disahkan Pimpinan berbeda (UTC)',archive.approvedAt],['Versi per entri sumber','Tidak direkam pada arsip ini.'],
+    ['Batas wilayah, KPI dan lampiran','Tidak disertakan dalam laporan Agenda.'],
+    ['Audit unduh','Persiapan file diaudit; bukan bukti file diterima.'],
   ]
   const filename='ayn-agenda-tahunan-'+year+'.'+format
   if(format==='xlsx')return {

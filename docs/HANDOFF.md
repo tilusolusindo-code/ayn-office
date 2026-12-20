@@ -1,5 +1,14 @@
 # Development Handoff
 
+## Completion Sprint · bukti penerimaan, cakupan dan pengamanan provider
+
+Matriks naik ke **54/85 (64%)**. V1-27 selesai sebatas latihan sintetis: 68 tabel sumber diklasifikasikan, backup SQLite dan PostgreSQL serta 5 objek dipulihkan independen; kesetaraan namespace, skema, proteksi, data dan digest objek diperiksa. Perubahan byte pada salinan pemulihan ditolak; sumber tidak berubah. Bukan cutover atau bukti restore cloud. C01 selesai untuk register sintetis lewat Worker nyata + PostgreSQL lokal: periode WIB, aktivitas dan kunjungan, status, tautan Agenda kantor/Tugas/katalog yang berizin tanpa isi privat, dan tanpa membuat PORA otomatis.
+
+- C03: [cakupan area rencana sintetis](V33_CAMPAIGN_PLANNED_AREA_COMPARISON.md) opt-in, membedakan area tanpa realisasi, area tak terpetakan, tautan bersama, dan penyebut tidak tepercaya; bukan kunjungan lapangan terverifikasi atau pemerataan resmi.
+- A09: [manifest arsip Agenda tahunan](V33_NATIVE_ANNUAL_AGENDA_MANIFEST.md) terikat ke PDF/XLSX final dan versi sumber yang sama; bukti lintas modul belum lengkap. Panel final-only memperlihatkan sumber dan pengesahan WIB sesuai arsip yang dipilih, tidak prefetch dan menolak respons silang arsip. V3-07: ringkasan mandat langsung 7/30 hari dihitung sebelum pagination dan sesuai sesi.
+- Google Calendar: cache kalender lain atau pin lama tidak dibaca/dipakai saat pin aktif. Push: konfigurasi live yang belum lengkap gagal sebelum mutasi antrean; simulasi tidak memakai job live. Google OAuth, Push fisik dan scanner privat tetap menunggu gerbang masing-masing.
+- Validasi: harness gabungan histori, satu tes penerimaan C01; tes terfokus PostgreSQL/provider tiruan untuk perubahan yang relevan; 6 skenario Chromium dari build lokal, typecheck, lint terfokus, dan build lulus. Belum regresi menyeluruh atau UAT fisik kandidat ini. Staging tetap `3e206fe`; tidak ada migrasi cloud, Cron, provider live, atau perubahan production/Rekhastha.
+
 ## Completion Sprint · 0047 pengaitan katalog per entri Campaign
 
 0047 menyimpan satu pengaitan katalog PORA sintetis yang sudah tertaut, setelah Pimpinan meninjau dan mengonfirmasi rencana aktif. PostgreSQL memeriksa ulang sumber, versi BIGINT tanpa pembulatan, scope dan status; menulis stempel waktu serta audit sendiri. Ulangan memakai ID yang sama, stale review harus ditinjau ulang, sumber tidak berubah. UI membedakan katalog kini dan catatan konfirmasi; bukan bukti kunjungan dan bukan input C03. [Kontrak](V33_CAMPAIGN_ENTRY_CATALOG_BINDING.md). Rute dan capability terpisah, default OFF; promosi kandidat sengaja menolak flag tulis.

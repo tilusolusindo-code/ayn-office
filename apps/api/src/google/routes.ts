@@ -24,12 +24,12 @@ const refreshBinding = (subject: string, workspace: string) => ['google-refresh'
 
 interface GoogleRepositories {
   connection(env:WorkerBindings, identity:AccessIdentity, hash:string):ReturnType<typeof googleRepository>
-  imports(env:WorkerBindings, identity:AccessIdentity, hash:string, workspace:string):ReturnType<typeof googleImportRepository>
+  imports(env:WorkerBindings, identity:AccessIdentity, hash:string, workspace:string, calendarPin?:string):ReturnType<typeof googleImportRepository>
 }
 
 const d1Repositories:GoogleRepositories = {
   connection:(env,identity,hash)=>googleRepository(requireD1(env),identity,hash),
-  imports:(env,identity,hash,workspace)=>googleImportRepository(requireD1(env),identity,hash,workspace),
+  imports:(env,identity,hash,workspace,calendarPin)=>googleImportRepository(requireD1(env),identity,hash,workspace,calendarPin),
 }
 
 export function googleRoutes(
@@ -86,14 +86,15 @@ export function googleRoutes(
     const { access: { identity, idHash }, workspace } = context.var
     const connection = await repositories.connection(context.env, identity, idHash).status(workspace)
     if (!connection) return context.json({ error: { code: 'not_found' } }, 404)
-    if (!googleSettings(context.env, new URL(context.req.url).origin)) return context.json({ status: 'unavailable' })
+    const settings = googleSettings(context.env, new URL(context.req.url).origin)
+    if (!settings) return context.json({ status: 'unavailable' })
     if (connection.workspace_id === null) return context.json({ status: 'disconnected' })
     if (connection.workspace_id !== workspace) return context.json({ status: 'connected_elsewhere' })
     if (connection.revoking) return context.json({ status: 'revoking' })
     return context.json({
       status: 'connected',
       email: connection.google_email,
-      calendar: connection.calendar_id ? {
+      calendar: connection.calendar_id && (!settings.allowedCalendarId || connection.calendar_id === settings.allowedCalendarId) ? {
         id: connection.calendar_id, name: connection.calendar_name, timeZone: connection.calendar_timezone,
       } : null,
     })
@@ -187,7 +188,9 @@ export function googleRoutes(
     const { access: { identity, idHash }, workspace } = context.var
     const cursor = googleImportQuery.safeParse(context.req.query())
     if (!cursor.success) return context.json({ error: { code: 'invalid_request' } }, 400)
-    const page = await repositories.imports(context.env, identity, idHash, workspace).list(cursor.data)
+    const settings = googleSettings(context.env, new URL(context.req.url).origin)
+    if (!settings) return context.json({ error: { code: 'unavailable' } }, 503)
+    const page = await repositories.imports(context.env, identity, idHash, workspace, settings.allowedCalendarId).list(cursor.data)
     if (!page) return context.json({ error: { code: 'not_found' } }, 404)
     return context.json(page)
   })
@@ -196,7 +199,7 @@ export function googleRoutes(
     const { access: { identity, idHash }, workspace } = context.var
     const settings = googleSettings(context.env, new URL(context.req.url).origin)
     if (!settings) return context.json({ error: { code: 'unavailable' } }, 503)
-    const repository = repositories.imports(context.env, identity, idHash, workspace)
+    const repository = repositories.imports(context.env, identity, idHash, workspace, settings.allowedCalendarId)
     const result = await pullGoogleCalendar(repository, settings, request, { subject: identity.subject, workspace })
     if (result.status === 'hidden') return context.json({ error: { code: 'not_found' } }, 404)
     if (result.status === 'limited') {
@@ -210,7 +213,9 @@ export function googleRoutes(
     const { access: { identity, idHash }, workspace } = context.var
     const choice = googleImportSelection.safeParse(await context.req.json().catch(() => null))
     if (!choice.success) return context.json({ error: { code: 'invalid_request' } }, 400)
-    const repository = repositories.imports(context.env, identity, idHash, workspace)
+    const settings = googleSettings(context.env, new URL(context.req.url).origin)
+    if (!settings) return context.json({ error: { code: 'unavailable' } }, 503)
+    const repository = repositories.imports(context.env, identity, idHash, workspace, settings.allowedCalendarId)
     const saved = await repository.importEvent(choice.data.id, choice.data.etag, crypto.randomUUID())
     if (!saved) return context.json({ error: { code: 'conflict' } }, 409)
     return context.json({ agendaId: saved.agendaId }, saved.created ? 201 : 200)
@@ -220,7 +225,9 @@ export function googleRoutes(
     const { access: { identity, idHash }, workspace } = context.var
     const choice = googleAgendaDecision.safeParse(await context.req.json().catch(() => null))
     if (!choice.success) return context.json({ error: { code: 'invalid_request' } }, 400)
-    const repository = repositories.imports(context.env, identity, idHash, workspace)
+    const settings = googleSettings(context.env, new URL(context.req.url).origin)
+    if (!settings) return context.json({ error: { code: 'unavailable' } }, 503)
+    const repository = repositories.imports(context.env, identity, idHash, workspace, settings.allowedCalendarId)
     const result = await repository.decide(choice.data)
     if (!result) return context.json({ error: { code: 'conflict' } }, 409)
     return context.json({ agendaId: result.agenda_id })

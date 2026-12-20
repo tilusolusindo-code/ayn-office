@@ -3,7 +3,6 @@ import type { QueryClient,TransactionClient } from '../access/postgres-delegatio
 import { pushSimulationEnabled } from './repository'
 import type { DemoTransport } from './service'
 import { webPushTransport } from './web-transport'
-import { stagingPushUatDeadline } from './uat-window'
 
 const queue='ayn_office.push_demo_deliveries'
 const eligible='ayn_office.push_demo_eligible_events()'
@@ -13,9 +12,10 @@ const minimumLeaseSeconds=10
 type Delivery={device_id:string;event_id:string}
 export async function runPostgresPushSimulation(db:QueryClient & TransactionClient,env:WorkerBindings,
   fixture:DemoTransport=async()=>202,network:typeof fetch=fetch) {
-  if (!pushSimulationEnabled(env)||
-    (env.ENABLE_WEB_PUSH_TRANSPORT==='true'&&!stagingPushUatDeadline(env))) return
+  if (!pushSimulationEnabled(env)) return
   const browser=webPushTransport(env,network)
+  // In live mode, incomplete configuration or a closed window must not touch the queue.
+  if (env.ENABLE_WEB_PUSH_TRANSPORT==='true'&&!browser) return
   await db.transaction(async tx=>{
     await tx.query(`DELETE FROM ayn_office.push_demo_devices WHERE id IN (SELECT id FROM ayn_office.push_demo_expired_devices LIMIT 100)`)
     await tx.query(`DELETE FROM ${queue} WHERE (device_id,event_id) IN (
@@ -36,9 +36,11 @@ export async function runPostgresPushSimulation(db:QueryClient & TransactionClie
   const {rows}=await db.query<Delivery>(`WITH due AS (
     SELECT d.device_id,d.event_id FROM ${queue} d JOIN ${eligible} e USING(device_id,event_id)
     WHERE d.state IN ('pending','leased') AND d.expires_at>${now} AND d.available_at<=${now} AND d.attempts<3 AND NOT e.quiet_now
+      AND ($2::integer = 1 OR NOT EXISTS (
+        SELECT 1 FROM ayn_office.push_browser_subscriptions b WHERE b.device_id=d.device_id))
     ORDER BY d.available_at,d.device_id,d.event_id LIMIT 8 FOR UPDATE OF d SKIP LOCKED
   ) UPDATE ${queue} d SET state='leased',lease_id=$1,available_at=${now}+120,attempts=d.attempts+1
-    FROM due WHERE d.device_id=due.device_id AND d.event_id=due.event_id RETURNING d.device_id,d.event_id`,[lease])
+    FROM due WHERE d.device_id=due.device_id AND d.event_id=due.event_id RETURNING d.device_id,d.event_id`,[lease,browser ? 1 : 0])
   const selected='device_id=$1 AND event_id=$2 AND lease_id=$3'
   for (const item of rows) {
     const args=[item.device_id,item.event_id,lease]
@@ -49,13 +51,14 @@ export async function runPostgresPushSimulation(db:QueryClient & TransactionClie
       LEFT JOIN ayn_office.push_browser_subscriptions b USING(device_id)
       WHERE d.device_id=$1 AND d.event_id=$2 AND d.lease_id=$3 AND d.state='leased'
         AND d.available_at>${now}+${minimumLeaseSeconds} AND d.expires_at>${now} AND NOT e.quiet_now`,args)).rows[0]
-    if (!fresh) {
+    // A browser subscription may have been added between the claim and the fresh read.
+    if (!fresh||(fresh.endpoint&&!browser)) {
       await db.query(`UPDATE ${queue} SET lease_id=NULL,attempts=attempts-1,available_at=${now}+60,
         state=CASE WHEN expires_at>${now} AND EXISTS(SELECT 1 FROM ${eligible} e WHERE e.device_id=$1 AND e.event_id=$2)
           THEN 'pending' ELSE 'cancelled' END WHERE ${selected}`,args)
       continue
     }
-    if (fresh.endpoint&&(!browser||fresh.delivered_before_opt_in)) {
+    if (fresh.endpoint&&fresh.delivered_before_opt_in) {
       await db.query(`UPDATE ${queue} SET state='cancelled',lease_id=NULL WHERE ${selected}`,args)
       continue
     }

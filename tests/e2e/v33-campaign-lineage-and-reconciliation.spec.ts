@@ -35,13 +35,16 @@ test('Workspace Campaign connects authorized reconciliation and entry source con
   await page.route('**/campaigns/'+campaign+'/area-coverage?*',route=>{
     areas++
     const params=new URL(route.request().url()).searchParams
-    expect(Object.fromEntries(params)).toEqual({from,toExclusive})
+    expect(Object.fromEntries(params)).toEqual({from,toExclusive,includePlanComparison:'yes'})
     return route.fulfill({json:runtimeCampaignAreaCoverage.parse({
       campaignId:campaign,timezone:'Asia/Jakarta',basis:'completed_entries_by_planned_start',
       metric:'current_linked_campaign_activity',source:'explicit_current_office_agenda_catalog',locationCatalog:'synthetic',
       observedAt:'2026-12-20T06:00:00.000Z',period:{from,toExclusive},kind:null,state:'partially_attributable',
       completedEntries:2,attributedEntries:1,unattributedEntries:1,sharedSourceEntries:0,
       cells:[{area:'north',count:1},{area:'south',count:null}],
+      plannedAreaComparison:{metric:'completed_register_entries_by_current_planned_area',status:'incomplete',
+        eligiblePlanEntries:2,mappedPlanEntries:1,unmappedPlanEntries:1,sharedPlanEntries:0,
+        plannedAreas:null,areasWithCompletion:null,areasWithoutCompletion:null,areas:null},
       limitations:['current_mutable_agenda_location_not_historical_proof','no_inference_from_tasks_or_pora',
         'not_verified_visits_or_electoral_metrics'],
     })})
@@ -89,7 +92,8 @@ test('Workspace Campaign connects authorized reconciliation and entry source con
   const area=summary.getByRole('region',{name:'Cakupan lokasi kegiatan',exact:true})
   await area.getByRole('button',{name:'Lihat cakupan lokasi',exact:true}).click()
   await expect(area.getByText('Cakupan lokasi belum lengkap.')).toBeVisible()
-  await expect(area.locator('dd')).toHaveText(['2','1','1','Belum diketahui'])
+  await expect(area.locator('dd')).toHaveText(['2','1','1','Belum diketahui','2','1','0'])
+  await expect(area.getByText('Jumlah area rencana belum dapat dipastikan.')).toBeVisible()
   expect(areas).toBe(1)
   await register.getByRole('button',{name:'Buka sumber rekonsiliasi',exact:true}).first().click()
   const drill=register.getByRole('region',{name:'Sumber rekonsiliasi entri',exact:true}).first()

@@ -6,12 +6,13 @@ import type { googleImportRepository, PullState, StagedChange } from './import-r
 
 const withGrant = postgresAgendaActor + `, google_grant AS (
   SELECT g.* FROM ayn_office.google_calendar_connections AS g JOIN actor ON actor.subject = g.subject
-  WHERE g.workspace_id = $4 AND g.revoking = 0 AND g.calendar_id IS NOT NULL AND g.sync_generation IS NOT NULL
+  WHERE g.workspace_id = $4 AND g.revoking = 0 AND g.calendar_id IS NOT NULL
+    AND ($5::text IS NULL OR g.calendar_id = $5) AND g.sync_generation IS NOT NULL
 )`
 
 const selectedPull = `ayn_office.google_calendar_pull AS p
   JOIN google_grant AS g ON g.subject = p.subject AND g.calendar_id = p.calendar_id AND g.sync_generation = p.generation`
-const leased = `EXISTS (SELECT 1 FROM ${selectedPull} WHERE p.lease = $5 AND p.lease_until > ayn_office.epoch_seconds())`
+const leased = `EXISTS (SELECT 1 FROM ${selectedPull} WHERE p.lease = $6 AND p.lease_until > ayn_office.epoch_seconds())`
 const current = `JOIN ayn_office.google_calendar_candidates AS c ON c.subject = p.subject AND c.epoch = p.epoch`
 const managed = `EXISTS (SELECT 1 FROM ayn_office.agenda_google_sync AS s WHERE s.remote_id = (item.value ->> 'id')
   AND s.calendar_id = g.calendar_id AND s.google_subject = g.google_subject)`
@@ -43,12 +44,12 @@ const reviewRows = `, observed AS (
       WHEN (item.value ->> 'change') = 'update' AND (item.value ->> 'link') IS DISTINCT FROM source.event_id THEN true
       ELSE false
     END AS unsupported
-  FROM ${selectedPull} CROSS JOIN jsonb_array_elements($6::text::jsonb) AS item
+  FROM ${selectedPull} CROSS JOIN jsonb_array_elements($7::text::jsonb) AS item
   JOIN ayn_office.google_agenda_sources AS source ON source.workspace_id = g.workspace_id AND source.subject = g.subject
     AND source.google_subject = g.google_subject AND source.calendar_id = g.calendar_id
     AND source.event_id = (item.value ->> 'id') AND (source.generation IS NULL OR source.generation = p.generation)
   JOIN ayn_office.agenda_entries AS a ON a.workspace_id = source.workspace_id AND a.id = source.agenda_id AND a.visibility = 'office'
-  WHERE p.lease = $5 AND p.lease_until > ayn_office.epoch_seconds()
+  WHERE p.lease = $6 AND p.lease_until > ayn_office.epoch_seconds()
 ), outstanding AS (
   SELECT observed.* FROM observed WHERE actionable AND NOT EXISTS (
     SELECT 1 FROM ayn_office.google_agenda_decisions AS d
@@ -69,9 +70,9 @@ type CandidateRow = {event_id:string; etag:string; title:string; starts_at:numbe
 type ReviewRow = {agenda_id:string; revision:string; change:'update'|'cancel'; title:string; starts_at:number; ends_at:number;
   version:number; status:'scheduled'|'cancelled'; local_title:string; local_start:number; local_end:number}
 
-export function postgresGoogleImport(db:QueryClient & TransactionClient, identity:AccessIdentity, idHash:string, workspace:string):
+export function postgresGoogleImport(db:QueryClient & TransactionClient, identity:AccessIdentity, idHash:string, workspace:string, calendarPin?: string):
 ReturnType<typeof googleImportRepository> {
-  const actor = [idHash,identity.subject,identity.email,workspace]
+  const actor = [idHash,identity.subject,identity.email,workspace,calendarPin??null]
   function query<Row>(client:QueryClient, statement:string, args:Params = actor) {
     return client.query<Row>(withGrant+statement,args)
   }
@@ -86,7 +87,7 @@ ReturnType<typeof googleImportRepository> {
     async claim(lease:string) {
       return first<PullState>(db,`
         INSERT INTO ayn_office.google_calendar_pull(subject, calendar_id, generation, lease, lease_until, next_at)
-        SELECT g.subject, g.calendar_id, g.sync_generation, $5, ayn_office.epoch_seconds() + 30, ayn_office.epoch_seconds() + 5
+        SELECT g.subject, g.calendar_id, g.sync_generation, $6, ayn_office.epoch_seconds() + 30, ayn_office.epoch_seconds() + 5
         FROM google_grant AS g WHERE g.api_retry_at <= ayn_office.epoch_seconds()
         ON CONFLICT(subject) DO UPDATE SET lease = excluded.lease, lease_until = excluded.lease_until, next_at = excluded.next_at
         WHERE google_calendar_pull.lease_until <= ayn_office.epoch_seconds() AND google_calendar_pull.next_at <= ayn_office.epoch_seconds()
@@ -105,12 +106,12 @@ ReturnType<typeof googleImportRepository> {
       const args = [...leaseArgs,JSON.stringify(changes)]
       try {
         return await db.transaction(async tx=>{
-          if (!await lockPull(tx,'WHERE p.lease=$5 AND p.lease_until>ayn_office.epoch_seconds() AND p.epoch=$6',[...leaseArgs,epoch])) return false
+          if (!await lockPull(tx,'WHERE p.lease=$6 AND p.lease_until>ayn_office.epoch_seconds() AND p.epoch=$7',[...leaseArgs,epoch])) return false
           if (changes.length) {
             await query(tx,`
           DELETE FROM ayn_office.google_calendar_candidates WHERE subject = $2 AND ${leased}
             AND event_id IN (
-              SELECT (item.value ->> 'id') FROM jsonb_array_elements($6::text::jsonb) AS item CROSS JOIN google_grant AS g
+              SELECT (item.value ->> 'id') FROM jsonb_array_elements($7::text::jsonb) AS item CROSS JOIN google_grant AS g
               WHERE (item.value ->> 'change') <> 'update' OR (item.value ->> 'link') IS NOT NULL
                 OR ((item.value ->> 'end')::bigint) <= ayn_office.epoch_seconds() * 1000 OR ${managed} OR ${imported}
             )`,args)
@@ -118,8 +119,8 @@ ReturnType<typeof googleImportRepository> {
           INSERT INTO ayn_office.google_calendar_candidates(subject, event_id, etag, title, starts_at, ends_at, epoch)
           SELECT p.subject, (item.value ->> 'id'), (item.value ->> 'etag'), (item.value ->> 'title'),
             ((item.value ->> 'start')::bigint), ((item.value ->> 'end')::bigint), p.epoch
-          FROM ${selectedPull} CROSS JOIN jsonb_array_elements($6::text::jsonb) AS item
-          WHERE p.lease = $5 AND p.lease_until > ayn_office.epoch_seconds() AND (item.value ->> 'change') = 'update'
+          FROM ${selectedPull} CROSS JOIN jsonb_array_elements($7::text::jsonb) AS item
+          WHERE p.lease = $6 AND p.lease_until > ayn_office.epoch_seconds() AND (item.value ->> 'change') = 'update'
             AND (item.value ->> 'link') IS NULL AND ((item.value ->> 'end')::bigint) > ayn_office.epoch_seconds() * 1000
             AND NOT ${managed} AND NOT ${imported}
           ON CONFLICT(subject, event_id) DO UPDATE SET etag = excluded.etag, title = excluded.title,
@@ -160,8 +161,8 @@ ReturnType<typeof googleImportRepository> {
           )`,leaseArgs)
           }
           if (!await first(tx,`
-          UPDATE ayn_office.google_calendar_pull SET page_token = $6, sync_token = COALESCE($7::text, sync_token),
-            lease = NULL, lease_until = 0, next_at = ayn_office.epoch_seconds() + CASE WHEN $6::text IS NULL THEN 60 ELSE 5 END
+          UPDATE ayn_office.google_calendar_pull SET page_token = $7, sync_token = COALESCE($8::text, sync_token),
+            lease = NULL, lease_until = 0, next_at = ayn_office.epoch_seconds() + CASE WHEN $7::text IS NULL THEN 60 ELSE 5 END
           WHERE subject = $2 AND ${leased}
          RETURNING subject`,[...leaseArgs,nextPage,nextSync])) throw expiredPage
           return true
@@ -188,7 +189,7 @@ ReturnType<typeof googleImportRepository> {
 
     async applyCooldown(lease:string,delay:number) {
       await query(db,`
-        UPDATE ayn_office.google_calendar_connections SET api_retry_at = GREATEST(api_retry_at, ayn_office.epoch_seconds() + $6)
+        UPDATE ayn_office.google_calendar_connections SET api_retry_at = GREATEST(api_retry_at, ayn_office.epoch_seconds() + $7)
         WHERE subject = $2 AND ${leased}`,[...actor,lease,delay])
     },
 
@@ -198,7 +199,7 @@ ReturnType<typeof googleImportRepository> {
           SELECT p.page_token FROM google_grant AS g LEFT JOIN ayn_office.google_calendar_pull AS p ON p.subject = g.subject
         ), candidates AS (
           SELECT c.event_id, c.etag, c.title, c.starts_at, c.ends_at FROM ${selectedPull} ${current}
-          WHERE c.ends_at > ayn_office.epoch_seconds() * 1000 AND ($5::bigint IS NULL OR (c.starts_at, c.event_id) > ($5, $6))
+          WHERE c.ends_at > ayn_office.epoch_seconds() * 1000 AND ($6::bigint IS NULL OR (c.starts_at, c.event_id) > ($6, $7))
           ORDER BY c.starts_at, c.event_id LIMIT 21
         ), proposals AS (
           SELECT r.agenda_id, r.revision, r.change, r.title, r.starts_at, r.ends_at,
@@ -232,9 +233,9 @@ ReturnType<typeof googleImportRepository> {
         if (await lockPull(tx)) {
           const imported = await first<{agenda_id:string}>(tx,`
         INSERT INTO ayn_office.google_calendar_imports(workspace_id, google_subject, calendar_id, event_id, agenda_id, imported_by, imported_at, source_etag)
-        SELECT $4, g.google_subject, g.calendar_id, c.event_id, $7, g.subject, ayn_office.epoch_seconds(), c.etag
+        SELECT $4, g.google_subject, g.calendar_id, c.event_id, $8, g.subject, ayn_office.epoch_seconds(), c.etag
         FROM ${selectedPull} ${current}
-        WHERE c.event_id = $5 AND c.etag = $6 AND c.ends_at > ayn_office.epoch_seconds() * 1000
+        WHERE c.event_id = $6 AND c.etag = $7 AND c.ends_at > ayn_office.epoch_seconds() * 1000
           AND NOT EXISTS (SELECT 1 FROM ayn_office.agenda_google_sync AS s
             WHERE s.remote_id = c.event_id AND s.calendar_id = g.calendar_id AND s.google_subject = g.google_subject)
         ON CONFLICT(workspace_id, google_subject, calendar_id, event_id) DO NOTHING
@@ -244,7 +245,7 @@ ReturnType<typeof googleImportRepository> {
         const existing = await first<{agenda_id:string}>(tx,`
         SELECT i.agenda_id FROM google_grant AS g JOIN ayn_office.google_calendar_imports AS i
           ON i.workspace_id = g.workspace_id AND i.google_subject = g.google_subject AND i.calendar_id = g.calendar_id
-        WHERE i.event_id = $5`,[...actor,id])
+        WHERE i.event_id = $6`,[...actor,id])
         return existing ? {agendaId:existing.agenda_id,created:false} : null
       })
     },
@@ -255,17 +256,17 @@ ReturnType<typeof googleImportRepository> {
         const args = [...actor,input.agendaId,input.revision,input.localVersion]
         const currentReview = await first(tx,`
           SELECT a.id ${reviewAccess}
-          WHERE r.agenda_id=$5 AND r.revision=$6 AND a.version=$7 FOR UPDATE OF a`,args)
+          WHERE r.agenda_id=$6 AND r.revision=$7 AND a.version=$8 FOR UPDATE OF a`,args)
         if (!currentReview) return null
         // Order locks like agenda updates: agenda first, then the corresponding outbox row.
         await tx.query(`SELECT 1 FROM ayn_office.agenda_google_sync
           WHERE workspace_id=$1 AND agenda_id=$2 FOR UPDATE`,[workspace,input.agendaId])
         return first<{agenda_id:string}>(tx,`
         INSERT INTO ayn_office.google_agenda_decisions(workspace_id, agenda_id, revision, actor_subject, local_version, choice, decided_at)
-        SELECT $4, a.id, r.revision, g.subject, a.version, $8, ayn_office.epoch_seconds()
+        SELECT $4, a.id, r.revision, g.subject, a.version, $9, ayn_office.epoch_seconds()
         ${reviewAccess}
-        WHERE r.agenda_id = $5 AND r.revision = $6 AND a.version = $7
-          AND ($8 = 'local' OR a.status = 'scheduled')
+        WHERE r.agenda_id = $6 AND r.revision = $7 AND a.version = $8
+          AND ($9 = 'local' OR a.status = 'scheduled')
           AND NOT EXISTS (SELECT 1 FROM ayn_office.agenda_google_sync AS s
             WHERE s.workspace_id = a.workspace_id AND s.agenda_id = a.id AND s.lease_expires_at > ayn_office.epoch_seconds())
         ON CONFLICT(workspace_id, agenda_id, revision) DO NOTHING

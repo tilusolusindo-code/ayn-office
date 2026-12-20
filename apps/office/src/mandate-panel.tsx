@@ -44,7 +44,7 @@ function MandateList({ mandate, onHandover }: MandatePanelProps) {
         const response = await fetch(path + query, { cache: 'no-store', signal: controller.signal })
         if (!response.ok) throw new Error('Mandates unavailable')
         const next = delegatedMandateList.parse(await response.json())
-        if (!controller.signal.aborted) {setAsOf(Date.now());setPage(next)}
+        if (!controller.signal.aborted) {setAsOf(next.summary ? Date.parse(next.summary.observedAt) : Date.now());setPage(next)}
       } catch {
         if (!controller.signal.aborted) {
           setPage(undefined)
@@ -129,10 +129,13 @@ function MandateList({ mandate, onHandover }: MandatePanelProps) {
         setChange(undefined)
         setPage((current) => current && ({
           ...current,
+          summary: undefined, // Do not present snapshot totals as current after a mutation.
           entries: newExpiry
             ? current.entries.map((entry) => entry.id === selected.member.id ? { ...entry, expiresAt: newExpiry } : entry)
             : current.entries.filter((entry) => entry.id !== selected.member.id),
         }))
+        setLoading(true)
+        setAttempt(current => current + 1)
         setMessage(newExpiry ? 'Mandat diperpanjang.' : 'Mandat dicabut.')
       } else if (response.status === 404 || response.status === 409) {
         setPage(undefined)
@@ -176,11 +179,16 @@ function MandateList({ mandate, onHandover }: MandatePanelProps) {
         <button type="button" disabled={loading || saving} onClick={() => load()}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Muat ulang mandat</span></button>
         {page?.next && <button type="button" disabled={loading || saving} onClick={() => load(page.next ?? undefined)}>Halaman berikutnya</button>}
       </div>
+      {page?.summary&&!loading&&<section aria-label="Ringkasan mandat langsung">
+        <p><strong>{page.summary.active} mandat langsung aktif</strong></p>
+        <p>Berakhir dalam 7 hari: {page.summary.endingWithin7Days} · 30 hari: {page.summary.endingWithin30Days}</p>
+        <p className="desk-page-description">Semua halaman dalam mandat ini · Per <time dateTime={page.summary.observedAt}>{dateTime.format(new Date(page.summary.observedAt))}</time></p>
+      </section>}
       {summary&&!loading&&summary.visible>0&&<>
         <section aria-label="Ringkasan halaman mandat">
           <p><strong>{summary.visible} mandat langsung di halaman ini</strong></p>
           <p>{summary.byRole.map(([role,count])=>count+' '+roleNames[role]).join(' · ')}</p>
-          <p className="desk-page-description">Dihitung per <time dateTime={new Date(asOf).toISOString()}>{dateTime.format(new Date(asOf))}</time> (waktu perangkat). Bukan total anggota.</p>
+          <p className="desk-page-description">Dihitung per <time dateTime={new Date(asOf).toISOString()}>{dateTime.format(new Date(asOf))}</time> ({page?.summary?'waktu server':'waktu perangkat'}). Bukan total anggota.</p>
         </section>
         <div className="agenda-actions" role="group" aria-label="Tenggat mandat pada halaman ini">
           <button type="button" aria-pressed={filter==='all'} disabled={saving} onClick={()=>setFilter('all')}>Semua</button>

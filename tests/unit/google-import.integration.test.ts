@@ -31,13 +31,13 @@ beforeAll(async () => {
 
 afterAll(async () => { await h?.runtime.dispose() })
 
-function request(path: string, method = 'GET', body?: unknown, actor = assistant, origin = h.origin) {
+function request(path: string, method = 'GET', body?: unknown, actor = assistant, origin = h.origin, calendarPin?: string) {
   return h.app.request(h.origin + path, {
     method, headers: {
       Origin: origin, 'Content-Type': 'application/json',
       'Cf-Access-Jwt-Assertion': actor.jwt, Cookie: `__Host-ayn_session=${actor.token}`,
     }, body: JSON.stringify(body),
-  }, h.bindings)
+  }, { ...h.bindings, GOOGLE_ALLOWED_CALENDAR_ID: calendarPin })
 }
 
 async function allowPull() {
@@ -70,6 +70,15 @@ describe('impor Google terotorisasi dan efisien', () => {
       entries: [{ id: 'copy', etag: '"copy-1"', title: 'Agenda Google copy', startsAt: start, endsAt: end }],
       next: null, moreFromGoogle: true, reviews: [],
     })
+    const wrongPin = 'wrong-group@group.calendar.google.com'
+    const wrong = await request(base, 'GET', undefined, assistant, h.origin, wrongPin)
+    expect(wrong.status).toBe(200)
+    expect(await wrong.json()).toMatchObject({ status: 'connected', calendar: null })
+    expect((await request(changes, 'GET', undefined, assistant, h.origin, wrongPin)).status).toBe(404)
+    expect((await request(changes + '/import', 'POST', {
+      id: 'copy', etag: '"copy-1"', consent: true,
+    }, assistant, h.origin, wrongPin)).status).toBe(409)
+    expect(h.changeCalls).toHaveLength(1)
     expect(h.changeCalls[0]?.get('maxResults')).toBe('40')
     expect(h.changeCalls[0]?.get('fields')).not.toContain('description')
     expect(await h.database.prepare('SELECT COUNT(*) AS n FROM agenda_entries').first<number>('n')).toBe(0)

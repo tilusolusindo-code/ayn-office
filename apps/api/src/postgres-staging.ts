@@ -172,7 +172,7 @@ export function createPostgresStaging(
   }
   app.route('/',googleRoutes(requestIdentity,googleFetch,{
     connection:(env,identity,hash)=>postgresGoogle(database(env),identity,hash),
-    imports:(env,identity,hash,workspace)=>postgresGoogleImport(database(env),identity,hash,workspace),
+    imports:(env,identity,hash,workspace,calendarPin)=>postgresGoogleImport(database(env),identity,hash,workspace,calendarPin),
   }))
   app.route('/',agendaSyncRoutes(requestIdentity,googleFetch,{
     access:(env,identity,hash,workspace)=>postgresAgendaSyncAccess(database(env),identity,hash,workspace),

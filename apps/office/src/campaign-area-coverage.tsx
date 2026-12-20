@@ -12,13 +12,13 @@ export function CampaignAreaCoverage(props:Props) {
   const id=useId()
   const [open,setOpen]=useState(false)
   const eligible=runtimeCampaignAreaCoverageQuery.safeParse({from,toExclusive,kind}).success
-  const params=new URLSearchParams({from,toExclusive})
+  const params=new URLSearchParams({from,toExclusive,includePlanComparison:'yes'})
   if(kind)params.set('kind',kind)
   const endpoint=runtimeCampaignReconciliationPath(workspaceId,mandateId,campaignId).replace(/\/reconciliation$/,'/area-coverage')+'?'+params
   return <DeskSection title="Cakupan lokasi kegiatan" kicker="Tautan Agenda · Katalog sintetis"
     action={eligible?<button type="button" className="native-secondary" aria-expanded={open} aria-controls={id}
       onClick={()=>setOpen(value=>!value)}>{open?'Tutup cakupan lokasi':'Lihat cakupan lokasi'}</button>:undefined}>
-    <p className="desk-page-description">Hanya entri selesai yang tertaut ke Agenda kantor dengan lokasi katalog saat ini. Bukan bukti kunjungan historis.</p>
+    <p className="desk-page-description">Rincian memakai tautan Agenda kantor ke lokasi katalog saat ini. Angka penyelesaian register bukan bukti kunjungan atau realisasi di lokasi itu.</p>
     {!eligible&&<p role="status">Pilih rentang 1–32 hari WIB untuk rincian per wilayah.</p>}
     <div id={id}>{eligible&&open&&<CoverageData endpoint={endpoint} campaignId={campaignId} from={from} toExclusive={toExclusive} kind={kind}/>}</div>
   </DeskSection>
@@ -41,13 +41,34 @@ function CoverageData({endpoint,campaignId,from,toExclusive,kind}:{
     location_scope_unavailable:'Mandat ini tidak dapat melihat rincian lokasi.',
     register_evidence_inconsistent:'Catatan sumber belum konsisten. Rincian lokasi tidak ditampilkan.',
   }
+  const comparison=page.plannedAreaComparison
   return <>
     <p role="status" className="desk-page-description">{states[page.state]}</p>
     <dl className="desk-cash-ledger" aria-label="Cakupan lokasi register">
       <div><dt>Entri selesai</dt><dd>{page.completedEntries}</dd></div>
-      {page.unattributedEntries!==null&&<div><dt>Lokasi belum terverifikasi</dt><dd>{page.unattributedEntries}</dd></div>}
+      {page.unattributedEntries!==null&&<div><dt>Tanpa tautan yang dapat dihitung</dt><dd>{page.unattributedEntries}</dd></div>}
       {page.cells?.map(cell=><div key={cell.area}><dt>{cell.area==='north'?'Utara':'Selatan'}</dt><dd>{cell.count??'Belum diketahui'}</dd></div>)}
     </dl>
+    {comparison&&<section aria-label="Perbandingan area rencana">
+      <h4>Perbandingan area rencana</h4>
+      <p className="desk-page-description">Rencana terbuka dan selesai, berdasarkan tanggal mulai WIB. Entri batal tidak dihitung.</p>
+      {comparison.status==='no_eligible_plans'&&<p>Tidak ada rencana yang memenuhi cakupan periode ini.</p>}
+      {comparison.status==='incomplete'&&<>
+        <p>Jumlah area rencana belum dapat dipastikan.</p>
+        <dl className="desk-cash-ledger">
+          <div><dt>Entri rencana</dt><dd>{comparison.eligiblePlanEntries}</dd></div>
+          <div><dt>Tanpa tautan lokasi</dt><dd>{comparison.unmappedPlanEntries}</dd></div>
+          <div><dt>Tautan dipakai bersama</dt><dd>{comparison.sharedPlanEntries}</dd></div>
+        </dl>
+      </>}
+      {comparison.status==='known'&&<>
+        <p>{comparison.areasWithCompletion} dari {comparison.plannedAreas} area rencana memiliki entri selesai. {comparison.areasWithoutCompletion} area belum memiliki entri selesai.</p>
+        <dl className="desk-cash-ledger">
+          {comparison.areas.map(area=><div key={area.area}><dt>{area.area==='north'?'Utara':'Selatan'}</dt>
+            <dd>{area.completedEntries} selesai / {area.plannedEntries} rencana</dd></div>)}
+        </dl>
+      </>}
+    </section>}
     <p className="desk-page-description">Lokasi tautan saat diperiksa: {formatWib(page.observedAt)}.</p>
   </>
 }

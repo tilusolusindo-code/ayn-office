@@ -9,7 +9,8 @@ import { postgresCampaignReconciliation } from './postgres-campaign-reconciliati
 
 type Focus={workspace:string;campaignId:string;mandateId:string;identity:AccessIdentity;sessionToken:string}
 type Count={location_id:string;total:number}
-type Row={role:string;evidence_size:number;shared:number;catalog:Count[]}
+type PlanCount=Count & {completed:number}
+type Row={role:string;evidence_size:number;shared:number;catalog:Count[];plan_size:number;plan_shared:number;plan_catalog:PlanCount[]}
 const wib=(day:string)=>Date.parse(day+'T00:00:00+07:00')
 const sql=`
   WITH selected AS (
@@ -30,10 +31,24 @@ const sql=`
       AND terminal.recorded_at>=initial.recorded_at AND date_trunc('milliseconds',terminal.recorded_at)<=$8::timestamptz
     WHERE s.role IN ('owner','assistant') AND p.starts_ms>=$5 AND p.starts_ms<$6
       AND ($7::text IS NULL OR p.kind=$7)
+  ), open_plans AS (
+    SELECT p.workspace_id,p.campaign_id,p.id,s.event_id
+    FROM selected s JOIN ayn_office.campaign_register_plans p ON p.workspace_id=s.workspace_id AND p.campaign_id=s.id
+    JOIN ayn_office.campaign_register_audit initial
+      ON initial.workspace_id=p.workspace_id AND initial.campaign_id=p.campaign_id AND initial.entry_id=p.id
+      AND initial.version=1 AND initial.action='create' AND date_trunc('milliseconds',initial.recorded_at)<=$8::timestamptz
+    LEFT JOIN ayn_office.campaign_register_audit terminal
+      ON terminal.workspace_id=p.workspace_id AND terminal.campaign_id=p.campaign_id AND terminal.entry_id=p.id
+      AND terminal.version=2
+    WHERE s.role IN ('owner','assistant') AND $10::text='yes' AND terminal.entry_id IS NULL AND p.starts_ms>=$5 AND p.starts_ms<$6
+      AND ($7::text IS NULL OR p.kind=$7)
+  ), comparable_plans AS (
+    SELECT *,true AS completed FROM completed UNION ALL SELECT *,false AS completed FROM open_plans
   ), projected AS (
     SELECT g.id AS agenda_id,g.synthetic_location_id AS location_id,
-      count(g.id) OVER(PARTITION BY g.id) AS uses
-    FROM completed p
+      p.completed,count(g.id) OVER(PARTITION BY g.id) AS plan_uses,
+      count(g.id) FILTER(WHERE p.completed) OVER(PARTITION BY g.id) AS uses
+    FROM comparable_plans p
     LEFT JOIN ayn_office.campaign_register_source_links l
       ON l.workspace_id=p.workspace_id AND l.campaign_id=p.campaign_id AND l.entry_id=p.id AND l.source_kind='agenda'
       AND ayn_office.staging_campaign_source_visible(p.workspace_id,p.event_id,l.source_kind,l.agenda_id)
@@ -41,15 +56,45 @@ const sql=`
       AND g.visibility='office' AND g.status='scheduled'
       AND g.synthetic_location_id IN ('arena-utara','balai-utara','taman-selatan')
   )
-  SELECT s.role,(SELECT count(*)::double precision FROM projected) AS evidence_size,
-    (SELECT count(*)::double precision FROM projected WHERE agenda_id IS NOT NULL AND uses>1) AS shared,
+  SELECT s.role,(SELECT count(*)::double precision FROM projected WHERE completed) AS evidence_size,
+    (SELECT count(*)::double precision FROM projected WHERE completed AND agenda_id IS NOT NULL AND uses>1) AS shared,
     coalesce((
       SELECT jsonb_agg(to_jsonb(area) ORDER BY area.location_id) FROM (
         SELECT location_id,count(*)::double precision AS total
-        FROM projected WHERE agenda_id IS NOT NULL AND uses=1 GROUP BY location_id
+        FROM projected WHERE completed AND agenda_id IS NOT NULL AND uses=1 GROUP BY location_id
       ) area
-    ),'[]'::jsonb) AS catalog FROM selected s
+    ),'[]'::jsonb) AS catalog,
+    (SELECT count(*)::double precision FROM projected) AS plan_size,
+    (SELECT count(*)::double precision FROM projected WHERE agenda_id IS NOT NULL AND plan_uses>1) AS plan_shared,
+    coalesce((
+      SELECT jsonb_agg(to_jsonb(area) ORDER BY area.location_id) FROM (
+        SELECT location_id,count(*)::double precision AS total,count(*) FILTER(WHERE completed)::double precision AS completed
+        FROM projected WHERE agenda_id IS NOT NULL AND plan_uses=1 GROUP BY location_id
+      ) area
+    ),'[]'::jsonb) AS plan_catalog FROM selected s
 `
+
+function comparePlannedAreas(row:Row,eligible:number) {
+  const counts={north:{plannedEntries:0,completedEntries:0},south:{plannedEntries:0,completedEntries:0}}
+  for(const raw of row.plan_catalog){
+    const id=poraLocationId.parse(raw.location_id)
+    if(!Number.isSafeInteger(raw.total)||raw.total<=0||!Number.isSafeInteger(raw.completed)||
+      raw.completed<0||raw.completed>raw.total)throw new Error('Invalid comparable plan evidence')
+    const cell=counts[poraLocations[id].region]
+    cell.plannedEntries+=raw.total
+    cell.completedEntries+=raw.completed
+  }
+  const areas=(['north','south'] as const).map(area=>({area,...counts[area]})).filter(area=>area.plannedEntries>0)
+  const mappedPlanEntries=areas.reduce((total,area)=>total+area.plannedEntries,0)
+  const base={metric:'completed_register_entries_by_current_planned_area',eligiblePlanEntries:eligible,
+    mappedPlanEntries,sharedPlanEntries:row.plan_shared,unmappedPlanEntries:eligible-mappedPlanEntries-row.plan_shared}
+  const unavailablePlannedAreaComparison={plannedAreas:null,areasWithCompletion:null,areasWithoutCompletion:null,areas:null}
+  if(!eligible)return {...base,status:'no_eligible_plans',...unavailablePlannedAreaComparison}
+  if(base.unmappedPlanEntries||base.sharedPlanEntries)return {...base,status:'incomplete',...unavailablePlannedAreaComparison}
+  const areasWithCompletion=areas.filter(area=>area.completedEntries>0).length
+  return {...base,status:'known',plannedAreas:areas.length,areasWithCompletion,
+    areasWithoutCompletion:areas.length-areasWithCompletion,areas}
+}
 
 /** Current linked catalog coverage, not historic geography or verified visits.
  * The raw native DB stays in one repeatable, read-only scoped transaction. */
@@ -57,16 +102,16 @@ export async function postgresCampaignAreaCoverage(db:TransactionClient,scope:Fo
   const q=runtimeCampaignAreaCoverageQuery.safeParse(input)
   if(!q.success)return {status:'invalid_request'} as const
   const {workspace,campaignId,mandateId,identity,sessionToken}=scope
-  const {from,toExclusive,kind}=q.data
+  const {from,toExclusive,kind,includePlanComparison}=q.data
   return db.transaction(async tx=>{
     await tx.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY')
     const caller=scopePostgres({query:tx.query.bind(tx),transaction:operation=>operation(tx)},identity.subject,sessionToken,mandateId)
     return caller.transaction(async client=>{
-      const reconciled=await postgresCampaignReconciliation(client,{workspace,campaignId,mandateId,email:identity.email},q.data)
+      const reconciled=await postgresCampaignReconciliation(client,{workspace,campaignId,mandateId,email:identity.email},{from,toExclusive,kind})
       if(reconciled.status!=='ok')return reconciled
-      const { observedAt,counts:{completed:completedEntries,inconsistent} }=reconciled.data
+      const { observedAt,counts:{completed:completedEntries,inconsistent,open} }=reconciled.data
       const {rows:[row]}=await client.query<Row>(sql,[
-        workspace,campaignId,mandateId,identity.email,wib(from),wib(toExclusive),kind??null,observedAt,Date.parse(observedAt),
+        workspace,campaignId,mandateId,identity.email,wib(from),wib(toExclusive),kind??null,observedAt,Date.parse(observedAt),includePlanComparison??null,
       ])
       if(!row)return {status:'not_found'} as const
       const base={
@@ -76,10 +121,13 @@ export async function postgresCampaignAreaCoverage(db:TransactionClient,scope:Fo
         limitations:['current_mutable_agenda_location_not_historical_proof','no_inference_from_tasks_or_pora',
           'not_verified_visits_or_electoral_metrics'],
       } as const
+      const canCompare=includePlanComparison==='yes'&&(row.role==='owner'||row.role==='assistant')&&
+        !inconsistent&&row.evidence_size===completedEntries&&row.plan_size===completedEntries+open
+      const plannedAreaComparison=canCompare?comparePlannedAreas(row,completedEntries+open):null
       const finish=(state:string,counts:{
         attributedEntries:number|null;unattributedEntries:number|null;sharedSourceEntries:number|null
         cells:{area:'north'|'south';count:number|null}[]|null
-      })=>({status:'ok',data:runtimeCampaignAreaCoverage.parse({...base,...counts,state})} as const)
+      })=>({status:'ok',data:runtimeCampaignAreaCoverage.parse({...base,...counts,state,...(includePlanComparison==='yes'?{plannedAreaComparison}:{})})} as const)
       const withheld={attributedEntries:null,unattributedEntries:null,sharedSourceEntries:null,cells:null}
       if(row.role!=='owner'&&row.role!=='assistant')return finish('location_scope_unavailable',withheld)
       if(inconsistent>0||row.evidence_size!==completedEntries)return finish('register_evidence_inconsistent',withheld)

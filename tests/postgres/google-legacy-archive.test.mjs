@@ -1,3 +1,6 @@
+/* global structuredClone */
+import process from 'node:process'
+import console from 'node:console'
 import { URL } from 'node:url'
 import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
@@ -150,6 +153,7 @@ test('dry-run reconciles a private decision/audit ledger; never applies queued o
       assert.equal((await target.query(`SELECT count(*)::int AS n FROM ayn_office.${name}`)).rows[0].n,0)
     }
     assert.equal(source.prepare('SELECT count(*) AS n FROM google_agenda_decisions').get().n,3)
+    if(process.env.AYN_SYNTH_HISTORY_PROOF==='1')console.log('AYN_HISTORY_RECEIPT '+JSON.stringify({kind:'redacted-google-archive',tables:Object.keys(archive.counts),runtimeRowsToWrite:receipt.counts.runtimeRowsToWrite}))
   } finally {
     source.close()
     await target.close()

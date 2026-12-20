@@ -92,7 +92,10 @@ export function delegationRoutes(
       : context.json({ error: { code: 'not_found' } }, 404)
   })
 
-  router.get(`${base}/mandates`, authorize, async (context) => {
+  router.get(`${base}/mandates`, async (context, next) => {
+    context.header('Cache-Control', 'no-store')
+    await next()
+  }, authorize, async (context) => {
     const page = delegationScopesQuery.safeParse(context.req.query())
     if (!page.success) return context.json({ error: { code: 'invalid_request' } }, 400)
     const mandates = await context.var.delegation.listMandates(page.data.after)

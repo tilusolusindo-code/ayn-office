@@ -8,7 +8,31 @@ const period=z.strictObject({from:z.iso.date(),toExclusive:z.iso.date()}).refine
 })
 const count=z.int().min(0)
 const cell=z.strictObject({area:z.enum(['north','south']),count:count.nullable()})
-export const runtimeCampaignAreaCoverageQuery=period.safeExtend({kind:kind.optional()})
+const comparisonArea=z.strictObject({
+  area:z.enum(['north','south']),plannedEntries:count.min(1),completedEntries:count,
+}).refine(value=>value.completedEntries<=value.plannedEntries)
+const comparisonBasis={
+  metric:z.literal('completed_register_entries_by_current_planned_area'),
+  eligiblePlanEntries:count,mappedPlanEntries:count,unmappedPlanEntries:count,sharedPlanEntries:count,
+}
+const runtimePlannedAreaComparison=z.discriminatedUnion('status',[
+  z.strictObject({...comparisonBasis,status:z.literal('known'),plannedAreas:count.min(1).max(2),
+    areasWithCompletion:count.max(2),areasWithoutCompletion:count.max(2),areas:z.array(comparisonArea).min(1).max(2)}),
+  z.strictObject({...comparisonBasis,status:z.literal('incomplete'),
+    plannedAreas:z.null(),areasWithCompletion:z.null(),areasWithoutCompletion:z.null(),areas:z.null()}),
+  z.strictObject({...comparisonBasis,status:z.literal('no_eligible_plans'),
+    plannedAreas:z.null(),areasWithCompletion:z.null(),areasWithoutCompletion:z.null(),areas:z.null()}),
+]).refine(value=>{
+  if(value.mappedPlanEntries+value.unmappedPlanEntries+value.sharedPlanEntries!==value.eligiblePlanEntries)return false
+  if(value.status==='no_eligible_plans')return value.eligiblePlanEntries===0
+  if(value.status==='incomplete')return value.unmappedPlanEntries+value.sharedPlanEntries>0
+  return value.areas.length===value.plannedAreas&&new Set(value.areas.map(x=>x.area)).size===value.plannedAreas&&
+    value.areas.reduce((sum,x)=>sum+x.plannedEntries,0)===value.mappedPlanEntries&&
+    value.mappedPlanEntries===value.eligiblePlanEntries&&
+    value.areasWithCompletion===value.areas.filter(x=>x.completedEntries>0).length&&
+    value.areasWithCompletion+value.areasWithoutCompletion===value.plannedAreas
+})
+export const runtimeCampaignAreaCoverageQuery=period.safeExtend({kind:kind.optional(),includePlanComparison:z.literal('yes').optional()})
 export const runtimeCampaignAreaCoverage=z.strictObject({
   campaignId:runtimeCampaignId,
   timezone:z.literal('Asia/Jakarta'),
@@ -26,12 +50,16 @@ export const runtimeCampaignAreaCoverage=z.strictObject({
   unattributedEntries:count.nullable(),
   sharedSourceEntries:count.nullable(),
   cells:z.tuple([cell,cell]).nullable(),
+  plannedAreaComparison:runtimePlannedAreaComparison.nullable().optional(),
   limitations:z.tuple([z.literal('current_mutable_agenda_location_not_historical_proof'),
     z.literal('no_inference_from_tasks_or_pora'),z.literal('not_verified_visits_or_electoral_metrics')]),
 }).refine(result=>{
   const {state,completedEntries,attributedEntries,unattributedEntries,sharedSourceEntries,cells}=result
+  const comparison=result.plannedAreaComparison
+  if(comparison&&(comparison.eligiblePlanEntries<completedEntries||
+    (comparison.status==='known'&&comparison.areas.reduce((sum,x)=>sum+x.completedEntries,0)!==completedEntries)))return false
   if(state==='location_scope_unavailable'||state==='register_evidence_inconsistent')
-    return attributedEntries===null&&unattributedEntries===null&&sharedSourceEntries===null&&cells===null
+    return !comparison&&attributedEntries===null&&unattributedEntries===null&&sharedSourceEntries===null&&cells===null
   if(attributedEntries===null||unattributedEntries===null||sharedSourceEntries===null||
     attributedEntries+unattributedEntries!==completedEntries||sharedSourceEntries>unattributedEntries)return false
   if(state==='no_completed_entries')return completedEntries===0&&cells===null

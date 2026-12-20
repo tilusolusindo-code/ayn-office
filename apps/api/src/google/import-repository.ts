@@ -21,12 +21,13 @@ export type StagedChange =
 
 const withGrant = workspaceAgendaActor + `, grant AS (
   SELECT g.* FROM google_calendar_connections AS g JOIN actor ON actor.subject = g.subject
-  WHERE g.workspace_id = ?4 AND g.revoking = 0 AND g.calendar_id IS NOT NULL AND g.sync_generation IS NOT NULL
+  WHERE g.workspace_id = ?4 AND g.revoking = 0 AND g.calendar_id IS NOT NULL
+    AND (?5 IS NULL OR g.calendar_id = ?5) AND g.sync_generation IS NOT NULL
 )`
 
 const selectedPull = `google_calendar_pull AS p
   JOIN grant AS g ON g.subject = p.subject AND g.calendar_id = p.calendar_id AND g.sync_generation = p.generation`
-const leased = `EXISTS (SELECT 1 FROM ${selectedPull} WHERE p.lease = ?5 AND p.lease_until > unixepoch())`
+const leased = `EXISTS (SELECT 1 FROM ${selectedPull} WHERE p.lease = ?6 AND p.lease_until > unixepoch())`
 const current = `JOIN google_calendar_candidates AS c ON c.subject = p.subject AND c.epoch = p.epoch`
 const managed = `EXISTS (SELECT 1 FROM agenda_google_sync AS s WHERE s.remote_id = item.value ->> '$.id'
   AND s.calendar_id = g.calendar_id AND s.google_subject = g.google_subject)`
@@ -58,12 +59,12 @@ const reviewRows = `, observed AS (
       WHEN item.value ->> '$.change' = 'update' AND item.value ->> '$.link' IS NOT source.event_id THEN 1
       ELSE 0
     END AS unsupported
-  FROM ${selectedPull} CROSS JOIN json_each(?6) AS item
+  FROM ${selectedPull} CROSS JOIN json_each(?7) AS item
   JOIN google_agenda_sources AS source ON source.workspace_id = g.workspace_id AND source.subject = g.subject
     AND source.google_subject = g.google_subject AND source.calendar_id = g.calendar_id
     AND source.event_id = item.value ->> '$.id' AND (source.generation IS NULL OR source.generation = p.generation)
   JOIN agenda_entries AS a ON a.workspace_id = source.workspace_id AND a.id = source.agenda_id AND a.visibility = 'office'
-  WHERE p.lease = ?5 AND p.lease_until > unixepoch()
+  WHERE p.lease = ?6 AND p.lease_until > unixepoch()
 ), outstanding AS (
   SELECT observed.* FROM observed WHERE actionable AND NOT EXISTS (
     SELECT 1 FROM google_agenda_decisions AS d
@@ -78,14 +79,14 @@ const reviewAccess = `FROM ${selectedPull}
     AND source.subject = g.subject AND source.google_subject = g.google_subject AND source.calendar_id = g.calendar_id
     AND (source.generation IS NULL OR source.generation = p.generation)`
 
-export function googleImportRepository(db: D1Database, identity: AccessIdentity, idHash: string, workspace: string) {
-  const actor = [idHash, identity.subject, identity.email, workspace] as const
+export function googleImportRepository(db: D1Database, identity: AccessIdentity, idHash: string, workspace: string, calendarPin?: string) {
+  const actor = [idHash, identity.subject, identity.email, workspace,calendarPin??null] as const
   const query = (sql: string) => db.prepare(withGrant + sql)
   return {
     async claim(lease: string) {
       return query(`
         INSERT INTO google_calendar_pull(subject, calendar_id, generation, lease, lease_until, next_at)
-        SELECT g.subject, g.calendar_id, g.sync_generation, ?5, unixepoch() + 30, unixepoch() + 5
+        SELECT g.subject, g.calendar_id, g.sync_generation, ?6, unixepoch() + 30, unixepoch() + 5
         FROM grant AS g WHERE g.api_retry_at <= unixepoch()
         ON CONFLICT(subject) DO UPDATE SET lease = excluded.lease, lease_until = excluded.lease_until, next_at = excluded.next_at
         WHERE google_calendar_pull.lease_until <= unixepoch() AND google_calendar_pull.next_at <= unixepoch()
@@ -107,7 +108,7 @@ export function googleImportRepository(db: D1Database, identity: AccessIdentity,
         query(`
           DELETE FROM google_calendar_candidates WHERE subject = ?2 AND ${leased}
             AND event_id IN (
-              SELECT item.value ->> '$.id' FROM json_each(?6) AS item CROSS JOIN grant AS g
+              SELECT item.value ->> '$.id' FROM json_each(?7) AS item CROSS JOIN grant AS g
               WHERE item.value ->> '$.change' <> 'update' OR item.value ->> '$.link' IS NOT NULL
                 OR item.value ->> '$.end' <= unixepoch() * 1000 OR ${managed} OR ${imported}
             )
@@ -116,8 +117,8 @@ export function googleImportRepository(db: D1Database, identity: AccessIdentity,
           INSERT INTO google_calendar_candidates(subject, event_id, etag, title, starts_at, ends_at, epoch)
           SELECT p.subject, item.value ->> '$.id', item.value ->> '$.etag', item.value ->> '$.title',
             item.value ->> '$.start', item.value ->> '$.end', p.epoch
-          FROM ${selectedPull} CROSS JOIN json_each(?6) AS item
-          WHERE p.lease = ?5 AND p.lease_until > unixepoch() AND item.value ->> '$.change' = 'update'
+          FROM ${selectedPull} CROSS JOIN json_each(?7) AS item
+          WHERE p.lease = ?6 AND p.lease_until > unixepoch() AND item.value ->> '$.change' = 'update'
             AND item.value ->> '$.link' IS NULL AND item.value ->> '$.end' > unixepoch() * 1000
             AND NOT ${managed} AND NOT ${imported}
           ON CONFLICT(subject, event_id) DO UPDATE SET etag = excluded.etag, title = excluded.title,
@@ -167,8 +168,8 @@ export function googleImportRepository(db: D1Database, identity: AccessIdentity,
       ] : []
       const result = await db.batch([...staging, ...review, ...prune,
         query(`
-          UPDATE google_calendar_pull SET page_token = ?6, sync_token = COALESCE(?7, sync_token),
-            lease = NULL, lease_until = 0, next_at = unixepoch() + CASE WHEN ?6 IS NULL THEN 60 ELSE 5 END
+          UPDATE google_calendar_pull SET page_token = ?7, sync_token = COALESCE(?8, sync_token),
+            lease = NULL, lease_until = 0, next_at = unixepoch() + CASE WHEN ?7 IS NULL THEN 60 ELSE 5 END
           WHERE subject = ?2 AND ${leased}
         `).bind(...actor, lease, nextPage, nextSync),
       ])
@@ -193,7 +194,7 @@ export function googleImportRepository(db: D1Database, identity: AccessIdentity,
 
     async applyCooldown(lease: string, delay: number) {
       await query(`
-        UPDATE google_calendar_connections SET api_retry_at = MAX(api_retry_at, unixepoch() + ?6)
+        UPDATE google_calendar_connections SET api_retry_at = MAX(api_retry_at, unixepoch() + ?7)
         WHERE subject = ?2 AND ${leased}
       `).bind(...actor, lease, delay).run()
     },
@@ -205,7 +206,7 @@ export function googleImportRepository(db: D1Database, identity: AccessIdentity,
         `).bind(...actor),
         query(`
           SELECT c.event_id, c.etag, c.title, c.starts_at, c.ends_at FROM ${selectedPull} ${current}
-          WHERE c.ends_at > unixepoch() * 1000 AND (?5 IS NULL OR (c.starts_at, c.event_id) > (?5, ?6))
+          WHERE c.ends_at > unixepoch() * 1000 AND (?6 IS NULL OR (c.starts_at, c.event_id) > (?6, ?7))
           ORDER BY c.starts_at, c.event_id LIMIT 21
         `).bind(...actor, input.afterStart ? Date.parse(input.afterStart) : null, input.afterId ?? null),
         query(`
@@ -243,9 +244,9 @@ export function googleImportRepository(db: D1Database, identity: AccessIdentity,
     async importEvent(id: string, etag: string, agendaId: string) {
       const imported = await query(`
         INSERT INTO google_calendar_imports(workspace_id, google_subject, calendar_id, event_id, agenda_id, imported_by, imported_at, source_etag)
-        SELECT ?4, g.google_subject, g.calendar_id, c.event_id, ?7, g.subject, unixepoch(), c.etag
+        SELECT ?4, g.google_subject, g.calendar_id, c.event_id, ?8, g.subject, unixepoch(), c.etag
         FROM ${selectedPull} ${current}
-        WHERE c.event_id = ?5 AND c.etag = ?6 AND c.ends_at > unixepoch() * 1000
+        WHERE c.event_id = ?6 AND c.etag = ?7 AND c.ends_at > unixepoch() * 1000
           AND NOT EXISTS (SELECT 1 FROM agenda_google_sync AS s
             WHERE s.remote_id = c.event_id AND s.calendar_id = g.calendar_id AND s.google_subject = g.google_subject)
         ON CONFLICT(workspace_id, google_subject, calendar_id, event_id) DO NOTHING
@@ -256,17 +257,17 @@ export function googleImportRepository(db: D1Database, identity: AccessIdentity,
       const existing = await query(`
         SELECT i.agenda_id FROM grant AS g JOIN google_calendar_imports AS i
           ON i.workspace_id = g.workspace_id AND i.google_subject = g.google_subject AND i.calendar_id = g.calendar_id
-        WHERE i.event_id = ?5
+        WHERE i.event_id = ?6
       `).bind(...actor, id).first<{ agenda_id: string }>()
       return existing ? { agendaId: existing.agenda_id, created: false } : null
     },
     async decide(input: GoogleAgendaDecision) {
       return query(`
         INSERT INTO google_agenda_decisions(workspace_id, agenda_id, revision, actor_subject, local_version, choice, decided_at)
-        SELECT ?4, a.id, r.revision, g.subject, a.version, ?8, unixepoch()
+        SELECT ?4, a.id, r.revision, g.subject, a.version, ?9, unixepoch()
         ${reviewAccess}
-        WHERE r.agenda_id = ?5 AND r.revision = ?6 AND a.version = ?7
-          AND (?8 = 'local' OR a.status = 'scheduled')
+        WHERE r.agenda_id = ?6 AND r.revision = ?7 AND a.version = ?8
+          AND (?9 = 'local' OR a.status = 'scheduled')
           AND NOT EXISTS (SELECT 1 FROM agenda_google_sync AS s
             WHERE s.workspace_id = a.workspace_id AND s.agenda_id = a.id AND s.lease_expires_at > unixepoch())
         ON CONFLICT(workspace_id, agenda_id, revision) DO NOTHING

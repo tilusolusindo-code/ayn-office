@@ -76,6 +76,13 @@ export const delegatedMandateList = z.object({
     expiresAt: expiry,
   })),
   next: delegationId.nullable(),
+  summary: z.object({
+    observedAt: expiry,
+    active: z.number().int().nonnegative(),
+    endingWithin7Days: z.number().int().nonnegative(),
+    endingWithin30Days: z.number().int().nonnegative(),
+  }).refine(value => value.endingWithin7Days <= value.endingWithin30Days &&
+    value.endingWithin30Days <= value.active).optional(),
 })
 
 export const delegatedMandateRenewal = z.strictObject({

@@ -1,6 +1,7 @@
 import {annualAgendaDownloadPath} from '@ayn/contracts'
 import type {AnnualAgendaDownloadFormat} from '@ayn/contracts'
 import {useEffect,useRef,useState} from 'react'
+import {AnnualAgendaManifest} from './annual-agenda-manifest'
 
 type Props={workspaceId:string;mandateId:string;artifactId:string;year:number}
 type Notice={kind:'status'|'alert';text:string}
@@ -87,6 +88,7 @@ function ScopedDownloads({workspaceId,mandateId,artifactId,year}:Props) {
         {busy===format?'Menyiapkan '+format.toUpperCase()+'…':'Unduh '+format.toUpperCase()}
       </button>)}
     </div>
+    <AnnualAgendaManifest workspaceId={workspaceId} mandateId={mandateId} artifactId={artifactId} year={year}/>
     {notice&&<p className="desk-page-description" role={notice.kind}>{notice.text}</p>}
   </>
 }
