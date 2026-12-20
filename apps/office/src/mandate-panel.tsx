@@ -14,18 +14,10 @@ const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeSty
 type MandatePanelProps = { mandate: AccessMandate; onHandover: () => void }
 
 export function MandatePanel({ mandate, onHandover }: MandatePanelProps) {
-  const [open, setOpen] = useState(false)
-  return (
-    <section className="mandate-panel desk-admin-mandates" aria-labelledby="mandate-title">
-      <div className="agenda-heading">
-        <h3 id="mandate-title">Mandat anggota aktif</h3>
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? 'Tutup daftar mandat' : 'Kelola mandat aktif'}
-        </button>
-      </div>
-      {open && <MandateList mandate={mandate} onHandover={onHandover} />}
-    </section>
-  )
+  return <section className="native-ops-body" aria-labelledby="mandate-title">
+    <h3 id="mandate-title">Mandat anggota aktif</h3>
+    <MandateList mandate={mandate} onHandover={onHandover} />
+  </section>
 }
 
 function MandateList({ mandate, onHandover }: MandatePanelProps) {
@@ -152,11 +144,10 @@ function MandateList({ mandate, onHandover }: MandatePanelProps) {
 
   return (
     <>
-      <p className="desk-admin-note">Daftar ini terbatas pada mandat di bawah kewenangan Anda.</p>
       {loading && <DeskState kind="loading" title="Memuat mandat…"/>}
       {!change&&message&&<p role="status">{message}</p>}
       {handoverLink && (
-        <div className="agenda-editor">
+        <div className="agenda-editor native-ops-form">
           <label>Tautan serah terima<input readOnly value={handoverLink} onFocus={(event) => event.currentTarget.select()} /></label>
           <p>Bagikan tautan hanya kepada penerus. Tautan dapat ditarik melalui riwayat undangan.</p>
           <div className="agenda-actions">
@@ -177,7 +168,7 @@ function MandateList({ mandate, onHandover }: MandatePanelProps) {
         {page?.next && <button type="button" disabled={loading || saving} onClick={() => load(page.next ?? undefined)}>Halaman berikutnya</button>}
       </div>
       {page && !loading && (page.entries.length ? (
-        <ul className="agenda-list desk-worklist">
+        <ul className="agenda-list native-ops-list">
           {page.entries.map((member) => (
             <li className="agenda-item desk-admin-row desk-admin-access-row" key={member.id}>
               <div>
@@ -187,7 +178,7 @@ function MandateList({ mandate, onHandover }: MandatePanelProps) {
               </div>
               {change?.member.id === member.id && (
                 <NativeSheet open title={change.action==='renew'?'Perpanjang mandat':change.action==='handover'?'Serah terima jabatan':'Cabut mandat'} description={member.email} onClose={()=>{if(!saving)setChange(undefined)}}>
-                <form className="agenda-editor w-full" onSubmit={(event) => void apply(event, change)}>
+                <form className="agenda-editor native-ops-form w-full" onSubmit={(event) => void apply(event, change)}>
                   {message&&<p role="status">{message}</p>}
                   {change.action === 'renew' ? (
                     <>

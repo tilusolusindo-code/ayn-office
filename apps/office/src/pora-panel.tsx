@@ -1,3 +1,5 @@
+import { OfficeIcon } from './office-icon'
+import './premium-operations.css'
 import {DeskPageHeader,DeskState} from './desk-system'
 import './desk-operations.css'
 import { NativeSheet } from './native-ui'
@@ -25,9 +27,9 @@ export function PoraPanel({ mandates,active }: { mandates: AccessMandate[];activ
   const candidates = mandates.filter((item) => managerRoles.includes(item.role) || eventRoles.includes(item.role))
   const mandate = candidates.find(({id}) => id === selection) ?? candidates[0]
   if (!mandate) return null
-  return <section className="agenda-panel office-module desk-page pora-desk" aria-labelledby="pora-title">
-    <DeskPageHeader id="pora-title" title="PORA Office" kicker="Operasional kegiatan" icon="folder" description="Program, event, kepanitiaan dan laporan."/>
-    {active&&<><div className="desk-toolbar ops-scope"><label>Mandat PORA<select value={mandate.id} onChange={event=>setSelection(event.target.value)}>
+  return <section className="agenda-panel office-module desk-page pora-desk native-ops" aria-labelledby="pora-title">
+    <DeskPageHeader id="pora-title" title="PORA Office" kicker="Operasional kegiatan" icon="folder"/>
+    {active&&<><div className="native-ops-scope"><label>Mandat PORA<select value={mandate.id} onChange={event=>setSelection(event.target.value)}>
       {candidates.map(item=><option key={item.id} value={item.id}>{mandateLabel(item)}</option>)}
     </select></label></div>
     <PoraWorkspace key={mandate.id} base={poraPath(mandate.id)} manager={managerRoles.includes(mandate.role)}/></>}
@@ -39,6 +41,7 @@ function PoraWorkspace({ base,manager }: { base:string; manager:boolean }) {
 }
 
 function Programs({ base }: { base:string }) {
+  const [tab,setTab]=useState<'programs'|'events'>('programs')
   const [creating,setCreating] = useState(false)
   const [after,setAfter] = useState<string>()
   const [selected,setSelected] = useState('')
@@ -50,9 +53,14 @@ function Programs({ base }: { base:string }) {
     if (cursor === after) refresh()
     else { setAfter(cursor); refresh() }
   }
-  return <div className="pora-stream">
-    <div className="desk-toolbar ops-toolbar">
-      <div><p className="desk-page-kicker">Rencana kerja</p><h3>Program</h3></div><div className="desk-toolbar">
+  return <>
+    <div className="native-ops-tabs" role="group" aria-label="Bagian PORA">
+      <button type="button" aria-pressed={tab==='programs'} onClick={()=>setTab('programs')}><OfficeIcon name="folder"/> Program</button>
+      <button type="button" aria-pressed={tab==='events'} onClick={()=>{setSelected('');setTab('events')}}><OfficeIcon name="calendar"/> Event</button>
+    </div>
+    <div className="pora-stream" hidden={tab!=='programs'}>
+    <div className="native-ops-toolbar">
+      <h3>Program</h3><div className="native-ops-toolbar">
       <button type="button" disabled={loading} onClick={() => move()}>Perbarui program</button>
       {page&&!loading&&<button type="button" className="agenda-primary" onClick={()=>setCreating(true)}>Buat program</button>}
     </div></div>
@@ -63,15 +71,17 @@ function Programs({ base }: { base:string }) {
       <NativeSheet open={creating} title="Buat program" onClose={()=>setCreating(false)}>
         <ProgramEditor endpoint={base + '/programs'} onSaved={() => {setCreating(false);move()}} />
       </NativeSheet>
-      <ul className="agenda-list desk-worklist ops-worklist">
+      <ul className="agenda-list native-ops-list">
         {page.entries.length === 0 && <li><DeskState kind="empty" title="Belum ada program" detail="Buat program sebelum menjadwalkan event."/></li>}
         {page.entries.map((item) => <li key={item.id} className="agenda-item" data-selected={selected===item.id}>
           <div className="w-full">
-            <h4 className="font-semibold">{item.name}</h4>
-            <p>{statuses[item.status]} · {item.finalReports} LPJ disahkan</p>
-            {item.description && <p className="agenda-notes">{item.description}</p>}
-            <div className="agenda-actions flex flex-wrap gap-2">
-              <button type="button" aria-pressed={selected === item.id} onClick={() => setSelected(item.id)}>Lihat event program</button>
+            <button type="button" className="native-ops-row" aria-label={'Lihat event program: '+item.name} onClick={()=>{setSelected(item.id);setTab('events')}}>
+              <span className="native-ops-icon"><OfficeIcon name="folder"/></span>
+              <span className="native-ops-row-copy"><strong>{item.name}</strong><small>{statuses[item.status]} · {item.finalReports} LPJ disahkan</small></span>
+              <OfficeIcon name="arrow"/>
+            </button>
+            {item.description && <p className="agenda-notes native-ops-inline-copy">{item.description}</p>}
+            <div className="native-ops-toolbar native-ops-inline-copy">
               {isOpen(item.status) && <button type="button" onClick={() => setEditing(editing === item.id ? '' : item.id)}>{editing === item.id ? 'Tutup editor' : 'Ubah program'}</button>}
             </div>
             <NativeSheet open={editing===item.id} title="Ubah program" eyebrow="PORA Office" description={item.name} onClose={()=>setEditing('')}>
@@ -84,10 +94,13 @@ function Programs({ base }: { base:string }) {
         {after && <button type="button" onClick={() => move()}>Program halaman awal</button>}
         {page.next && <button type="button" onClick={() => move(page.next!)}>Program berikutnya</button>}
       </div>
-      {program && <button type="button" onClick={() => setSelected('')}>Tampilkan semua event</button>}
-      <Events key={program?.id ?? 'all'} base={base} program={program} />
     </>}
-  </div>
+    </div>
+    {tab==='events'&&<div className="native-ops-body">
+      {program&&<button className="native-ops-back" type="button" onClick={()=>setSelected('')}><OfficeIcon name="arrow"/> Tampilkan semua event</button>}
+      <Events key={program?.id ?? 'all'} base={base} program={program} />
+    </div>}
+  </>
 }
 
 function PoraCounts({entries,kind}:{entries:ReadonlyArray<{status:PoraStatus}>;kind:string}) {
@@ -112,9 +125,10 @@ function Events({ base,program }: {base:string;program?:Program}) {
   const {page,loading,error,refresh} = useOfficePage(endpoint + '?' + params,poraEventsPage)
   function move(cursor?: string) { setAfter(cursor); setEditing(''); setCommittee(''); setReport(''); setMap(''); refresh() }
   return <section className="pora-stream" aria-label="Event administratif">
-    <div className="desk-toolbar ops-toolbar">
-      <div><p className="desk-page-kicker">Pelaksanaan</p><h3>{program ? 'Event · ' + program.name : 'Event administratif'}</h3></div>
-      <div className="agenda-actions">
+    <div className="native-ops-toolbar">
+      <h3>{program ? program.name : 'Event administratif'}</h3>
+      <div className="native-ops-toolbar">
+        {page?.canManage&&program&&isOpen(program.status)&&<button type="button" className="agenda-primary" onClick={()=>setCreating(true)}>Buat event</button>}
         <button type="button" disabled={loading} onClick={() => move()}>Perbarui event</button>
         {page && <button type="button" aria-expanded={map === 'all'} onClick={() => setMap(map === 'all' ? '' : 'all')}>
           {map === 'all' ? 'Tutup peta administratif' : 'Buka peta administratif'}
@@ -130,18 +144,18 @@ function Events({ base,program }: {base:string;program?:Program}) {
       </NativeSheet>
       {page.canManage && (program && isOpen(program.status) ?
         <>
-          <button type="button" className="agenda-primary" onClick={()=>setCreating(true)}>Buat event</button>
           <NativeSheet open={creating} title="Buat event" onClose={()=>setCreating(false)}>
             <EventEditor endpoint={endpoint} programId={program.id} onSaved={() => {setCreating(false);move()}} />
           </NativeSheet>
         </>
         : !program && <p>Pilih program untuk membuat event.</p>)}
-      <ul className="agenda-list desk-worklist ops-worklist">
+      <ul className="agenda-list native-ops-list">
         {page.entries.length === 0 && <li><DeskState kind="empty" title="Belum ada event administratif pada cakupan ini."/></li>}
         {page.entries.map((item) => <li key={item.id} className="agenda-item">
           <div className="w-full">
-            <h4 className="font-semibold">{item.name}</h4>
-            <p>{item.programName} · {statuses[item.status]}</p>
+            <div className="native-ops-event-title"><span className="native-ops-icon"><OfficeIcon name="calendar"/></span>
+              <div><h4 className="font-semibold">{item.name}</h4><p>{item.programName} · {statuses[item.status]}</p></div>
+            </div>
             <p><time dateTime={item.startsAt}>{dateTime.format(new Date(item.startsAt))}</time> – <time dateTime={item.endsAt}>{dateTime.format(new Date(item.endsAt))}</time></p>
             {item.venue && <p>{item.venue}</p>}
             {item.description && <p className="agenda-notes">{item.description}</p>}
@@ -227,7 +241,7 @@ function ProgramEditor({ endpoint,item,onSaved }: { endpoint:string;item?:Progra
     if (!result.success) { setError('Isi nama dan rincian program yang valid.');return }
     if (await save(result.data) && !item) { form.reset();setId(crypto.randomUUID()) }
   }
-  return <form className="agenda-editor" onSubmit={submit}>
+  return <form className="agenda-editor native-ops-form" onSubmit={submit}>
     {item && <h3>Ubah program</h3>}
     <fieldset disabled={busy} className="agenda-fields">
       <label className="agenda-span">Nama program<input name="name" required maxLength={160} defaultValue={item?.name} /></label>
@@ -262,7 +276,7 @@ function EventEditor({ endpoint,programId,item,onSaved }: {endpoint:string;progr
     if (!result.success) { setError('Isi nama event dan waktu selesai setelah waktu mulai.');return }
     if (await save(result.data) && !item) { form.reset();setId(crypto.randomUUID()) }
   }
-  return <form className="agenda-editor" onSubmit={submit}>
+  return <form className="agenda-editor native-ops-form" onSubmit={submit}>
     {item && <h3>Ubah event</h3>}
     <fieldset disabled={busy} className="agenda-fields">
       <label className="agenda-span">Nama event<input name="name" required maxLength={160} defaultValue={item?.name} /></label>

@@ -16,7 +16,7 @@ async function setup(page:Page,empty=false) {
   return harness
 }
 const screens=[
-  ['beranda','','Ringkasan kantor','Rapat koordinasi pimpinan'],
+  ['beranda','','Ringkasan hari ini','Rapat koordinasi pimpinan'],
   ['agenda','agenda-title','Agenda pimpinan','Rapat koordinasi pimpinan'],
   ['tugas','team-office-title','Tugas','Tinjau konsep jadwal kunjungan'],
 ] as const

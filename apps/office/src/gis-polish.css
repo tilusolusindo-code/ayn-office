@@ -45,3 +45,54 @@
 .gis-location-detail ul { list-style:disc; padding-inline-start:1.2rem; }
 .gis-location-detail button { justify-self:start; }
 .gis-sheet-filters select { color:var(--office-ink); background:var(--office-surface); border:1px solid var(--office-control); border-radius:7px; min-height:44px; width:100%; padding:.4rem; }
+
+/* The map is data, not a decorative image. Its synthetic geometry has no GPU or tile dependency. */
+.gis-workspace .gis-native-map { gap:0; display:grid; }
+.gis-native-map .gis-map-viewport {
+  overflow:hidden; border:1px solid var(--office-line); border-radius:22px 22px 0 0;
+}
+.gis-schematic {
+  --gis-bg:#ebe9e3; --gis-grid:#dedad1; --gis-north:#dcc9bf; --gis-south:#d4d9c9;
+  --gis-stroke:#8b7164; --gis-label:#514a3d; --gis-pin:#9f1826;
+  isolation:isolate; position:relative; overflow:hidden; background:var(--gis-bg);
+  inline-size:100%; block-size:clamp(19rem,53svh,31rem);
+}
+:root[data-theme='dark'] .gis-schematic {
+  --gis-bg:#242324; --gis-grid:#323032; --gis-north:#51393b; --gis-south:#343c36;
+  --gis-stroke:#967679; --gis-label:#efe2d9; --gis-pin:#bd2938;
+}
+.gis-schematic > svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.gis-grid { stroke:var(--gis-grid); stroke-width:1; fill:none; }
+.gis-shape { fill:var(--gis-north); stroke:var(--gis-stroke); stroke-width:1.5; }
+.gis-shape[data-region=south] { fill:var(--gis-south); }
+.gis-shape-label { position:absolute; color:var(--gis-label); font-size:.72rem; font-weight:760; text-transform:uppercase; letter-spacing:.09em; pointer-events:none; }
+.gis-map .gis-schematic .gis-marker {
+  position:absolute; display:grid; place-items:center; width:48px; height:48px; padding:0;
+  transform:translate(-50%,-50%); z-index:1; border:0; border-radius:50%; background:transparent; color:white;
+}
+.gis-map .gis-schematic .gis-marker span {
+  display:grid; place-items:center; width:31px; height:31px; border:2px solid white; border-radius:50%;
+  color:white; background:var(--gis-pin); box-shadow:0 2px 6px #0006;
+}
+.gis-map .gis-schematic .gis-marker .office-icon { width:17px; height:17px; }
+.gis-map .gis-schematic .gis-marker:is(:hover,[data-selected=true]) span { transform:scale(1.15); }
+.gis-map-badge { position:absolute; inset:auto auto .65rem .65rem; padding:.25rem .5rem; border-radius:16px; background:var(--office-surface); color:var(--office-muted); font-size:.72rem; pointer-events:none; }
+.gis-desk .gis-native-map .gis-map-actions { position:absolute; inset:.65rem .65rem auto auto; z-index:3; flex-direction:column; gap:6px; border:0; padding:0; }
+.gis-native-map .gis-map-actions button { display:grid; place-items:center; width:44px; height:44px; padding:0; border:1px solid var(--office-line); border-radius:14px; background:var(--office-surface); color:var(--office-ink); font-size:1.5rem; box-shadow:0 2px 6px #0002; }
+.gis-native-map .gis-map-actions .office-icon { inline-size:21px; block-size:21px; }
+.gis-native-map .gis-location-tray {
+  display:flex; align-items:center; gap:12px; min-height:62px; padding:10px 16px; border:1px solid var(--office-line); border-top:0;
+  border-radius:0 0 20px 20px; background:var(--office-surface); color:var(--office-ink); text-align:start;
+}
+.gis-native-map .gis-location-tray span { flex:1; min-width:0; display:grid; }
+.gis-native-map .gis-location-tray small,.gis-map-status { color:var(--office-muted); font-size:.81rem; }
+.gis-native-map .gis-location-tray > .office-icon:first-child { color:var(--office-accent); }
+.gis-native-map .gis-location-tray > .office-icon:last-child { width:16px; color:var(--office-muted); }
+.gis-legacy-viewport { position:relative; min-width:0; }
+.gis-map .gis-gl-pending { position:absolute; inset:0; inline-size:100%; block-size:100%; visibility:hidden; pointer-events:none; }
+.gis-map-legacy-fallback { overflow:hidden; border-radius:14px; }
+.gis-map-legacy-fallback .gis-schematic { block-size:clamp(13rem,43svh,24rem); }
+.gis-schematic[data-zoomed=true] { cursor:grab; touch-action:none; }
+.gis-schematic[data-zoomed=true]:active { cursor:grabbing; }
+.gis-zoom-tools { position:absolute; z-index:3; inset:auto .65rem .65rem auto; display:grid; gap:6px; }
+.gis-map .gis-zoom-tools button { width:44px; height:44px; border:1px solid var(--office-line); border-radius:14px; padding:0; background:var(--office-surface); color:var(--office-ink); font-size:1.4rem; box-shadow:0 2px 6px #0002; }

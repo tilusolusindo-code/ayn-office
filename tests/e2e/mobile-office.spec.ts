@@ -39,7 +39,7 @@ test('workspace dapat dinavigasi dengan keyboard dan muat pada 320px tanpa gulir
     await expect(page.getByRole('navigation',{name:'Navigasi utama mobile'})).toHaveCount(0)
     await page.getByRole('button',{name:'Masuk',exact:true}).click()
     const nav=page.getByRole('navigation',{name:'Navigasi utama mobile'})
-    await expect(page.getByRole('heading',{name:'Ringkasan kantor'})).toBeFocused()
+    await expect(page.getByRole('heading',{name:'Ringkasan hari ini'})).toBeFocused()
     const shortcut=nav.getByRole('link',{name:'Agenda',exact:true})
     await shortcut.focus()
     await page.keyboard.press('Enter')
@@ -54,7 +54,7 @@ test('workspace dapat dinavigasi dengan keyboard dan muat pada 320px tanpa gulir
     await nav.getByRole('link',{name:'Beranda',exact:true}).click()
     for (const scheme of ['light','dark'] as const) {
       await page.emulateMedia({colorScheme:scheme})
-      const heading=page.getByRole('heading',{name:'Ringkasan kantor'})
+      const heading=page.getByRole('heading',{name:'Ringkasan hari ini'})
       await expect(heading).toHaveCSS('color',scheme==='dark'?'rgb(245, 245, 245)':'rgb(23, 23, 23)')
       await expect(page.locator('body')).toHaveCSS('background-color',scheme==='dark'?'rgb(16, 17, 19)':'rgb(245, 246, 248)')
     }

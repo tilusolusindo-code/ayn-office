@@ -16,13 +16,21 @@ let currentTheme:Theme='system'
 function applyTheme(theme:Theme) {
   currentTheme=theme
   document.documentElement.dataset.theme=theme==='system'?(systemTheme.matches?'dark':'light'):theme
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content',document.documentElement.dataset.theme==='dark'?'#191b1f':'#ffffff')
+  syncSystemBars()
   window.dispatchEvent(new Event('ayn-theme-change'))
 }
 
+function syncSystemBars() {
+  const mode=document.documentElement.dataset.theme==='dark'?'dark':'light'
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content',mode==='dark'?'#191b1f':'#ffffff')
+  document.querySelector('meta[name="color-scheme"]')?.setAttribute('content',mode)
+}
 export function initializeTheme() {
   applyTheme(themePreference())
   systemTheme.addEventListener('change',()=>{ if (currentTheme==='system') applyTheme('system') })
+  // Chrome's installed window can keep its previous chrome color when resumed.
+  window.addEventListener('pageshow',syncSystemBars)
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncSystemBars()})
 }
 
 export function OfficeThemePicker() {

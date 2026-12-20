@@ -4,7 +4,7 @@ import type { DocumentDetail, DocumentList } from '@ayn/contracts'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useOfficePage } from './office-page'
-import { DeskMark,DeskState } from './desk-system'
+import { DeskState } from './desk-system'
 import { NativeSheet } from './native-ui'
 import { useWorkspaceWide } from './workspace-sheet'
 
@@ -14,6 +14,22 @@ const categories = {
 }
 type Kind = DocumentList['entries'][number]['kind']
 type Selection = {id:string;version?:number}
+
+const glyphs = {
+  folder:'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+  file:'M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6',
+  mail:'M3 5h18v14H3zM3 6l9 7 9-7',
+  incoming:'M7 6v11h11M7 17l10-10',
+  outgoing:'M7 7h10v10M17 7 7 17',
+  task:'M8 4h8v4H8zM8 6H5v15h14V6h-3M8 14l2 2 5-5',
+  refresh:'M20 10a8 8 0 1 0-1 7m1-13v6h-6',
+  plus:'M12 5v14M5 12h14',
+  chevron:'m9 6 6 6-6 6',
+  lock:'M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 14v3',
+} as const
+export function FileGlyph({type}:{type:keyof typeof glyphs}) {
+  return <svg className="files-glyph" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={glyphs[type]}/></svg>
+}
 
 export function DocumentsPanel({ endpoint }: { endpoint:string }) {
   const wide=useWorkspaceWide()
@@ -34,36 +50,36 @@ export function DocumentsPanel({ endpoint }: { endpoint:string }) {
   const detail=selection&&<DocumentViewer key={selection.id+':'+(selection.version??'latest')} endpoint={endpoint+'/'+selection.id}
     version={selection.version} onSelect={(version)=>setSelection({id:selection.id,version})}
     onClose={()=>setSelection(undefined)} onSaved={refresh} />
-  return <section className="desk-document-center" aria-label="Pusat dokumen">
-    <div className="desk-register-heading">
-      <div><p className="desk-label">Arsip kantor</p><h3>Pusat dokumen</h3><p className="register-meta">Buka versi dokumen, kelola template, atau finalisasi sesuai mandat.</p></div>
-      <div className="desk-toolbar"><button type="button" onClick={()=>navigate()}>Perbarui daftar</button>
-      {page && !loading && <button type="button" className="agenda-primary" aria-expanded={newOpen} onClick={()=>{setSelection(undefined);setNewOpen(true)}}>
-        {kind==='document'?'Buat dokumen':'Buat template'}
-      </button>}</div>
+  return <section className="files-browse" aria-label="Pusat dokumen">
+    <div className="files-toolbar">
+      <h3>Arsip kantor</h3>
+      <button className="files-icon-button" type="button" aria-label="Perbarui daftar" onClick={()=>navigate()}><FileGlyph type="refresh"/></button>
+      {page && !loading && <button type="button" className="agenda-primary files-primary" aria-expanded={newOpen} onClick={()=>{setSelection(undefined);setNewOpen(true)}}>
+        <FileGlyph type="plus"/>{kind==='document'?'Buat dokumen':'Buat template'}
+      </button>}
+    </div>
+    <div className="files-folder-strip" role="group" aria-label="Jenis arsip">
+      <button type="button" aria-pressed={kind==='document'} onClick={()=>{setKind('document');setNewOpen(false);navigate()}}><FileGlyph type="folder"/>Dokumen</button>
+      <button type="button" aria-pressed={kind==='template'} onClick={()=>{setKind('template');setNewOpen(false);navigate()}}><FileGlyph type="folder"/>Template</button>
     </div>
     <div className="desk-document-layout" data-reading={Boolean(selection)}>
-      <div className="desk-record-panel">
-        <div className="desk-register-switch" aria-label="Jenis arsip">
-          <button type="button" aria-pressed={kind==='document'} onClick={()=>{setKind('document');setNewOpen(false);navigate()}}>Dokumen</button>
-          <button type="button" aria-pressed={kind==='template'} onClick={()=>{setKind('template');setNewOpen(false);navigate()}}>Template</button>
-        </div>
+      <div className="files-list-pane">
         {error && <DeskState kind="error" title="Daftar arsip belum dapat dimuat" detail={error} action="Muat ulang" onAction={refresh} />}
         {loading && <DeskState kind="loading" title="Memuat daftar arsip"/>}
         {page && !loading && <>
           {!page.entries.length && <DeskState kind="empty" title={kind==='document'?'Belum ada dokumen.':'Belum ada template.'} detail={kind==='document'?'Buat dokumen baru atau gunakan template.':'Simpan template untuk dokumen yang akan digunakan ulang.'} />}
-          <ul className="register-native-list desk-worklist" aria-label={kind==='document'?'Daftar dokumen':'Daftar template'}>
-            {page.entries.map((entry)=><li key={entry.id}><button type="button" className="register-native-row desk-document-row"
-              aria-label={'Buka '+entry.title} aria-pressed={selection?.id===entry.id}
-              onClick={()=>setSelection({id:entry.id})}>
-              <DeskMark name="folder" tone={entry.confidentiality==='confidential'?'accent':'neutral'} />
-              <span className="register-row-title"><strong>{entry.title}</strong><small>{categories[entry.category]} · {entry.confidentiality==='confidential'?'Rahasia':'Internal'} · Versi {entry.version}</small></span>
-              <span className="desk-tag" data-tone={entry.status==='final'?'accent':undefined}>{entry.status==='final'?'Final':'Draf'}</span>
+          {page.entries.length>0&&<ul className="files-rows" aria-label={kind==='document'?'Daftar dokumen':'Daftar template'}>
+            {page.entries.map((entry)=><li key={entry.id}><button type="button" className="files-row"
+              aria-label={'Buka '+entry.title} aria-pressed={selection?.id===entry.id} onClick={()=>setSelection({id:entry.id})}>
+              <span className="files-thumbnail" data-kind={entry.confidentiality}><FileGlyph type={entry.confidentiality==='confidential'?'lock':'file'}/></span>
+              <span className="files-row-copy"><strong>{entry.title}</strong><small>{categories[entry.category]} · Versi {entry.version}</small></span>
+              <span className="files-row-end"><small data-emphasis={entry.status==='final'}>{entry.status==='final'?'Final':'Draf'}</small></span>
+              <FileGlyph type="chevron"/>
             </button></li>)}
-          </ul>
+          </ul>}
           <div className="desk-toolbar">
-            {after && <button type="button" onClick={()=>navigate()}>Halaman awal</button>}
-            {page.next && <button type="button" onClick={()=>navigate(page.next!)}>Halaman berikutnya</button>}
+            {after && <button className="files-text-button" type="button" onClick={()=>navigate()}>Halaman awal</button>}
+            {page.next && <button className="files-text-button" type="button" onClick={()=>navigate(page.next!)}>Halaman berikutnya</button>}
           </div>
         </>}
       </div>
@@ -186,11 +202,11 @@ function DocumentViewer({ endpoint,version,onSelect,onClose,onSaved }: {
     finally {setBusy(false)}
   }
 
-  return <section className="desk-document-reading" aria-label="Detail dokumen">
-    <div className="desk-toolbar">
-      <button type="button" onClick={onClose}>Tutup detail</button>
-      <button type="button" onClick={()=>{setConfirm(false);refresh()}} disabled={busy}>Perbarui dokumen</button>
-      <button type="button" aria-expanded={history} onClick={()=>setHistory(!history)}>Riwayat versi</button>
+  return <section className="desk-document-reading files-reader" aria-label="Detail dokumen">
+    <div className="desk-toolbar files-reader-actions">
+      <button className="files-text-button" type="button" onClick={onClose}>Tutup detail</button>
+      <button className="files-icon-button" type="button" aria-label="Perbarui dokumen" onClick={()=>{setConfirm(false);refresh()}} disabled={busy}><FileGlyph type="refresh"/></button>
+      <button className="files-text-button" type="button" aria-expanded={history} onClick={()=>setHistory(!history)}>Riwayat versi</button>
       {version!==undefined && <button type="button" onClick={()=>onSelect()}>Buka versi terkini</button>}
     </div>
     {history && <History endpoint={endpoint+'/history'} onSelect={onSelect} />}
@@ -209,7 +225,7 @@ function DocumentViewer({ endpoint,version,onSelect,onClose,onSaved }: {
           <label className="agenda-span">Judul versi<input name="title" defaultValue={page.title} maxLength={160} required /></label>
           <label className="agenda-span">Isi versi<textarea name="content" defaultValue={page.content} maxLength={5000} rows={6} required /></label>
         </fieldset>
-        <button type="submit" disabled={busy}>Simpan versi baru</button>
+        <button className="agenda-primary" type="submit" disabled={busy}>Simpan versi baru</button>
       </form> : <p className="desk-document-text">{page.content}</p>}
       {page.kind==='document' && <ArchiveAttachments endpoint={endpoint} version={page.version} />}
       {page.status==='final' && <button type="button" disabled={busy} onClick={()=>void downloadPdf(page)}>Unduh PDF</button>}

@@ -27,7 +27,7 @@ const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeSty
 
 export function AccessNotifications({active}:{active:boolean}) {
   return <section className="agenda-panel office-module desk-page desk-inbox" aria-labelledby="access-notifications-title">
-    <DeskPageHeader id="access-notifications-title" title="Notifikasi" kicker="Kotak masuk" icon="bell" description="Pembaruan akses, tugas, dan persetujuan ruang kerja."/>
+    <DeskPageHeader id="access-notifications-title" title="Notifikasi" kicker="Kotak masuk" icon="bell"/>
     {active&&<AccessNotificationList />}
   </section>
 }
@@ -98,25 +98,25 @@ function AccessNotificationList() {
   const unread=page?.entries.filter(entry=>!entry.readAt).length
   const visible=page?.entries.filter(entry=>filter==='all'||!entry.readAt)
   return <>
-    <div className="desk-toolbar" aria-label="Tampilan kotak masuk">
-      <button type="button" aria-pressed={filter==='all'} onClick={()=>setFilter('all')}>Semua</button>
-      <button type="button" aria-pressed={filter==='unread'} onClick={()=>setFilter('unread')}>Belum dibaca{!loading&&unread!==undefined&&' · '+unread}</button>
-      <button type="button" disabled={loading||Boolean(saving)} onClick={()=>load()}>Perbarui notifikasi</button>
+    <div className="premium-inbox-toolbar">
+      <div className="premium-segments" role="group" aria-label="Tampilan kotak masuk"><button type="button" aria-pressed={filter==='all'} onClick={()=>setFilter('all')}>Semua</button>
+      <button type="button" aria-pressed={filter==='unread'} onClick={()=>setFilter('unread')}>Belum dibaca{!loading&&unread!==undefined&&' · '+unread}</button></div>
+      <button type="button" className="premium-icon-button" aria-label="Perbarui notifikasi" disabled={loading||Boolean(saving)} onClick={()=>load()}><OfficeIcon name="refresh"/></button>
     </div>
     {message&&<p className="agenda-caption" role="status">{message}</p>}
     {error&&<DeskState kind="error" title="Notifikasi belum dapat dimuat" detail={error} action="Coba lagi" onAction={()=>load(cursor)}/>}
     {loading&&<DeskState kind="loading" title="Memuat notifikasi…"/>}
-    {visible&&!loading&&(visible.length?<ul className="desk-worklist">
+    {visible&&!loading&&(visible.length?<ul className="premium-inbox-list">
       {visible.map(({id,kind,scope,task,approval,createdAt,readAt})=><li className="desk-inbox-row" key={id} data-unread={!readAt}>
         <DeskMark name={approval?'approval':task?'task':'bell'} tone={readAt?'neutral':'accent'}/>
         <div>
           <header><h3>{notificationLabels[kind]}</h3><time dateTime={createdAt}>{dateTime.format(new Date(createdAt))} WIB</time></header>
-          <span className="desk-tag" data-tone={readAt?'neutral':'accent'}>{readAt?'Dibaca':'Belum dibaca'}</span>
+          <span className="premium-read-label" data-read={Boolean(readAt)}>{readAt?'Dibaca':'Belum dibaca'}</span>
           {task&&<p>{task.title} · Tenggat <time dateTime={task.dueAt}>{dateTime.format(new Date(task.dueAt))} WIB</time></p>}
           {approval&&<p>{approval.title}</p>}
           {scope&&<p>{[scope.workspaceName,scope.eventName,scope.divisionName].filter(Boolean).join(' / ')}</p>}
         </div>
-        <div className="desk-toolbar">
+        <div className="desk-toolbar premium-inbox-actions">
           <a href={approval?'#approval-title':task?'#team-office-title':'#workspace-account'}>{approval?'Buka persetujuan':task?'Buka Team Office':'Buka akses ruang kerja'}<OfficeIcon name="arrow"/></a>
           {!readAt&&<button type="button" disabled={Boolean(saving)} onClick={()=>void markRead(id)}>Tandai dibaca</button>}
         </div>

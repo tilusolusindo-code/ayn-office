@@ -152,9 +152,9 @@ export function PushDemoPanel() {
   }
   return <section className="agenda-panel office-module push-settings desk-page" aria-labelledby="push-demo-title">
     <DeskPageHeader id="push-demo-title" title="Pengaturan notifikasi simulasi" kicker="Perangkat" icon="bell"/>
-    <div className="desk-device-strip"><span className="desk-tag">Pengujian staging</span>
+    <div className="premium-device-strip"><span className="desk-label">Perangkat ini · Staging</span>
     <h3>{status.enabled?'Perangkat simulasi aktif.':'Perangkat simulasi belum aktif.'}</h3>
-    <p>Simulasi tidak meminta izin notifikasi. Browser hanya meminta izin saat Anda mengaktifkan push untuk uji.</p>
+    <p>Simulasi tidak mengirim push nyata tanpa izin perangkat.</p>
     <div className="desk-toolbar"><button type="button" disabled={busy} onClick={async()=>{
       if (status.enabled) {
         if (browser?.linked) await browserOptOut()
@@ -169,7 +169,7 @@ export function PushDemoPanel() {
       ? <button disabled={busy} type="button" onClick={()=>void browserOptOut()}>Nonaktifkan push browser</button>
       : <button disabled={busy} type="button" onClick={()=>void browserOptIn()}>Izinkan push browser untuk uji</button>)}
     </div></div>
-    <form className="desk-worklist desk-push-preferences" key={JSON.stringify(status.preferences)} onSubmit={preferences}>
+    <form className="desk-push-preferences premium-notification-settings" key={JSON.stringify(status.preferences)} onSubmit={preferences}>
       <fieldset disabled={busy}>
         <legend>Preferensi pengiriman</legend>
         <label className="desk-toggle"><input name="access" type="checkbox" defaultChecked={status.preferences.access}/> Akses</label>

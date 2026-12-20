@@ -20,6 +20,7 @@ import './office-modules.css'
 import './executive-slice.css'
 import './native-workspace.css'
 import './desk-workspace.css'
+import './premium-shell.css'
 import {DeskMark,DeskPageHeader,DeskState} from './desk-system'
 const GisPanel=lazy(()=>import('./gis-panel'))
 
@@ -131,7 +132,7 @@ export default function WorkspaceModules({session,focusOnMount,settings}:{sessio
       <div className="executive-main">
       {!active&&!menuOpen&&<OfficeSummary mandate={mandate} agendaWorkspace={agendaWorkspace} finance={finance} go={navigate} heading={heading} links={links} />}
       {menuOpen&&<nav className="executive-menu desk-menu desk-theme" aria-labelledby="workspace-title">
-        <header className="desk-page-header"><div><p className="desk-page-kicker">AYN Office</p><h1 ref={heading} tabIndex={-1} id="workspace-title">Ruang kerja</h1><p className="desk-page-description">Buka modul dan pengaturan yang tersedia untuk mandat Anda.</p></div></header>
+        <header className="desk-page-header"><div><p className="desk-page-kicker">AYN Office</p><h1 ref={heading} tabIndex={-1} id="workspace-title">Ruang kerja</h1></div></header>
         {groups.map(group=>{
           const items=group.items.filter(([id])=>links.includes(id))
           return items.length>0&&<section className="desk-menu-group" key={group.label}><h2 className="desk-label desk-menu-label">{group.label}</h2><ul className="desk-worklist">
@@ -141,23 +142,23 @@ export default function WorkspaceModules({session,focusOnMount,settings}:{sessio
       </nav>}
       <div ref={content} className="workspace-content desk-theme">
         <div id={settingsId} hidden={active!==settingsId} className="office-settings desk-page">
-          <DeskPageHeader id="access-title" title="Profil dan pengaturan" kicker="Ruang kerja" icon="person" description="Kelola tampilan, mandat, perangkat, dan sesi aplikasi."/>
-          {settings(links)}
+          <DeskPageHeader id="access-title" title="Profil dan pengaturan" kicker="Preferensi" icon="settings"/>
+          {active===settingsId&&settings(links)}
         </div>
         <div hidden={active!=='access-notifications-title'}><AccessNotifications active={active==='access-notifications-title'}/></div>
         <div hidden={active!=='agenda-title'}><AgendaPanel session={session} /></div>
         <div hidden={active!=='team-office-title'}><TeamPanel mandates={session.mandates} active={active==='team-office-title'} /></div>
         <div hidden={active!=='approval-title'}><ApprovalPanel mandates={session.mandates} active={active==='approval-title'} /></div>
         <div hidden={active!=='pora-title'}><PoraPanel mandates={session.mandates} active={active==='pora-title'}/></div>
-        {availableGis&&<div hidden={active!=='gis-title'} className="agenda-panel office-module">
-          <DeskPageHeader id="gis-title" title="Peta wilayah" kicker="Operasional" icon="pin" description="Jelajahi lokasi agenda dan kegiatan dalam cakupan Anda."/>
+        {availableGis&&<div hidden={active!=='gis-title'} className="agenda-panel office-module premium-map-route">
+          <DeskPageHeader id="gis-title" title="Peta wilayah" kicker="Operasional" icon="pin"/>
           {active==='gis-title'&&<Suspense fallback={<DeskState kind="loading" title="Memuat peta…"/>}><GisPanel mandates={session.mandates}/></Suspense>}
         </div>}
         <div hidden={active!=='finance-title'}><FinancePanel mandates={session.mandates} active={active==='finance-title'} /></div>
         <div hidden={active!=='reimbursement-title'}><ReimbursementPanel mandates={session.mandates} active={active==='reimbursement-title'}/></div>
         <div hidden={active!=='secretariat-title'}><SecretariatPanel mandates={session.mandates} active={active==='secretariat-title'} /></div>
-        <div hidden={active!=='cms-title'}><CmsPanel mandates={session.mandates} /></div>
-        <div hidden={active!=='invitation-title'}><InvitationPanel mandates={session.mandates} /></div>
+        <div hidden={active!=='cms-title'}><CmsPanel mandates={session.mandates} active={active==='cms-title'}/></div>
+        <div hidden={active!=='invitation-title'}><InvitationPanel mandates={session.mandates} active={active==='invitation-title'}/></div>
         <div hidden={active!=='push-demo-title'}><PushDemoPanel /></div>
       </div>
       </div>

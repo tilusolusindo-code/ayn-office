@@ -1,5 +1,7 @@
 import {DeskPageHeader,DeskState} from './desk-system'
 import './desk-admin.css'
+import './premium-operations.css'
+import { OfficeIcon } from './office-icon'
 import { NativeSheet } from './native-ui'
 import {
   delegatedInvitationCreate, delegatedInvitationIssued, delegatedInvitationList, delegationPath, delegationScopes,
@@ -18,37 +20,35 @@ const statusNames = {
 }
 const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
 
-export function InvitationPanel({ mandates }: { mandates: AccessMandate[] }) {
-  const [open, setOpen] = useState(false)
-  const [mandateId, setMandateId] = useState('')
-  const [handoverRevision, setHandoverRevision] = useState(0)
-  const candidates = mandates.filter(({ role }) => delegateRoles.has(role))
-  const mandate = candidates.find(({ id }) => id === mandateId) ?? candidates[0]
-
+export function InvitationPanel({ mandates, active }: { mandates: AccessMandate[]; active: boolean }) {
+  const [tab,setTab]=useState<'invitations'|'mandates'>('invitations')
+  const [mandatesVisited,setMandatesVisited]=useState(false)
+  const [mandateId,setMandateId]=useState('')
+  const [handoverRevision,setHandoverRevision]=useState(0)
+  const candidates=mandates.filter(({ role }) => delegateRoles.has(role))
+  const mandate=candidates.find(({ id }) => id === mandateId) ?? candidates[0]
   if (!mandate) return null
 
-  return (
-    <section className="agenda-panel office-module invitations desk-page desk-admin" aria-labelledby="invitation-title">
-      <DeskPageHeader id="invitation-title" title="Undangan tim" kicker="Akses ruang kerja" icon="invite" description="Kelola undangan, jabatan, dan masa akses." action={
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? 'Tutup panel undangan' : 'Kelola undangan'}
-        </button>
-      }/>
-      {open && (
-        <div className="invitation-content desk-admin-flow">
-          {candidates.length > 1 && (
-            <label>Mandat pemberi undangan
-              <select value={mandate.id} onChange={(event) => setMandateId(event.target.value)}>
-                {candidates.map((item) => <option key={item.id} value={item.id}>{mandateLabel(item)}</option>)}
-              </select>
-            </label>
-          )}
-          <MandateInvitations key={'invitations:' + mandate.id} mandate={mandate} handoverRevision={handoverRevision} />
-          <MandatePanel key={'mandates:' + mandate.id} mandate={mandate} onHandover={() => setHandoverRevision((value) => value + 1)} />
-        </div>
-      )}
-    </section>
-  )
+  return <section className="agenda-panel office-module invitations desk-page desk-admin native-ops" aria-labelledby="invitation-title">
+    <DeskPageHeader id="invitation-title" title="Undangan tim" kicker="Akses ruang kerja" icon="invite" />
+    {active && <>
+      {candidates.length > 1 && <label className="native-ops-scope">Mandat pemberi undangan
+        <select value={mandate.id} onChange={event=>setMandateId(event.target.value)}>
+          {candidates.map(item=><option key={item.id} value={item.id}>{mandateLabel(item)}</option>)}
+        </select>
+      </label>}
+      <div className="native-ops-tabs" role="group" aria-label="Bagian undangan tim">
+        <button type="button" aria-pressed={tab==='invitations'} onClick={()=>setTab('invitations')}><OfficeIcon name="invite"/> Undangan</button>
+        <button type="button" aria-pressed={tab==='mandates'} onClick={()=>{setTab('mandates');setMandatesVisited(true)}}><OfficeIcon name="person"/> Mandat aktif</button>
+      </div>
+      <div className="native-ops-body" hidden={tab!=='invitations'}>
+        <MandateInvitations key={'invitations:' + mandate.id} mandate={mandate} handoverRevision={handoverRevision} />
+      </div>
+      {mandatesVisited&&<div className="native-ops-body" hidden={tab!=='mandates'}>
+        <MandatePanel key={'mandates:' + mandate.id} mandate={mandate} onHandover={()=>setHandoverRevision(value=>value+1)} />
+      </div>}
+    </>}
+  </section>
 }
 
 function MandateInvitations({ mandate, handoverRevision }: { mandate: AccessMandate; handoverRevision: number }) {
@@ -204,14 +204,13 @@ function MandateInvitations({ mandate, handoverRevision }: { mandate: AccessMand
 
   return (
     <>
-      <p className="desk-admin-note">Bertindak sebagai <strong>{mandateLabel(mandate)}</strong>.</p>
       {!creating && message && <p className="agenda-caption" role="status">{message}</p>}
       {loading && <DeskState kind="loading" title="Memuat undangan…"/>}
       {!loading && !scopes && <button type="button" onClick={refresh}>Coba muat ulang</button>}
-      {selected && <button type="button" className="agenda-primary" disabled={busy} onClick={()=>{setMessage('');setCreating(true)}}>Buat undangan</button>}
+
       {selected && (
         <NativeSheet open={creating} title="Buat undangan" onClose={()=>{if(!mutating){setCreating(false);setMessage('')}}}>
-        <form className="agenda-editor" onSubmit={issue}>
+        <form className="agenda-editor native-ops-form" onSubmit={issue}>
           {message && <p className="agenda-caption" role="status">{message}</p>}
           <div className="agenda-fields">
             <label>Email penerima<input required name="email" type="email" maxLength={254} autoComplete="off" /></label>
@@ -241,7 +240,7 @@ function MandateInvitations({ mandate, handoverRevision }: { mandate: AccessMand
         </NativeSheet>
       )}
       {issued && (
-        <div className="agenda-editor desk-admin-token">
+        <div className="agenda-editor desk-admin-token native-ops-note">
           <label>Tautan undangan<input readOnly value={issued.url} onFocus={(event) => event.currentTarget.select()} /></label>
           <p>Bagikan langsung kepada penerima. Tautan berlaku sampai {dateTime.format(new Date(issued.expiresAt))} dan hanya tampil di panel ini setelah dibuat.</p>
           <div className="agenda-actions">
@@ -250,14 +249,16 @@ function MandateInvitations({ mandate, handoverRevision }: { mandate: AccessMand
           </div>
         </div>
       )}
+      {!list&&selected && <button type="button" className="agenda-primary" disabled={busy} onClick={()=>{setMessage('');setCreating(true)}}>Buat undangan</button>}
       {list && (
         <section className="agenda-list" aria-labelledby="invitation-history">
-          <div className="agenda-heading">
+          <div className="native-ops-toolbar">
             <h3 id="invitation-history">Riwayat undangan</h3>
+            {selected && <button type="button" className="agenda-primary" disabled={busy} onClick={()=>{setMessage('');setCreating(true)}}>Buat undangan</button>}
             <button type="button" disabled={busy} onClick={() => { setMessage(''); refresh() }}>Perbarui riwayat</button>
           </div>
           {!list.entries.length && <DeskState kind="empty" title="Belum ada undangan dari mandat ini."/>}
-          <ul className="desk-worklist">
+          <ul className="native-ops-list">
             {list.entries.map((entry) => (
               <li className="agenda-item desk-admin-row desk-admin-access-row" key={entry.id}>
                 <div>

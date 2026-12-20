@@ -12,6 +12,14 @@ const paths = {
   screen:'M3 4h18v13H3zM8 21h8m-4-4v4',
   invite:'M3 5h18v14H3zM3 6l9 7 9-7',
   arrow:'M9 6l6 6-6 6',
+  close:'M6 6l12 12M18 6L6 18',
+  plus:'M12 5v14M5 12h14',
+  tune:'M4 7h16M4 12h16M4 17h16M8 5v4m7 1v4m-5 1v4',
+  moon:'M20 14a8 8 0 0 1-10-10 8.5 8.5 0 1 0 10 10z',
+  shield:'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z',
+  download:'M12 4v11m-4-4 4 4 4-4m-9 7h10',
+  refresh:'M19 10a7 7 0 1 0 1 5m-1-9v4h-4',
+  settings:'M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6zM12 3v3m0 12v3m9-9h-3M6 12H3m15-6-2 2M8 16l-2 2m12 0-2-2M8 8 6 6',
 } as const
 
 export type OfficeIconName=keyof typeof paths

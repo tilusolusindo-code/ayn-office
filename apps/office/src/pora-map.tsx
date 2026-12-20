@@ -1,17 +1,17 @@
 /// <reference types="vite/client" />
 import { poraLocations, poraRegions, poraStatus } from '@ayn/contracts'
 import type { PoraLocationId, PoraStatus } from '@ayn/contracts'
-import { Map, NavigationControl, setWorkerUrl } from 'maplibre-gl'
-import type { GeoJSONSource, GeoJSONSourceSpecification } from 'maplibre-gl'
+import type { GeoJSONSource, GeoJSONSourceSpecification, Map } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-csp-worker.js?url'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { NativeSheet, NativeState } from './native-ui'
 import { OfficeIcon } from './office-icon'
-import 'maplibre-gl/dist/maplibre-gl.css'
+import { SchematicMap } from './premium-map-schematic'
+import type { Region } from './premium-map-schematic'
+import './gis-polish.css'
 
 type Event = { id: string; name: string; locationId?: PoraLocationId | null; status?: PoraStatus }
 const statusLabels = { planned: 'Direncanakan', active: 'Berjalan', completed: 'Selesai', cancelled: 'Dibatalkan' } satisfies Record<PoraStatus, string>
-type Region = keyof typeof poraRegions
 type SourceData = Exclude<GeoJSONSourceSpecification['data'], string>
 
 const regions = Object.entries(poraRegions) as [Region, (typeof poraRegions)[Region]][]
@@ -21,11 +21,12 @@ const syntheticBounds: [[number, number], [number, number]] = [[107.49, -6.985],
 export default function PoraMap({ events, mini = false, agenda = false, native = false }: { events: Event[]; mini?: boolean; agenda?: boolean; native?: boolean }) {
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<Map>(null)
-  const [mode, setMode] = useState<'loading' | 'ready' | 'fallback'>('loading')
+  const [mode, setMode] = useState<'loading' | 'ready' | 'fallback'>(native?'fallback':'loading')
   const [region, setRegion] = useState<Region | ''>(() => mini && events[0]?.locationId ? poraLocations[events[0].locationId].region : '')
   const [showRegions, setShowRegions] = useState(true)
   const [showVenues, setShowVenues] = useState(true)
   const [selected,setSelected]=useState<PoraLocationId>()
+  const [mapRevision,setMapRevision]=useState(0)
   const [drawer,setDrawer]=useState<'filters'|'locations'|'detail'>()
   const [status, setStatus] = useState<PoraStatus | ''>('')
   const visibleEvents = useMemo(() => status ? events.filter((event) => event.status === status) : events, [events, status])
@@ -34,14 +35,23 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
     (!onlyLinked || visibleEvents.some((event) => event.locationId === id))), [onlyLinked, region, visibleEvents])
 
   useEffect(() => {
-    if (!container.current) return
+    if (native || !container.current) return
     let map: Map | undefined
+    let failed = false
+    let disposed = false
+    const fail=()=>{failed=true;if(!disposed)setMode('fallback')}
+    const timer=window.setTimeout(fail,3500)
     const theme=()=>getComputedStyle(document.documentElement)
     const color=(name:string)=>theme().getPropertyValue(name).trim()
     const empty: SourceData = { type: 'FeatureCollection', features: [] }
+    void (async()=>{
     try {
+      const [{Map:GlMap,NavigationControl,setWorkerUrl}]=await Promise.all([
+        import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl.css'),
+      ])
+      if(disposed||failed||!container.current) return
       setWorkerUrl(workerUrl)
-      map = new Map({
+      map = new GlMap({
         container: container.current, bounds: syntheticBounds, fitBoundsOptions: { padding: 20 },
         attributionControl: false, scrollZoom:false,
         style: {
@@ -58,7 +68,7 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
       })
       mapRef.current = map
       map.addControl(new NavigationControl({ showCompass: false }))
-      map.once('load', () => setMode('ready'))
+      map.once('load', () => { window.clearTimeout(timer); if(!failed) setMode('ready') })
       map.on('click','venue-dot',event=>{
         const id=event.features?.[0]?.properties.id
         if (typeof id==='string'&&Object.hasOwn(poraLocations,id)) {
@@ -68,10 +78,12 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
       })
       map.on('mouseenter','venue-dot',()=>{ if (map) map.getCanvas().style.cursor='pointer' })
       map.on('mouseleave','venue-dot',()=>{ if (map) map.getCanvas().style.cursor='' })
-      map.on('error', () => setMode('fallback'))
+      map.on('error', fail)
+      map.on('webglcontextlost', fail)
     } catch {
-      setMode('fallback')
+      fail()
     }
+    })()
     const colors=()=>{
       if (!map?.isStyleLoaded()) return
       map.setPaintProperty('background','background-color',color('--office-base'))
@@ -82,6 +94,8 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
     }
     window.addEventListener('ayn-theme-change',colors)
     return () => {
+      disposed=true
+      window.clearTimeout(timer)
       window.removeEventListener('ayn-theme-change',colors)
       map?.remove()
       mapRef.current = null
@@ -118,6 +132,8 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
     if (mode==='ready'&&map) map.easeTo({center:poraLocations[id].coordinates,zoom:Math.max(map.getZoom(),13),duration:0})
   }
 
+  const schematic = <SchematicMap key={region+mapRevision} interactive={native} region={region} markers={showVenues?visibleVenues.map(([id])=>id):[]} showRegions={showRegions}
+    selected={selected} onSelect={focusVenue}/>
   const filters = <div className="agenda-fields">
       <label>Wilayah sintetis<select value={region} onChange={(event) => setRegion(event.target.value as Region | '')}>
         <option value="">Semua wilayah</option>
@@ -147,18 +163,16 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
       </li>)}
     </ul> : <NativeState kind="empty" title="Tidak ada lokasi pada filter ini" description="Pilih wilayah atau status lain." />
     return <section className="mandate-panel gis-map gis-native-map" aria-label="Peta administratif sintetis">
-      <div className="gis-map-viewport">
-        <div ref={container} role="region" aria-label="Peta wilayah dan lokasi sintetis" data-map-state={mode}
-          className={mode === 'fallback' ? 'hidden' : 'gis-canvas'} />
-        {mode === 'loading' && <NativeState kind="loading" title="Memuat peta…" />}
-        {mode === 'fallback' && <NativeState kind="empty" title="Peta interaktif tidak tersedia" description="Daftar lokasi tetap dapat digunakan pada perangkat ini." />}
+      <div className="gis-map-viewport" role="region" aria-label="Peta wilayah dan lokasi sintetis" data-map-state="schematic">
+        {schematic}
+        <div className="gis-map-actions" aria-label="Alat peta">
+          <button type="button" aria-label={region||status?'Filter peta aktif':'Filter peta'} aria-haspopup="dialog" onClick={() => setDrawer('filters')}><OfficeIcon name="menu"/></button>
+          <button type="button" aria-label="Pusatkan peta" onClick={()=>{setRegion('');setSelected(undefined);setMapRevision(n=>n+1)}}>⌖</button>
+        </div>
       </div>
-      <div className="gis-map-actions">
-        <button type="button" aria-haspopup="dialog" onClick={() => setDrawer('filters')}>Filter peta{region || status ? ' · Aktif' : ''}</button>
-        <button type="button" aria-haspopup="dialog" onClick={() => setDrawer('locations')}>Daftar lokasi · {visibleVenues.length}</button>
-        {mode === 'ready' && <button type="button" onClick={() => mapRef.current?.fitBounds(region ? poraRegions[region].bounds : syntheticBounds, {padding:24,duration:0})}>Pusatkan peta</button>}
-      </div>
-      {mode === 'fallback' && locationList}
+      <button className="gis-location-tray" type="button" aria-haspopup="dialog" onClick={()=>setDrawer('locations')}>
+        <OfficeIcon name="pin"/><span><strong>Daftar lokasi · {visibleVenues.length}</strong><small>{region?poraRegions[region].name:'Semua wilayah sintetis'}</small></span><OfficeIcon name="arrow"/>
+      </button>
       <NativeSheet key={drawer} open={Boolean(drawer)} onClose={() => setDrawer(undefined)} eyebrow="Peta wilayah"
         title={drawer==='filters'?'Filter peta':drawer==='detail'?(focused?.[1].name ?? 'Detail lokasi'):'Daftar lokasi'}
         description={drawer==='detail'&&focused ? poraRegions[focused[1].region].name : undefined}>
@@ -180,10 +194,10 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
     <h4 className="font-semibold">{agenda ? 'Peta agenda (sintetis)' : mini ? 'Lokasi event (sintetis)' : 'Peta administratif (sintetis)'}</h4>
     {!mini && <p>Peta mencakup {agenda ? 'agenda terjadwal' : 'kegiatan PORA'} yang sudah dimuat dan memiliki lokasi katalog. Ini bukan peta navigasi.</p>}
     {!mini && filters}
-    <div ref={container} role="region" aria-label="Peta wilayah dan lokasi sintetis" data-map-state={mode}
-      className={mode === 'fallback' ? 'hidden' : 'gis-canvas'} />
-    {mode === 'loading' && <p role="status">Memuat peta…</p>}
-    {mode === 'fallback' && <p role="status">Peta interaktif tidak tersedia di perangkat ini. Gunakan daftar lokasi.</p>}
+    <div className="gis-legacy-viewport" role="region" aria-label="Peta wilayah dan lokasi sintetis" data-map-state={mode}>
+      <div ref={container} className={'gis-canvas'+(mode==='ready'?'':' gis-gl-pending')} />
+      {mode!=='ready' && <div className="gis-map-legacy-fallback">{schematic}</div>}
+    </div>
     {focused&&<div className="gis-location" aria-live="polite">
       <strong>{focused[1].name}</strong>
       <p>{poraRegions[focused[1].region].name} · {focused[1].coordinates[1]}, {focused[1].coordinates[0]}</p>

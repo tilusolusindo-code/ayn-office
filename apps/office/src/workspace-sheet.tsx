@@ -1,3 +1,4 @@
+import {OfficeIcon} from './office-icon'
 import {useEffect,useId,useRef,useState} from 'react'
 import type {ReactNode} from 'react'
 
@@ -35,7 +36,7 @@ export function WorkspaceDetail({title,context,description,onClose,children,inli
   const body=<>
     <header className="detail-heading">
       <div>{context&&<p>{context}</p>}<h3 id={label} ref={heading} tabIndex={-1}>{title}</h3></div>
-      <button className="slice-icon-action" type="button" aria-label="Tutup panel" onClick={onClose}>×</button>
+      <button className="slice-icon-action" type="button" aria-label="Tutup panel" onClick={onClose}><OfficeIcon name="close"/></button>
     </header>
     <div className="detail-body">{description&&<p id={descriptionId} className="native-sheet-description">{description}</p>}{children}</div>
   </>

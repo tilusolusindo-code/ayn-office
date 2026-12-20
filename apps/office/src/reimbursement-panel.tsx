@@ -1,3 +1,5 @@
+import {OfficeIcon} from './office-icon'
+import './premium-money.css'
 import { NativeSheet } from './native-ui'
 import { DeskState } from './desk-system'
 import './desk-registers.css'
@@ -14,17 +16,12 @@ const rupiah = new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',ma
 
 export function ReimbursementPanel({mandates,active:visible}:{mandates:AccessMandate[];active?:boolean}) {
   const allowed = mandates.filter(({role})=>role==='assistant'||role==='owner'||role==='treasurer')
-  const [expanded,setExpanded] = useState<boolean>()
-  const open=expanded??visible??false
   const [selected,setSelected] = useState('')
   const active = allowed.find(({id})=>id===selected)??allowed[0]
   if (!active) return null
-  return <section className="agenda-panel office-module office-register desk-page desk-register-page" aria-labelledby="reimbursement-title">
-    <header className="desk-page-header">
-      <div><p className="desk-page-kicker">Keuangan / Penggantian biaya</p><h2 id="reimbursement-title">Penggantian biaya</h2><p className="register-intro">Ikuti status pengajuan, lengkapi bukti, dan lihat pembayaran yang tercatat.</p></div>
-      <button type="button" aria-expanded={open} onClick={()=>setExpanded(!open)}>{open?'Tutup penggantian biaya':'Buka penggantian biaya'}</button>
-    </header>
-    {open && visible!==false && <div className="desk-register-body">
+  return <section className="agenda-panel office-module office-register desk-page desk-register-page money-page" aria-labelledby="reimbursement-title">
+    <header className="money-header"><h2 id="reimbursement-title">Penggantian biaya</h2></header>
+    {visible!==false&&<div className="money-body">
       {allowed.length>1 && <label>Mandat pengajuan<select value={active.id} onChange={(event)=>setSelected(event.target.value)}>
         {allowed.map((item)=><option key={item.id} value={item.id}>{mandateLabel(item)}</option>)}
       </select></label>}
@@ -39,6 +36,7 @@ function Claims({base}:{base:string}) {
   const [eventId,setEventId] = useState('')
   const [creating,setCreating] = useState(false)
   const [activeClaim,setActiveClaim]=useState('')
+  const [filter,setFilter]=useState<'all'|'active'|'closed'>('all')
   const [id,setId] = useState(()=>crypto.randomUUID())
   const [busy,setBusy] = useState(false)
   const [notice,setNotice] = useState('')
@@ -70,18 +68,17 @@ function Claims({base}:{base:string}) {
   }
 
   const entries=page?.entries??[]
-  const awaiting=entries.filter(entry=>entry.status==='pending').length
-  const payment=entries.filter(entry=>entry.status==='approved').length
-  const paid=entries.filter(entry=>entry.status==='reconciled').length
+  const active=entries.filter(entry=>entry.status==='pending'||entry.status==='approved')
+  const closed=entries.filter(entry=>entry.status==='reconciled'||entry.status==='rejected')
+  const visibleEntries=filter==='all'?entries:filter==='active'?active:closed
   const current=entries.find(entry=>entry.id===activeClaim)
   return <>
-    <div className="desk-register-heading">
-      <div><p className="desk-label">Pengajuan saya</p><h3>Alur penggantian</h3></div>
-      <div className="desk-toolbar">
-        {page && <button type="button" className="agenda-primary" disabled={loading||busy} onClick={()=>{setNotice('');setCreating(true)}}>Buat pengajuan</button>}
-        <button type="button" disabled={loading||busy} onClick={()=>{setAfter(undefined);refresh()}}>Perbarui pengajuan saya</button>
+    <header className="money-feed-header"><h3>Pengajuan saya</h3>
+      <div className="money-inline">
+        <button className="money-refresh" type="button" aria-label="Perbarui pengajuan saya" disabled={loading||busy} onClick={()=>{setAfter(undefined);refresh()}}><OfficeIcon name="refresh"/></button>
+        {page&&<button type="button" className="agenda-primary money-add" disabled={loading||busy} onClick={()=>{setNotice('');setCreating(true)}}><OfficeIcon name="plus"/>Buat pengajuan</button>}
       </div>
-    </div>
+    </header>
     {page && <NativeSheet open={creating} title="Buat pengajuan" onClose={()=>{if(!busy){setCreating(false);setNotice('')}}}>
     <form className="agenda-editor" onSubmit={submit}>
       {notice && <p role="status">{notice}</p>}
@@ -104,22 +101,22 @@ function Claims({base}:{base:string}) {
     {error && <DeskState kind="error" title="Pengajuan belum dapat dimuat" detail={error} action="Coba lagi" onAction={refresh}/>}
     {loading && <DeskState kind="loading" title="Memuat pengajuan"/>}
     {!loading && page && <>
-      <dl className="register-totals desk-claim-summary" aria-label="Status pengajuan pada halaman ini">
-        <div className="register-stat register-primary" data-tone="assigned"><dt>Menunggu keputusan</dt><dd>{awaiting}</dd></div>
-        <div className="register-stat"><dt>Menunggu pembayaran</dt><dd>{payment}</dd></div>
-        <div className="register-stat" data-tone="income"><dt>Pembayaran tercatat</dt><dd>{paid}</dd></div>
-      </dl>
-      <section className="desk-record-panel" aria-label="Daftar pengajuan">
-        <div className="desk-register-heading"><div><h3>Daftar pengajuan</h3><p className="register-meta">Ringkasan mengikuti pengajuan yang tampil pada halaman ini.</p></div></div>
-        {!entries.length && <DeskState kind="empty" title="Belum ada pengajuan." detail="Buat pengajuan untuk biaya yang sudah dikeluarkan."/>}
-        <ul className="register-native-list desk-worklist">{entries.map((entry)=><li key={entry.id}>
-          <button className="register-native-row" type="button" onClick={()=>setActiveClaim(entry.id)}>
-            <span className="register-row-icon" aria-hidden="true">↗</span>
-            <span className="register-row-title"><strong>{entry.memo}</strong><small>{entry.eventName??'Organisasi'} · {entry.occurredOn}</small></span>
-            <span className="register-row-end"><strong>{rupiah.format(entry.amountIdr)}</strong><small className="workspace-status" data-status={entry.status}>{status[entry.status]}</small></span>
+      <div className="money-segments" role="group" aria-label="Status pengajuan pada halaman ini">
+        <button type="button" aria-pressed={filter==='all'} onClick={()=>setFilter('all')}>Semua</button>
+        <button type="button" aria-pressed={filter==='active'} onClick={()=>setFilter('active')}>Diproses <small>{active.length}</small></button>
+        <button type="button" aria-pressed={filter==='closed'} onClick={()=>setFilter('closed')}>Selesai <small>{closed.length}</small></button>
+      </div>
+      <section className="money-feed" aria-label="Daftar pengajuan">
+        {!visibleEntries.length&&<DeskState kind="empty" title={entries.length?'Tidak ada pengajuan dengan status ini.':'Belum ada pengajuan.'}/>}
+        <ul className="register-native-list money-rows">{visibleEntries.map(entry=><li key={entry.id}>
+          <button type="button" className="register-native-row" onClick={()=>setActiveClaim(entry.id)}>
+            <span className="register-row-icon"><OfficeIcon name="approval"/></span>
+            <span className="register-row-title"><strong>{entry.memo}</strong><small>{entry.eventName??'Organisasi'} · <time dateTime={entry.occurredOn}>{entry.occurredOn}</time></small><small data-claim-status={entry.status}>{status[entry.status]}</small></span>
+            <span className="register-row-end"><strong>{rupiah.format(entry.amountIdr)}</strong></span>
           </button></li>)}</ul>
-        {page.next && <button type="button" onClick={()=>{setActiveClaim('');setAfter(page.next!);refresh()}}>Pengajuan berikutnya</button>}
+        {page.next&&<button className="money-link" type="button" onClick={()=>{setActiveClaim('');setAfter(page.next!);refresh()}}>Pengajuan berikutnya</button>}
       </section>
+
     </>}
     {current && <NativeSheet open title={current.memo} eyebrow="Detail penggantian" onClose={()=>setActiveClaim('')}>
       <div className="register-detail-kpi"><p>{current.eventName??'Organisasi'} · {current.occurredOn}</p><strong>{rupiah.format(current.amountIdr)}</strong><p>{status[current.status]}</p></div>

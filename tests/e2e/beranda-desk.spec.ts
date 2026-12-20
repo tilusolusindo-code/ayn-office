@@ -21,7 +21,7 @@ async function useHome(page:Page,subject:'ui-owner'|'ui-pa'|'ui-empty-owner',run
 async function signIn(page:Page){
   await page.goto('/')
   await page.getByRole('button',{name:'Masuk',exact:true}).click()
-  await expect(page.getByRole('heading',{name:'Ringkasan kantor',exact:true})).toBeVisible()
+  await expect(page.getByRole('heading',{name:'Ringkasan hari ini',exact:true})).toBeVisible()
 }
 
 test('Beranda menampilkan briefing dan agenda WIB secara kronologis pada layar sempit dan lebar',async({page},info)=>useHome(page,'ui-owner',async()=>{

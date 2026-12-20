@@ -35,7 +35,7 @@ test('surface modul internal memakai tema dan tetap terbaca pada mobile dan desk
     await page.setViewportSize(info.project.name==='mobile'?{width:390,height:844}:{width:1440,height:1000})
     await page.goto('/')
     await page.getByRole('button',{name:'Masuk',exact:true}).click()
-    await expect(page.getByRole('heading',{name:'Ringkasan kantor'})).toBeVisible()
+    await expect(page.getByRole('heading',{name:'Ringkasan hari ini'})).toBeVisible()
     for (const scheme of ['light','dark'] as const) {
       await page.emulateMedia({colorScheme:scheme})
       await expect(page.locator('html')).toHaveAttribute('data-theme',scheme)
@@ -71,12 +71,10 @@ test('surface modul internal memakai tema dan tetap terbaca pada mobile dan desk
           await expect(detail.getByText('Koordinasi wilayah Utara',{exact:true})).toBeVisible()
           await detail.getByRole('button',{name:'Tutup panel'}).click()
           const canvas=map.getByRole('region',{name:'Peta wilayah dan lokasi sintetis',includeHidden:true})
-          await expect(canvas).toHaveAttribute('data-map-state',/ready|fallback/)
-          if (await canvas.getAttribute('data-map-state')==='ready') {
-            const zoom=canvas.locator('button.maplibregl-ctrl-zoom-in')
-            await expect(zoom).toHaveAccessibleName(/zoom in/i)
-            expect(await zoom.locator('.maplibregl-ctrl-icon').evaluate(e=>getComputedStyle(e,'::before').content)).toBe('"+"')
-          }
+          await expect(canvas).toHaveAttribute('data-map-state','schematic')
+          await expect(canvas.locator('[data-map-region]')).toHaveCount(2)
+          await expect(canvas.getByRole('button',{name:'Buka lokasi Balai Kegiatan Utara'})).toBeVisible()
+
         }
         if (['persetujuan','keuangan','sekretariat','peta','profil'].includes(id)) {
           await page.mouse.move(1,1)

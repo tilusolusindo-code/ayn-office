@@ -1,0 +1,42 @@
+/* Operations: compact module navigation and worklists; never styles Home. */
+.workspace-content .office-module.native-ops { --ops-surface:var(--desk-surface); --ops-muted:var(--desk-muted); --ops-line:var(--desk-line); --ops-accent:var(--desk-accent); gap:14px; }
+.native-ops .native-ops-body,.native-ops .pora-stream { display:grid; align-content:start; gap:12px; min-width:0; }
+.native-ops :is(.native-ops-body,.pora-stream)[hidden] { display:none; }
+.native-ops :is(.native-ops-toolbar,.native-ops-tabs) { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; min-width:0; }
+.native-ops .native-ops-tabs { width:fit-content; max-width:100%; gap:2px; padding:3px; border-radius:14px; background:var(--desk-subtle,var(--desk-paper)); }
+.native-ops .native-ops-tabs button { padding:8px 14px; border:0; border-radius:11px; min-height:44px; display:flex; align-items:center; gap:8px; color:var(--ops-muted); }
+.native-ops .native-ops-tabs button[aria-pressed=true] { color:var(--desk-ink); background:var(--ops-surface); box-shadow:0 1px 2px #0003; }
+.native-ops :is(.native-ops-tabs,.native-ops-back) svg { width:16px; height:16px; }
+.native-ops .native-ops-toolbar h3 { flex:1 1 auto; font-size:1rem; font-weight:720; margin-right:auto; }
+.native-ops :is(.native-ops-toolbar,.agenda-actions,.native-ops-body,.pora-stream,.native-ops-detail) button:not(.agenda-primary,.native-ops-row,.native-ops-tabs button,.close-button) { border-color:transparent; }
+.native-ops .native-ops-scope { max-width:26rem; width:100%; }
+.native-ops .native-ops-list { padding:0; margin:0; border:0; background:transparent; min-width:0; }
+.native-ops .native-ops-list > :is(li,article) { padding:0; border-block-end:1px solid var(--ops-line); margin:0; }
+.native-ops .native-ops-list > .agenda-item { padding:6px 0; }
+.native-ops .native-ops-list > :first-child { border-block-start:1px solid var(--ops-line); }
+.native-ops .native-ops-list .native-ops-row { border:0; text-align:left; display:flex; align-items:center; gap:10px; width:100%; min-width:0; padding:8px 4px; min-height:62px; border-radius:9px; }
+.native-ops .native-ops-icon { display:grid; place-items:center; width:34px; height:34px; flex:none; color:var(--ops-accent); background:var(--desk-paper); border-radius:10px; }
+.native-ops .native-ops-icon svg { width:18px; height:18px; }
+.native-ops .native-ops-row > svg { flex:none; width:15px; height:15px; color:var(--ops-muted); }
+.native-ops .native-ops-row-copy { flex:1; min-width:0; display:grid; gap:2px; overflow-wrap:anywhere; }
+.native-ops .native-ops-row-copy strong { color:var(--desk-ink); font-size:.94rem; font-weight:670; }
+.native-ops :is(.native-ops-row-copy small,.native-ops-status,.native-ops-note,.native-ops-inline-copy) { color:var(--ops-muted); font-size:.78rem; }
+.native-ops .native-ops-status { text-align:right; max-width:min(29%,9rem); line-height:1.2; overflow-wrap:anywhere; }
+.native-ops .native-ops-status[data-accent=true] { color:var(--ops-accent); font-weight:670; }
+.native-ops .native-ops-inline-copy { margin-inline-start:44px; }
+.native-ops .native-ops-event-title { display:flex; gap:10px; align-items:center; }
+.native-ops .native-ops-note { margin:0; line-height:1.5; }
+.native-ops .native-ops-ledger { border-top:1px solid var(--ops-line); padding-block:10px; min-width:0; }
+.native-ops .native-ops-ledger li { padding-block:9px; border-block-end:1px solid var(--ops-line); overflow-wrap:anywhere; }
+.native-ops .native-ops-grid { display:grid; gap:8px 24px; }
+.native-ops .native-ops-detail { display:grid; gap:12px; min-width:0; }
+.native-ops .native-ops-prose { white-space:pre-wrap; overflow-wrap:anywhere; }
+.native-ops .native-ops-back { justify-self:start; display:inline-flex; align-items:center; gap:6px; }
+.native-ops .native-ops-back svg { transform:rotate(180deg); }
+.workspace-content .native-ops .native-ops-form { padding:0; border:0; margin:0; background:transparent; }
+@media (min-width:860px) { .native-ops .native-ops-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:360px) { .native-ops .native-ops-tabs button { padding-inline:8px; } }
+
+.native-ops .native-ops-chips button[aria-pressed=true] { background:var(--desk-subtle); color:var(--desk-accent); }
+.native-ops .native-ops-report-form .agenda-fields { margin-block:0 10px; }
+.native-ops .ops-recon { border-inline:0; border-radius:0; padding-inline:0; background:transparent; }

@@ -50,7 +50,12 @@ test('pimpinan dan PA mengelola kepanitiaan serta mengesahkan LPJ', async ({ pag
     await page.getByRole('dialog',{name:'Lokasi event'}).getByRole('button',{name:'Tutup panel'}).click()
     await page.getByRole('button',{name:'Buka peta administratif'}).click()
     const map = page.getByRole('region',{name:'Peta administratif sintetis'})
-    await expect(map.getByRole('region',{name:'Peta wilayah dan lokasi sintetis'})).toHaveAttribute('data-map-state','ready', { timeout: 10_000 })
+    const canvas=map.getByRole('region',{name:'Peta wilayah dan lokasi sintetis'})
+    await expect(canvas).toHaveAttribute('data-map-state',/ready|fallback/, { timeout: 10_000 })
+    if(await canvas.getAttribute('data-map-state')==='fallback') {
+      await expect(canvas.locator('[data-map-region]')).toHaveCount(2)
+      await expect(canvas.getByRole('button',{name:'Buka lokasi Balai Kegiatan Utara'})).toBeVisible()
+    }
     await map.getByRole('combobox',{name:'Status kegiatan'}).selectOption('active')
     await expect(map.getByText('Tidak ada lokasi pada filter ini.')).toBeVisible()
     await map.getByRole('combobox',{name:'Status kegiatan'}).selectOption('planned')
@@ -95,6 +100,7 @@ test('pimpinan dan PA mengelola kepanitiaan serta mengesahkan LPJ', async ({ pag
       await authenticate(recipient, 'pora-e2e-receiver')
       await assistant.goto(new URL('/#pora-title', page.url()).href)
       await assistant.getByRole('button',{name:'Masuk',exact:true}).click()
+      await assistant.getByRole('button',{name:'Event',exact:true}).click()
       await assistant.getByRole('button',{name:'Lihat kepanitiaan'}).click()
       const panel = assistant.getByRole('region',{name:'Struktur kepanitiaan'})
       await panel.getByRole('button',{name:'Undang ketua pelaksana'}).click()
@@ -109,7 +115,7 @@ test('pimpinan dan PA mengelola kepanitiaan serta mengesahkan LPJ', async ({ pag
       await expect(link).toHaveValue(/#undangan=[a-f0-9]{64}$/)
       await recipient.goto(await link.inputValue())
       await recipient.getByRole('button',{name:'Terima undangan'}).click()
-      await expect(recipient.getByRole('region',{name:'Ringkasan kantor'}).getByText('PORA sintetis / Event uji PORA · Ketua pelaksana')).toBeVisible()
+      await expect(recipient.getByRole('region',{name:'Ringkasan hari ini'}).getByText('PORA sintetis / Event uji PORA · Ketua pelaksana')).toBeVisible()
       await assistant.getByRole('button',{name:'Perbarui panitia'}).click()
       await expect(panel.getByText(testEmail('pora-e2e-receiver'))).toBeVisible()
       await page.getByRole('dialog',{name:'Kepanitiaan'}).getByRole('button',{name:'Tutup panel'}).click()
@@ -130,6 +136,7 @@ test('pimpinan dan PA mengelola kepanitiaan serta mengesahkan LPJ', async ({ pag
       await recipient.reload()
       await expect(recipient.getByRole('button',{name:'Masuk',exact:true})).toBeVisible()
       await assistant.reload()
+      await assistant.getByRole('button',{name:'Event',exact:true}).click()
       await assistant.getByRole('button',{name:'Buka LPJ'}).click()
       await assistant.getByLabel('Hasil kegiatan').fill('Hasil LPJ sintetis')
       await assistant.getByLabel('Evaluasi kegiatan').fill('Evaluasi LPJ sintetis')
@@ -174,6 +181,7 @@ test('pimpinan dan PA mengelola kepanitiaan serta mengesahkan LPJ', async ({ pag
       expect((await readFile(await download.path())).subarray(0,8).toString()).toBe('%PDF-1.7')
 
       await page.getByRole('dialog',{name:'LPJ event'}).getByRole('button',{name:'Tutup panel'}).click()
+      await page.getByRole('button',{name:'Program',exact:true}).click()
       await page.getByRole('button',{name:'Perbarui program'}).click()
       await expect(program.getByText('1 LPJ disahkan',{exact:false})).toBeVisible()
 

@@ -6,8 +6,8 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "theme_color": "#ffffff",
-  "background_color": "#f6f7f9",
+  "theme_color": "#191b1f",
+  "background_color": "#191b1f",
   "icons": [
     {
       "src": "/icons/ayn-192.png",

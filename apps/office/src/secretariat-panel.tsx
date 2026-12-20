@@ -4,44 +4,43 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { mandateLabel } from './access-labels'
 import type { AccessMandate } from './access-labels'
-import { DocumentsPanel } from './documents-panel'
+import { DocumentsPanel, FileGlyph } from './documents-panel'
 import { useOfficePage } from './office-page'
 import { NativeSheet, NativeState } from './native-ui'
 import './office-register.css'
+import './premium-files.css'
 
 type Letter = LettersPage['entries'][number]
+const shortDate=new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',timeZone:'UTC'})
 const labels = {registered:'Tercatat',assigned:'Didisposisikan',archived:'Diarsipkan'}
 
 export function SecretariatPanel({ mandates, active }: { mandates: AccessMandate[]; active?:boolean }) {
-  const [expanded,setExpanded] = useState<boolean>()
-  const open=expanded??active??false
   const [selected,setSelected] = useState('')
   const [documents,setDocuments] = useState(false)
   const available = mandates.filter(({role})=>role==='owner'||role==='assistant')
   const mandate = available.find(({id})=>id===selected) ?? available[0]
   if (!mandate) return null
-  return <section className="agenda-panel office-module office-register desk-page desk-register-page" aria-labelledby="secretariat-title">
-    <header className="desk-page-header">
-      <div><p className="desk-page-kicker">Operasional / Persuratan</p><h2 id="secretariat-title">Sekretariat</h2><p className="register-intro">Kelola disposisi, surat, dan dokumen dalam satu meja kerja.</p></div>
-      <button type="button" aria-expanded={open} onClick={()=>setExpanded(!open)}>{open?'Tutup register surat':'Buka register surat'}</button>
-    </header>
-    {open && active!==false && <div className="desk-register-body">
-      <div className="desk-toolbar desk-register-scope">
-      {available.length>1 && <label>Mandat sekretariat<select value={mandate.id} onChange={(event)=>setSelected(event.target.value)}>
+  return <section className="agenda-panel office-module office-register files-page" aria-labelledby="secretariat-title">
+    <header className="files-heading">
+      <h2 id="secretariat-title">Sekretariat</h2>
+      {active!==false&&available.length>1&&<label className="files-mandate">Mandat sekretariat<select value={mandate.id} onChange={(event)=>setSelected(event.target.value)}>
         {available.map((item)=><option key={item.id} value={item.id}>{mandateLabel(item)}</option>)}
       </select></label>}
-      <div className="desk-register-switch" aria-label="Bagian sekretariat">
-        <button type="button" aria-pressed={!documents} onClick={()=>setDocuments(false)}>{documents?'Tampilkan register surat':'Register surat'}</button>
-        <button type="button" aria-pressed={documents} onClick={()=>setDocuments(true)}>{documents?'Pusat dokumen':'Buka pusat dokumen'}</button>
-      </div></div>
+    </header>
+    {active!==false&&<>
+      <div className="files-segments" role="group" aria-label="Bagian sekretariat">
+        <button type="button" aria-pressed={!documents} onClick={()=>setDocuments(false)}><FileGlyph type="mail"/>Register surat</button>
+        <button type="button" aria-pressed={documents} onClick={()=>setDocuments(true)}><FileGlyph type="folder"/>Pusat dokumen</button>
+      </div>
       {documents ? <DocumentsPanel key={mandate.id} endpoint={secretariatPath(mandate.id)+'/documents'} />
         : <Register key={mandate.id} endpoint={secretariatPath(mandate.id)} />}
-    </div>}
+    </>}
   </section>
 }
 
 function Register({ endpoint }: { endpoint:string }) {
   const [after,setAfter] = useState<string>()
+  const [filter,setFilter] = useState<'all'|'incoming'|'outgoing'|'assigned'>('all')
   const [draft,setDraft] = useState(()=>crypto.randomUUID())
   const [busy,setBusy] = useState(false)
   const [failure,setFailure] = useState('')
@@ -91,38 +90,37 @@ function Register({ endpoint }: { endpoint:string }) {
   const assigned = ordered.filter(letter=>letter.status==='assigned').length
   const letter=page?.entries.find(item=>item.id===detailId)
   const closeDetail=()=>{setDetailId('');setChange(undefined);setFailure('')}
-  return <div className="desk-correspondence">
-    <div className="desk-register-heading">
-      <div><p className="desk-label">Register surat</p><h3>Ringkasan persuratan</h3></div>
-      <button type="button" disabled={busy||loading} onClick={()=>move()}>Perbarui register</button>
+  const filtered = ordered.filter(item=>filter==='all'||(filter==='assigned'?item.status==='assigned':item.direction===filter))
+  return <div className="files-browse">
+    <div className="files-toolbar">
+      <h3>Ringkasan persuratan</h3>
+      <button className="files-icon-button" type="button" aria-label="Perbarui register" disabled={busy||loading} onClick={()=>move()}><FileGlyph type="refresh"/></button>
+      {page&&!loading&&<button type="button" className="agenda-primary files-primary" onClick={()=>{setFailure('');setMessage('');setCompose(true)}}><FileGlyph type="plus"/>Catat surat</button>}
     </div>
     {message && !letter && <p role="status">{message}</p>}
     {failure && !compose && !letter && <p role="alert" className="register-state">{failure}</p>}
     {error && <NativeState kind="error" title="Register belum dapat dimuat" description={error} action="Coba lagi" onAction={()=>move()} />}
-    {loading && <NativeState kind="loading" title="Memuat register surat" description="Surat masuk, surat keluar, dan disposisi sedang disiapkan." />}
+    {loading && <NativeState kind="loading" title="Memuat register surat" />}
     {page && !loading && <>
-      <dl className="register-totals desk-correspondence-summary" aria-label="Rekap surat pada halaman ini">
-        <div className="register-stat register-primary" data-tone="assigned"><dt>Disposisi aktif</dt><dd>{assigned}</dd></div>
-        <div className="register-stat"><dt>Surat masuk</dt><dd>{incoming}</dd></div>
-        <div className="register-stat"><dt>Surat keluar</dt><dd>{ordered.length-incoming}</dd></div>
-      </dl>
-      <p className="register-meta">Rekap berdasarkan surat yang terlihat pada halaman ini.</p>
-      <section className="register-section desk-record-panel" aria-labelledby="letter-recent-title">
-        <div className="desk-register-heading">
-          <div><h3 id="letter-recent-title">Aktivitas register</h3><p className="register-meta">Diurutkan menurut tanggal surat, dengan status disposisi atau arsip saat ini.</p></div>
-          <button type="button" className="agenda-primary register-action-primary" onClick={()=>{setFailure('');setMessage('');setCompose(true)}}>+ Catat surat</button>
-        </div>
-        {ordered.length===0 && <NativeState kind="empty" title="Belum ada surat pada register ini" description="Catat surat masuk atau keluar untuk memulai." />}
-        <ul className="register-native-list desk-worklist" aria-label="Daftar surat">
-          {ordered.map(item=><li key={item.id}><button type="button" className="register-native-row" onClick={()=>{setDetailId(item.id);setChange(undefined);setFailure('');setMessage('')}}>
-            <span className="register-row-icon" data-flow={item.direction==='incoming'?'income':'outgoing'} aria-hidden="true">{item.direction==='incoming'?'↙':'↗'}</span>
-            <span className="register-row-title"><strong>{item.subject}</strong><small>{item.counterparty} · {item.direction==='incoming'?'Surat masuk':'Surat keluar'}</small></span>
-            <span className="register-row-end"><small><time dateTime={item.letterDate}>{item.letterDate}</time></small>
-              <small className="workspace-status" data-status={item.status==='assigned'?'pending':undefined}>{labels[item.status]}</small></span>
-          </button></li>)}
-        </ul>
-        {page.next && <button type="button" disabled={busy} onClick={()=>move(page.next!)}>Surat berikutnya</button>}
-      </section>
+      <div className="files-folder-strip" role="group" aria-label="Filter surat pada halaman ini">
+        {([{id:'all',label:'Semua',count:ordered.length,icon:'folder'},{id:'incoming',label:'Masuk',count:incoming,icon:'incoming'},
+          {id:'outgoing',label:'Keluar',count:ordered.length-incoming,icon:'outgoing'},{id:'assigned',label:'Disposisi',count:assigned,icon:'task'}] as const).map(group=>
+          <button type="button" key={group.id} aria-pressed={filter===group.id} onClick={()=>setFilter(group.id)}>
+            <FileGlyph type={group.icon}/><span>{group.label}</span><small>{group.count}</small>
+          </button>)}
+      </div>
+      {filtered.length===0 && <NativeState kind="empty" title={ordered.length?'Tidak ada surat pada filter ini':'Belum ada surat pada register ini'}
+        description={ordered.length?'Pilih folder lain untuk menampilkan surat.':'Catat surat masuk atau keluar untuk memulai.'} />}
+      <ul className="files-rows" aria-label="Daftar surat">
+        {filtered.map(item=><li key={item.id}><button type="button" className="files-row" onClick={()=>{setDetailId(item.id);setChange(undefined);setFailure('');setMessage('')}}>
+          <span className="files-thumbnail" data-kind={item.direction}><FileGlyph type={item.direction}/></span>
+          <span className="files-row-copy"><strong>{item.subject}</strong><small>{item.counterparty} · {item.reference}</small></span>
+          <span className="files-row-end"><time dateTime={item.letterDate}>{shortDate.format(new Date(item.letterDate+'T12:00:00Z'))}</time>
+            <small data-emphasis={item.status==='assigned'}>{labels[item.status]}</small></span>
+          <FileGlyph type="chevron"/>
+        </button></li>)}
+      </ul>
+      {page.next && <button className="files-text-button" type="button" disabled={busy} onClick={()=>move(page.next!)}>Surat berikutnya</button>}
     </>}
     <NativeSheet open={compose} onClose={()=>{setCompose(false);setFailure('')}} title="Catat surat" eyebrow="Sekretariat" description="Lengkapi identitas surat masuk atau keluar.">
       <form className="native-register-form" onSubmit={register}>

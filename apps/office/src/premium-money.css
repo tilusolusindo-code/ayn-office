@@ -1,0 +1,40 @@
+.money-body,.money-ledger {display:grid;gap:16px;min-inline-size:0}
+.money-header h2 {font-size:clamp(1.55rem,6vw,2.5rem);letter-spacing:-.045em;font-weight:750;line-height:1.12}
+.money-wallet {background:var(--desk-dark);color:var(--desk-dark-ink);border-radius:26px;padding:clamp(15px,5vw,34px);display:grid;gap:12px;min-inline-size:0}
+.money-wallet .office-icon,.money-refresh .office-icon,.money-add .office-icon {width:19px;height:19px;flex:none}
+.money-page.agenda-panel .money-scope {display:inline-flex;align-items:center;gap:7px;justify-self:start;padding:0 4px 0 0;border:0;background:transparent;color:inherit;text-align:start;font-size:.85rem}
+.money-scope .office-icon:last-child {width:14px;height:14px;transform:rotate(90deg);}
+.money-balance {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0;font-variant-numeric:tabular-nums}
+.money-balance dt {color:var(--desk-dark-muted);font-size:.81rem;line-height:1.2}
+.money-balance dd {font-weight:720;font-size:clamp(.93rem,4vw,1.42rem);line-height:1.12;margin:5px 0 0;overflow-wrap:anywhere}
+.money-available {grid-column:1/-1}
+.money-available dd {font-size:clamp(1.95rem,8.2vw,4.1rem);letter-spacing:-.07em}
+.money-available[data-negative=true] dd {color:var(--desk-signal)}
+.money-quick {display:flex;flex-wrap:wrap;align-items:start;gap:5px 13px;margin-block-start:4px}
+.money-page.agenda-panel .money-shortcut {color:inherit;border:0;background:transparent;display:grid;justify-items:center;gap:4px;min-width:53px;min-height:57px;padding:0;font-size:.74rem}
+.money-shortcut>span {width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:#fff2}
+.money-shortcut[data-primary]>span {background:#f9eeed;color:#25191b}
+.money-shortcut:hover>span,.money-shortcut[aria-expanded=true]>span {outline:1px solid #fff8}
+.money-wallet .native-state {background:#fff1;color:var(--desk-dark-ink);border-color:#fff4;margin:0}
+.money-wallet .native-state :is(strong,p) {color:inherit}
+.money-feed {display:grid;gap:6px;min-inline-size:0}
+.money-feed-header,.money-inline {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.money-feed-header {justify-content:space-between}
+.money-feed-header h3 {font-size:1.08rem;font-weight:740;letter-spacing:-.022em}
+.money-day h4 {font-size:.79rem;color:var(--office-muted);margin:7px 0 0;font-weight:700}
+.money-page.agenda-panel .money-refresh {border:0;border-radius:50%;height:44px;width:44px;padding:0;display:grid;place-items:center;background:transparent;color:var(--office-ink)}
+.money-page.agenda-panel .money-refresh:hover {background:var(--office-hover)}
+.money-page .register-native-list.money-rows {margin:1px 0 0;border-block:0;padding:0}
+.money-page.agenda-panel button.register-native-row {padding-inline:0;grid-template-columns:38px minmax(0,1fr) auto;min-height:59px;gap:8px;background:transparent;border:0;border-radius:8px;color:var(--office-ink);text-align:start}
+.money-page.agenda-panel button.register-native-row:hover {background:var(--office-hover)}
+.money-rows .register-row-icon {width:35px;height:35px;display:grid;place-items:center;border-radius:50%;font-size:1.04rem}
+.money-rows .register-row-title {min-width:0;overflow-wrap:anywhere}
+.money-rows .register-row-end {max-inline-size:min(36vw,13rem);text-align:end;overflow-wrap:anywhere}
+.money-rows small[data-claim-status=pending] {color:var(--desk-accent);font-weight:690}
+.money-page.agenda-panel .money-add {display:inline-flex;align-items:center;gap:5px;border-radius:999px;white-space:nowrap}
+.money-segments {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:3px;border-radius:13px;background:var(--desk-subtle);max-width:32rem}
+.money-page.agenda-panel .money-segments button {background:transparent;border:0;min-height:44px;padding:2px;border-radius:10px;color:var(--office-muted)}
+.money-page.agenda-panel .money-segments button[aria-pressed=true] {background:var(--desk-surface);color:var(--office-ink);box-shadow:0 1px 3px #0002;font-weight:720}
+.money-page.agenda-panel .money-link {border:0;background:transparent;justify-self:start;color:var(--desk-accent);padding-inline:3px}
+.money-budget {display:grid;gap:8px;border-block-start:1px solid var(--desk-line);padding-block:10px;scroll-margin-top:70px}
+.money-budget h3 {scroll-margin-top:70px}

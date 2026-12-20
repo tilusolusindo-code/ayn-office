@@ -58,12 +58,12 @@ export function CommitteeInvitation({ endpoint, role, division }: {
       setError('')
     }}>{open ? 'Tutup undangan kepanitiaan' : 'Undang ' + roleNames[role].toLowerCase()}</button>
     {open && (issued ? (
-      <div className="agenda-editor w-full">
+      <div className="agenda-editor native-ops-form w-full">
         <label>Tautan undangan kepanitiaan<input readOnly value={issued.link} onFocus={(event) => event.currentTarget.select()} /></label>
         <p>Salin dan bagikan kepada penerima. Tautan sekali pakai berlaku sampai {dateTime.format(new Date(issued.expiresAt))}.</p>
       </div>
     ) : (
-      <form className="agenda-editor w-full" onSubmit={submit}>
+      <form className="agenda-editor native-ops-form w-full" onSubmit={submit}>
         <h5 className="font-semibold">{roleNames[role]}{role === 'division_lead' && division ? ' · ' + division.name : ''}</h5>
         <div className="agenda-fields">
           <label>Email calon panitia<input name="email" type="email" maxLength={254} required disabled={busy} /></label>

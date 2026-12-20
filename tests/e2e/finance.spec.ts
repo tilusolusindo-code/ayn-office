@@ -151,8 +151,8 @@ test('pengaju dan pemeriksa mencatat serta merekonsiliasi kas sintetis', async (
     const [programCsv] = await Promise.all([page.waitForEvent('download',{timeout:12000}),
       ownerBudget.getByRole('button',{name:'Unduh CSV RAB'}).click()])
     expect(await readFile(await programCsv.path(),'utf8')).toContain('Anggaran program sintetis')
-    await own.getByRole('button',{name:'Tutup buku kas'}).click()
-    await own.getByRole('button',{name:'Buka buku kas'}).click()
+    await own.getByRole('button',{name:'Tutup RAB'}).click()
+    await own.getByRole('button',{name:'Perbarui buku kas'}).click()
     await own.getByRole('button',{name:/Ganti buku kas/}).click()
     await own.getByRole('combobox',{name:'Buku kas',exact:true}).selectOption({label:'Event sintetis'})
     await own.getByRole('button',{name:'Selesai memilih'}).click()

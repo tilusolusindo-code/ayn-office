@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import {OfficeIcon} from './office-icon'
 import type {OfficeIconName} from './office-icon'
+import {NativeSheet} from './native-ui'
 import { useInstallApp } from './install-app'
 import { mandateLabel } from './access-labels'
 import type { AccessSession } from './access-labels'
@@ -170,15 +171,24 @@ export function AccessPanel({connectionProblem,retrying,retryConnection,onSessio
         }>
           <Suspense fallback={<p className="workspace-loading" role="status">Memuat ruang kerja…</p>}>
             <WorkspaceModules session={session} focusOnMount={focusWorkspace} settings={links=>
-              <div className="desk-settings-hub">
-                <SettingsGroup title="Akun dan akses">
-                  <div className="desk-settings-record">
-                    <h3>Profil pengguna</h3><p>{session.email}</p>
-                  </div>
+              <div className="premium-settings">
+                <section className="premium-account" aria-label="Akun aktif">
+                  <span className="premium-setting-icon" data-color="neutral"><OfficeIcon name="person"/></span>
+                  <div><p className="desk-label">Akun aktif</p><h3>{session.email}</h3><p>{session.mandates[0]&&mandateLabel(session.mandates[0])}</p></div>
+                </section>
+                <SettingsGroup title="Preferensi">
+                  <SettingsRecord title="Tampilan" icon="moon" color="neutral"><OfficeThemePicker /></SettingsRecord>
+                  <SettingsRow title="Kotak masuk" icon="bell" color="rose" href="#access-notifications-title"/>
+                  {links.includes('push-demo-title')&&<SettingsRow title="Preferensi notifikasi" icon="tune" color="rose" href="#push-demo-title"/>}
+                  {session.mandates.some(m=>!m.eventId&&!m.divisionId&&(m.role==='owner'||m.role==='assistant'))&&
+                    <SettingsRow title="Google Calendar" icon="calendar" href="#agenda-title"/>}
+                </SettingsGroup>
+                <SettingsGroup title="Akun dan perangkat">
                   <SettingsRecord title="Workspace dan mandat" icon="approval">
-                    <ul>{session.mandates.map(mandate=><li key={mandate.id}>{mandateLabel(mandate)}</li>)}</ul>
+                    <ul className="premium-settings-mandates">{session.mandates.map(mandate=><li key={mandate.id}>{mandateLabel(mandate)}</li>)}</ul>
                   </SettingsRecord>
-                  <SettingsRecord title="Keamanan dan bantuan" icon="person">
+                  <SettingsRecord title="Pemasangan aplikasi" icon="download">{installation}</SettingsRecord>
+                  <SettingsRecord title="Keamanan dan bantuan" icon="shield" color="neutral">
                     <p>Sesi aplikasi mengikuti akun Cloudflare Access yang diizinkan.</p>
                     <p className="access-message" aria-live="polite">{message}</p>
                     <div className="desk-session-actions">
@@ -187,18 +197,6 @@ export function AccessPanel({connectionProblem,retrying,retryConnection,onSessio
                       <button disabled={busy} className="desk-signout" type="button" onClick={signOut}>Akhiri sesi aplikasi</button>
                     </div>
                   </SettingsRecord>
-                </SettingsGroup>
-                <SettingsGroup title="Personalisasi dan perangkat">
-                  <div className="desk-settings-record"><h3>Tampilan</h3><OfficeThemePicker /></div>
-                  <SettingsRecord title="Notifikasi dan integrasi" icon="bell">
-                    <div className="settings-links">
-                      <a href="#access-notifications-title">Kotak masuk</a>
-                      {links.includes('push-demo-title')&&<a href="#push-demo-title">Preferensi notifikasi</a>}
-                      {session.mandates.some(m=>!m.eventId&&!m.divisionId&&(m.role==='owner'||m.role==='assistant'))&&
-                        <a href="#agenda-title">Google Calendar</a>}
-                    </div>
-                  </SettingsRecord>
-                  <SettingsRecord title="Pemasangan aplikasi" icon="screen">{installation}</SettingsRecord>
                 </SettingsGroup>
               </div>
             } />
@@ -210,13 +208,21 @@ export function AccessPanel({connectionProblem,retrying,retryConnection,onSessio
 }
 
 
-function SettingsGroup({title,children}:{title:string;children:ReactNode}) {
-  return <section className="desk-settings-group" aria-label={title}><h2 className="desk-label">{title}</h2><div className="desk-worklist">{children}</div></section>
-}
+type SettingsItem={title:string;icon:OfficeIconName;color?:'neutral'|'rose'}
 
-function SettingsRecord({title,icon,children}:{title:string;icon:OfficeIconName;children:ReactNode}) {
-  return <details className="desk-settings-record">
-    <summary><span className="desk-settings-label"><OfficeIcon name={icon}/><span>{title}</span></span><OfficeIcon name="arrow"/></summary>
-    <div className="desk-settings-content">{children}</div>
-  </details>
+function SettingsGroup({title,children}:{title:string;children:ReactNode}) {
+  return <section className="premium-settings-group" aria-label={title}><h2 className="desk-label">{title}</h2><div className="premium-settings-list">{children}</div></section>
+}
+function SettingsLabel({title,icon,color}:SettingsItem) {
+  return <><span className="premium-setting-icon" data-color={color}><OfficeIcon name={icon}/></span><span>{title}</span><OfficeIcon name="arrow"/></>
+}
+function SettingsRow({href,...item}:SettingsItem&{href:string}) {
+  return <a className="premium-setting-row" href={href}><SettingsLabel {...item}/></a>
+}
+function SettingsRecord({children,...item}:SettingsItem&{children:ReactNode}) {
+  const [open,setOpen]=useState(false)
+  return <div className="premium-setting-record">
+    <button type="button" className="premium-setting-row" aria-haspopup="dialog" aria-expanded={open} onClick={()=>setOpen(true)}><SettingsLabel {...item}/></button>
+    <NativeSheet open={open} title={item.title} eyebrow="Pengaturan" onClose={()=>setOpen(false)}>{children}</NativeSheet>
+  </div>
 }

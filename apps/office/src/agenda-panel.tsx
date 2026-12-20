@@ -9,6 +9,8 @@ import { GoogleCalendarPanel } from './google-calendar'
 import {hasGoogleReturn} from './google-return'
 import './native-agenda-tasks.css'
 import './desk-planning.css'
+import './premium-agenda.css'
+import {OfficeIcon} from './office-icon'
 import { agendaDayEntries, agendaInstant, agendaPeriod, agendaZone, dateInput, shiftDay } from './agenda-period'
 import type { AgendaPeriod } from './agenda-period'
 import {WorkspaceDetail} from './workspace-sheet'
@@ -21,6 +23,9 @@ type AgendaPage = ReturnType<typeof agendaPage.parse>
 const fullDate = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long',timeZone:agendaZone })
 const hour = new Intl.DateTimeFormat('id-ID',{hour:'2-digit',minute:'2-digit',timeZone:agendaZone})
 const month = new Intl.DateTimeFormat('id-ID',{month:'long',year:'numeric',timeZone:agendaZone})
+const calendarDayName = new Intl.DateTimeFormat('id-ID',{weekday:'long',timeZone:agendaZone})
+const calendarDayNumber = new Intl.DateTimeFormat('id-ID',{day:'numeric',timeZone:agendaZone})
+const calendarMonthLabel = new Intl.DateTimeFormat('id-ID',{month:'long',day:'numeric',timeZone:agendaZone})
 const briefDay = new Intl.DateTimeFormat('id-ID',{weekday:'short',timeZone:agendaZone})
 const agendaDate = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short',timeZone:agendaZone })
 
@@ -43,9 +48,9 @@ export function AgendaPanel({ session }: { session: Session }) {
   const office = options.get(workspace)!
 
   return (
-    <section className="agenda-panel slice-page slice-agenda native-agenda desk-page desk-planning" aria-labelledby="agenda-title">
-      <div className="agenda-heading desk-page-header">
-        <div><p className="desk-page-kicker">Kalender kantor</p><h2 id="agenda-title">Agenda pimpinan</h2></div>
+    <section className="agenda-panel slice-page slice-agenda native-agenda desk-page desk-planning calendar-native" aria-labelledby="agenda-title">
+      <div className="calendar-identity">
+        <h2 id="agenda-title">Agenda pimpinan</h2>
         {options.size > 1 && (
           <label>
             Ruang kerja
@@ -56,8 +61,8 @@ export function AgendaPanel({ session }: { session: Session }) {
         )}
       </div>
       <AgendaCalendar key={workspace} workspace={workspace} principal={office.principal} importRevision={importRevision} />
-      <details className="slice-secondary" open={googleOpen} onToggle={event=>setGoogleOpen(event.currentTarget.open)}>
-        <summary>Pengaturan Google Calendar</summary>
+      <details className="calendar-utility" open={googleOpen} onToggle={event=>setGoogleOpen(event.currentTarget.open)}>
+        <summary><OfficeIcon name="calendar"/><span>Pengaturan Google Calendar</span><OfficeIcon name="arrow"/></summary>
         <GoogleCalendarPanel workspace={workspace} onConnected={setSelected} onImported={onImported} />
       </details>
     </section>
@@ -74,33 +79,34 @@ function AgendaCalendar({ workspace, principal, importRevision }: { workspace: s
   const [briefingRevision,setBriefingRevision]=useState(0)
   const [message,setMessage]=useState('')
   const {first,next,start,end}=agendaPeriod(date,period)
-  const calendarTitle=period==='month'?month.format(start):period==='day'?fullDate.format(start):
-    fullDate.formatRange(start,new Date(+end-1))
+  const calendarTitle=period==='day'?calendarMonthLabel.format(start):month.format(agendaInstant(date+'T12:00'))
+  const filterActive=status!=='all'||visibility!=='all'
 
   return <>
-    <div className="slice-actions desk-toolbar">
-      <div className="slice-segments" role="group" aria-label="Periode">
+    <div className="calendar-control">
+      <div className="calendar-period-switch" role="group" aria-label="Periode">
         {([['day','Hari'],['week','Minggu'],['month','Bulan']] as const).map(([value,label])=>
           <button type="button" key={value} aria-pressed={period===value} onClick={()=>setPeriod(value)}>{label}</button>)}
       </div>
-      <div className="slice-action-group">
-        <button type="button" onClick={()=>setSheet('filter')}>{status!=='all'||visibility!=='all'?'Filter aktif':'Filter'}</button>
-        <button className="agenda-primary" type="button" onClick={()=>{setMessage('');setSheet('new')}}>+ Tambah agenda</button>
+      <div className="calendar-global-actions">
+        <button className="calendar-icon-button" type="button" aria-label={filterActive?'Filter aktif':'Filter'} data-pending={filterActive}
+          onClick={()=>setSheet('filter')}><CalendarGlyph name="filter"/></button>
+        <button className="calendar-add" type="button" aria-label="Tambah agenda" onClick={()=>{setMessage('');setSheet('new')}}><CalendarGlyph name="add"/></button>
       </div>
     </div>
-    <div className="calendar-navigation">
-      <div className="calendar-range"><strong>{calendarTitle}</strong><small>WIB · {agendaZone}</small></div>
-      <div className="slice-action-group">
-        <button type="button" aria-label="Periode sebelumnya" disabled={first<='1900-01-07'}
-          onClick={()=>setDate(shiftDay(first,-1))}>‹</button>
-        <button type="button" onClick={()=>setDate(dateInput(new Date()))}>Hari ini</button>
-        <button type="button" aria-label="Periode berikutnya" disabled={next>'9998-12-31'}
-          onClick={()=>setDate(next)}>›</button>
+    <div className="calendar-range-bar">
+      <h3 aria-live="polite">{calendarTitle}</h3>
+      <div className="calendar-stepper">
+        <button className="calendar-icon-button" type="button" aria-label="Periode sebelumnya" disabled={first<='1900-01-07'}
+          onClick={()=>setDate(shiftDay(first,-1))}><CalendarGlyph name="previous"/></button>
+        <button className="calendar-today" type="button" onClick={()=>setDate(dateInput(new Date()))}>Hari ini</button>
+        <button className="calendar-icon-button" type="button" aria-label="Periode berikutnya" disabled={next>'9998-12-31'}
+          onClick={()=>setDate(next)}><CalendarGlyph name="next"/></button>
       </div>
     </div>
     {message&&<p className="slice-message" role="status">{message}</p>}
     {sheet==='filter'&&<WorkspaceDetail title="Filter agenda" onClose={()=>setSheet(undefined)}>
-      <div className="agenda-fields">
+      <div className="agenda-fields calendar-form-grid">
         <label>Lompat ke tanggal<input aria-label="Tanggal agenda" type="date" min="1900-01-01" max="9998-12-31" value={date}
           onChange={event=>{if (event.target.value&&event.target.validity.valid) setDate(event.target.value)}} /></label>
         <label>Status<select value={status} onChange={event=>setStatus(event.target.value as typeof status)}>
@@ -120,7 +126,7 @@ function AgendaCalendar({ workspace, principal, importRevision }: { workspace: s
       from={start.toISOString()} to={end.toISOString()} first={first} next={next}
       period={period} date={date} chooseDate={setDate} status={status} visibility={visibility}
       onChanged={()=>setBriefingRevision(value=>value+1)} />
-    <details className="slice-secondary"><summary>Briefing hari ini</summary>
+    <details className="calendar-utility"><summary><OfficeIcon name="approval"/><span>Briefing hari ini</span><OfficeIcon name="arrow"/></summary>
       <AgendaBriefing workspace={workspace} revision={refresh+briefingRevision+importRevision}/>
     </details>
   </>
@@ -218,20 +224,21 @@ function AgendaList({endpoint,workspace,principal,from,to,first,next,period,date
     }
   }
 
-  return <div className={'slice-calendar-layout'+(period==='day'?' slice-calendar-day':'')}>
-    {period!=='day'&&<section className="slice-calendar-surface">
-      <header className="desk-planning-caption"><p className="desk-page-kicker">Pilih tanggal</p><p>Lihat agenda terjadwal di hari yang dipilih.</p></header>
+  return <div className="calendar-view" data-period={period}>
+    {period!=='day'&&<section className="calendar-dates">
       <CalendarGrid first={first} next={next} period={period} selected={date} entries={visible} chooseDate={value=>{
         setDetail(undefined);setMapOpen(false);chooseDate(value)
       }}/>
-      {page?.next&&<p className="slice-muted">Indikator mengikuti agenda yang sudah dimuat.</p>}
+      {page?.next&&<p className="calendar-partial">Indikator mengikuti agenda yang sudah dimuat.</p>}
     </section>}
-    <section className="slice-timeline agenda-list desk-worklist" aria-label="Timeline agenda">
-      <div className="slice-section-head"><div><h3>{fullDate.format(dateRange.start)}</h3>
-        <p>{dayEntries.length} agenda{page?.next?' dimuat':''}</p></div>
-        {mapEntries.length>0&&<button type="button" aria-expanded={mapOpen} onClick={()=>setMapOpen(value=>!value)}>
-          {mapOpen?'Tutup peta agenda':'Lihat peta agenda'}</button>}
-      </div>
+    <section className="calendar-timeline agenda-list" aria-label="Timeline agenda">
+      <header className="calendar-day-head">
+        <time dateTime={date} aria-hidden="true">{calendarDayNumber.format(dateRange.start)}</time>
+        <div><h3 aria-label={fullDate.format(dateRange.start)}>{calendarDayName.format(dateRange.start)}</h3>
+          <p>{!loading&&dayEntries.length>0?dayEntries.length+' agenda · ':''}WIB</p></div>
+        {mapEntries.length>0&&<button className="calendar-icon-button" type="button" aria-expanded={mapOpen}
+          aria-label={mapOpen?'Tutup peta agenda':'Lihat peta agenda'} onClick={()=>setMapOpen(value=>!value)}><OfficeIcon name="pin"/></button>}
+      </header>
       {feedback&&<p role="status">{feedback}</p>}
       {loadError&&<DeskState kind="error" title={loadError} action="Coba lagi" onAction={reload}/>}
       {loading&&<DeskState kind="loading" title="Memuat agenda…"/>}
@@ -239,16 +246,17 @@ function AgendaList({endpoint,workspace,principal,from,to,first,next,period,date
       {mapOpen&&mapEntries.length>0&&<Suspense fallback={<p role="status">Memuat peta…</p>}>
         <PoraMap events={mapEntries} agenda/>
       </Suspense>}
-      {dayEntries.map(entry=><article key={entry.id} className="timeline-record" aria-label={entry.title}>
-        <div className="native-agenda-time">
+      {dayEntries.map(entry=><article key={entry.id} className="calendar-event" data-status={entry.status} aria-label={entry.title}>
+        <div className="calendar-event-time">
           {Date.parse(entry.startsAt)<+dateRange.start?<small>Lanjutan</small>:<time dateTime={entry.startsAt}>{hour.format(new Date(entry.startsAt))}</time>}
-          {Date.parse(entry.endsAt)>+dateRange.end?<small>Berlanjut</small>:<time className="native-agenda-end" dateTime={entry.endsAt}>{hour.format(new Date(entry.endsAt))}</time>}
+          {Date.parse(entry.endsAt)>+dateRange.end?<small>Berlanjut</small>:<time className="calendar-event-end" dateTime={entry.endsAt}>{hour.format(new Date(entry.endsAt))}</time>}
         </div>
-        <button type="button" className="slice-record" aria-haspopup="dialog" onClick={()=>{setDetail(entry.id);setEditing(false)}}>
-          <span><strong>{entry.title}</strong><small>{entry.location||'Lokasi belum ditentukan'}</small></span>
-          <span className="timeline-state"><span className="workspace-status" data-status={entry.status}>
-            {entry.status==='cancelled'?'Dibatalkan':'Terjadwal'}</span>
-            {entry.hasConflict&&<small className="agenda-conflict">Bentrok</small>}</span>
+        <button type="button" className="calendar-event-hit" aria-haspopup="dialog" onClick={()=>{setDetail(entry.id);setEditing(false)}}>
+          <span><strong>{entry.title}</strong>{entry.location&&<small>{entry.location}</small>}
+            {(entry.status==='cancelled'||entry.hasConflict||entry.visibility==='principal')&&<small className="calendar-event-state">
+              {[entry.status==='cancelled'?'Dibatalkan':'',entry.hasConflict?'Bentrok':'',entry.visibility==='principal'?'Pribadi':''].filter(Boolean).join(' · ')}
+            </small>}</span>
+          <OfficeIcon name="arrow"/>
         </button>
       </article>)}
       {page?.next&&!loadError&&<button type="button" disabled={loading} onClick={()=>{setCursor(page.next);setLoading(true)}}>
@@ -265,8 +273,8 @@ function AgendaList({endpoint,workspace,principal,from,to,first,next,period,date
         </dl>
         {selected.notes&&<p className="agenda-notes">{selected.notes}</p>}
         {selected.hasConflict&&<p className="agenda-conflict">Berbenturan dengan agenda lain yang dapat diakses.</p>}
-        {selected.status==='scheduled'&&<div className="slice-action-group">
-          <button type="button" disabled={Boolean(cancelling)} onClick={()=>setEditing(true)}>Ubah agenda</button>
+        {selected.status==='scheduled'&&<div className="calendar-detail-actions">
+          <button className="agenda-primary" type="button" disabled={Boolean(cancelling)} onClick={()=>setEditing(true)}>Ubah agenda</button>
           <button type="button" disabled={Boolean(cancelling)} onClick={()=>void cancel(selected)}>Batalkan</button>
         </div>}
         {selected.visibility==='office'&&<AgendaGoogle endpoint={endpoint+'/'+selected.id+'/google'} scheduled={selected.status==='scheduled'}/>}
@@ -281,18 +289,25 @@ function CalendarGrid({first,next,period,selected,entries,chooseDate}:{
   const offset=period==='month'?(new Date(first+'T12:00Z').getUTCDay()+6)%7:0
   const begin=shiftDay(first,-offset)
   const today=dateInput(new Date())
+  const ranges=entries.map(entry=>[Date.parse(entry.startsAt),Date.parse(entry.endsAt)] as const)
   const days:string[]=[]
   for (let key=begin;key<next||days.length%7!==0;key=shiftDay(key,1)) days.push(key)
-  return <div className="calendar-grid" aria-label={period==='month'?'Kalender bulanan':'Kalender mingguan'}>
+  return <div className="calendar-grid calendar-native-grid" data-period={period} aria-label={period==='month'?'Kalender bulanan':'Kalender mingguan'}>
     {days.slice(0,7).map(key=><span className="calendar-weekday" key={key}>{briefDay.format(agendaInstant(key+'T12:00'))}</span>)}
     {days.map(key=>{
       const {start,end}=agendaPeriod(key,'day')
-      const marked=entries.some(entry=>Date.parse(entry.startsAt)<+end&&Date.parse(entry.endsAt)>+start)
+      const marked=ranges.some(([eventStart,eventEnd])=>eventStart<+end&&eventEnd>+start)
       return <button type="button" key={key} className="calendar-day" data-in-period={key>=first&&key<next}
         aria-current={key===today?'date':undefined} aria-pressed={key===selected}
         aria-label={fullDate.format(new Date(+start+12*3600000))+(marked?', ada agenda':'')} onClick={()=>chooseDate(key)}>
-        <span>{Number(key.slice(-2))}</span>{marked&&<i aria-hidden="true"/>}
+        <span>{Number(key.slice(-2))}</span><i aria-hidden="true" data-agenda={marked}/>
       </button>
     })}
   </div>
+}
+
+
+function CalendarGlyph({name}:{name:'previous'|'next'|'filter'|'add'}) {
+  const paths={previous:'m14 6-6 6 6 6',next:'m10 6 6 6-6 6',filter:'M4 7h16M7 12h10m-7 5h4',add:'M12 5v14M5 12h14'}
+  return <svg className="office-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]}/></svg>
 }

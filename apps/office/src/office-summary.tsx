@@ -169,7 +169,7 @@ export function OfficeSummary({mandate,agendaWorkspace,finance,go,heading,links}
         <p className="desk-label desk-dateline"><i aria-hidden="true"/>{dateLabel.format(now)}</p>
         {links.includes('gis-title')&&<DeskLink to="gis-title" go={go}><OfficeIcon name="pin"/>Peta wilayah</DeskLink>}
       </div>
-      <h1 id="workspace-title" tabIndex={-1} ref={heading}>Ringkasan kantor</h1>
+      <h1 id="workspace-title" tabIndex={-1} ref={heading}>Ringkasan hari ini</h1>
       {mandate&&<p className="desk-scope">{mandateLabel(mandate)}</p>}
     </header>
     {agendaWorkspace?<DayBriefing workspace={agendaWorkspace} now={now} go={go}>{queue}</DayBriefing>:queue}

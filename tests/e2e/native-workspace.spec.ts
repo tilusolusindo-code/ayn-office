@@ -1,26 +1,38 @@
 import {expect,test} from '@playwright/test'
 
-test('ruang kerja native menjaga warna sistem, navigasi, dan lembar modal',async({page},info)=>{
+test('ruang kerja native menjaga warna sistem, navigasi, dan lembar modal',async({page,request},info)=>{
   await page.setViewportSize(info.project.name==='mobile'?{width:360,height:800}:{width:1280,height:900})
   const external:string[]=[]
   page.on('request',request=>{
     const url=new URL(request.url())
     if(url.protocol.startsWith('http')&&url.hostname!=='127.0.0.1') external.push(url.origin)
   })
+  const manifest=await (await request.get('/manifest.webmanifest')).json()
+  expect({theme:manifest.theme_color,start:manifest.start_url,display:manifest.display}).toEqual({theme:'#191b1f',start:'/',display:'standalone'})
   await page.emulateMedia({colorScheme:'dark'})
   await page.goto('/')
   const theme=page.locator('meta[name="theme-color"]')
   await expect(theme).toHaveAttribute('content','#191b1f')
   await expect(page.locator('meta[name="apple-mobile-web-app-status-bar-style"]')).toHaveAttribute('content','black-translucent')
   await page.getByRole('button',{name:'Masuk',exact:true}).click()
-  await expect(page.getByRole('heading',{name:'Ringkasan kantor'})).toBeVisible()
+  await expect(page.getByRole('heading',{name:'Ringkasan hari ini'})).toBeVisible()
   for(const [hash,title] of [['agenda-title','Agenda pimpinan'],['team-office-title','Tugas'],['finance-title','Keuangan'],
     ['secretariat-title','Sekretariat'],['approval-title','Persetujuan administratif'],['gis-title','Peta wilayah']] as const){
     await page.evaluate(id=>{location.hash=id},hash)
     await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible()
     await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1)).toBe(true)
   }
-  await expect(page.getByRole('region',{name:'Peta wilayah dan lokasi sintetis',includeHidden:true})).toHaveAttribute('data-map-state',/ready|fallback/)
+  await expect(page.getByRole('region',{name:'Peta wilayah dan lokasi sintetis',includeHidden:true})).toHaveAttribute('data-map-state',/ready|fallback|schematic/)
+  const map=page.getByRole('region',{name:'Peta wilayah dan lokasi sintetis'})
+  await expect(map.locator('[data-map-region]')).toHaveCount(2)
+  await map.getByRole('button',{name:'Buka lokasi Balai Kegiatan Utara'}).click()
+  const markerDetail=page.getByRole('dialog',{name:'Balai Kegiatan Utara'})
+  await expect(markerDetail).toBeVisible()
+  await markerDetail.getByRole('button',{name:'Tutup panel'}).click()
+  await map.getByRole('button',{name:'Perbesar peta'}).click()
+  await expect(map.locator('[data-renderer=svg]')).toHaveAttribute('data-zoomed','true')
+  await map.getByRole('button',{name:'Pusatkan peta'}).click()
+  await expect(map.locator('[data-renderer=svg]')).toHaveAttribute('data-zoomed','false')
   const filters=page.getByRole('button',{name:/Filter peta/})
   await filters.click()
   await expect(page.getByRole('dialog',{name:'Filter peta',exact:true})).toBeVisible()
@@ -29,5 +41,15 @@ test('ruang kerja native menjaga warna sistem, navigasi, dan lembar modal',async
   await expect(filters).toBeFocused()
   await page.emulateMedia({colorScheme:'light'})
   await expect(theme).toHaveAttribute('content','#ffffff')
+  await page.getByRole('link',{name:'Profil dan pengaturan',exact:true}).filter({visible:true}).last().click()
+  await page.getByRole('button',{name:'Tampilan',exact:true}).click()
+  const themeSheet=page.getByRole('dialog',{name:'Tampilan'})
+  await themeSheet.getByRole('radio',{name:'Gelap',exact:true}).press('Space')
+  await expect(theme).toHaveAttribute('content','#191b1f')
+  await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content','dark')
+  await themeSheet.getByRole('radio',{name:'Ikuti sistem',exact:true}).press('Space')
+  await expect(theme).toHaveAttribute('content','#ffffff')
+  await themeSheet.getByRole('button',{name:'Tutup panel'}).click()
+  await expect(page.getByRole('button',{name:'Tampilan',exact:true})).toBeFocused()
   expect(external).toEqual([])
 })

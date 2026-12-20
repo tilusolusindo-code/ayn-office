@@ -1,4 +1,4 @@
-import {DeskPageHeader,DeskState} from './desk-system'
+import {DeskState} from './desk-system'
 import './desk-operations.css'
 import { approvalCreate, approvalDecision, approvalPath, approvalsPage } from '@ayn/contracts'
 import type { ApprovalCreate, ApprovalDecision, ApprovalsPage } from '@ayn/contracts'
@@ -7,24 +7,25 @@ import type { FormEvent } from 'react'
 import { mandateLabel } from './access-labels'
 import type { AccessMandate } from './access-labels'
 import { OfficeIcon } from './office-icon'
-import { NativeSheet, NativeState } from './native-ui'
+import { NativeSheet } from './native-ui'
 import './approval-polish.css'
+import './premium-planning.css'
 
 type Entry = ApprovalsPage['entries'][number]
 const statuses = { pending: 'Menunggu keputusan', approved: 'Disetujui', rejected: 'Ditolak', withdrawn: 'Ditarik' }
 const actionNames = { approve: 'Setujui', reject: 'Tolak', withdraw: 'Tarik pengajuan' }
-const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
+const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone:'Asia/Jakarta' })
 
 export function ApprovalPanel({ mandates,active }: { mandates: AccessMandate[];active:boolean }) {
   const [selection, setSelection] = useState('')
   const mandate = mandates.find(({ id }) => id === selection) ?? mandates[0]
   if (!mandate) return null
   return (
-    <section className="agenda-panel office-module desk-page ops-approval" aria-labelledby="approval-title">
-      <DeskPageHeader id="approval-title" title="Persetujuan administratif" kicker="Meja keputusan" icon="approval" description="Tinjau permintaan masuk dan pantau pengajuan Anda."/>
+    <section className="agenda-panel office-module desk-page ops-approval premium-queue" aria-labelledby="approval-title">
+      <header className="queue-title"><h2 id="approval-title">Persetujuan administratif</h2></header>
       {active && (
         <div className="approval-workspace">
-          <label className="approval-scope">Mandat persetujuan
+          <label className="queue-scope"><span className="sr-only">Mandat persetujuan</span><OfficeIcon name="person"/>
             <select value={mandate.id} onChange={(event) => setSelection(event.target.value)}>
               {mandates.map((item) => <option key={item.id} value={item.id}>{mandateLabel(item)}</option>)}
             </select>
@@ -137,74 +138,71 @@ function ApprovalWorkspace({ mandateId }: { mandateId: string }) {
     }
   }
 
+  const needsDecision=(item:Entry)=>item.status==='pending'&&item.reviewAvailable&&
+    item.allowedActions.some(action=>action==='approve'||action==='reject')
   const requests=(page?.entries??[]).filter(item=>filter==='all'||
     (filter==='history'?item.status!=='pending':item.status===filter))
-    .sort((a,b)=>Number(b.status==='pending'&&b.reviewAvailable)-Number(a.status==='pending'&&a.reviewAvailable)||
-      b.createdAt.localeCompare(a.createdAt))
-
-  const reviewCount = page?.entries.filter(item => item.status === 'pending' &&
-    item.reviewAvailable && item.allowedActions.some(action => action === 'approve' || action === 'reject')).length ?? 0
+    .sort((a,b)=>b.createdAt.localeCompare(a.createdAt))
+  const reviewCount = page?.entries.filter(needsDecision).length ?? 0
+  const groups=[
+    {name:'Untuk ditinjau',items:requests.filter(needsDecision)},
+    {name:'Pengajuan lain',items:requests.filter(item=>item.status==='pending'&&!needsDecision(item))},
+    {name:'Riwayat',items:requests.filter(item=>item.status!=='pending')},
+  ]
+  const historical=filter==='history'||filter==='approved'||filter==='rejected'
 
   return (
     <>
       {error && !composerOpen && !(detailId&&detail) && <p className="approval-state" role="alert">{error}</p>}
       {message && <p className="approval-state" role="status">{message}</p>}
-      <div className="approval-toolbar desk-toolbar ops-toolbar">
-        <div>
-          <h3>Daftar pengajuan</h3>
-          {!loading && page && <p className="approval-muted">{reviewCount > 0
-            ? `${reviewCount} perlu Anda tinjau pada halaman ini.`
-            : 'Tidak ada keputusan untuk Anda pada halaman ini.'}</p>}
+      <div className="queue-tools">
+        <div className="queue-segments" role="group" aria-label="Status persetujuan">
+          <button type="button" aria-pressed={filter==='all'} onClick={()=>setFilter('all')}>Semua</button>
+          <button type="button" aria-pressed={filter==='pending'} onClick={()=>setFilter('pending')}>Menunggu</button>
+          <button type="button" aria-pressed={historical} onClick={()=>setFilter('history')}>Riwayat</button>
         </div>
-        <div className="approval-toolbar-actions">
-          <button type="button" disabled={busy || loading} onClick={() => { setError(''); reload() }}>Perbarui persetujuan</button>
-          {page?.canSubmit && <button type="button" className="agenda-primary" disabled={busy || loading} onClick={() => { setError(''); setComposerOpen(true) }}>Buat pengajuan</button>}
+        <div className="queue-actions">
+          {page?.canSubmit&&<button type="button" className="agenda-primary queue-main-action" disabled={busy||loading} onClick={()=>{setError('');setComposerOpen(true)}}><span aria-hidden="true">+</span> Buat pengajuan</button>}
         </div>
       </div>
-      {loading && <NativeState kind="loading" title="Memuat persetujuan" description="Menyiapkan antrean untuk mandat ini." />}
-      <div className="approval-results" aria-busy={loading}>
-        {page&&!loading&&<>
-          <dl className="ops-strip" aria-label="Ringkasan pengajuan pada halaman ini">
-            <div><dt>Perlu keputusan Anda</dt><dd>{reviewCount}</dd></div>
-            <div><dt>Menunggu keputusan</dt><dd>{page.entries.filter(item=>item.status==='pending').length}</dd></div>
-            <div><dt>Riwayat</dt><dd>{page.entries.filter(item=>item.status!=='pending').length}</dd></div>
-          </dl>
-          <div className="ops-filter" role="group" aria-label="Status persetujuan">
-            {([['all','Semua pengajuan'],['pending','Menunggu keputusan'],['approved','Disetujui'],['rejected','Ditolak'],['history','Riwayat persetujuan']] as const).map(([key,label])=><button key={key} type="button" aria-pressed={filter===key} onClick={()=>setFilter(key)}>{label}</button>)}
-          </div>
-        </>}
+      {historical&&<label className="queue-scope queue-history-scope">
+        <span className="sr-only">Filter riwayat persetujuan</span><OfficeIcon name="approval"/>
+        <select value={filter} onChange={event=>setFilter(event.target.value as typeof filter)}>
+          <option value="history">Semua riwayat</option><option value="approved">Disetujui</option><option value="rejected">Ditolak</option>
+        </select>
+      </label>}
+      {loading&&<DeskState kind="loading" title="Memuat persetujuan"/>}
+      <div className="queue-list" aria-busy={loading}>
         {!loading&&listError&&<DeskState kind="error" title="Daftar belum tersedia" detail={listError} action="Coba lagi" onAction={()=>reload(cursor)}/>}
-        {!loading && page && (requests.length ? (
-          <ul className="approval-list desk-worklist ops-worklist">
-            {requests.map(item => {
-              const needsDecision = item.status === 'pending' && item.reviewAvailable &&
-                item.allowedActions.some(action => action === 'approve' || action === 'reject')
-              return (
-                <li key={item.id} className="approval-record" data-needs-decision={needsDecision}>
-                  <div className="approval-record-header">
-                    <div>
-                      <p className="approval-muted"><span className="workspace-status" data-status={item.status}>{statuses[item.status]}</span> · {item.requesterMandateId === mandateId ? 'Pengajuan Anda' : 'Pengajuan masuk'}</p>
-                      <h4>{item.title}</h4>
-                    </div>
-                    <time className="approval-muted" dateTime={item.createdAt}>{dateTime.format(new Date(item.createdAt))}</time>
-                  </div>
-                  <button className="approval-open" type="button" aria-haspopup="dialog" onClick={() => { setError(''); setDetailId(item.id) }}>
-                    {needsDecision ? 'Tinjau pengajuan' : 'Lihat detail pengajuan'} <OfficeIcon name="arrow" />
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        ) : <div className="approval-state">
-          <OfficeIcon name="approval" />
-          <p><strong>{page.entries.length ? 'Tidak ada hasil untuk filter ini' : 'Belum ada pengajuan'}</strong><br />
-            {page.entries.length ? 'Pilih status lain untuk melihat pengajuan pada halaman ini.' : 'Pengajuan yang dapat Anda akses akan muncul di sini.'}</p>
-        </div>)}
-        {page?.next && <button type="button" disabled={busy || loading} onClick={() => reload(page.next)}>Halaman pengajuan berikutnya</button>}
+        {!loading&&page&&reviewCount>0&&!historical&&<p className="queue-counts"><strong data-alert>{reviewCount} perlu keputusan Anda</strong> · halaman ini</p>}
+        {!loading&&page&&!requests.length&&<DeskState kind="empty" title={page.entries.length?'Tidak ada hasil untuk filter ini':'Belum ada pengajuan'}/>}
+        {!loading&&groups.filter(group=>group.items.length>0).map(group=><section key={group.name} className="queue-group" aria-label={group.name}>
+          <h3>{group.name}<span>{group.items.length}</span></h3>
+          <ul>{group.items.map(item=>{
+            const review=needsDecision(item)
+            return <li key={item.id}>
+              <button className="queue-record queue-approval-record" type="button" aria-haspopup="dialog"
+                aria-label={review?'Tinjau pengajuan':'Lihat detail pengajuan'} aria-describedby={'queue-approval-'+item.id} onClick={()=>{setError('');setDetailId(item.id)}}>
+                <i className="queue-status" data-status={item.status} aria-hidden="true"/>
+                <span className="queue-record-copy" id={'queue-approval-'+item.id}><strong>{item.title}</strong>
+                  <small>{statuses[item.status]} · {item.requesterMandateId===mandateId?'Pengajuan Anda':'Pengajuan masuk'}</small>
+                </span>
+                <span className="queue-record-end">
+                  <time dateTime={item.createdAt}>{dateTime.format(new Date(item.createdAt))}</time>
+                  <span className="queue-review" data-review={review}>{review?'Tinjau':<OfficeIcon name="arrow"/>}</span>
+                </span>
+              </button>
+            </li>
+          })}</ul>
+        </section>)}
+        <div className="queue-footer">
+          <button type="button" className="queue-quiet" disabled={busy||loading} onClick={()=>{setError('');reload()}}>Perbarui persetujuan</button>
+          {page?.next&&<button type="button" className="queue-quiet" disabled={busy||loading} onClick={()=>reload(page.next)}>Halaman pengajuan berikutnya</button>}
+        </div>
       </div>
       <NativeSheet open={Boolean(detailId && detail)} onClose={() => { if(!busy){setDetailId(undefined);setError('')} }}
         title={detail?.title ?? 'Detail pengajuan'} eyebrow="Persetujuan" description={detail && statuses[detail.status]}>
-        {detail && <div className="approval-detail">
+        {detail && <div className="approval-detail queue-approval-detail">
           {error && <p role="alert" className="approval-state">{error}</p>}
                   <p className="approval-notes">{detail.description}</p>
                   <dl className="approval-people">
@@ -221,7 +219,7 @@ function ApprovalWorkspace({ mandateId }: { mandateId: string }) {
         </div>}
       </NativeSheet>
       <NativeSheet open={Boolean(composerOpen && page?.canSubmit)} onClose={() => { if(!busy){setComposerOpen(false);setError('')} }}
-        title="Ajukan ke atasan langsung" eyebrow="Persetujuan" description="Sertakan informasi yang diperlukan untuk mengambil keputusan.">
+        title="Ajukan ke atasan langsung" eyebrow="Persetujuan">
         <form className="approval-composer" onSubmit={create}>
           {error && <p role="alert" className="approval-state">{error}</p>}
           <div className="approval-fields">
@@ -261,7 +259,7 @@ function DecisionForm({ item, busy, decide }: {
         <textarea name="note" maxLength={1000} required={action === 'reject'} rows={2} disabled={busy} />
       </label>
       {invalid && <p role="alert">Periksa keputusan dan alasan penolakan.</p>}
-      <button type="submit" disabled={busy || !action}>Simpan keputusan</button>
+      <button type="submit" className="agenda-primary" disabled={busy || !action}>Simpan keputusan</button>
     </form>
   )
 }

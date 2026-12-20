@@ -48,7 +48,7 @@ export function PoraCommittee({ endpoint, history }: { endpoint: string; history
           <button type="button" onClick={() => { setMessage(''); setEditing('') }}>Tambah divisi</button>
         </div>}
         {page.entries.length > 0 ? (
-          <div className="agenda-actions" role="group" aria-label="Filter divisi">
+          <div className="agenda-actions native-ops-chips" role="group" aria-label="Filter divisi">
             {page.entries.map((item) => (
               <div key={item.id} className="flex flex-wrap gap-1">
                 {history ? <span className="px-2 py-2">{item.name}</span> :
@@ -86,7 +86,7 @@ function CommitteeHistory({ endpoint }: { endpoint: string }) {
     <h5 className="font-semibold">Riwayat kepanitiaan</h5>
     {loading && <p role="status">Memuat riwayat…</p>}
     {error && <p role="alert">{error}</p>}
-    {!loading && page && (page.entries.length > 0 ? <ul className="agenda-list desk-worklist ops-worklist">
+    {!loading && page && (page.entries.length > 0 ? <ul className="agenda-list native-ops-list">
       {page.entries.map((entry) => <li key={entry.mandateId} className="agenda-item"><div>
         <p className="font-semibold">{entry.email}</p>
         <p>{roleNames[entry.role]} · {entry.divisionName ?? 'Tingkat event'}</p>
@@ -130,7 +130,7 @@ function DivisionEditor({ endpoint, item, onSaved, onCancel }: {
     }
   }
 
-  return <form className="agenda-editor" onSubmit={submit}>
+  return <form className="agenda-editor native-ops-form" onSubmit={submit}>
     <label>Nama divisi<input name="name" defaultValue={item?.name} required maxLength={160} disabled={busy} /></label>
     {error && <p role="alert">{error}</p>}
     <div className="agenda-actions">
@@ -167,7 +167,7 @@ function CommitteeMembers({ endpoint, division, clearDivision }: {
     {loading && <p role="status">Memuat panitia…</p>}
     {error && <p role="alert">{error}</p>}
     {!loading && page && <>
-      {page.entries.length > 0 ? <ul className="agenda-list desk-worklist ops-worklist">
+      {page.entries.length > 0 ? <ul className="agenda-list native-ops-list">
         {page.entries.map((member) => <li key={member.mandateId} className="agenda-item">
           <div>
             <p className="font-semibold">{member.email}</p>
