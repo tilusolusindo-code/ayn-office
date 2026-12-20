@@ -29,21 +29,21 @@ const query=`WITH actor AS MATERIALIZED (
 ), tagged AS MATERIALIZED (
   SELECT e.id,e.version,e."documentType",e.classification,f.module,f.division,
     hit.label AS "matchedConcept",
-    ($8::text[] IS NULL OR hit.reviewed) AS term_reviewed
+    ($8::text IS NULL OR hit.reviewed) AS term_reviewed
   FROM eligible e LEFT JOIN ayn_office.secretariat_concept_facets f
     ON f.workspace_id=e.workspace_id AND f.document_id=e.id AND f.document_version=e.version AND f.taxonomy_version=$4
   LEFT JOIN LATERAL (
     SELECT count(*)>0 AS reviewed,
-      (array_agg(c.concept_id ORDER BY array_position($8::text[],c.concept_id))
-        FILTER (WHERE c.concept_id=ANY($8::text[])))[1] AS label
+      (array_agg(c.concept_id ORDER BY array_position(string_to_array($8::text, ','),c.concept_id))
+        FILTER (WHERE c.concept_id=ANY(string_to_array($8::text, ','))))[1] AS label
     FROM ayn_office.secretariat_concept_labels c
-    WHERE $8::text[] IS NOT NULL AND c.workspace_id=e.workspace_id
+    WHERE $8::text IS NOT NULL AND c.workspace_id=e.workspace_id
       AND c.document_id=e.id AND c.document_version=e.version
-      AND c.taxonomy_version=$4 AND c.concept_id=ANY($11::text[])
+      AND c.taxonomy_version=$4 AND c.concept_id=ANY(string_to_array($11::text, ','))
   ) hit ON TRUE
 ), page AS (
   SELECT id,version::double precision AS version,"documentType",classification,module,division,"matchedConcept" FROM tagged
-  WHERE module IS NOT NULL AND ($8::text[] IS NULL OR "matchedConcept" IS NOT NULL)
+  WHERE module IS NOT NULL AND ($8::text IS NULL OR "matchedConcept" IS NOT NULL)
     AND ($5::text IS NULL OR module=$5) AND ($9::text IS NULL OR division=$9)
     AND ($10::text IS NULL OR id COLLATE "C">$10)
   ORDER BY id COLLATE "C" LIMIT 21
@@ -80,7 +80,7 @@ export function nativeDocumentConceptRoutes(verify:AccessVerifier,db:QueryClient
     const {rows:[row]}=await scopePostgres(db,access.identity.subject,token,mandate.data)
       .query<{catalogCount:number;unreviewedCount:number;entries:({id:string;matchedConcept:string|null}&Record<string,unknown>)[]}>(query,
         [workspace.data,mandate.data,access.identity.email,taxonomy,module??null,documentType??null,
-          classification??null,candidates,division??null,after??null,documentConceptTerms])
+          classification??null,candidates?.join(',')??null,division??null,after??null,documentConceptTerms.join(',')])
     if(!row)return c.json({error:{code:'not_found'}},404)
     if(row.catalogCount>maxCatalog)return c.json({error:{code:'unavailable'}},503)
     const reviewed=nativeDocumentConceptPage.safeParse({
