@@ -22,6 +22,8 @@ export interface WorkerBindings {
   WEB_PUSH_VAPID_PRIVATE_KEY?: string
   ACCESS_TEAM_DOMAIN?: string
   ACCESS_AUDIENCE?: string
+  ENABLE_POSTGRES_STAGING_GOOGLE?: string
+  GOOGLE_ALLOWED_CALENDAR_ID?: string
   GOOGLE_CLIENT_ID?: string
   GOOGLE_CLIENT_SECRET?: string
   GOOGLE_REDIRECT_URI?: string

@@ -1,5 +1,6 @@
 import {bindings,defineConfig} from 'cf/config'
 import {POSTGRES_STAGING_ORIGIN} from '../api/src/postgres-staging-origin.ts'
+import {validGoogleCalendarPin} from '../api/src/google/calendar-pin.ts'
 import {validStagingPushBuildWindow} from '../api/src/push/uat-window.ts'
 import * as entrypoint from '../api/src/postgres-staging.ts' with {type:'cf-worker'}
 
@@ -18,6 +19,10 @@ export function postgresStagingConfig(withOfficeAssets = false) {
   const pushSimulation = process.env.AYN_STAGING_PUSH_SIMULATION === 'true'
   const browserPush = process.env.AYN_STAGING_WEB_PUSH === 'true'
   const google = process.env.AYN_STAGING_GOOGLE_CALENDAR === 'true'
+  const googleCalendarId = process.env.AYN_STAGING_GOOGLE_CALENDAR_ID
+  if (google && !validGoogleCalendarPin(googleCalendarId)) {
+    throw new Error('Staging Google Calendar requires the exact ID of a dedicated secondary UAT calendar')
+  }
   const pushStarts=process.env.AYN_STAGING_PUSH_UAT_START_AT
   const pushEnds=process.env.AYN_STAGING_PUSH_UAT_END_AT
   if (browserPush) {
@@ -52,8 +57,9 @@ export function postgresStagingConfig(withOfficeAssets = false) {
           ENABLE_PUSH_SIMULATION:bindings.text('true'),
           AYN_PUSH_HYPERDRIVE:bindings.hyperdrive({id:pushId}),
         } : {}),
-        ...(google ? {
+        ...(google && googleCalendarId ? {
           ENABLE_POSTGRES_STAGING_GOOGLE:bindings.text('true'),
+          GOOGLE_ALLOWED_CALENDAR_ID:bindings.text(googleCalendarId),
           GOOGLE_REDIRECT_URI:bindings.text(new URL('/',POSTGRES_STAGING_ORIGIN).href),
           GOOGLE_CLIENT_ID:bindings.secret(),
           GOOGLE_CLIENT_SECRET:bindings.secret(),

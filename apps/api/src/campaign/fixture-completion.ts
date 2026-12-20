@@ -1,11 +1,9 @@
+import { campaignCompletionRequest } from '../../../../packages/contracts/src/campaign-operations'
 import { delegationId } from '../../../../packages/contracts/src/delegation'
 import type { AccessIdentity } from '../access/identity'
 import type { TransactionClient } from '../access/postgres-delegation'
 
 const fixtureId = /^fixture-[a-z0-9-]{1,60}$/
-type Completion = {
-  entryId: string; requestId: string; expectedVersion: number; occurredAt: string; nonPersonalEvidenceRef: string | null;
-}
 type Actor = { identity: AccessIdentity; idHash: string; mandateId: string; campaignId: string }
 type Saved = { entry_id: string; version: number; occurred_ms: number; recorded_ms: number; evidence_ref: string | null }
 
@@ -30,32 +28,21 @@ const savedFields = `
   p.occurred_ms::double precision,p.recorded_ms::double precision,p.evidence_ref
 `
 
-function parse(input: unknown): Completion | null {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) return null
-  const row = input as Record<string,unknown>
-  const fields = ['entryId','requestId','expectedVersion','occurredAt','nonPersonalEvidenceRef']
-  if (Object.keys(row).length !== fields.length || fields.some(key => !Object.hasOwn(row,key))) return null
-  const { entryId, requestId, expectedVersion, occurredAt, nonPersonalEvidenceRef } = row
-  if (typeof entryId !== 'string' || !fixtureId.test(entryId) || typeof requestId !== 'string' || !fixtureId.test(requestId) ||
-      typeof expectedVersion !== 'number' || !Number.isInteger(expectedVersion) || expectedVersion < 1 || expectedVersion >= 2147483647 ||
-      typeof occurredAt !== 'string' || !Number.isFinite(Date.parse(occurredAt)) || new Date(occurredAt).toISOString() !== occurredAt ||
-      !(nonPersonalEvidenceRef === null || (typeof nonPersonalEvidenceRef === 'string' && fixtureId.test(nonPersonalEvidenceRef)))) return null
-  return { entryId, requestId, expectedVersion, occurredAt, nonPersonalEvidenceRef }
-}
 const result = (status: 'recorded' | 'replayed', row: Saved) => ({
   status, entryId: row.entry_id, version: row.version, occurredAt: new Date(row.occurred_ms).toISOString(),
   recordedAt: new Date(row.recorded_ms).toISOString(), nonPersonalEvidenceRef: row.evidence_ref,
 })
 
 /**
- * Internal, disposable fixture workflow only. No route, register projection,
- * outbound side effect or cloud migration. The completion row is also the audit
+ * Disposable local fixture workflow; no outbound side effect or cloud migration.
+ * The completion row is also the audit
  * event: timestamp, actor, mandate, original version and request key are inseparable.
  */
 export async function completeFixtureCampaignEntry(db: TransactionClient, actor: Actor, input: unknown) {
   if (!delegationId.safeParse(actor.mandateId).success || !fixtureId.test(actor.campaignId)) return { status: 'not_found' } as const
-  const body = parse(input)
-  if (!body) return { status: 'invalid_request' } as const
+  const parsed = campaignCompletionRequest.safeParse(input)
+  if (!parsed.success) return { status: 'invalid_request' } as const
+  const body = parsed.data
   const { identity, idHash, mandateId, campaignId } = actor
   const values = [idHash,identity.subject,identity.email,mandateId,campaignId,body.entryId,body.requestId,
     body.expectedVersion,Date.parse(body.occurredAt),body.nonPersonalEvidenceRef]

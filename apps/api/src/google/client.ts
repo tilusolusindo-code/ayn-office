@@ -1,6 +1,8 @@
 import { googleCalendarOption, googleCalendarId } from '@ayn/contracts'
 import type { WorkerBindings } from '../env'
+import { POSTGRES_STAGING_ORIGIN } from '../postgres-staging-origin'
 import { pkceChallenge } from './crypto'
+import { validGoogleCalendarPin } from './calendar-pin'
 
 export const googleRequestTimeoutMs = 7_000
 
@@ -13,14 +15,17 @@ export const scopes = [
 
 export function googleSettings(bindings: WorkerBindings, origin: string) {
   const { GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: secret,
-    GOOGLE_REDIRECT_URI: redirect, GOOGLE_TOKEN_KEY: tokenKey } = bindings
+    GOOGLE_REDIRECT_URI: redirect, GOOGLE_TOKEN_KEY: tokenKey, GOOGLE_ALLOWED_CALENDAR_ID: allowedCalendarId } = bindings
   if (!clientId || !secret || !redirect || !tokenKey || !/^[A-Za-z0-9_-]{43}$/.test(tokenKey)) return
   const expected = new URL('/', origin)
+  const stagingEnabled = bindings.ENABLE_POSTGRES_STAGING_GOOGLE === 'true'
+  if (expected.origin === POSTGRES_STAGING_ORIGIN && !stagingEnabled) return
+  if ((allowedCalendarId !== undefined || stagingEnabled) && !validGoogleCalendarPin(allowedCalendarId)) return
   if (redirect !== expected.href) return
   if (expected.protocol !== 'https:'
     && !(bindings.APP_MODE === 'development'
       && expected.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(expected.hostname))) return
-  return { clientId, secret, redirect, tokenKey }
+  return { clientId, secret, redirect, tokenKey, ...(allowedCalendarId === undefined ? {} : { allowedCalendarId }) }
 }
 
 export type GoogleSettings = NonNullable<ReturnType<typeof googleSettings>>
@@ -56,6 +61,11 @@ async function checkQuota(response: Response) {
 export class GoogleSyncCursorExpired extends Error {}
 
 export function googleClient(settings: GoogleSettings, request: typeof fetch) {
+  const pin = settings.allowedCalendarId
+  const permittedCalendar = (id: string) => pin === undefined || pin === id
+  const requirePermittedCalendar = (id: string) => {
+    if (!permittedCalendar(id)) throw new GoogleProviderError('access_denied')
+  }
   const refreshed = new Map<string, { token: string; expiresAt: number }>()
 
   async function send(url: string, init: RequestInit = {}) {
@@ -122,6 +132,18 @@ export function googleClient(settings: GoogleSettings, request: typeof fetch) {
     return method === 'DELETE' ? null : await response.json() as GoogleEvent
   }
 
+  async function getOwned(refresh: string, id: string) {
+    if (!permittedCalendar(id)) return null
+    const access = await refreshAccess(refresh)
+    const response = await send(`${calendarApi}/${encodeURIComponent(id)}`, bearer(access))
+    if (response.status === 403 || response.status === 404) return null
+    if (!response.ok) throw new GoogleProviderError('unavailable')
+    const body = await response.json() as (Parameters<typeof option>[0] & { primary?: boolean }) | null
+    if (!body || (pin !== undefined && body.primary === true)) return null
+    const selected = option(body)
+    return selected?.id === id ? selected : null
+  }
+
   return {
     async authorizationUrl(state: string, verifier: string) {
       const url = new URL('https://accounts.google.com/o/oauth2/v2/auth')
@@ -151,6 +173,10 @@ export function googleClient(settings: GoogleSettings, request: typeof fetch) {
     },
 
     async list(refresh: string, after?: string) {
+      if (pin !== undefined) {
+        const selected = after ? null : await getOwned(refresh, pin)
+        return { calendars: selected ? [selected] : [], next: null }
+      }
       const access = await refreshAccess(refresh)
       const query = new URLSearchParams({ minAccessRole: 'owner', maxResults: '50' })
       if (after) query.set('pageToken', after)
@@ -163,16 +189,10 @@ export function googleClient(settings: GoogleSettings, request: typeof fetch) {
       }
     },
 
-    async getOwned(refresh: string, id: string) {
-      const access = await refreshAccess(refresh)
-      const response = await send(`${calendarApi}/${encodeURIComponent(id)}`, bearer(access))
-      if (response.status === 403 || response.status === 404) return null
-      if (!response.ok) throw new GoogleProviderError('unavailable')
-      const selected = option(await response.json())
-      return selected?.id === id ? selected : null
-    },
+    getOwned,
 
     async events(refresh: string, calendar: string) {
+      requirePermittedCalendar(calendar)
       const access = await refreshAccess(refresh)
       return {
         get: (id: string) => eventRequest(access, calendar, id, 'GET'),
@@ -183,6 +203,7 @@ export function googleClient(settings: GoogleSettings, request: typeof fetch) {
     },
 
     async changes(refresh: string, calendar: string, cursor: { sync_token: string | null; page_token: string | null }) {
+      requirePermittedCalendar(calendar)
       const access = await refreshAccess(refresh)
       const url = new URL(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendar)}/events`)
       url.search = new URLSearchParams({

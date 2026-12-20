@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Completion Sprint · batch bridge API, replay GIS, pin Google
+
+[Bridge](CODEX_FRONTEND_API_HANDOFF.md#delta-completion-sprint--api-fixture-lokal) kini memberi Codex POST realisasi idempoten, proyeksi register, GET rekonsiliasi C04 dan GET Annual Agenda dengan cakupan bulan/kuartal/tahun dan provenance publikasi harian. Empat tes gabungan PGlite lulus; 14 Campaign, 3 Annual, 3 GIS, dan 4 Google terfokus lulus. C01 masih menunggu tautan sumber berizin; C02 belum mencakup lifecycle rencana; C04 belum operasional; Annual belum mencakup finalisasi, sumber lintas modul dan ekspor. GIS menyimpan replay turunan berbeda per versi/cutoff dan menolak konflik tanpa menimpa fakta. Pin Google menolak kalender lain sebelum request provider, *bukan* pengurangan cakupan token dari Google. [Pembersihan UAT](GOOGLE_UAT_CLEANUP.md) siap. [Matriks](V1_V3_ACCEPTANCE_MATRIX.md) **49,5/85 (58%)**; bukti baru tidak otomatis menutup kriteria yang masih parsial. Tidak ada Worker, situs, cloud atau branch Codex yang diubah.
+
 ## Completion Sprint · GIS registry dan pin Codex
 
 G01/G02: [registry Dapil sintetis](../apps/api/src/gis/fixture-boundary-registry.ts) menyimpan versi dan transisi proposal → review terpisah → publish/arsip owner secara append-only. Scope workspace/mandat/sesi, seleksi multi-batas dan akses versi lama serta penolakan lintas workspace lulus 2 tes PGlite. Fakta lokasi tidak diubah; tidak ada data atau promosi resmi, mandat per Dapil, route Worker maupun UI. [Matriks](V1_V3_ACCEPTANCE_MATRIX.md): **49,5/85 (58%)**, V3.1 **39%**. [Pin integrasi Codex](CODEX_FINAL_INTEGRATION_PIN.md) mencatat 26 blob frontend/tes dari `2b8cea0`; jangan ulang patch backend identik. Belum ada regresi kandidat akhir atau promosi staging.

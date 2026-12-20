@@ -62,3 +62,13 @@ try {
 1. Samakan commit backend/frontend dan daftar kontrak yang dipakai; pertahankan fallback bila backend staging belum diperbarui.
 2. Jalankan tes kontrak serta izin (pimpinan/PA, role lain, workspace lain, sesi dicabut), data nol vs gagal, tanggal WIB dan layout HP. Lakukan smoke staging privat tanpa mengubah Access, Cron atau binding.
 3. Sumber geografi resmi/versioning, persetujuan indikator laporan, akun Google, Web Push perangkat, scanner dan histori/cutover tetap berada di [satu checklist manual](V1_V3_MANUAL_GATES.md). Production **NO-GO**.
+
+## Delta Completion Sprint · API fixture lokal
+
+Setelah checkout backend ini, `openV3CodexApiFixture()` tetap menerima empat GET lama tanpa perubahan schema. Rute baru:
+
+- `GET /api/v1/campaigns/:mandateId/:campaignId/reconciliation?from=YYYY-MM-DD&toExclusive=YYYY-MM-DD`. Opsional `kind`/`entryId`; cohort hari **mulai rencana** WIB (1–92 hari), jumlah tanpa batas halaman, `coverage=partial` bila ada konflik dan detail sumber hanya dalam scope.
+- `POST /api/v1/campaigns/:mandateId/:campaignId/completion`. JSON maks. 2 KiB, same-origin, `{entryId,requestId,expectedVersion,occurredAt,nonPersonalEvidenceRef}`; gunakan ISO UTC milidetik. `bridge.request(path, actor, 'POST', body)` membangun Origin/Cookie fixture saja. **201** pencatatan, **200** retry identik, **409** konflik versi/payload. Penyelesaian valid terlihat pada register sebelum filter dan pagination; bukti hanya ref sintetis. `fixture-lead` memiliki rantai mandat owner → PA → ketua event yang benar. GET mandat tetap kompatibel dan menyatakan kontrak baca; POST mengecek izin di server. Belum ada pembuatan rencana dalam rute ini atau link Agenda/Tugas/lokasi yang berizin.
+- `GET /api/v1/workspaces/:workspaceId/analytics/annual-executive-report?year=2026&metricVersion=v1`. Pimpinan/PA; bulan, kuartal, tahun WIB; hitungan `null` sampai hari bucket tertutup dan lengkap. Hanya publikasi Agenda harian yang immutable di cutoff, tidak mengubah sumber. Fixture `fixture-office` punya 1 dari 365 hari tahun 2026; total tahunan masih null. Bukan laporan tahunan final, belum ada approval, ekspor, maupun PORA/keuangan.
+
+Parser dari `@ayn/contracts`: `campaignCompletionRequest`, `campaignCompletionResult`, `campaignReconciliationResult`, `annualExecutiveReportResponse`. Seluruh rute ini lokal/development-only, tidak boleh muncul di staging/production tanpa gerbang terpisah. Jangan membentuk akses cloud dari UI fixture. Empat tes bridge lulus.

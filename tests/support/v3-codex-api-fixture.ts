@@ -5,14 +5,16 @@ import {hashToken} from '../../apps/api/src/access/repository'
 import {syntheticAgendaPipeline} from '../../apps/api/src/analytics/synthetic-agenda-pipeline'
 import {wibRehearsalSchedule} from '../../apps/api/src/analytics/wib-snapshot-rehearsal'
 import {executiveSnapshotFixtureRoutes} from '../../apps/api/src/analytics/executive-snapshot-routes'
-import {campaignRegisterFixtureRoutes} from '../../apps/api/src/campaign/register-routes'
+import {campaignOperationsFixtureRoutes} from '../../apps/api/src/campaign/register-routes'
+import {annualExecutiveReportFixtureRoutes} from '../../apps/api/src/analytics/annual-executive-report-routes'
 
 const origin='https://ayn-v3-fixture.example.invalid'
 const civilDay='2027-01-01'
 const schedule=wibRehearsalSchedule(civilDay)
+const campaignStart=Date.parse('2026-12-10T09:00:00+07:00')
 const iso=(value:number)=>new Date(value).toISOString()
 const env={APP_MODE:'development',ACCESS_TEAM_DOMAIN:'ayn-fixture.cloudflareaccess.com',ACCESS_AUDIENCE:'a'.repeat(64)}
-const principals={owner:'1',lead:'2',other:'3'} as const
+const principals={owner:'1',lead:'2',other:'3',assistant:'4'} as const
 type Principal=keyof typeof principals
 const token=(p:Principal)=>principals[p].repeat(64)
 
@@ -28,7 +30,7 @@ export async function openV3CodexApiFixture() {
     for(const name of ['0001_iam_foundation','0003_iam_lifecycle','0005_agenda','0009_staging_iam_agenda_role']) {
       await db.exec(await readFile(new URL('../../database/postgres/'+name+'.sql',import.meta.url),'utf8'))
     }
-    for(const name of ['wib-analytics-rehearsal','campaign-register']){
+    for(const name of ['wib-analytics-rehearsal','campaign-register','campaign-completion']){
       await db.exec(await readFile(new URL('../fixtures/'+name+'.sql',import.meta.url),'utf8'))
     }
     await db.exec(`
@@ -42,12 +44,13 @@ export async function openV3CodexApiFixture() {
     }
     await db.query(`INSERT INTO ayn_office.mandates(id,subject,workspace_id,event_id,role,parent_id,starts_at,expires_at) VALUES
       ('fixture-owner','owner','fixture-office',NULL,'owner',NULL,1,$1),
-      ('fixture-lead','lead','fixture-office','fixture-event','event_lead','fixture-owner',1,$1),
+      ('fixture-assistant','assistant','fixture-office',NULL,'assistant','fixture-owner',1,$1),
+      ('fixture-lead','lead','fixture-office','fixture-event','event_lead','fixture-assistant',1,$1),
       ('fixture-other-owner','other','fixture-other',NULL,'owner',NULL,1,$1)`,[expiresAt])
     await db.query(`INSERT INTO ayn_campaign_fixture.entries VALUES
       ('fixture-office','fixture-campaign','fixture-visit','Kunjungan contoh','visit','planned',$1,$2,NULL,NULL,1),
       ('fixture-office','fixture-campaign','fixture-activity','Kegiatan contoh','activity','completed',$3,$4,$3,NULL,1)
-    `,[schedule.fromMs,schedule.fromMs+3600000,schedule.fromMs+7200000,schedule.fromMs+10800000])
+    `,[campaignStart,campaignStart+3600000,campaignStart+7200000,campaignStart+10800000])
 
     await db.query(`INSERT INTO ayn_analytics_rehearsal.source_manifests
       (workspace_id,business_date,revision,announced_at_ms,completed_through_ms,expected_ids)
@@ -67,18 +70,25 @@ export async function openV3CodexApiFixture() {
 
     const verify=async (subject?:string)=>subject&&Object.hasOwn(principals,subject)
       ?{subject,email:subject+'@example.invalid',expiresAt}:undefined
-    const campaign=campaignRegisterFixtureRoutes(verify,db)
-    const snapshots=executiveSnapshotFixtureRoutes(verify,()=>db,()=>wibRehearsalSchedule('2027-01-02').reportAtMs)
+    const campaign=campaignOperationsFixtureRoutes(verify,db)
+    const simulatedNow=()=>wibRehearsalSchedule('2027-01-02').reportAtMs
+    const snapshots=executiveSnapshotFixtureRoutes(verify,()=>db,simulatedNow)
+    const annual=annualExecutiveReportFixtureRoutes(verify,()=>db,simulatedNow)
     return {
-      async request(path:string,actor:Principal|null='owner',method='GET') {
+      async request(path:string,actor:Principal|null='owner',method='GET',body?:unknown) {
         const url=new URL(path,origin)
         if(url.origin!==origin||url.hash||!path.startsWith('/')||path.startsWith('//'))throw new Error('Expected a synthetic API path')
-        const campaigns=/^\/api\/v1\/campaigns\/[^/]+\/[^/]+\/(register|mandate)$/.test(url.pathname)
-        const snapshot=/^\/api\/v1\/workspaces\/[^/]+\/analytics\/executive-snapshot(\/status)?$/.test(url.pathname)
-        if(!campaigns&&!snapshot)return Response.json({error:{code:'not_found'}},{status:404,headers:{'Cache-Control':'no-store'}})
+        const campaigns=method==='GET'&&/^\/api\/v1\/campaigns\/[^/]+\/[^/]+\/(register|mandate|reconciliation)$/.test(url.pathname)
+        const completion=method==='POST'&&/^\/api\/v1\/campaigns\/[^/]+\/[^/]+\/completion$/.test(url.pathname)
+        const snapshot=method==='GET'&&/^\/api\/v1\/workspaces\/[^/]+\/analytics\/executive-snapshot(\/status)?$/.test(url.pathname)
+        const annualReport=method==='GET'&&/^\/api\/v1\/workspaces\/[^/]+\/analytics\/annual-executive-report$/.test(url.pathname)
+        if(!campaigns&&!completion&&!snapshot&&!annualReport)return Response.json({error:{code:'not_found'}},{status:404,headers:{'Cache-Control':'no-store'}})
         const headers=new Headers()
         if(actor){headers.set('Cf-Access-Jwt-Assertion',actor);headers.set('Cookie',sessionCookie+'='+token(actor))}
-        return (campaigns?campaign:snapshots).fetch(new Request(url,{method,headers}),env)
+        if(completion){headers.set('Origin',origin);headers.set('Content-Type','application/json')}
+        return (campaigns||completion?campaign:annualReport?annual:snapshots).fetch(new Request(url,{
+          method,headers,body:completion?JSON.stringify(body):undefined,
+        }),env)
       },
       close:()=>db.close(),
     }

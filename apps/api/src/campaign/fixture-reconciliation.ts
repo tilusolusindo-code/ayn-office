@@ -1,20 +1,10 @@
-import { z } from 'zod'
-import { campaignRegisterKind } from '../../../../packages/contracts/src/campaign-register'
+import { campaignReconciliationQuery } from '../../../../packages/contracts/src/campaign-operations'
 import { delegationId } from '../../../../packages/contracts/src/delegation'
 import type { AccessIdentity } from '../access/identity'
 import type { QueryClient } from '../access/postgres-delegation'
 
-const fixtureId = z.string().regex(/^fixture-[a-z0-9-]{1,60}$/)
+const fixtureId = /^fixture-[a-z0-9-]{1,60}$/
 const dayWib = (date: string) => Date.parse(date + 'T00:00:00+07:00')
-const scope = z.strictObject({
-  from: z.iso.date(),
-  toExclusive: z.iso.date(),
-  kind: campaignRegisterKind.optional(),
-  entryId: fixtureId.optional(),
-}).refine(({ from, toExclusive }) => {
-  const days = (dayWib(toExclusive) - dayWib(from)) / 86_400_000
-  return days >= 1 && days <= 92
-})
 
 type Actor = { identity: AccessIdentity; idHash: string; mandateId: string; campaignId: string }
 type Counts = { scheduled: number; open: number; completed: number; cancelled: number; inconsistent: number }
@@ -73,9 +63,9 @@ FROM actor CROSS JOIN counts`
  * Contradictory or future facts are explicit, and no audit identity/evidence escapes.
  */
 export async function reconcileFixtureCampaign(db: QueryClient, actor: Actor, input: unknown) {
-  if (!delegationId.safeParse(actor.mandateId).success || !fixtureId.safeParse(actor.campaignId).success)
+  if (!delegationId.safeParse(actor.mandateId).success || !fixtureId.test(actor.campaignId))
     return { status: 'not_found' } as const
-  const q = scope.safeParse(input)
+  const q = campaignReconciliationQuery.safeParse(input)
   if (!q.success) return { status: 'invalid_request' } as const
   const { identity, idHash, mandateId, campaignId } = actor
   const { from, toExclusive, kind, entryId } = q.data
