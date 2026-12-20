@@ -1,3 +1,9 @@
+import {v33CapabilityRoutes} from './access/v33-capability-routes'
+import {campaignRuntimeRoutes} from './campaign/runtime-routes'
+import {postgresCampaignRegister} from './campaign/postgres-campaign-register'
+import {catalogGisRoutes} from './gis/catalog-gis-routes'
+import {annualCashRoutes} from './analytics/annual-cash-routes'
+import {annualAgendaRuntimeRoutes} from './analytics/annual-agenda-runtime-routes'
 import {executiveBriefingRoutes} from './analytics/executive-briefing-routes'
 import {productionEnvironment, type PostgresProductionBindings} from './postgres-production-policy'
 import {HEALTH_PATH} from '@ayn/contracts'
@@ -128,6 +134,13 @@ export function createPostgresStaging(
   if (profile==='development') {
     app.route('/',agendaAnalyticsRoutes(requestIdentity,database))
     app.route('/',executiveBriefingRoutes(requestIdentity,database))
+    const enableV33=(env:WorkerBindings)=>env.ENABLE_POSTGRES_STAGING_V33==='true'
+    app.route('/',v33CapabilityRoutes(requestIdentity,database,enableV33))
+    app.route('/',campaignRuntimeRoutes(requestIdentity,(env,_identity,_hash,mandate)=>
+      postgresCampaignRegister(scopedDatabase(env,mandate)),enableV33))
+    app.route('/',catalogGisRoutes(requestIdentity,database,enableV33))
+    app.route('/',annualCashRoutes(requestIdentity,scopedDatabase,enableV33))
+    app.route('/',annualAgendaRuntimeRoutes(requestIdentity,database,enableV33))
   }
   app.route('/',googleRoutes(requestIdentity,googleFetch,{
     connection:(env,identity,hash)=>postgresGoogle(database(env),identity,hash),

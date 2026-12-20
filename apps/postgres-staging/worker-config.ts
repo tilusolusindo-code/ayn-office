@@ -18,6 +18,7 @@ export function postgresStagingConfig(withOfficeAssets = false) {
   const pushId = process.env.AYN_STAGING_PUSH_HYPERDRIVE_ID
   const pushSimulation = process.env.AYN_STAGING_PUSH_SIMULATION === 'true'
   const browserPush = process.env.AYN_STAGING_WEB_PUSH === 'true'
+  const v33 = process.env.AYN_STAGING_V33 === 'true'
   const google = process.env.AYN_STAGING_GOOGLE_CALENDAR === 'true'
   const googleCalendarId = process.env.AYN_STAGING_GOOGLE_CALENDAR_ID
   if (google && !validGoogleCalendarPin(googleCalendarId)) {
@@ -57,6 +58,7 @@ export function postgresStagingConfig(withOfficeAssets = false) {
           ENABLE_PUSH_SIMULATION:bindings.text('true'),
           AYN_PUSH_HYPERDRIVE:bindings.hyperdrive({id:pushId}),
         } : {}),
+        ...(v33 ? {ENABLE_POSTGRES_STAGING_V33:bindings.text('true')} : {}),
         ...(google && googleCalendarId ? {
           ENABLE_POSTGRES_STAGING_GOOGLE:bindings.text('true'),
           GOOGLE_ALLOWED_CALENDAR_ID:bindings.text(googleCalendarId),

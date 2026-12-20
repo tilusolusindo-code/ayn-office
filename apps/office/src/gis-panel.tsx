@@ -1,12 +1,14 @@
 import './desk-operations.css'
 import { agendaPage,agendaPath,poraEventsPage,poraPath,poraRegions } from '@ayn/contracts'
 import { useId,useState } from 'react'
+import {catalogGisPath,catalogGisResponse} from '../../../packages/contracts/src/catalog-gis'
 import type {FormEvent} from 'react'
 import { mandateLabel } from './access-labels'
 import type { AccessMandate } from './access-labels'
-import { dateInput } from './agenda-period'
+import { dateInput,shiftDay } from './agenda-period'
 import { gisActiveRange,gisAgendaPoints,gisCoverage,gisDateRange } from './gis-layer-data'
 import { useOfficePage } from './office-page'
+import {currentGisCatalogSummary} from './gis-catalog-summary'
 import PoraMap from './pora-map'
 import GisBoundaryReplay from './gis-boundary-replay'
 import './gis-polish.css'
@@ -110,7 +112,11 @@ function GisComparison({mandate,workspace,today}:{mandate:string;workspace:strin
   const ready=Boolean(!pora.loading&&!agenda.loading&&!pora.error&&!agenda.error&&pora.page&&agenda.page)
   const activities=ready?gisActiveRange(pora.page!.entries,dates.first,dates.last):[]
   const slots=ready?gisAgendaPoints(agenda.page!.entries):[]
-  const coverage=gisCoverage(activities,slots)
+  const catalogPeriod={from:dates.first,toExclusive:shiftDay(dates.last,1)}
+  const catalog=useOfficePage(catalogGisPath(workspace,mandate)+'?'+new URLSearchParams(catalogPeriod),catalogGisResponse)
+  // Even a parseable response cannot widen the selected workspace or WIB dates.
+  const currentCatalog=currentGisCatalogSummary(catalog.loading||catalog.error?undefined:catalog.page,workspace,catalogPeriod)
+  const coverage=currentCatalog??gisCoverage(activities,slots)
   const events=[
     ...activities.map(event=>({...event,id:'pora:'+event.id,sourceLabel:'PORA'})),
     ...slots.map(event=>({...event,id:'agenda:'+event.id,sourceLabel:'Agenda kantor'})),
@@ -120,13 +126,15 @@ function GisComparison({mandate,workspace,today}:{mandate:string;workspace:strin
   const loading=pora.loading||agenda.loading
   const error=pora.error||agenda.error
   return <section aria-label="Perbandingan cakupan kegiatan">
-    <p className="gis-map-status">Katalog sintetis lokal; bukan batas wilayah resmi. Perbandingan per halaman, bukan total atau rasio cakupan workspace.</p>
+    <p className="gis-map-status">{currentCatalog
+      ? 'Ringkasan katalog menghitung PORA dan Agenda kantor yang mulai pada rentang WIB. Lokasi di luar katalog tidak dihitung. Penanda peta tetap dari halaman yang dimuat; ini bukan batas resmi atau rasio cakupan.'
+      : 'Katalog sintetis lokal; bukan batas wilayah resmi. Perbandingan per halaman, bukan total atau rasio cakupan workspace.'}</p>
     <PoraMap events={events} native agenda linkedOnly layerControls={dateControl} onRegionChange={setRegion}
       layerStatus={<GisStatus loading={loading} error={error} refresh={()=>{if(pora.error)pora.refresh();if(agenda.error)agenda.refresh()}}
         text={describeDates(dates)+' · Halaman PORA dan Agenda kantor yang dimuat.'}/>}/>
-    {ready&&<table className="gis-coverage">
-      <caption>Cakupan per wilayah sintetis · {describeDates(dates)}</caption>
-      <thead><tr><th scope="col">Wilayah</th><th scope="col">PORA</th><th scope="col">Agenda</th><th scope="col">Titik unik</th></tr></thead>
+    {(currentCatalog||ready)&&<table className="gis-coverage">
+      <caption>{currentCatalog?'Ringkasan katalog per wilayah sintetis':'Cakupan per wilayah sintetis'} · {describeDates(dates)}</caption>
+      <thead><tr><th scope="col">Wilayah</th><th scope="col">PORA</th><th scope="col">Agenda</th><th scope="col">{currentCatalog?'Titik katalog':'Titik unik'}</th></tr></thead>
       <tbody>{(region?[region]:['north','south'] as const).map(region=><tr key={region}>
         <th scope="row">{poraRegions[region].name.replace(' (sintetis)','')}</th>
         <td>{coverage[region].pora}</td><td>{coverage[region].agenda}</td><td>{coverage[region].points}</td>

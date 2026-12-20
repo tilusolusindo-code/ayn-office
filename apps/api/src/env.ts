@@ -23,6 +23,7 @@ export interface WorkerBindings {
   ACCESS_TEAM_DOMAIN?: string
   ACCESS_AUDIENCE?: string
   ENABLE_POSTGRES_STAGING_GOOGLE?: string
+  ENABLE_POSTGRES_STAGING_V33?: string
   GOOGLE_ALLOWED_CALENDAR_ID?: string
   GOOGLE_CLIENT_ID?: string
   GOOGLE_CLIENT_SECRET?: string
