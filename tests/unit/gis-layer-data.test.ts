@@ -1,6 +1,6 @@
 import { describe,expect,it } from 'vitest'
 import type { AgendaEntry } from '../../packages/contracts/src/agenda'
-import { gisActiveRange,gisAgendaPoints,gisDayRange } from '../../apps/office/src/gis-layer-data'
+import { gisActiveRange,gisAgendaPoints,gisCoverage,gisDayRange } from '../../apps/office/src/gis-layer-data'
 
 describe('Smart GIS source and time filtering',()=>{
   it('uses WIB half-open bounds, includes overlaps, and rejects impossible dates',()=>{
@@ -20,4 +20,10 @@ describe('Smart GIS source and time filtering',()=>{
     expect(gisAgendaPoints([base,{...base,id:'b',visibility:'principal'},{...base,id:'c',status:'cancelled'},{...base,id:'d',locationId:null}]))
       .toEqual([{id:'a',name:'Title',locationId:'balai-utara'}])
   })
+  it('counts sources separately and deduplicates shared catalogue points per region',()=>{
+    const coverage=gisCoverage([{locationId:'balai-utara'},{locationId:'balai-utara'},{locationId:null}],
+      [{locationId:'balai-utara'},{locationId:'taman-selatan'}])
+    expect(coverage).toEqual({north:{pora:2,agenda:1,points:1},south:{pora:0,agenda:1,points:1}})
+  })
+
 })

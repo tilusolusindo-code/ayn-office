@@ -11,7 +11,7 @@ import type { Region } from './premium-map-schematic'
 import type { ReactNode } from 'react'
 import './gis-polish.css'
 
-type Event = { id: string; name: string; locationId?: PoraLocationId | null; status?: PoraStatus }
+type Event = { id: string; name: string; sourceLabel?:string; locationId?: PoraLocationId | null; status?: PoraStatus }
 const statusLabels = { planned: 'Direncanakan', active: 'Berjalan', completed: 'Selesai', cancelled: 'Dibatalkan' } satisfies Record<PoraStatus, string>
 type SourceData = Exclude<GeoJSONSourceSpecification['data'], string>
 
@@ -188,7 +188,7 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
           <p><strong>Koordinat katalog</strong><br />{focused[1].coordinates[1]}, {focused[1].coordinates[0]}</p>
           <h3>Kegiatan di lokasi ini</h3>
           {visibleEvents.some(event=>event.locationId===focused[0]) ?
-            <ul>{visibleEvents.filter(event=>event.locationId===focused[0]).map(event=><li key={event.id}>{event.name}</li>)}</ul> :
+            <ul>{visibleEvents.filter(event=>event.locationId===focused[0]).map(event=><li key={event.id}>{event.sourceLabel&&<strong>{event.sourceLabel} · </strong>}{event.name}</li>)}</ul> :
             <NativeState kind="empty" title="Tidak ada kegiatan terkait" description="Tidak ada kegiatan yang dimuat untuk lokasi dan filter ini." />}
           <button type="button" onClick={() => setDrawer('locations')}>Kembali ke daftar lokasi</button>
         </div>}

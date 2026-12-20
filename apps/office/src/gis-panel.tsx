@@ -1,10 +1,10 @@
 import './desk-operations.css'
-import { agendaPage,agendaPath,poraEventsPage,poraPath } from '@ayn/contracts'
+import { agendaPage,agendaPath,poraEventsPage,poraPath,poraRegions } from '@ayn/contracts'
 import { useState } from 'react'
 import { mandateLabel } from './access-labels'
 import type { AccessMandate } from './access-labels'
 import { dateInput } from './agenda-period'
-import { gisActiveRange,gisAgendaPoints,gisDayRange } from './gis-layer-data'
+import { gisActiveRange,gisAgendaPoints,gisCoverage,gisDayRange } from './gis-layer-data'
 import { useOfficePage } from './office-page'
 import PoraMap from './pora-map'
 import './gis-polish.css'
@@ -36,11 +36,24 @@ const agendaLayer={parse(value:unknown):LayerPage {return {source:'agenda',data:
 
 function GisEvents({ mandate,workspace,agendaAllowed }: { mandate:string;workspace:string;agendaAllowed:boolean }) {
   const [source,setSource]=useState<Source>('pora')
+  const [comparison,setComparison]=useState(false)
   const [date,setDate]=useState('')
-  const [after,setAfter]=useState<string>()
-  const [agendaAfter,setAgendaAfter]=useState<NonNullable<ReturnType<typeof agendaPage.parse>['next']>>()
   const today=dateInput(new Date())
   const chosen=source==='agenda'?date||today:date
+  return <>
+    {agendaAllowed&&<div className="gis-paging"><button type="button" aria-expanded={comparison} onClick={()=>setComparison(value=>!value)}>{comparison?'Tutup perbandingan sumber':'Bandingkan PORA dan Agenda kantor'}</button></div>}
+    {comparison&&agendaAllowed
+      ? <GisComparison mandate={mandate} workspace={workspace} today={today}/>
+      : <GisSingleSource mandate={mandate} workspace={workspace} agendaAllowed={agendaAllowed} source={source} setSource={setSource} date={date} setDate={setDate} chosen={chosen}/>}
+  </>
+}
+
+function GisSingleSource({mandate,workspace,agendaAllowed,source,setSource,date,setDate,chosen}:{
+  mandate:string;workspace:string;agendaAllowed:boolean;source:Source;setSource:(source:Source)=>void;
+  date:string;setDate:(date:string)=>void;chosen:string
+}) {
+  const [after,setAfter]=useState<string>()
+  const [agendaAfter,setAgendaAfter]=useState<NonNullable<ReturnType<typeof agendaPage.parse>['next']>>()
   const range=gisDayRange(chosen)
   const calendar=source==='agenda'&&agendaAllowed&&range
   const endpoint=calendar?agendaPath(workspace)+'?'+new URLSearchParams({...calendar,...(agendaAfter?{afterStart:agendaAfter.start,afterId:agendaAfter.id}:{})}):
@@ -74,6 +87,52 @@ function GisEvents({ mandate,workspace,agendaAllowed }: { mandate:string;workspa
       {schedule?.next&&<button type="button" onClick={()=>setAgendaAfter(schedule.next??undefined)}>Agenda berikutnya</button>}
     </div>}
   </>
+}
+
+/** Mounted only after scope guard and an explicit comparison action. */
+function GisComparison({mandate,workspace,today}:{mandate:string;workspace:string;today:string}) {
+  const [date,setDate]=useState(today)
+  const [poraAfter,setPoraAfter]=useState<string>()
+  const [agendaAfter,setAgendaAfter]=useState<NonNullable<ReturnType<typeof agendaPage.parse>['next']>>()
+  const range=gisDayRange(date)??gisDayRange(today)!
+  const pora=useOfficePage(poraPath(mandate)+'/events'+(poraAfter?'?after='+encodeURIComponent(poraAfter):''),poraEventsPage)
+  const agenda=useOfficePage(agendaPath(workspace)+'?'+new URLSearchParams({
+    ...range,...(agendaAfter?{afterStart:agendaAfter.start,afterId:agendaAfter.id}:{})
+  }),agendaPage)
+  const ready=Boolean(!pora.loading&&!agenda.loading&&!pora.error&&!agenda.error&&pora.page&&agenda.page)
+  const activities=ready?gisActiveRange(pora.page!.entries,date):[]
+  const slots=ready?gisAgendaPoints(agenda.page!.entries):[]
+  const coverage=gisCoverage(activities,slots)
+  const events=[
+    ...activities.map(event=>({...event,id:'pora:'+event.id,sourceLabel:'PORA'})),
+    ...slots.map(event=>({...event,id:'agenda:'+event.id,sourceLabel:'Agenda kantor'})),
+  ]
+  const dateControl=<label>Hari perbandingan (WIB)<input type="date" value={date} onChange={event=>{
+    setDate(gisDayRange(event.target.value)?event.target.value:today)
+    setPoraAfter(undefined);setAgendaAfter(undefined)
+  }}/></label>
+  const loading=pora.loading||agenda.loading
+  const error=pora.error||agenda.error
+  return <section aria-label="Perbandingan cakupan kegiatan">
+    <p className="gis-map-status">Katalog sintetis lokal; bukan batas wilayah resmi. Perbandingan per halaman, bukan total atau rasio cakupan workspace.</p>
+    <PoraMap events={events} native agenda linkedOnly layerControls={dateControl}
+      layerStatus={<GisStatus loading={loading} error={error} refresh={()=>{if(pora.error)pora.refresh();if(agenda.error)agenda.refresh()}}
+        text="Cakupan menurut halaman PORA dan Agenda kantor yang saat ini dimuat."/>}/>
+    {ready&&<table className="gis-coverage">
+      <caption>Cakupan per wilayah sintetis, hari WIB terpilih</caption>
+      <thead><tr><th scope="col">Wilayah</th><th scope="col">PORA</th><th scope="col">Agenda</th><th scope="col">Titik unik</th></tr></thead>
+      <tbody>{(['north','south'] as const).map(region=><tr key={region}>
+        <th scope="row">{poraRegions[region].name.replace(' (sintetis)','')}</th>
+        <td>{coverage[region].pora}</td><td>{coverage[region].agenda}</td><td>{coverage[region].points}</td>
+      </tr>)}</tbody>
+    </table>}
+    {ready&&<div className="gis-paging">
+      {poraAfter&&<button type="button" onClick={()=>setPoraAfter(undefined)}>PORA halaman awal</button>}
+      {pora.page?.next&&<button type="button" onClick={()=>setPoraAfter(pora.page?.next??undefined)}>PORA halaman berikutnya</button>}
+      {agendaAfter&&<button type="button" onClick={()=>setAgendaAfter(undefined)}>Agenda halaman awal</button>}
+      {agenda.page?.next&&<button type="button" onClick={()=>setAgendaAfter(agenda.page?.next??undefined)}>Agenda halaman berikutnya</button>}
+    </div>}
+  </section>
 }
 
 function GisStatus({loading,error,refresh,text}:{loading:boolean;error:string;refresh:()=>void;text:string}) {
