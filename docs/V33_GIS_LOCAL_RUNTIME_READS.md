@@ -14,3 +14,9 @@ Semua endpoint `GET` di bawah `/api/v1/workspaces/:workspaceId/gis/fixture/:mand
 | `/area-aggregates/:layer/:releaseId` | Rilis agregat tersaring terpisah. Sel kecil tetap suppressed; lapisan berbasis individu, kandidat, dan hasil pemilu tidak tersedia. |
 
 Header respons `no-store`, `nosniff`, `noindex`. ID dapat dipilih dari inventaris untuk dua versi/replay; tidak menerima konfigurasi batas, koordinat, atau daftar pemilih melalui HTTP. Pengujian entry point: `tests/unit/versioned-gis-fixture-routes.test.ts` mengirim request ke PostgreSQL Worker lokal menggunakan fixture IAM dan role runtime terbatas (PGlite). Ini bukan bukti staging, UI, real-world boundary, mandat per Dapil, atau UAT perangkat.
+
+## G04: memilih dua versi dan membaca selisih area
+
+Ambil ID dari inventaris, isi parameter sebelum/sesudah sendiri, lalu tambahkan `includeAreaDelta=yes` pada rute `boundary-pair`. Bidang baru `areaDelta` berisi `addedAreaIds` dan `removedAreaIds` yang diurutkan; membalik urutan pilihan menukar arah selisih. ID yang sama bukan versi berbeda, dan mode delta menolak dataset yang berbeda karena tidak ada bukti hubungan penerbit. Tanpa opt-in, bentuk respons lama tetap persis.
+
+Selisih area adalah perubahan keanggotaan ID, bukan perubahan luas atau bentuk geometri. Untuk hitungan aktivitas tak terpetakan gunakan receipt replay tersimpan dari pasangan dan periode yang sama. GET tidak membuat replay, mengubah fakta, atau memperlakukan batas sintetis sebagai batas resmi.

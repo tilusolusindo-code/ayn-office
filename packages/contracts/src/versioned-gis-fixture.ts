@@ -22,9 +22,26 @@ const boundaryDescription=z.strictObject({
 export const versionedGisPairQuery=z.strictObject({
   beforeDataset:versionedGisFixtureId,beforeVersion:versionedGisFixtureId,
   afterDataset:versionedGisFixtureId,afterVersion:versionedGisFixtureId,
-}).refine(o=>o.beforeDataset!==o.afterDataset||o.beforeVersion!==o.afterVersion)
+  includeAreaDelta:z.literal('yes').optional(),
+}).refine(o=>(o.beforeDataset!==o.afterDataset||o.beforeVersion!==o.afterVersion)&&
+  (!o.includeAreaDelta||o.beforeDataset===o.afterDataset))
+export function versionedGisAreaDelta(beforeAreaIds:readonly string[],afterAreaIds:readonly string[]) {
+  const before=new Set(beforeAreaIds)
+  const after=new Set(afterAreaIds)
+  return {
+    addedAreaIds:[...after].filter(id=>!before.has(id)).sort(),
+    removedAreaIds:[...before].filter(id=>!after.has(id)).sort(),
+  }
+}
 export const versionedGisPairResponse=z.strictObject({
   synthetic:z.literal(true),before:boundaryDescription,after:boundaryDescription,
+  areaDelta:z.strictObject({addedAreaIds:z.array(id).max(64),removedAreaIds:z.array(id).max(64)}).optional(),
+}).refine(({before,after,areaDelta})=>{
+  if(!areaDelta)return true
+  if(before.boundary.datasetId!==after.boundary.datasetId)return false
+  const expected=versionedGisAreaDelta(before.areaIds,after.areaIds)
+  return (['addedAreaIds','removedAreaIds'] as const).every(key=>expected[key].length===areaDelta[key].length&&
+    expected[key].every((area,index)=>area===areaDelta[key][index]))
 })
 const projection=z.strictObject({
   boundary,total:count,mapped:count,

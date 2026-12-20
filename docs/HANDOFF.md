@@ -1,5 +1,14 @@
 # Development Handoff
 
+## Completion Sprint · versi geografi, audit ekspor, dan mandat KPI
+
+**55,5/85 (65%)**. G03 dan G04 selesai untuk cakupan sintetis yang bisa diuji mandiri. G03: paket persisten dengan dataset, versi, masa berlaku, CRS, atribusi dan checksum; replay membedakan garis batas, tumpang tindih, luar dan tanpa titik. Geometri rusak atau berubah tanpa checksum yang cocok ditolak sebelum menyentuh kalkulasi fakta. G04: dua versi dalam dataset yang sama bisa dibandingkan bolak-balik; identitas area ditambah/dihapus eksplisit dan fakta/receipt sebelumnya tetap utuh. UI simulasi menawarkan dua dari tiga versi; 2 Chromium lulus. Verifikasi nyata, mandat per Dapil dan UAT staging bukan bagian yang ditutup.
+
+- **V1-26/V3-13:** uji PostgreSQL/Worker menahan PDF saat sesi dicabut di tengah alur atau audit gagal di COMMIT. Sesi valid hanya menerima versi final setelah audit tersimpan.
+- **A04:** [harness KPI sintetis](V33_FIXTURE_KPI_SCOPE.md) memakai otorisasi native dengan workspace, event, divisi dan reviewer tepat; tidak dibuka di Worker staging/production. Definisi, sumber dan sign-off nyata tetap terbuka.
+- Staging tidak berubah, tidak ada migrasi/provider/Cron cloud atau perubahan Rekhastha, dan production tetap **NO-GO**. Ini bukti terfokus, bukan regresi final/UAT autentik.
+
+
 ## Completion Sprint · briefing non-AI, rekonsiliasi LPJ, dan GIS lokal
 
 **54,5/85 (64%)**. V2-12 selesai pada cakupan briefing non-AI kandidat lokal. Panel Perlu Perhatian menggunakan dua aturan yang bisa dibaca: tugas terbuka yang melewati tenggat serta persetujuan actionable pada mandat aktif. Sumber, waktu WIB dan batas cakupan ditampilkan; saat agregat tidak tersedia, panel tidak menebak dari halaman. Tautan hanya membuka modul sumber, bukan mengeksekusi tindakan. Kontrak menolak tanggal bisnis yang tidak cocok dengan stempel waktu WIB; 10 tes unit/Worker PostgreSQL dan 2 Chromium sintetis lulus. V2-08 diperkuat dengan satu uji Worker PostgreSQL melalui dua mandat divisi, tugas/checklist, keputusan eksplisit, audit dan isolasi; tidak menguji routing otomatis atau UAT lintas dokumen.

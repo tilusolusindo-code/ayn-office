@@ -1,7 +1,7 @@
 import {Hono} from 'hono'
 import type {Context} from 'hono'
 import {
-  versionedGisAggregateLayer,versionedGisAggregateResponse,versionedGisChecksum,versionedGisFixtureId,versionedGisFixtureIndex,
+  versionedGisAggregateLayer,versionedGisAggregateResponse,versionedGisAreaDelta,versionedGisChecksum,versionedGisFixtureId,versionedGisFixtureIndex,
   versionedGisPairQuery,versionedGisPairResponse,versionedGisReplayResponse,
 } from '../../../../packages/contracts/src/versioned-gis-fixture'
 import {accessIdentityAuth} from '../access/auth'
@@ -104,7 +104,9 @@ export function versionedGisFixtureRoutes(verify:AccessVerifier,db:ReadClient,lo
       return {boundary,step,official:false,areaIds:areas.map(a=>a.id).sort(),
         provenance:{release:envelope.release,checksumSha256:envelope.checksumSha256}}
     })
-    return c.json(versionedGisPairResponse.parse({synthetic:true,before,after}),200,headers)
+    if(!before||!after)return notFound(c)
+    const areaDelta=q.data.includeAreaDelta?versionedGisAreaDelta(before.areaIds,after.areaIds):undefined
+    return c.json(versionedGisPairResponse.parse({synthetic:true,before,after,...(areaDelta?{areaDelta}:{})}),200,headers)
   })
   app.get(base+'/replays/:requestId',async c=>{
     const actor=await scope(c)

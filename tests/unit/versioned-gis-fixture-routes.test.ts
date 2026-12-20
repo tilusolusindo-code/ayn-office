@@ -31,6 +31,7 @@ const actor=(subject=owner)=>({
 const before={datasetId:'fixture-dapil',versionId:'fixture-v1'}
 const after={datasetId:'fixture-dapil',versionId:'fixture-v2'}
 const future={datasetId:'fixture-dapil',versionId:'fixture-v3'}
+const split={datasetId:'fixture-dapil',versionId:'fixture-v4'}
 const cutoff='2027-01-02T18:00:00.000Z'
 const input={from:'2027-01-01',toExclusive:'2027-01-02',asOf:cutoff,before,after}
 const occurredAt='2026-12-31T17:00:00.000Z'
@@ -79,6 +80,17 @@ beforeAll(async()=>{
       .toMatchObject({status:'recorded'})
   }
   expect(await r.transition(actor(),{version:before,step:'archived',decisionRef:'fixture-archive'}))
+    .toMatchObject({status:'recorded'})
+  const splitBase=geometry(split,'fixture-east')
+  const splitData={...splitBase,boundary:{...splitBase.boundary,areas:[
+    {id:'fixture-east-1',rectangles:[[[0,0],[0.5,1]]]},
+    {id:'fixture-east-2',rectangles:[[[0.5,0],[1,1]]]},
+  ]}}
+  expect(await r.propose(actor(),{...splitData,checksumSha256:await checksumGeographicBoundaryFixture(splitData)}))
+    .toMatchObject({status:'recorded'})
+  expect(await r.transition(actor(pa),{version:split,step:'reviewed',decisionRef:'fixture-review-split'}))
+    .toMatchObject({status:'recorded'})
+  expect(await r.transition(actor(),{version:split,step:'published',decisionRef:'fixture-publish-split'}))
     .toMatchObject({status:'recorded'})
   const capture=await persistFixtureGeographicReplay(db,actor(),input)
   if(capture.status!=='recorded')throw new Error('Cannot seed replay fixture')
@@ -164,6 +176,13 @@ it('keeps screened aggregate layers separate and denies paths outside the authen
 it('serves the persisted index, pair, replay and screened release through the local-only Worker fetch',async()=>{
   await db.exec('RESET ROLE')
   await db.query('UPDATE ayn_office.sessions SET revoked_at=NULL WHERE subject=$1',[owner])
+  await db.exec('SET ROLE ayn_gis_fixture_registrar')
+  const forwardReceipt=await persistFixtureGeographicReplay(db,actor(),{...input,before:after,after:split})
+  const reverseReceipt=await persistFixtureGeographicReplay(db,actor(),{...input,before:split,after})
+  if(forwardReceipt.status!=='recorded'||reverseReceipt.status!=='recorded')throw new Error('Missing split/merge replay')
+  await db.exec('RESET ROLE')
+  const savedFacts=await db.query('SELECT * FROM ayn_gis_fixture.location_facts ORDER BY workspace_id,revision')
+  const savedReplays=await db.query('SELECT * FROM ayn_gis_fixture.geographic_replay_snapshots ORDER BY request_id')
   await db.exec(await readFile(new URL('../fixtures/gis-versioned-runtime-reader.sql',import.meta.url),'utf8'))
   await db.exec('SET ROLE ayn_staging_iam_agenda')
   expect((await db.query('SELECT request_id FROM ayn_gis_fixture.geographic_replay_snapshots')).rows).toEqual([])
@@ -192,11 +211,40 @@ it('serves the persisted index, pair, replay and screened release through the lo
   expect(indexResponse.headers.get('X-Robots-Tag')).toBe('noindex, nofollow')
   expect(versionedGisFixtureIndex.parse(await indexResponse.json())).toMatchObject({
     synthetic:true,official:false,moreBoundaries:false,moreReplays:false,
-    boundaries:[{...before,step:'archived'},{...after,step:'published'}],
-    replays:[{requestId,period:{from:input.from,toExclusive:input.toExclusive}}],
+    boundaries:[{...before,step:'archived'},{...after,step:'published'},{...split,step:'published'}],
+    replays:expect.arrayContaining([requestId,forwardReceipt.snapshot.requestId,reverseReceipt.snapshot.requestId]
+      .map(id=>expect.objectContaining({requestId:id,period:{from:input.from,toExclusive:input.toExclusive}}))),
   })
-  expect(versionedGisPairResponse.parse(await (await fetchFrom(pair())).json())).toMatchObject({
+  const previousPair=await (await fetchFrom(pair())).json()
+  expect(previousPair).not.toHaveProperty('areaDelta')
+  expect(versionedGisPairResponse.parse(previousPair)).toMatchObject({
     before:{official:false,areaIds:['fixture-west']},after:{official:false,areaIds:['fixture-east']},
+  })
+  const compare=(source:typeof after,target:typeof after)=>base+'/boundary-pair?'+new URLSearchParams({
+    beforeDataset:source.datasetId,beforeVersion:source.versionId,afterDataset:target.datasetId,afterVersion:target.versionId,includeAreaDelta:'yes',
+  })
+  const splitResponse=await fetchFrom(compare(after,split))
+  expect(splitResponse.status).toBe(200)
+  const splitComparison=versionedGisPairResponse.parse(await splitResponse.json())
+  expect(splitComparison.areaDelta).toEqual({addedAreaIds:['fixture-east-1','fixture-east-2'],removedAreaIds:['fixture-east']})
+  expect(versionedGisPairResponse.safeParse({...splitComparison,areaDelta:{addedAreaIds:['fixture-east'],removedAreaIds:[]}}).success)
+    .toBe(false)
+  const mergeResponse=await fetchFrom(compare(split,after))
+  expect(mergeResponse.status).toBe(200)
+  expect(versionedGisPairResponse.parse(await mergeResponse.json()).areaDelta)
+    .toEqual({addedAreaIds:['fixture-east'],removedAreaIds:['fixture-east-1','fixture-east-2']})
+  expect((await fetchFrom(compare(after,{...split,datasetId:'fixture-unrelated'}))).status).toBe(400)
+  expect((await fetchFrom(compare(after,future))).status).toBe(404)
+  const forwardReplay=await fetchFrom(base+'/replays/'+forwardReceipt.snapshot.requestId)
+  expect(forwardReplay.status).toBe(200)
+  expect(versionedGisReplayResponse.parse(await forwardReplay.json()).payload).toMatchObject({
+    ...splitComparison.areaDelta,before:{mapped:1},after:{mapped:0,unmatched:{edge:1}},changed:{lostArea:1},
+  })
+  const reverseReplay=await fetchFrom(base+'/replays/'+reverseReceipt.snapshot.requestId)
+  expect(reverseReplay.status).toBe(200)
+  expect(versionedGisReplayResponse.parse(await reverseReplay.json()).payload).toMatchObject({
+    addedAreaIds:['fixture-east'],removedAreaIds:['fixture-east-1','fixture-east-2'],
+    before:{mapped:0,unmatched:{edge:1}},after:{mapped:1},changed:{gainedArea:1},
   })
   expect(versionedGisReplayResponse.parse(await (await fetchFrom(ownerReplay())).json())).toMatchObject({
     requestId,payload:{factsCutoff:cutoff,before:{mapped:1},after:{mapped:1},changed:{movedBetweenAreas:1}},
@@ -219,4 +267,7 @@ it('serves the persisted index, pair, replay and screened release through the lo
     ['wrong selected mandate',await fetchFrom(base,{subject:pa}),404],
     ['unknown query',await fetchFrom(base+'?unknown=1'),400],
   ] as const)expect(response.status,label).toBe(status)
+  await db.exec('RESET ROLE')
+  expect((await db.query('SELECT * FROM ayn_gis_fixture.location_facts ORDER BY workspace_id,revision')).rows).toEqual(savedFacts.rows)
+  expect((await db.query('SELECT * FROM ayn_gis_fixture.geographic_replay_snapshots ORDER BY request_id')).rows).toEqual(savedReplays.rows)
 },20_000)
