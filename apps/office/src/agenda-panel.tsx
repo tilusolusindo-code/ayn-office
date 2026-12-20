@@ -30,7 +30,7 @@ const calendarMonthLabel = new Intl.DateTimeFormat('id-ID',{month:'long',day:'nu
 const briefDay = new Intl.DateTimeFormat('id-ID',{weekday:'short',timeZone:agendaZone})
 const agendaDate = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short',timeZone:agendaZone })
 
-export function AgendaPanel({ session }: { session: Session }) {
+export function AgendaPanel({ session, active }: { session: Session; active: boolean }) {
   const [selected, setSelected] = useState('')
   const [googleOpen,setGoogleOpen]=useState(hasGoogleReturn)
   const [importRevision, setImportRevision] = useState(0)
@@ -61,7 +61,7 @@ export function AgendaPanel({ session }: { session: Session }) {
           </label>
         )}
       </div>
-      <AgendaCalendar key={workspace} workspace={workspace} principal={office.principal} importRevision={importRevision} />
+      <AgendaCalendar key={workspace} workspace={workspace} principal={office.principal} importRevision={importRevision} active={active} />
       <details className="calendar-utility" open={googleOpen} onToggle={event=>setGoogleOpen(event.currentTarget.open)}>
         <summary><OfficeIcon name="calendar"/><span>Pengaturan Google Calendar</span><OfficeIcon name="arrow"/></summary>
         <GoogleCalendarPanel workspace={workspace} onConnected={setSelected} onImported={onImported} />
@@ -70,7 +70,7 @@ export function AgendaPanel({ session }: { session: Session }) {
   )
 }
 
-function AgendaCalendar({ workspace, principal, importRevision }: { workspace: string; principal: boolean; importRevision: number }) {
+function AgendaCalendar({ workspace, principal, importRevision, active }: { workspace: string; principal: boolean; importRevision: number; active: boolean }) {
   const [period,setPeriod]=useState<AgendaPeriod>('week')
   const [date,setDate]=useState(()=>dateInput(new Date()))
   const [sheet,setSheet]=useState<'new'|'filter'>()
@@ -78,6 +78,7 @@ function AgendaCalendar({ workspace, principal, importRevision }: { workspace: s
   const [visibility,setVisibility]=useState<'all'|'office'|'principal'>('all')
   const [refresh,setRefresh]=useState(0)
   const [briefingRevision,setBriefingRevision]=useState(0)
+  const [briefingOpen,setBriefingOpen]=useState(false)
   const [message,setMessage]=useState('')
   const {first,next,start,end}=agendaPeriod(date,period)
   const calendarTitle=period==='day'?calendarMonthLabel.format(start):month.format(agendaInstant(date+'T12:00'))
@@ -127,8 +128,9 @@ function AgendaCalendar({ workspace, principal, importRevision }: { workspace: s
       from={start.toISOString()} to={end.toISOString()} first={first} next={next}
       period={period} date={date} chooseDate={setDate} status={status} visibility={visibility}
       onChanged={()=>setBriefingRevision(value=>value+1)} />
-    <details className="calendar-utility"><summary><OfficeIcon name="approval"/><span>Briefing hari ini</span><OfficeIcon name="arrow"/></summary>
-      <AgendaBriefing workspace={workspace} revision={refresh+briefingRevision+importRevision}/>
+    <details className="calendar-utility" open={briefingOpen} onToggle={event=>setBriefingOpen(event.currentTarget.open)}>
+      <summary><OfficeIcon name="approval"/><span>Briefing hari ini</span><OfficeIcon name="arrow"/></summary>
+      {active&&briefingOpen&&<AgendaBriefing workspace={workspace} revision={refresh+briefingRevision+importRevision}/>}
     </details>
   </>
 }

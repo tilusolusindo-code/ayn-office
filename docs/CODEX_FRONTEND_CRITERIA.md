@@ -1,6 +1,6 @@
 # Cakupan frontend V1–V3.3
 
-Roadmap `379bd72` menetapkan 85 kriteria: 30 V1 + 14 V2 + 17 baseline V3 + 9 GIS + 4 Campaign Operations + 11 Annual Report. [Matriks per ID dari Dot](https://github.com/tilusolusindo-code/ayn-office/blob/41efbdb491595aa991a800724d3ee82e00e63a47/docs/V1_V3_ACCEPTANCE_MATRIX.md) mencatat 33 selesai, 24 parsial, 13 belum dikerjakan, dan 15 terblokir (45/85 poin). Angkanya adalah snapshot produk dari Dot. Bukti sintetis baru di bawah belum menutup gerbang UAT atau menaikkan skor rilis.
+Roadmap `379bd72` menetapkan 85 kriteria: 30 V1 + 14 V2 + 17 baseline V3 + 9 GIS + 4 Campaign Operations + 11 Annual Report. [Matriks per ID dari Dot di `42cf962`](https://github.com/tilusolusindo-code/ayn-office/blob/42cf9626b597f13d74ca1a01a06fde9112b90b9d/docs/V1_V3_ACCEPTANCE_MATRIX.md) mencatat 33 selesai, 25 parsial, 12 belum dikerjakan, dan 15 terblokir (45,5/85 poin). Angkanya adalah snapshot produk dari Dot. Bukti sintetis baru di bawah belum menutup gerbang UAT atau menaikkan skor rilis.
 
 | Kelompok | Bukti frontend yang dapat dipakai | Bukti atau dependensi yang masih diperlukan |
 | --- | --- | --- |
@@ -12,3 +12,10 @@ Roadmap `379bd72` menetapkan 85 kriteria: 30 V1 + 14 V2 + 17 baseline V3 + 9 GIS
 | V3.3 (A01–A11) | A03 Analytics Agenda memiliki periode WIB 12/4/1, definisi, cakupan dan keadaan gagal/nol. A06 memiliki fondasi laporan berizin. A07/A08 punya fondasi LPJ per event. | A01/A02/A04/A05 memerlukan fakta dan indikator lintas periode/versi. A06–A09 memerlukan kontrak snapshot, manifest, persetujuan, detail terotorisasi dan ekspor dari snapshot yang sama. A10/A11 memiliki rehearsal Dot di `941165b`; API status/publikasi dan jadwal live belum tersedia. |
 
 A03, G04 dan G05 tetap parsial. Pemilik melaporkan UAT PWA Android sebagai Pimpinan dengan total 2 agenda yang konsisten pada periode terkait di tiga tampilan Analytics. Bukti ini menutup pemeriksaan konsistensi periode Agenda di Android untuk lingkup yang diuji. Tampilan grafik/KPI menambah bukti frontend untuk A03, V1-24 dan V2-12. A03 masih membutuhkan cakupan lintas modul serta bukti data terlambat/koreksi. V1-24 dan V2-12 masih memiliki gerbang perangkat dan indikator yang lebih luas. Tidak ada ID rilis baru yang ditutup penuh. [Gerbang manual](V1_V3_MANUAL_GATES.md).
+
+## Pemeriksaan fungsional berikutnya
+
+| ID | Cakupan yang diperbaiki | Syarat penutupan penuh |
+| --- | --- | --- |
+| V1-24 | Pengguna bisa mengosongkan dan mengisi ulang tanggal Laporan Eksekutif dengan fokus tetap pada input. Pesan validasi terhubung ke input dan angka Agenda resmi disembunyikan sampai tanggal valid. | Retest fisik Android untuk bar sistem dan filter kalender WIB. Retest iPhone untuk input tanggal/tenggat, fokus dan tipografi pada build yang dipin. |
+| V2-12 | Bila halaman pertama Agenda belum lengkap dan tidak berisi agenda berjalan/berikutnya, Beranda mengecek endpoint briefing yang sudah berizin. Kegagalan menampilkan ketidakpastian dan tombol coba lagi. Linimasa menyatakan jika hanya sebagian agenda ditampilkan. | KPI dan rekomendasi lintas modul memerlukan definisi, data berizin dengan cakupan jelas dan UAT. Pengujian ini hanya mencakup briefing Agenda deterministik. |

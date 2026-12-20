@@ -203,7 +203,7 @@ export default function WorkspaceModules({session,focusOnMount,settings}:{sessio
           {active===settingsId&&settings(links)}
         </div>
         <div hidden={active!=='access-notifications-title'}><AccessNotifications active={active==='access-notifications-title'}/></div>
-        <div hidden={active!=='agenda-title'}><AgendaPanel session={session} /></div>
+        <div hidden={active!=='agenda-title'}><AgendaPanel session={session} active={active==='agenda-title'} /></div>
         <div hidden={active!=='team-office-title'}><TeamPanel key={drillTarget?.to==='team-office-title'?drillTarget.itemId:undefined} initialTarget={drillTarget?.to==='team-office-title'?drillTarget:undefined} mandates={session.mandates} active={active==='team-office-title'} /></div>
         <div hidden={active!=='approval-title'}><ApprovalPanel key={drillTarget?.to==='approval-title'?drillTarget.itemId:undefined} initialTarget={drillTarget?.to==='approval-title'?drillTarget:undefined} mandates={session.mandates} active={active==='approval-title'} /></div>
         <div hidden={active!=='pora-title'}><PoraPanel mandates={session.mandates} active={active==='pora-title'}/></div>

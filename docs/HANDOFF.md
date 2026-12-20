@@ -1,5 +1,13 @@
 # Development Handoff
 
+## Frontend Codex · tanggal laporan dan ketepatan briefing
+
+[Matriks `42cf962`](CODEX_FRONTEND_CRITERIA.md) menjadi acuan penilaian. V1-24: tanggal Laporan Eksekutif dapat dikosongkan dan diedit tanpa nilai dipulihkan paksa. Input memberi deskripsi validasi dan Agenda resmi menyembunyikan ringkasan yang tidak cocok sampai tanggal valid. V2-12: Beranda memeriksa endpoint briefing berizin jika halaman pertama belum lengkap dan tidak berisi agenda tersisa. Linimasa menandai cakupan parsial, kegagalan briefing dapat dicoba ulang, dan briefing pada panel Agenda dimuat saat panel aktif dan bagian briefing dibuka.
+
+Bukti sintetis Chromium desktop dan mobile: 4 skenario tanggal/keadaan kosong lulus pada lintasan pertama. Dua skenario briefing lulus setelah memperbaiki permintaan duplikat dari panel tertutup. Lint terfokus, typecheck, build dan anggaran startup akhir lulus (105.792 B JS / 5.647 B CSS gzip).
+
+V1-24 masih menunggu retest fisik Android/iPhone. V2-12 masih membutuhkan definisi dan sumber berizin untuk KPI/rekomendasi lintas modul. V3.2/V3.3 menunggu kontrak Dot. Grafik Analytics, KPI yang ada, desain V1, GIS, Vite, backend dan infrastruktur tetap. Tidak ada merge atau deploy. Production **NO-GO**.
+
 ## Frontend Codex · visualisasi Laporan Eksekutif
 
 UAT yang dilaporkan pemilik melalui PWA Android dengan peran Pimpinan mencatat total 2 agenda secara konsisten untuk periode bulanan, kuartalan, dan tahunan terkait. Bukti itu berlaku pada UI staging yang diuji pemilik, sebelum perubahan visual di checkpoint ini.

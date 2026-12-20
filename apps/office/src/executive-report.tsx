@@ -1,5 +1,5 @@
 import {agendaPage,agendaPath,approvalPath,approvalsPage,financePage,financePath,teamPath,teamTasksPage} from '@ayn/contracts'
-import {useState} from 'react'
+import {useId,useState} from 'react'
 import type {ReactNode} from 'react'
 import {mandateLabel} from './access-labels'
 import type {AccessMandate} from './access-labels'
@@ -18,6 +18,8 @@ import {formatWib} from './wib-display'
 import {OfficeIcon} from './office-icon'
 import './executive-report-polish.css'
 const rupiah=new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0})
+const firstReportDay='1000-01-01'
+const lastReportDay='9998-12-31'
 type QueryResult<T>={page?:T;loading:boolean;error:string;refresh:()=>void}
 
 export default function ExecutiveReport({mandates,go,drill}:{mandates:readonly AccessMandate[];go:DeskNavigate;drill:Drill}) {
@@ -62,6 +64,9 @@ function NextActions({title,rows,dateLabel,onOpen}:{
 function WorkspaceReport({mandate,go,drill}:{mandate:AccessMandate;go:DeskNavigate;drill:Drill}) {
   const [asOf,setAsOf]=useState(()=>new Date())
   const [day,setDay]=useState(()=>dateInput(new Date()))
+  const [dateDraft,setDateDraft]=useState(day)
+  const dateIssue=useId()
+  const dateInvalid=dateDraft!==day
   const [agendaView,setAgendaView]=useState<'day'|'month'>('day')
   const period=agendaPeriod(day,agendaView)
   const agenda=useOfficePage(agendaPath(mandate.workspaceId)+'?'+new URLSearchParams({from:period.start.toISOString(),to:period.end.toISOString()}),agendaPage)
@@ -70,20 +75,24 @@ function WorkspaceReport({mandate,go,drill}:{mandate:AccessMandate;go:DeskNaviga
   return <>
     <button className="native-secondary" type="button" onClick={()=>{setAsOf(new Date());agenda.refresh();tasks.refresh();approvals.refresh()}}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Perbarui agenda dan antrean</span></button>
     <DeskSection title="Agenda resmi" kicker={agendaView==='day'?'Hari pilihan · WIB':'Bulan pilihan · WIB'} action={<DeskLink to="agenda-title" go={go}>Sumber: Agenda</DeskLink>}>
-      <label className="executive-report-date">Tanggal laporan agenda <input type="date" value={day} onChange={event=>{
+      <label className="executive-report-date">Tanggal laporan agenda <input type="date" value={dateDraft}
+        required min={firstReportDay} max={lastReportDay} aria-invalid={dateInvalid||undefined}
+        aria-describedby={dateInvalid?dateIssue:undefined} onChange={event=>{
         const value=event.target.value
+        setDateDraft(value)
         const candidate=new Date(value+'T12:00:00Z')
-        if (/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number(value.slice(0,4))>=1000&&Number(value.slice(0,4))<=9998&&Number.isFinite(+candidate)&&candidate.toISOString().slice(0,10)===value) setDay(value)
+        if (/^\d{4}-\d{2}-\d{2}$/.test(value)&&value>=firstReportDay&&value<=lastReportDay&&Number.isFinite(+candidate)&&candidate.toISOString().slice(0,10)===value) setDay(value)
       }}/></label>
-      <label className="executive-report-date">Periode agenda <select value={agendaView} onChange={event=>setAgendaView(event.target.value==='month'?'month':'day')}>
+      {dateInvalid&&<p id={dateIssue} role="status" className="desk-page-description">Masukkan tanggal yang valid untuk melihat agenda.</p>}
+      <label className="executive-report-date">Periode agenda <select value={agendaView} disabled={dateInvalid} onChange={event=>setAgendaView(event.target.value==='month'?'month':'day')}>
         <option value="day">Harian</option><option value="month">Bulanan</option>
       </select></label>
-      <Result what="agenda" result={agenda}>{page=>agendaView==='month'?
+      {!dateInvalid&&<Result what="agenda" result={agenda}>{page=>agendaView==='month'?
         <Metrics items={[['Agenda aktif mulai bulan ini',reportMonthAgenda(page.entries,mandate.workspaceId,period.first.slice(0,7),page.next===null)??'Belum diketahui']]}
           scope={'Bulan dari tanggal pilihan (WIB). Agenda kantor aktif yang dimulai bulan itu. '+reportScope(page.next)}/>:
         <Metrics items={[['Agenda aktif',reportAgenda(page.entries,period.start,period.end)]]}
           scope={'Agenda kantor aktif pada hari pilihan WIB. '+reportScope(page.next)}/>
-      }</Result>
+      }</Result>}
     </DeskSection>
     <ExecutiveAgendaAnalytics workspaceId={mandate.workspaceId}/>
     <DeskSection title="Tugas tim" kicker="Antrean mandat" action={<DeskLink to="team-office-title" go={go}>Sumber: Tugas</DeskLink>}>
