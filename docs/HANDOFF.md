@@ -1,5 +1,11 @@
 # Development Handoff
 
+## V1-05 · pratinjau acara seharian Google
+
+Pratinjau seharian merupakan hasil sementara dari halaman penarikan manual pada kalender sekunder yang dikunci. Menampilkan tanggal asal dengan akhir rentang eksklusif, tanpa mengubah tanggal menjadi jam. Tidak masuk kandidat impor, tidak menyimpan judul seharian, dan tidak ada kemampuan tulis acara Google seharian. Rentang invalid, acara privat/rahasia, berulang, campuran tanggal dan jam, serta event dengan penanda AYN ditahan. Outbox menolak pengubahan/penghapusan apabila event yang sebelumnya dijadwalkan berbentuk seharian. Provider tetap mock; OAuth, sinkronisasi langsung, Cron dan deployment tetap nonaktif. Uji: HTTP/Hono + D1 sintetis untuk pin, sesi, tanggal eksklusif dan penolakan impor; uji outbox mock membuktikan tidak ada PATCH/DELETE pada acara seharian; Chromium mobile lulus untuk penayangan tanggal dan pembersihan setelah 401. Build lokal dengan binding dummy dan anggaran aset awal lulus (100.234 B JS / 5.827 B CSS gzip).
+
+Matriks tetap 60,5/85. Impor seharian yang dapat disimpan sebagai tanggal (bukan rentang jam), kejadian berulang, penarikan otomatis, dan UAT Google tetap terbuka. G07 belum dapat memakai lokasi rencana register sebagai bukti lokasi realisasi; rilis hasil pemilu historis belum punya sumber dan kebijakan agregasi terverifikasi. Staging tetap `3e206fe`; production **NO-GO**.
+
 ## V2-10 · penelusuran subkonsep pada metadata versi tepat
 
 Pencarian dokumen pada rehearsal PostgreSQL/Hono sekarang dapat menyertakan turunan konsep yang sudah ditinjau, tanpa harus menebak satu label spesifik. Hasil menjelaskan label tepat atau subkonsep; dokumen yang cocok lebih dari satu label tidak digandakan. Hanya versi terkini dengan grant mandat persis dan RLS native yang dibaca. Label di luar kosakata tidak dianggap sudah ditinjau. Bentuk lama tetap berlaku tanpa opt-in. Tidak membaca judul/isi/lampiran, memakai layanan AI, atau membuka rute Worker.

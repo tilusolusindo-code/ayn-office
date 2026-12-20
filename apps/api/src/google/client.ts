@@ -206,9 +206,11 @@ export function googleClient(settings: GoogleSettings, request: typeof fetch) {
       requirePermittedCalendar(calendar)
       const access = await refreshAccess(refresh)
       const url = new URL(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendar)}/events`)
+      // Keep the field mask stable across full sync and delta pulls; opt-in only controls the app response.
+      const timingFields = pin === calendar ? 'dateTime,date' : 'dateTime'
       url.search = new URLSearchParams({
         maxResults: '40', showDeleted: 'true', singleEvents: 'false',
-        fields: 'items(id,etag,updated,status,visibility,eventType,summary,start(dateTime),end(dateTime),recurrence,recurringEventId,extendedProperties(private(aynLink,aynFingerprint))),nextPageToken,nextSyncToken',
+        fields: 'items(id,etag,updated,status,visibility,eventType,summary,start('+timingFields+'),end('+timingFields+'),recurrence,recurringEventId,extendedProperties(private(aynLink,aynFingerprint))),nextPageToken,nextSyncToken',
       }).toString()
       if (cursor.sync_token) url.searchParams.set('syncToken', cursor.sync_token)
       if (cursor.page_token) url.searchParams.set('pageToken', cursor.page_token)
@@ -256,8 +258,8 @@ export interface GoogleEvent {
   id?: string
   etag?: string
   summary?: string
-  start?: { dateTime?: string }
-  end?: { dateTime?: string }
+  start?: { dateTime?: string; date?: string }
+  end?: { dateTime?: string; date?: string }
   status?: string
   attendees?: unknown[]
   attendeesOmitted?: boolean

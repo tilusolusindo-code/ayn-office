@@ -2,7 +2,7 @@ import { opaqueToken } from '../access/repository'
 import type { WorkerBindings } from '../env'
 import { GoogleEventConflict, GoogleProviderError, googleClient, googleRequestTimeoutMs, googleSettings } from '../google/client'
 import type { GoogleEvent, GoogleSettings } from '../google/client'
-import { agendaFingerprint, supportedAgendaShape } from '../google/agenda-fingerprint'
+import { agendaFingerprint, isTimedAgendaShape, supportedAgendaShape } from '../google/agenda-fingerprint'
 import { googleTokenVault } from '../google/crypto'
 import { agendaSyncJobs } from './repository'
 import type { SyncJob } from './repository'
@@ -36,7 +36,7 @@ async function push(
     const marker = remote.extendedProperties?.private
     remoteFingerprint = await agendaFingerprint(remote)
     if (remote.id !== job.remote_id || !remote.etag || marker?.aynLink !== job.remote_id
-      || !supportedAgendaShape(remote)
+      || !supportedAgendaShape(remote) || !isTimedAgendaShape(remote)
       || (marker.aynFingerprint !== remoteFingerprint && job.accepted_fingerprint !== remoteFingerprint)) {
       throw new GoogleEventConflict()
     }

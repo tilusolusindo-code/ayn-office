@@ -45,7 +45,7 @@ Perubahan judul, waktu atau pembatalan pada agenda yang telah tertaut atau disal
 - **Pertahankan AYN** mencatat keputusan dan membiarkan kedua jadwal tetap seperti saat ditinjau. Untuk tautan keluar dengan perubahan Google yang belum diselaraskan, pengiriman tetap dijeda. Salinan agenda tetap bisa dikelola di AYN tanpa mengubah event sumber di Google.
 - Perubahan menjadi privat atau bentuk yang belum didukung menghapus detail pratinjau. Cursor 410 menyembunyikan usulan dari epoch lama. Tinjauan dan penerapan tidak meminta ulang event Google.
 
-Penimpaan Google dari keputusan **Pertahankan AYN**, dukungan event seharian/berulang, penarikan otomatis, dan pengiriman briefing lewat Web Push masih dijadwalkan.
+Pratinjau seharian bersifat opt-in pada satu halaman yang baru ditarik dari kalender sekunder berpagar pin. Tanggal ditampilkan tanpa konversi zona waktu dan tidak menjadi kandidat impor. [Kontrak Google Events](https://developers.google.com/workspace/calendar/api/v3/reference/events) menyatakan tanggal akhir eksklusif. Impor seharian dan berulang yang benar-benar menyimpan bentuk tanggal, penimpaan Google dari keputusan **Pertahankan AYN**, penarikan otomatis, dan pengiriman briefing lewat Web Push masih dijadwalkan.
 
 ## Web Push · V0.3 dan V0.7
 

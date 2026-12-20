@@ -196,11 +196,19 @@ export function googleRoutes(
   })
 
   router.post(`${base}/changes/pull`, origin, authorized, workspaceParam, async (context) => {
+    context.header('Cache-Control', 'no-store')
+    const query = new URL(context.req.url).searchParams
+    if (query.size && (query.size !== 1 || query.get('previewAllDay') !== 'yes')) {
+      return context.json({ error: { code: 'invalid_request' } }, 400)
+    }
     const { access: { identity, idHash }, workspace } = context.var
     const settings = googleSettings(context.env, new URL(context.req.url).origin)
     if (!settings) return context.json({ error: { code: 'unavailable' } }, 503)
+    if (query.size === 1 && !settings.allowedCalendarId) {
+      return context.json({ error: { code: 'calendar_pin_required' } }, 400)
+    }
     const repository = repositories.imports(context.env, identity, idHash, workspace, settings.allowedCalendarId)
-    const result = await pullGoogleCalendar(repository, settings, request, { subject: identity.subject, workspace })
+    const result = await pullGoogleCalendar(repository, settings, request, { subject: identity.subject, workspace }, query.size === 1)
     if (result.status === 'hidden') return context.json({ error: { code: 'not_found' } }, 404)
     if (result.status === 'limited') {
       context.header('Retry-After', String(result.seconds))

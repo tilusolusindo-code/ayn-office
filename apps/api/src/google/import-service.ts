@@ -1,9 +1,10 @@
-import { googleCalendarInstant, googleEventEtag, googleImportCandidate } from '@ayn/contracts'
+import type { GoogleAllDayPreview } from '@ayn/contracts'
+import { googleAllDayPreview, googleCalendarInstant, googleEventEtag, googleImportCandidate } from '@ayn/contracts'
 import { opaqueToken } from '../access/repository'
 import { googleClient, GoogleProviderError, GoogleSyncCursorExpired } from './client'
 import type { GoogleEventChange, GoogleSettings } from './client'
 import { googleTokenVault } from './crypto'
-import { agendaFingerprint, supportedAgendaShape } from './agenda-fingerprint'
+import { agendaFingerprint, isTimedAgendaShape, supportedAgendaShape } from './agenda-fingerprint'
 import type { googleImportRepository, StagedChange } from './import-repository'
 
 
@@ -27,7 +28,7 @@ async function stage(items: GoogleEventChange[]) {
 
     // Unsupported or private changes invalidate any previous review without exposing their contents.
     changes.set(id, { id, change: 'hidden' })
-    if (item.status !== 'confirmed' || !supportedAgendaShape(item)) continue
+    if (item.status !== 'confirmed' || !supportedAgendaShape(item) || !isTimedAgendaShape(item)) continue
 
     const parsed = googleImportCandidate.safeParse({
       id, etag: item.etag, title: typeof item.summary === 'string' ? item.summary.trim() : null,
@@ -49,9 +50,33 @@ async function stage(items: GoogleEventChange[]) {
   return [...changes.values()]
 }
 
+// Calendar dates have no time or timezone conversion. The end date is exclusive.
+function allDayPage(items: GoogleEventChange[]) {
+  const preview = new Map<string, GoogleAllDayPreview>()
+  for (const item of items) {
+    if (!item.id) continue
+    preview.delete(item.id)
+    if (item.status !== 'confirmed' || !supportedAgendaShape(item)
+      || (item.visibility !== undefined && !['default', 'public'].includes(item.visibility))
+      || (item.eventType !== undefined && item.eventType !== 'default')
+      || (item.recurrence !== undefined && (!Array.isArray(item.recurrence) || item.recurrence.length !== 0))
+      || item.recurringEventId !== undefined
+      || item.start?.dateTime !== undefined || item.end?.dateTime !== undefined
+      || item.extendedProperties?.private?.aynLink !== undefined
+      || !googleEventEtag.safeParse(item.etag).success) continue
+    const parsed = googleAllDayPreview.safeParse({
+      title: typeof item.summary === 'string' ? item.summary.trim() : null,
+      startDate: item.start?.date, endDateExclusive: item.end?.date,
+    })
+    if (parsed.success) preview.set(item.id, parsed.data)
+  }
+  return [...preview.values()].sort((a, b) => a.startDate.localeCompare(b.startDate)
+    || a.endDateExclusive.localeCompare(b.endDateExclusive) || a.title.localeCompare(b.title, 'id'))
+}
+
 export async function pullGoogleCalendar(
   repository: ReturnType<typeof googleImportRepository>, settings: GoogleSettings,
-  request: typeof fetch, identity: { subject: string; workspace: string },
+  request: typeof fetch, identity: { subject: string; workspace: string }, includeAllDay = false,
 ) {
   const lease = opaqueToken()
   const cursor = await repository.claim(lease)
@@ -63,11 +88,14 @@ export async function pullGoogleCalendar(
   try {
     const vault = await googleTokenVault(settings.tokenKey)
     const refresh = await vault.open(cursor.refresh_sealed, ['google-refresh', identity.subject, identity.workspace])
+    const previewEnabled = includeAllDay && settings.allowedCalendarId === cursor.calendar_id
     const page = await googleClient(settings, request).changes(refresh, cursor.calendar_id, cursor)
     if (!await repository.stage(lease, cursor.epoch, await stage(page.items), page.nextPage, page.nextSync)) {
       return { status: 'hidden' } as const
     }
-    return { status: page.nextPage ? 'more' : 'current' } as const
+    return { status: page.nextPage ? 'more' : 'current',
+      ...(previewEnabled ? { allDayPreview: allDayPage(page.items) } : {}),
+    } as const
   } catch (error) {
     if (error instanceof GoogleSyncCursorExpired) {
       return { status: await repository.reset(lease) ? 'reset' : 'hidden' } as const

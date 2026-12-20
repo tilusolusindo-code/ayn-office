@@ -93,8 +93,16 @@ export const googleImportPage = z.object({
 })
 
 export const googleImportSelection = z.strictObject({ id: googleCalendarId, etag: googleEventEtag, consent: z.literal(true) })
+export const googleAllDayPreview = z.strictObject({
+  title: z.string().min(1).max(160),
+  startDate: z.iso.date(),
+  endDateExclusive: z.iso.date(),
+}).refine(({ startDate, endDateExclusive }) => startDate < endDateExclusive)
+export type GoogleAllDayPreview = z.infer<typeof googleAllDayPreview>
+
 export const googlePullResult = z.object({
   status: z.enum(['more', 'current', 'reset']),
+  allDayPreview: z.array(googleAllDayPreview).max(40).optional(),
 })
 
 export type GoogleImportCandidate = z.infer<typeof googleImportCandidate>

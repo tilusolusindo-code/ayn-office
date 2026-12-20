@@ -1,12 +1,21 @@
 import { googleImportPage, googlePullResult } from '@ayn/contracts'
-import type { GoogleAgendaReview, GoogleImportCandidate } from '@ayn/contracts'
+import type { GoogleAgendaReview, GoogleAllDayPreview, GoogleImportCandidate } from '@ayn/contracts'
 import { useState } from 'react'
 import { formatWibRange } from './wib-display'
+
+const dayLabel = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'UTC' })
+function allDayLabel(startDate: string, endDateExclusive: string) {
+  const start = new Date(startDate)
+  const last = new Date(Date.parse(endDateExclusive) - 86_400_000)
+  return start.getTime() === last.getTime() ? dayLabel.format(start) : dayLabel.formatRange(start, last)
+}
 
 type ImportPage = ReturnType<typeof googleImportPage.parse>
 
 export function GoogleImport({ endpoint, onImported }: { endpoint: string; onImported: () => void }) {
   const [page, setPage] = useState<ImportPage>()
+  const [includeAllDay, setIncludeAllDay] = useState(false)
+  const [allDay, setAllDay] = useState<GoogleAllDayPreview[]>()
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState('')
   const base = `${endpoint}/changes`
@@ -22,7 +31,8 @@ export function GoogleImport({ endpoint, onImported }: { endpoint: string; onImp
       query.set('afterReviewId', reviewCursor.id)
     }
     const response = await fetch(base + '?' + query, { cache: 'no-store' })
-    if (response.status === 401 || response.status === 404) {
+    if (response.status === 401 || response.status === 403 || response.status === 404) {
+      setAllDay(undefined)
       setPage(undefined)
       setFeedback(response.status === 401
         ? 'Masuk kembali untuk melihat pratinjau agenda.'
@@ -44,6 +54,7 @@ export function GoogleImport({ endpoint, onImported }: { endpoint: string; onImp
   }
 
   async function refreshPreview() {
+    setAllDay(undefined)
     await load()
   }
 
@@ -61,7 +72,17 @@ export function GoogleImport({ endpoint, onImported }: { endpoint: string; onImp
 
   function pull() {
     return perform(async () => {
-      const response = await fetch(`${base}/pull`, { method: 'POST' })
+      setAllDay(undefined)
+      const response = await fetch(`${base}/pull${includeAllDay ? '?previewAllDay=yes' : ''}`, { method: 'POST', cache: 'no-store' })
+      if ([401,403,404].includes(response.status)) {
+        setPage(undefined)
+        setFeedback('Pratinjau tidak tersedia. Periksa sesi dan akses kalender.')
+        return
+      }
+      if (response.status === 400 && includeAllDay) {
+        setFeedback('Pratinjau seharian memerlukan kalender pengujian yang dikunci.')
+        return
+      }
       if (response.status === 429) {
         const seconds = Number(response.headers.get('Retry-After'))
         setFeedback(`Tunggu ${seconds > 0 ? seconds : 60} detik sebelum memeriksa Google lagi.`)
@@ -72,8 +93,12 @@ export function GoogleImport({ endpoint, onImported }: { endpoint: string; onImp
         return
       }
       if (!response.ok) throw new Error('Failed to pull changes')
-      const { status } = googlePullResult.parse(await response.json())
+      const { status, allDayPreview } = googlePullResult.parse(await response.json())
       if (!await load()) return
+      if (includeAllDay && status !== 'reset') {
+        if (allDayPreview) setAllDay(allDayPreview)
+        else { setFeedback('Pratinjau seharian hanya tersedia dari kalender pengujian yang dikunci.'); return }
+      }
       if (status === 'reset') setFeedback('Cursor Google kedaluwarsa. Mulai pemindaian ulang setelah beberapa detik.')
       if (status === 'current') setFeedback('Perubahan selesai diperiksa.')
     })
@@ -130,6 +155,7 @@ export function GoogleImport({ endpoint, onImported }: { endpoint: string; onImp
 
   return (
     <details className="agenda-google desk-planning-disclosure" onToggle={(event) => {
+      if (!event.currentTarget.open) { setAllDay(undefined); setIncludeAllDay(false) }
       if (event.currentTarget.open && !page && !busy) void perform(refreshPreview)
     }}>
       <summary>Impor agenda dari Google</summary>
@@ -139,6 +165,18 @@ export function GoogleImport({ endpoint, onImported }: { endpoint: string; onImp
           {page?.moreFromGoogle ? 'Ambil halaman Google berikutnya' : 'Periksa perubahan di Google'}
         </button>
       </div>
+      <label className="agenda-caption">
+        <input type="checkbox" checked={includeAllDay} disabled={busy}
+          onChange={(event) => { setIncludeAllDay(event.currentTarget.checked); setAllDay(undefined) }}/>
+        Sertakan pratinjau acara seharian dari Google
+      </label>
+      {includeAllDay && allDay && <section aria-label="Pratinjau acara seharian">
+        <h4>Acara seharian dari Google</h4>
+        <p className="agenda-caption">Hanya perubahan dari halaman terakhir. Tidak disalin ke agenda bersama.</p>
+        {allDay.length ? <ul>{allDay.map((item, index) => <li key={index}>
+          {item.title} · Seharian · {allDayLabel(item.startDate, item.endDateExclusive)}
+        </li>)}</ul> : <p>Tidak ada acara seharian pada halaman ini.</p>}
+      </section>}
       {page && !page.entries.length && <p>Belum ada agenda untuk ditinjau.</p>}
       {page?.entries.map((entry) => (
         <article key={entry.id} className="agenda-item" aria-label={entry.title}>
