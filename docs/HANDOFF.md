@@ -1,5 +1,10 @@
 # Development Handoff
 
+## Regresi exact aplikasi · pisahkan boot dari skenario yang diuji
+
+Run serial pada aplikasi `a8f5cb0` diteruskan tanpa mengulang file yang telah lulus. Dua timeout 25 detik (PORA parity dan restricted PostgreSQL staging HTTP) berhasil pada rerun terfokus setelah inisialisasi DB fixture diberi deadline terpisah; assertion dan batas produk tidak berubah. Skenario Keuangan D1 panjang masih timeout; pemisahan boot dan kenaikan terbatas tidak membuktikan lulus dan tidak diterapkan ke tes tersebut. Setup fixture operator replay GIS juga belum memberi hasil final. Regresi menyeluruh masih terbuka. Staging, Cron dan production tidak diubah.
+
+
 ## Bukti staging saat ini dan probe katalog kandidat
 
 Pemeriksaan metadata **baca-saja** 20 Desember 2026 sesudah 13.50 WIB: Worker privat tetap `3e206fe` versi Cloudflare 45 (100% trafik); Cron 0. Supabase staging punya Agenda native dan role grup dibatasi; objek yang diperiksa untuk 0038–0043, 0045 dan 0046 belum ada. Tidak ada pembacaan baris kantor atau perubahan cloud. [Probe katalog](../tools/release/staging-v33-catalog-probe.sql) baru memeriksa skema, RLS, role sesi, fungsi dan grant; 1 tes PGlite lulus untuk baseline hilang, bentuk lengkap, `SET ROLE` yang bukan autentikasi nyata, transaksi tulis, serta perubahan grant/RLS. Tidak mengganti receipt asli Hyperdrive, restore/cutover, atau UAT. Jangan mempromosikan artifact V3.3 pada skema lama. Regresi kandidat kode `a8f5cb0` belum selesai dan staging tidak dipromosikan.

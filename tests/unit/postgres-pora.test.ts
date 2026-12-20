@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
-import { expect,it } from 'vitest'
+import { afterAll,beforeAll,describe,expect,it } from 'vitest'
 import { postgresDelegation,postgresInvitationAcceptance } from '../../apps/api/src/access/postgres-delegation'
 import { postgresSessions } from '../../apps/api/src/access/postgres-sessions'
 import { postgresCommittee } from '../../apps/api/src/pora/postgres-committee'
@@ -87,16 +87,28 @@ it('serializes scoped invitations with PORA event closure and preserves the acto
   } finally {await db.close()}
 },25000)
 
-it('matches D1 for PORA writes, retries, status transitions and workspace isolation',async()=>{
-  const {startAccessHarness}=await import('../support/access')
-  const {poraRepository}=await import('../../apps/api/src/pora/repository')
-  const {committeeRepository}=await import('../../apps/api/src/pora/committee-repository')
-  const pg=new PGlite()
-  const d1=await startAccessHarness(undefined,23)
-  try {
+describe('PORA PostgreSQL and D1 parity',()=>{
+  let pg:PGlite
+  let d1:Awaited<ReturnType<typeof import('../support/access')['startAccessHarness']>>
+  let poraRepository:typeof import('../../apps/api/src/pora/repository')['poraRepository']
+  let committeeRepository:typeof import('../../apps/api/src/pora/committee-repository')['committeeRepository']
+
+  // Bound cold PGlite/Miniflare boot separately from the application's parity assertions.
+  beforeAll(async()=>{
+    const {startAccessHarness}=await import('../support/access')
+    const legacyPora=await import('../../apps/api/src/pora/repository')
+    const legacyCommittee=await import('../../apps/api/src/pora/committee-repository')
+    poraRepository=legacyPora.poraRepository
+    committeeRepository=legacyCommittee.committeeRepository
+    pg=new PGlite()
+    d1=await startAccessHarness(undefined,23)
     for (const file of ['0001_iam_foundation','0003_iam_lifecycle','0004_pora_events']) {
       await pg.exec(await readFile(new URL('../../database/postgres/'+file+'.sql',import.meta.url),'utf8'))
     }
+  },25_000)
+  afterAll(async()=>{await Promise.all([pg?.close(),d1?.runtime.dispose()])},20_000)
+
+  it('matches D1 for PORA writes, retries, status transitions and workspace isolation',async()=>{
     const d1db=d1.database
     const expiry=Math.floor(Date.now()/1000)+1200
     const session='d'.repeat(64)
@@ -174,7 +186,5 @@ it('matches D1 for PORA writes, retries, status transitions and workspace isolat
       expect((await pg.query(sql)).rows).toEqual(local.results)
       expect(local.results).toHaveLength(table==='pora_event_access_closures' ? 21 : table==='pora_event_audit' ? 42 : 2)
     }
-  } finally {
-    await Promise.all([pg.close(),d1.runtime.dispose()])
-  }
-},25000)
+  },25_000)
+})

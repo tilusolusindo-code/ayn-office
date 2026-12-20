@@ -1,7 +1,7 @@
 import {readFile} from 'node:fs/promises'
 import {PGlite} from '@electric-sql/pglite'
 import {createLocalJWKSet,exportJWK,generateKeyPair,SignJWT} from 'jose'
-import {expect,it,vi} from 'vitest'
+import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest'
 import {ACCESS_NOTIFICATIONS_PATH,ACCEPT_INVITATION_PATH,SESSION_PATH,GOOGLE_COMPLETE_PATH,agendaPath,delegationPath,googleCalendarPath} from '../../packages/contracts/src/index'
 import {createAccessVerifier} from '../../apps/api/src/access/identity'
 import type {QueryClient} from '../../apps/api/src/access/postgres-delegation'
@@ -24,9 +24,10 @@ it('rejects upstream OAuth redirects without sending credentials to another orig
   expect(request).toHaveBeenCalledExactlyOnceWith('https://oauth2.googleapis.com/token',expect.objectContaining({redirect:'manual'}))
 })
 
-it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using only the restricted PostgreSQL role',async()=>{
-  const db = new PGlite()
-  try {
+describe('restricted native staging HTTP',()=>{
+  let db:PGlite
+  beforeAll(async()=>{
+    db=new PGlite()
     for (const name of ['0001_iam_foundation','0003_iam_lifecycle','0004_pora_events',
       '0005_agenda','0006_google_oauth','0007_agenda_google_outbox','0008_google_reconciliation',
       '0009_staging_iam_agenda_role','0010_staging_google_role','0011_staging_delegation_role',
@@ -37,6 +38,10 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
       '0029_finance_reimbursements','0030_finance_proofs','0031_secretariat_letters','0032_secretariat_documents','0033_archive_attachments','0034_cms_editorial','0035_commerce_demo','0036_push_queue','0037_agenda_catalog_location']) {
       await db.exec(await readFile(new URL('../../database/postgres/'+name+'.sql',import.meta.url),'utf8'))
     }
+  },25_000)
+  afterAll(async()=>{await db?.close()},20_000)
+
+  it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using only the restricted PostgreSQL role',async()=>{
     const invite='a'.repeat(64), outsideInvite='b'.repeat(64), now=Math.floor(Date.now()/1000)
     await db.exec(`
       INSERT INTO ayn_office.workspaces VALUES ('office','Synthetic'),('other','Separate');
@@ -665,8 +670,8 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     expect((await db.query('SELECT row_count FROM ayn_office.finance_budget_exports')).rows).toEqual([{row_count:1}])
     expect((await db.query('SELECT includes_finance FROM ayn_office.pora_report_exports')).rows).toEqual([{includes_finance:true}])
     expect((await db.query('SELECT entry_id FROM ayn_office.finance_proof_reads')).rows).toEqual([{entry_id:claim.id}])
-  } finally {await db.close()}
-},25000)
+  },25_000)
+})
 
 it('requires Access before serving same-origin staging assets without connecting to PostgreSQL',async()=>{
   const verify=vi.fn(async (assertion:string|undefined)=>assertion==='fixture-access'
