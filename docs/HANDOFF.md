@@ -1,5 +1,11 @@
 # Development Handoff
 
+## Kandidat rilis terintegrasi Codex
+
+[Checklist promosi dan bukti](RC_INTEGRATED_STAGING.md) untuk branch `rc/codex-integrated`. Build lokal memuat Calendar Dot `098d679`, Sekretariat PR #2, dan Persetujuan/Tugas PR #3. Konflik HANDOFF PR #2 diselesaikan dengan memilih dua berkas kode/tes dan mempertahankan buktinya melalui referensi. Cabang Dot, PR sebelumnya, dan staging `3e206fe` tidak diubah.
+
+Regresi gabungan awal 423/429, lalu uji ulang fixture 10/10 dan delta pin terakhir 63/63 lulus. PostgreSQL 17.12 lokal membuktikan ledger, probe 0048 dan rollback/RLS 0049. Profil kandidat memakai V3.3 saja dengan binding dummy. Flag approval 0049, Calendar live, Push dan Cron tetap off. Pemulihan aktual yang terisolasi, receipt dari login Hyperdrive asli dan UAT belum ada. **Staging kandidat HOLD, production NO-GO.**
+
 ## Calendar · seri seharian permanen dan integrasi UI
 
 - **Discovery:** `POST /changes/series-discovery` memakai `{fromDate,toDateExclusive}` dan mengembalikan `{series:[{seriesId,title,shape}],complete}`. Hanya kalender sekunder yang dipin, terverifikasi owner dan memakai `Asia/Jakarta`; parent privat/managed atau tidak terverifikasi dikecualikan. Hasil berlabel terpotong jika mencapai batas; persempit jendela. UI tidak perlu mengetik ID sendiri.

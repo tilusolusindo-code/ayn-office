@@ -1,0 +1,144 @@
+{
+  "status": "local-only-do-not-deploy",
+  "sourceCommit": "6d616909eb28adfc102665579ccf4b3beb5714d9",
+  "inputs": {
+    "dot": "098d6794caf250a4a293f6a4976fc3e7de4a36d9",
+    "codexSecretariat": "57fb9b500f51da4456124e201a7e982d0d407b6c",
+    "codexApproval": "0db6e28f8348d5783b780680385a98c2a6337fe2"
+  },
+  "localPostgres": {
+    "database": "postgres (PostgreSQL) 17.12",
+    "transport": "temporary Unix socket only",
+    "purpose": "synthetic-ddl-compatibility",
+    "appliedCount": 44,
+    "providerStorageSkipped": "0002_private_storage_bucket.sql",
+    "localReadOnlyProbeV7Unchanged": true,
+    "migration0049Rollback": true,
+    "migration0049ReceiptPolicy": {
+      "rls": true,
+      "separate_owner": true,
+      "can_select": true,
+      "can_insert": true,
+      "can_update": false,
+      "can_delete": false,
+      "can_truncate": false,
+      "commands": [
+        "a",
+        "r"
+      ]
+    },
+    "pins": {
+      "0038_campaign_register_runtime.sql": "0d50e6e13e2853fc58a8bf3bc8e107143c0c1c0e4e429b9542cd26a00bca17c3",
+      "0039_annual_cash_classification.sql": "c93b35ee10a1e56e5a9d47cf1a86402a7f08448b5f647c9479e1682a237120ef",
+      "0040_gis_catalog_activity_counts.sql": "d50ea0099d4dd709a3d8ad72fb0b2bc32cf9fe7522a780e2da89bd1704f7327a",
+      "0041_annual_agenda_runtime.sql": "3746446020144881b4584462b1cee201d259334bc5e064e9ebe2f329929de31b",
+      "0042_campaign_source_links.sql": "e41b2dcaf75fc85d28d02f21d6fa75d54ac39f1f2ed2bcca3ba5b60457d0882e",
+      "0043_annual_agenda_download_audit.sql": "decd0c05f4657d6089bba84a47782470acca0dd9cdfc1df0f3e8a9f4aae946c4",
+      "0044_annual_cash_classification_preview.sql": "84aa5a7038f1c987beb74041c9f404a3e039d65d82a20f48103ec56281e0b1b2",
+      "0045_campaign_plan_supersession.sql": "c10b982bd8fe6e76914a9ae671236dd275c4fd3512fa769c787cb9f1e83b55b3",
+      "0046_gis_catalog_observations.sql": "2e5ddfa566183c68d9fb26043df046af115e427e44bf18e385dad6b5d3e26eef",
+      "0047_campaign_entry_catalog_bindings.sql": "1de4729c6f98b36ee5ce77c8cefaa8232ec2c5a404399d67f5700624889c3829",
+      "0048_pora_report_finalized_at_ms.sql": "ddf1e42aea0cb89e400ea76d4aa1c738b1ba71b8632864a4c97332ac49c912f8",
+      "0049_approval_task_follow_up.sql": "d383539381c7c55ef901af9b42b53f755ed35b9c6cf43a16611370c2ad91c135"
+    }
+  },
+  "localArtifact": {
+    "testBindings": true,
+    "enabledOptionalFlags": [
+      "ENABLE_POSTGRES_STAGING_V33"
+    ],
+    "bindingNames": [
+      "ACCESS_AUDIENCE",
+      "ACCESS_TEAM_DOMAIN",
+      "APP_MODE",
+      "ASSETS",
+      "ATTACHMENT_PROVIDER",
+      "AYN_HYPERDRIVE",
+      "ENABLE_POSTGRES_STAGING_V33",
+      "SUPABASE_PROJECT_REF",
+      "SUPABASE_STORAGE_SECRET_KEY"
+    ],
+    "publicPreview": false,
+    "workersDev": false,
+    "assetWorkerFirst": true,
+    "cronTriggers": 0,
+    "gzipStartupBytes": {
+      "javascript": 100236,
+      "css": 5827
+    },
+    "offlinePromoter": {
+      "status": "blocked",
+      "checks": [
+        "unexpected-data-target",
+        "invalid-migration-receipt"
+      ]
+    },
+    "forcedApprovalBindingRejected": true,
+    "workerOutputFileCount": 29,
+    "files": {
+      "assets/_headers": "ed634dedeb58edf1d406fa7f030ce79849758d4b99ac31852ac6897d89d99a56",
+      "assets/assets/annual-agenda-workflow-CYemhEhU.js": "0c15cf248abf370c382b30d904de8021d38295ced5f4e2fafc26a9f84a360318",
+      "assets/assets/annual-cash-panel-DNpyA8Gw.js": "31a0f985691268ea9969ccef2cbd9b4a01174d99a269d09929faba9c355df0ba",
+      "assets/assets/campaign-runtime-panel-Cc4ml5iP.js": "c9b6f31bd9f81bee0f1df3b97c06734c0271941003ae635ddb503e6b6a62f359",
+      "assets/assets/executive-report-Cl2WtptR.js": "b010d02eb9e3fc77860ca1e0d61daeb83993447a0fb7eaf84507a2109ee05edf",
+      "assets/assets/executive-report-DL9maZpD.css": "cdf3dd824a3a09a09fc4df6fb0c94a1ff4c491b426276aaa784dd37e32be6138",
+      "assets/assets/gis-panel-BXempiWQ.js": "75a50f9e5984a5277bbe8a6836c69370f6ebf0c2499c1ff1253ed19151adcdb7",
+      "assets/assets/index-B1fMgNR0.css": "128d175e26efb71e98483a07a4366b627c5d20f29baee9db60c4cbcadc23abde",
+      "assets/assets/index-DXlxAQxR.js": "9fc732225f3f1a5cace44a986ed7415f032feee3fa39a1e3adb57890b90b54ab",
+      "assets/assets/maplibre-gl-B2k4QVOw.css": "250bbffd7789f7fc4abb05eec8d12a19dcba9c3426578e9ee1185934f4c8c238",
+      "assets/assets/maplibre-gl-CdSxsbLp.js": "3119c66f66225a81a826cb44e6541b3e7405949626dcaec3c90ee8f29a47cd70",
+      "assets/assets/maplibre-gl-csp-worker-DOayDhnu.js": "46c0bbcf88ecb561572360061be97f9dead0e97f2f3acb0f5b4d84e90ffb586c",
+      "assets/assets/operational-kpi-panel-BJDKvYKa.js": "ed2242bc0a5f6afcadba79659f00ffd7372d512c9562eeace343b329618aef65",
+      "assets/assets/pora-map-C5tJERPk.css": "6c7c5495f08b3077a946e93336771e3694fbce1294f8ad8d424a1e3ae14a5af6",
+      "assets/assets/pora-map-DgJcmCQ5.js": "de50c24009960f44403ccea2f08e3776ef1fd9bc3fce1c9420b80a78a9fb3efb",
+      "assets/assets/workspace-modules-BgXPfgOJ.js": "4fc65b5d9f75c5e7d69185030906d04153009e45e976c75e81a8268fc858066e",
+      "assets/assets/workspace-modules-DcvHoxx1.css": "8ba9369117ace0995b7f3625c4de21af4d243a130dcec3ace7acbbf4fa4a338c",
+      "assets/brand/adiyoga-nusjirwan-compact.webp": "b52ebe191407c194f2961023ef7c4290e1ccba600cafa573f12212dda1ad405c",
+      "assets/brand/adiyoga-nusjirwan.webp": "172f078c6b6852d5528762abba4bb40d3ad640a24edb7b068fccc6dedc5aad27",
+      "assets/icons/ayn-180.png": "dc9d73038fe82b4896cf0e0d2432f2a61c9ccc4cdbaa2a7773cda3e02ed37ec1",
+      "assets/icons/ayn-192.png": "27832b50b9f78c0193f7253828e0cc997fdad0110bae6c01b165fe06db4a013f",
+      "assets/icons/ayn-512.png": "65cce4175477e981f28f4f2a816289bb693b37d7a36697dc335c3727c37b03ec",
+      "assets/index.html": "8a08e822ca26f89b14cbdc64ea1aee5aa405e5c3b4df4d96359af3a1cbdf082c",
+      "assets/manifest.webmanifest": "8346861b99c967789b0e0f5aa8426fb2de1fa9252e0305f6249d281950fc3f99",
+      "assets/sw.js": "8efcece918c684c27c300e01dd5335fcea3414624e645a2d7d8b215322f25e53",
+      "bundle/assets/es-BfIujbTL.js": "ecb0631c546a717246d31888392423fe27ea4a96e703df9a254a94f2efc4f33a",
+      "bundle/assets/pdf-BvSkub-B.js": "656ca59db748ffd029a496a6d2d82cb8d7ac0d3e2b28a20d012ee54ec8db794b",
+      "bundle/index.js": "72fbb7c7e34e9f68c3521b2a86b27dc1c7d1f3d22b54b96667843bd51a35668d",
+      "worker.config.json": "a340c225eae28aa36f139550b19e991c27709bf1a43086337617e84fcf35f5e4"
+    },
+    "changedFilesSinceFirstCombinedBuild": [
+      "bundle/index.js"
+    ],
+    "browserAssetsByteIdentical": true
+  },
+  "firstCombinedSourceCommit": "bb3a887437edaf0a26eec787f3682f1c8de3a5f5",
+  "checks": {
+    "initialSerialUnit": {
+      "sourceCommit": "bb3a887437edaf0a26eec787f3682f1c8de3a5f5",
+      "files": 144,
+      "passed": 423,
+      "failed": 6
+    },
+    "fixtureAndContractRerun": {
+      "files": 3,
+      "passed": 10,
+      "failed": 0
+    },
+    "latestCalendarAndSharedWorkerDelta": {
+      "sourceCommit": "6d616909eb28adfc102665579ccf4b3beb5714d9",
+      "files": 22,
+      "passed": 63,
+      "failed": 0
+    },
+    "browser": {
+      "combinedSyntheticScenariosPassed": 16,
+      "approvalScenariosPassedAgainOnLatestWorker": 2
+    },
+    "releaseToolFilesPassedAfterTargetedRetry": 9,
+    "latestTypecheckAndLint": "passed",
+    "acceptanceMatrix": {
+      "points": 60.5,
+      "total": 85
+    }
+  }
+}
