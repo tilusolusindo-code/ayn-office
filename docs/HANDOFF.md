@@ -1,5 +1,13 @@
 # Development Handoff
 
+## V1-05 · impor seharian permanen, rehearsal PostgreSQL
+
+Backend menyimpan judul dan rentang tanggal asli (`date`, akhir eksklusif) hanya setelah konfirmasi eksplisit candidate+revision. Salinan lokal tetap dapat dibaca oleh mandat kantor yang sah setelah putus koneksi Google. Retry tidak menggandakan entri; versi sumber lama, penulisan langsung oleh role uji, dan lintas workspace ditolak. Data penerimaan tersimpan bersama entri; sumber tidak diubah. API belum tersambung ke ingest provider dan belum dipasang pada Worker. 
+
+Adapter acara berulang membaca instance bertimestamp dari kalender sekunder yang dipilih dan dipin. Rentang maksimal 32 hari, maksimal dua halaman; identitas berdasarkan seri dan waktu awal asli, sehingga pindah jam tidak membuat kejadian baru. Pembatalan membawa identitas saja, kejadian privat tidak diproyeksikan, dan hasil terpotong dilabeli. Adapter belum dipasang dan tidak menyimpan atau mengubah seri.
+
+**Bukti:** 1 skenario HTTP/PGlite dari role tersendiri dan 7 tes instance provider sintetis lulus, bersama lint dan pemeriksaan tipe perubahan. Matriks tetap 60,5/85. Tidak ada perubahan frontend/browser, live Google, Cron, staging, production, atau Rekhastha. [Kontrak dan kepemilikan Codex](CODEX_FRONTEND_API_HANDOFF.md).
+
 ## V1-05 · pratinjau acara seharian Google
 
 Pratinjau seharian merupakan hasil sementara dari halaman penarikan manual pada kalender sekunder yang dikunci. Menampilkan tanggal asal dengan akhir rentang eksklusif, tanpa mengubah tanggal menjadi jam. Tidak masuk kandidat impor, tidak menyimpan judul seharian, dan tidak ada kemampuan tulis acara Google seharian. Rentang invalid, acara privat/rahasia, berulang, campuran tanggal dan jam, serta event dengan penanda AYN ditahan. Outbox menolak pengubahan/penghapusan apabila event yang sebelumnya dijadwalkan berbentuk seharian. Provider tetap mock; OAuth, sinkronisasi langsung, Cron dan deployment tetap nonaktif. Uji: HTTP/Hono + D1 sintetis untuk pin, sesi, tanggal eksklusif dan penolakan impor; uji outbox mock membuktikan tidak ada PATCH/DELETE pada acara seharian; Chromium mobile lulus untuk penayangan tanggal dan pembersihan setelah 401. Build lokal dengan binding dummy dan anggaran aset awal lulus (100.234 B JS / 5.827 B CSS gzip).

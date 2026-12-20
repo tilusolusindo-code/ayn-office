@@ -304,3 +304,5 @@ Pencarian tetap hanya dari versi terkini yang lolos RLS dokumen *dan* grant mand
 ## Pratinjau Google Calendar seharian (V1-05)
 
 Gunakan `POST /api/v1/workspaces/:workspaceId/integrations/google/changes/pull?previewAllDay=yes` dari origin yang sama, dengan sesi dan pin kalender sekunder yang persis. Opt-in tidak membuat permintaan Google tambahan. Tanpa pin, opt-in ditolak (400) sebelum provider dipanggil. Hanya respons halaman terakhir dapat berisi `allDayPreview: [{ title, startDate, endDateExclusive }]`; tanpa opt-in bentuk lama tetap. Mask field konsisten antarhalaman dalam sinkronisasi yang sama. Tanggal akhir eksklusif; front end menampilkan sampai tanggal sebelumnya. Hasil tidak disimpan atau diimpor, tidak memuat ID provider, dan tidak mengubah jadwal Google atau agenda ruang kerja. Acara privat, berulang dan bertipe tidak didukung dikecualikan. Ini belum dukungan impor acara seharian permanen.
+
+[Kontrak rehearsal Calendar date-only dan pembagian kepemilikan](CODEX_FRONTEND_API_HANDOFF.md). Rute lama tetap kompatibel.
