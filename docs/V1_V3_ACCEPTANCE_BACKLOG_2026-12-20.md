@@ -55,7 +55,7 @@ Batch setelah `3a240bf` menambah bukti browser Calendar, pemeriksaan pemisahan p
 | A11 | P1 | 0,5 | Laporan 06.00 WIB hanya dari snapshot valid | Campuran | Uji status tertunda/terakhir, lineage dan anti-duplikat lokal; publikasi dan jadwal cloud tidak memenuhi mandat saat ini. |
 | V2-11 | P2 | 1 | Ringkasan, retensi dan routing yang dapat diaudit | Keputusan produk | Definisi retensi/legal hold dan scope, model lokal jika diperlukan, tinjauan manusia. Tidak ada purging/aksi otomatis. |
 | V2-13 | P2 | 1 | Asisten baca-saja dengan sumber dan kontrol data | Keputusan produk | Otorisasi lokal/Rp0, evaluasi output, jenis input sintetis dan pemisahan instruksi tak tepercaya. |
-| V3-08 | P1 | 0,5 | Orkestrasi lintas modul tanpa aksi tidak sah | Campuran | Persetujuan final → Tugas untuk pengaju telah berjalan lokal dengan konfirmasi, RBAC, idempotensi dan audit. UI loopback sudah teruji dengan retry setelah putus respons. Mount terotorisasi, alur lain dan UAT kandidat belum tersedia. |
+| V3-08 | P1 | 0,5 | Orkestrasi lintas modul tanpa aksi tidak sah | Campuran | Persetujuan final → Tugas pengaju berjalan di kandidat PostgreSQL lokal termasuk konfirmasi, RBAC, idempotensi, audit dan navigasi ke detail yang masih berizin. Tertahan oleh integrasi/promosi staging privat dan UAT. Alur tulis lain belum dirinci. |
 | V3-15 | P2 | 1 | Executive AI dengan bukti dan opsi tolak | Keputusan produk | Menunggu pilihan lokal/Rp0 V2-13, referensi sumber terverifikasi dan privasi; bukan mandat menjalankan model. |
 | V3-16 | P2 | 1 | Workflow cerdas dengan review eksplisit | Keputusan produk | Kontrak aksi V3-08, consent/role, idempotensi/audit dan pemisahan input tidak tepercaya. |
 

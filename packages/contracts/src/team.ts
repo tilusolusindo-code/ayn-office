@@ -48,18 +48,20 @@ export const teamChecklistItem = z.object({
 })
 export const teamTaskTransition = z.strictObject({ version, status: teamTaskStatus })
 
+export const teamTaskView = teamTaskCreate.extend({
+  assigneeEmail: z.email(),
+  status: teamTaskStatus,
+  version,
+  allowedStatuses: z.array(teamTaskStatus),
+  checklist: z.array(teamChecklistItem).max(teamChecklistMaxItems),
+  canManageChecklist: z.boolean(),
+  canCheckItems: z.boolean(),
+  assignmentGeneration,
+  canTransfer: z.boolean(),
+})
+
 export const teamTasksPage = z.object({
-  entries: z.array(teamTaskCreate.extend({
-    assigneeEmail: z.email(),
-    status: teamTaskStatus,
-    version,
-    allowedStatuses: z.array(teamTaskStatus),
-    checklist: z.array(teamChecklistItem).max(teamChecklistMaxItems),
-    canManageChecklist: z.boolean(),
-    canCheckItems: z.boolean(),
-    assignmentGeneration,
-    canTransfer: z.boolean(),
-  })),
+  entries: z.array(teamTaskView),
   next: cursor.nullable(),
 })
 
