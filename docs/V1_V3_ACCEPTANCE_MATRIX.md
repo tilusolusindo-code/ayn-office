@@ -10,9 +10,9 @@ Satu baris berbobot satu. Selesai = 1; sebagian selesai/parsial = 0,5; belum dik
 | V2 | 14 | 7 | 3 | 1 | 3 | 8,5 | 61% |
 | V3 | 17 | 6 | 5 | 0 | 6 | 8,5 | 50% |
 | V3.1 | 9 | 0 | 5 | 3 | 1 | 2,5 | 28% |
-| V3.2 | 4 | 0 | 2 | 2 | 0 | 1 | 25% |
+| V3.2 | 4 | 0 | 3 | 1 | 0 | 1,5 | 38% |
 | V3.3 | 11 | 0 | 8 | 3 | 0 | 4 | 36% |
-| Total | 85 | 33 | 28 | 9 | 15 | 47 | 55% |
+| Total | 85 | 33 | 29 | 8 | 15 | 47,5 | 56% |
 
 
 ## Bukti yang ditambahkan setelah laporan baseline
@@ -124,7 +124,7 @@ Lihat [roadmap](V2_V3_PRODUCT_ROADMAP.md), [HANDOFF](HANDOFF.md), [kontrak Codex
 | --- | --- | --- |
 | C01 | Ruang kampanye sintetis punya register kegiatan/kunjungan, periode dan status terpisah. Menautkan ke Agenda/Tugas/lokasi yang diizinkan tanpa copy data privat; kampanye tidak otomatis membuat kegiatan PORA. | Parsial, 0,5: register/mandat GET lokal teruji dengan fixture PostgreSQL, scope dan pagination. Tautan ke sumber belum tersedia; tidak ada mutation, deployment atau data nyata. |
 | C02 | Petugas berizin mencatat rencana, realisasi dan bukti kunjungan nonpersonal. Perubahan status/mandat, hasil edit dan retry tercatat; pengulangan submit tidak menggandakan kunjungan. | Parsial, 0,5: transaksi fixture lokal mencatat realisasi/audit append-only dengan mandat efektif. Retry identik tidak menulis ulang; konflik payload/aktor ditolak. Belum ada write API atau proyeksi register terhubung. |
-| C03 | Peta menampilkan jumlah kegiatan per area/periode dan, jika heatmap diaktifkan, intensitas **kegiatan**, bukan elektabilitas. Cakupan/pemerataan kunjungan menampilkan penyebut yang eksplisit (wilayah dalam rencana yang sebanding), yang dikunjungi, nol kunjungan serta data tanpa lokasi. Filter periode/regresi total diuji dengan fixture V3.1. | Belum, 0 |
+| C03 | Peta menampilkan jumlah kegiatan per area/periode dan, jika heatmap diaktifkan, intensitas **kegiatan**, bukan elektabilitas. Cakupan/pemerataan kunjungan menampilkan penyebut yang eksplisit (wilayah dalam rencana yang sebanding), yang dikunjungi, nol kunjungan serta data tanpa lokasi. Filter periode/regresi total diuji dengan fixture V3.1. | Parsial, 0,5: helper offline mengukur area rencana yang punya aktivitas sintetis tercatat, dengan periode dan paket batas ber-checksum, nol dan alasan tidak terpetakan. Bukan kunjungan terverifikasi; API, tampilan dan data operasional belum tersedia. |
 | C04 | Pengelola dapat merekonsiliasi rencana vs realisasi dari ringkasan ke sumber berizin; jumlah berbeda atau data belum lengkap ditandai; tidak ada aksi otomatis atau pembukaan data lintas kampanye/mandat. | Belum, 0 |
 
 ## Ekstensi V3.3 · Organizational Performance & Annual Report

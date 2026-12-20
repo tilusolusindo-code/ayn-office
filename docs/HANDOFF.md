@@ -1,5 +1,11 @@
 # Development Handoff
 
+## C03 · hitungan aktivitas pada area rencana sintetis
+
+[Helper coverage fixture](../packages/contracts/src/geographic-fixture-coverage.ts) memverifikasi dua paket batas dan mengikat penyebut ke workspace, versi/checksum serta rentang WIB yang sama. Area rencana nol dipertahankan; aktivitas di luar rencana dan alasan lokasi tak terpetakan dicatat terpisah. Penyebut yang tidak diketahui, kosong, duplikat atau tidak cocok tidak mendapat rasio. Ini hitungan **aktivitas tercatat**, bukan kunjungan terverifikasi, dukungan politik atau hasil elektoral. Tidak ada API publik, mount Worker, perubahan frontend, jadwal atau staging. Tiga tes terfokus, lint dan typecheck lulus.
+
+C03 parsial. [Matriks](V1_V3_ACCEPTANCE_MATRIX.md): **47,5/85 poin (56%)**, V3.2 **38%** dan V3.3 **36%**. Gerbang manual, data resmi dan production tetap **NO-GO**.
+
 ## Batch backend · bridge V3.2/V3.3, realisasi C02 dan manifest A09
 
 [Bridge Codex](CODEX_FRONTEND_API_HANDOFF.md#bridge-lokal-untuk-codex) menjalankan empat GET lewat router nyata pada satu PGlite sementara; status snapshot berasal dari sumber fixture yang diproses pipeline. Tidak ada port, role cloud atau kredensial nyata. Dua tes integrasi menguji izin, register, snapshot terbit dan status tertunda.
