@@ -41,6 +41,7 @@ export const sessionResponse = z.object({
 })
 
 export * from './agenda'
+export * from './agenda-analytics'
 
 export * from './google-calendar'
 
