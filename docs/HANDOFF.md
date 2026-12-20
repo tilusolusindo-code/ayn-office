@@ -1,5 +1,12 @@
 # Development Handoff
 
+## Penutupan regresi lokal · 20 Desember 2026 WIB
+
+Regresi kandidat aplikasi `4a82b4e` dijalankan sekali dalam empat bagian: 125 file, 384 skenario. Hasil awal 382 lulus, 2 gagal: bentuk JSON daftar mandat lama berubah dan fixture kesinambungan mandat melewati timeout pada beban gabungan. Keduanya ditutup melalui uji terfokus pada koreksi `5d380fc`: 6 tes Worker/PostgreSQL dan 4 Chromium lulus. Pemeriksaan terisolasi memberi PGlite waktu setup terbatas tambahan tanpa mengubah assertion ataupun timeout runtime. Tidak mengulang file yang sudah lulus. Dua bukti penerimaan tambahan V2-08 dan A01 diuji terpisah; keduanya perubahan tes/dokumen saja. Ini bukan satu run penuh hijau pada SHA akhir.
+
+Build profil V3.3 staging lokal lulus, startup gzip 113.436 B JS / 5.655 B CSS. Pemeriksa deployment tetap menolak binding placeholder dan receipt skema yang belum ada; ini hasil fail-closed yang disengaja, bukan bukti deployment. **58,5/85 (69%)** adalah matriks penerimaan, bukan indikator kesiapan production. Implementasi mandiri yang diidentifikasi pada sprint ini sudah diverifikasi; gerbang tersisa mencakup target dan receipt migrasi staging 0038–0047/rollback, dua identitas uji dan UAT perangkat, provider/scanner/izin data serta definisi resmi. Gunakan [daftar tindakan](V1_V3_MANUAL_GATES.md). Staging tidak diubah; production **NO-GO**.
+
+
 ## Penerimaan A01 · histori sintetis lintas batas tahun WIB
 
 **58,5/85 (69%)**. [Bukti A01](V33_SYNTHETIC_CROSS_YEAR_HISTORY.md) melalui operator PostgreSQL fixture dan Worker baca loopback: fakta satu milidetik di kedua sisi pergantian tahun 2026/2027 masuk periode tepat, riwayat koreksi tidak menggandakan fakta, dan perubahan proyeksi batas tidak menulis ulang fakta/receipt yang sudah disegel. Lulus satu skenario Worker/PostgreSQL baru, lint dan typecheck. Tidak mengekspor ID aktivitas mentah, menjalankan migrasi, atau membuka data operasional.
