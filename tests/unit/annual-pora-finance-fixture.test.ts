@@ -93,6 +93,8 @@ beforeAll(async()=>{
     (workspace_id,id,event_id,amount_idr,direction,occurred_on,memo,submitted_by,updated_by,status,updated_at)
     VALUES ('fixture-office','fixture-late-book','fixture-after-audit',45,'expense','2026-11-01','Fixture',
       'fixture-assistant-mandate','fixture-owner-mandate','approved',$1)`,[finalAt+500])
+  // Upgrade only after the historical LPJs are sealed at their original fixture times.
+  await db.exec(await readFile(new URL('../../database/postgres/0048_pora_report_finalized_at_ms.sql',import.meta.url),'utf8'))
   await db.exec('SET ROLE ayn_staging_iam_agenda')
 },20_000)
 afterAll(async()=>{ await db?.close() })
