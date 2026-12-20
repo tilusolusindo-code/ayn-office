@@ -1,16 +1,15 @@
 import {expect,test} from '@playwright/test'
 
-test('Beranda membedakan urgensi, memulihkan kegagalan, dan tidak menampilkan nol palsu',async({page},info)=>{
+test('Beranda mengikuti dua ringkasan pada vertical slice Codex',async({page},info)=>{
   await page.setViewportSize(info.project.name==='mobile'?{width:390,height:844}:{width:1440,height:1000})
   await page.goto('/')
   await page.getByRole('button',{name:'Masuk',exact:true}).click()
   await expect(page.getByRole('heading',{name:'Ringkasan kantor'})).toBeVisible()
   const priority=page.getByRole('region',{name:'Prioritas hari ini'})
-  const overdue=priority.getByRole('link',{name:/Terlambat/})
-  await expect(overdue.getByText(/^[1-9]\d*\+?$/)).toBeVisible()
-  await expect(overdue).toHaveAttribute('data-tone','danger')
-  await expect(priority.getByText('Perlu keputusan Anda')).toBeVisible()
-  await expect(page.getByRole('region',{name:'Tugas prioritas'}).getByText('Terlambat',{exact:true}).first()).toBeVisible()
+  await expect(priority.getByRole('link')).toHaveCount(2)
+  await expect(priority.getByRole('link',{name:/Perlu keputusan/}).getByText('1',{exact:true})).toBeVisible()
+  await expect(priority.getByRole('link',{name:/Tenggat hari ini atau lewat/}).getByText(/^2\+?$/)).toBeVisible()
+  await expect(page.getByRole('region',{name:'Tugas prioritas'}).getByText(/Terlambat/).first()).toBeVisible()
   for (const scheme of ['light','dark'] as const) {
     await page.emulateMedia({colorScheme:scheme})
     await expect(page.locator('html')).toHaveAttribute('data-theme',scheme)
@@ -28,7 +27,7 @@ test('Beranda mempertahankan status kosong dan dapat mencoba lagi setelah API ga
   })
   await page.getByRole('button',{name:'Masuk',exact:true}).click()
   const decisions=page.getByRole('region',{name:'Perlu keputusan',exact:true})
-  await expect(decisions.getByRole('alert')).toContainText('belum dapat memuat')
+  await expect(decisions.getByText('Data belum dapat dimuat.',{exact:false})).toBeVisible()
   await decisions.getByRole('button',{name:'Coba lagi'}).click()
   await expect(decisions.getByText('Tidak ada keputusan yang menunggu Anda.')).toBeVisible()
   await expect(page.getByRole('region',{name:'Jadwal hari ini'}).getByText('Tidak ada agenda aktif hari ini.')).toBeVisible()

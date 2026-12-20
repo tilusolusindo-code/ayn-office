@@ -1,5 +1,7 @@
 # UI V1.0 · Penyempurnaan kandidat UAT privat
 
+> Riwayat perbaikan staging. Untuk preview terbaru yang kembali mengikuti tampilan Codex, lihat [Kelanjutan desain Codex](V1_CODEX_UI_CONTINUATION.md). Logo gelap sudah dinyatakan sesuai; desain lain belum disetujui.
+
 Persetujuan 20 Desember 2026 WIB: arah `b1151fe` boleh untuk **uji staging**, bukan persetujuan desain final, merge, atau production. Branch kerja `feat/v1-ui-finalization`; `main` dan branch Codex tidak diubah. Implementasi tetap meneruskan vertical slice Codex, bukan redesign.
 
 - **Beranda:** pisahkan terlambat, jatuh tempo hari ini (WIB), dan persetujuan yang memang dapat diputuskan pengguna. Penanda agenda sedang berlangsung, berikutnya, dan bentrok memakai waktu serta status yang ada. Ringkasan tidak memperlakukan halaman parsial atau request gagal sebagai nol.

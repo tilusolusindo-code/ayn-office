@@ -7,6 +7,7 @@ Jangan kirim sandi, OTP, token, QR, nilai secret, dump, atau data asli.
 ## Sudah lulus, tidak perlu diulang
 
 - [x] Akses/login staging pada perangkat fisik.
+- [x] Android membuka Beranda setelah perbaikan unduhan di staging; pemilik mengonfirmasi logo mode gelap sudah sesuai. Ini bukan persetujuan desain lainnya.
 - [x] Storage terautentikasi: unggah/unduh 55 byte sintetis, ukuran/checksum
       metadata cocok, satu objek di bucket privat dan satu audit unduh.
       Nama varian `(1)` tidak mengubah bukti metadata.
@@ -17,10 +18,10 @@ Jangan kirim sandi, OTP, token, QR, nilai secret, dump, atau data asli.
 
 ## Satu balasan persiapan (jawab yang sudah tersedia)
 
-1. **Desain:** setelah Codex menunjukkan preview lengkap, sebutkan versi
-   yang disetujui atau bagian yang masih perlu revisi. Pemasangan PWA
-   berhasil bukan persetujuan desain. Tolok ukur terbaru mencakup logo asli,
-   ejaan **Adiyoga Nusyirwan**, dan tidak memakai pink.
+1. **Desain:** tinjau [kelanjutan desain Codex](V1_CODEX_UI_CONTINUATION.md)
+   dan sebutkan versi yang disetujui atau bagian yang masih perlu revisi.
+   Logo gelap sudah sesuai menurut pemilik; persetujuan tersebut tidak
+   otomatis mencakup Beranda, Agenda, Tugas, atau production.
 2. **Google / peran uji:** sebutkan alamat akun Google sintetis yang boleh
    diberi akses staging sementara, dan apakah ada klien OAuth staging
    terpisah. Identitas Google terverifikasi harus sama dengan Access dan
