@@ -3,8 +3,9 @@ import './native-agenda-tasks.css'
 import './premium-planning.css'
 import { OfficeIcon } from './office-icon'
 import { teamMembersPage, teamPath, teamTaskCreate, teamTasksPage } from '@ayn/contracts'
-import type { TeamMembersPage, TeamTasksPage } from '@ayn/contracts'
-import { useEffect, useState } from 'react'
+import type { TeamMembersPage, TeamTaskCreate, TeamTasksPage } from '@ayn/contracts'
+import { useEffect, useRef, useState } from 'react'
+import {followUpTitle} from './task-follow-up'
 import type { FormEvent } from 'react'
 import { mandateLabel, roleNames } from './access-labels'
 import type { AccessMandate } from './access-labels'
@@ -23,31 +24,41 @@ const labels = { assigned: 'Ditugaskan', in_progress: 'Dikerjakan', submitted: '
 const managerRoles = new Set(['owner', 'assistant', 'event_lead', 'division_lead'])
 const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short',timeZone:agendaZone })
 
-export function TeamPanel({ mandates,active }: { mandates: AccessMandate[];active:boolean }) {
-  const [selected, setSelected] = useState('')
-  const mandate = mandates.find(({ id }) => id === selected) ?? mandates[0]
-  if (!mandate) return null
+export type TaskInitialTarget={mandateId:string;itemId:string}
 
-  return (
-    <section className="agenda-panel slice-page slice-tasks native-tasks desk-page desk-planning premium-queue" aria-labelledby="team-office-title">
-      <header className="queue-title"><h2 id="team-office-title">Tugas</h2></header>
-      {active && (
-        <div>
-          {mandates.length>1&&<label className="queue-scope"><span className="sr-only">Mandat Team Office</span><OfficeIcon name="person"/>
-            <select value={mandate.id} onChange={(event) => setSelected(event.target.value)}>
-              {mandates.map((item) => <option key={item.id} value={item.id}>{mandateLabel(item)}</option>)}
-            </select>
-          </label>}
-          <TeamWorkspace key={mandate.id} mandate={mandate} />
-        </div>
-      )}
-    </section>
-  )
+export function TeamPanel({mandates,active,initialTarget}:{
+  mandates:AccessMandate[];active:boolean;initialTarget?:TaskInitialTarget
+}) {
+  const [lastMandate,setLastMandate]=useState('')
+  if (!mandates.length) return null
+  return <section className="agenda-panel slice-page slice-tasks native-tasks desk-page desk-planning premium-queue" aria-labelledby="team-office-title">
+    <header className="queue-title"><h2 id="team-office-title">Tugas</h2></header>
+    {active&&<TeamPanelBody mandates={mandates} initialTarget={initialTarget} lastMandate={lastMandate} rememberMandate={setLastMandate}/>}
+  </section>
 }
 
-function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
+function TeamPanelBody({mandates,initialTarget,lastMandate,rememberMandate}:{
+  mandates:AccessMandate[];initialTarget?:TaskInitialTarget;lastMandate:string;rememberMandate:(id:string)=>void
+}) {
+  const [seed,setSeed]=useState(()=>mandates.some(mandate=>mandate.id===initialTarget?.mandateId)?initialTarget:undefined)
+  const [selected,setSelected]=useState(()=>seed?.mandateId??lastMandate)
+  const mandate=mandates.find(({id})=>id===selected)??mandates[0]
+  if (!mandate) return null
+  return <div>
+    {mandates.length>1&&<label className="queue-scope"><span className="sr-only">Mandat Team Office</span><OfficeIcon name="person"/>
+      <select value={mandate.id} onChange={event=>{setSeed(undefined);setSelected(event.target.value);rememberMandate(event.target.value)}}>
+        {mandates.map(item=><option key={item.id} value={item.id}>{mandateLabel(item)}</option>)}
+      </select>
+    </label>}
+    <TeamWorkspace key={mandate.id} mandate={mandate} initialItemId={seed?.mandateId===mandate.id?seed.itemId:undefined}/>
+  </div>
+}
+
+function TeamWorkspace({mandate,initialItemId}:{mandate:AccessMandate;initialItemId?:string}) {
   const wide=useWorkspaceWide()
   const [selected,setSelected]=useState<string>()
+  const initialItem=useRef(initialItemId)
+  const [missingTarget,setMissingTarget]=useState(false)
   const [sheet,setSheet]=useState<'new'|'members'|'filter'>()
   const [search,setSearch]=useState('')
   const [statusFilter,setStatusFilter]=useState('all')
@@ -62,6 +73,9 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [draftId, setDraftId] = useState(() => crypto.randomUUID())
+  const [followUp,setFollowUp]=useState<{title:string}>()
+  const [uncertainCreate,setUncertainCreate]=useState<Readonly<TeamTaskCreate>>()
+  const inFlightCreate=useRef(false)
   const base = teamPath(mandate.id)
   const manager = managerRoles.has(mandate.role)
 
@@ -77,7 +91,14 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
         if (!response.ok || (directory && !directory.ok)) throw new Error('Team Office unavailable')
         const [work, people] = await Promise.all([response.json(), directory?.json()])
         if (controller.signal.aborted) return
-        setTasks(teamTasksPage.parse(work))
+        const firstTasks=teamTasksPage.parse(work)
+        setTasks(firstTasks)
+        if (initialItem.current&&!cursor) {
+          const wanted=initialItem.current
+          initialItem.current=undefined
+          if (firstTasks.entries.some(task=>task.id===wanted)) setSelected(wanted)
+          else setMissingTarget(true)
+        }
         if (directory) setTeam(previous=>{
           const first=teamMembersPage.parse(people)
           return previous&&previous.entries.length>first.entries.length?previous:first
@@ -117,47 +138,67 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
     }
   }
 
+  function openComposer(source?:Task) {
+    if (busy || loading) return
+    setError('')
+    setMessage('')
+    if (!uncertainCreate) setFollowUp(source ? {title:followUpTitle(source.title)} : undefined)
+    setSheet('new')
+  }
+
+  async function sendTask(input:Readonly<TeamTaskCreate>, retry=false) {
+    if (!manager || busy || loading || inFlightCreate.current) return
+    inFlightCreate.current=true
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      const response=await fetch(base+'/tasks',{
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),
+      })
+      if (!response.ok) {
+        if (response.status===408 || response.status>=500 || retry) {
+          setUncertainCreate(input)
+          setError('Hasil simpan belum pasti. Ulangi permintaan yang sama atau periksa daftar tugas sebelum membuat tugas baru.')
+        } else {
+          setError('Tugas belum dapat disimpan. Periksa mandat, tenggat dan daftar tugas terbaru.')
+        }
+        return
+      }
+      setUncertainCreate(undefined)
+      setDraftId(crypto.randomUUID())
+      setFollowUp(undefined)
+      setMessage('Tugas tersimpan.')
+      setSheet(undefined)
+      reload()
+    } catch {
+      setUncertainCreate(input)
+      setError('Hasil simpan belum pasti. Ulangi permintaan yang sama, tanpa mengubah isinya.')
+    } finally {
+      inFlightCreate.current=false
+      setBusy(false)
+    }
+  }
+
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy || loading) return
-    const form = event.currentTarget
-    const fields = new FormData(form)
-    const due = new Date(String(fields.get('dueAt')))
-    const assignee = team?.entries.find(({ mandateId }) => fields.get('assignee') === mandateId)
-    if (!assignee || !Number.isFinite(due.valueOf()) || due.valueOf() <= Date.now() || due.valueOf() > Date.parse(assignee.expiresAt)) {
+    if (busy || loading || uncertainCreate) return
+    const fields=new FormData(event.currentTarget)
+    const due=new Date(String(fields.get('dueAt')))
+    const assignee=team?.entries.find(({mandateId})=>fields.get('assignee')===mandateId)
+    if (!assignee || !Number.isFinite(due.valueOf()) || due.valueOf()<=Date.now() || due.valueOf()>Date.parse(assignee.expiresAt)) {
       setError('Pilih anggota dan tenggat mendatang dalam masa mandat anggota.')
       return
     }
-    const input = teamTaskCreate.safeParse({
-      id: draftId, assigneeMandateId: assignee.mandateId, title: fields.get('title'),
-      description: fields.get('description'), dueAt: due.toISOString(),
+    const input=teamTaskCreate.safeParse({
+      id:draftId,assigneeMandateId:assignee.mandateId,title:fields.get('title'),
+      description:fields.get('description'),dueAt:due.toISOString(),
     })
     if (!input.success) {
       setError('Periksa judul dan rincian tugas.')
       return
     }
-
-    setBusy(true)
-    setError('')
-    setMessage('')
-    try {
-      const response = await fetch(base + '/tasks', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input.data),
-      })
-      if (!response.ok) {
-        setError('Tugas belum dapat disimpan. Periksa mandat, tenggat dan daftar tugas terbaru.')
-        return
-      }
-      form.reset()
-      setDraftId(crypto.randomUUID())
-      setMessage('Tugas tersimpan.')
-      setSheet(undefined)
-      reload()
-    } catch {
-      setError('Penyimpanan belum dapat dikonfirmasi. Coba ulang untuk memeriksa pengiriman ini.')
-    } finally {
-      setBusy(false)
-    }
+    await sendTask(Object.freeze(input.data))
   }
 
   async function updateChecklist(task: Task, mutation: ChecklistMutation) {
@@ -233,10 +274,11 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
         {manager&&<button type="button" aria-pressed={view==='team'} onClick={()=>setView('team')}>Tim</button>}
       </div>
       <div className="queue-actions">
-        {manager&&Boolean(team?.entries.length)&&<button className="agenda-primary queue-main-action" type="button" onClick={()=>setSheet('new')}><OfficeIcon name="plus"/> Tugas baru</button>}
+        {manager&&Boolean(team?.entries.length)&&<button className="agenda-primary queue-main-action" type="button" onClick={()=>openComposer()}><OfficeIcon name="plus"/> Tugas baru</button>}
       </div>
     </div>
     {loading&&<DeskState kind="loading" title="Memuat tugas…"/>}
+    {missingTarget&&<p role="status" className="queue-notice">Tugas tidak tersedia pada halaman awal mandat ini.</p>}
     {error&&!selectedTask&&!sheet&&<DeskState kind="error" title={error} action="Coba lagi" onAction={()=>reload(cursor)}/>}
     {message&&!selectedTask&&!sheet&&<p role="status" className="queue-notice">{message}</p>}
     <div className={'task-workspace'+(selectedTask&&wide?' with-task-detail':'')}>
@@ -258,7 +300,7 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
           <ul>{group.items.map(task=>{
             const complete=task.checklist.filter(item=>item.completed).length
             return <li key={task.id}><button type="button" className="queue-record queue-task-record"
-              aria-expanded={selected===task.id} onClick={()=>setSelected(task.id)}>
+              aria-expanded={selected===task.id} onClick={()=>{setMissingTarget(false);setSelected(task.id)}}>
               <i className="queue-status" data-status={task.status} aria-hidden="true"/>
               <span className="queue-record-copy"><strong>{task.title}</strong>
                 <small><span className="queue-person">{task.assigneeEmail}</span><span className="queue-task-state">{labels[task.status]}</span></small>
@@ -288,6 +330,8 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
         {message&&<p role="status">{message}</p>}
         <div className="slice-action-group queue-detail-actions">
           <button className="queue-quiet queue-refresh" type="button" disabled={busy||loading} onClick={()=>reload(cursor)}><OfficeIcon name="refresh"/> Perbarui detail</button>
+          {manager&&Boolean(team?.entries.length)&&!uncertainCreate&&<button className="queue-quiet" type="button" disabled={busy||loading}
+            onClick={()=>openComposer(selectedTask)}><OfficeIcon name="plus"/> Buat tindak lanjut</button>}
           {selectedTask.allowedStatuses.map(status=><button type="button" className={selectedTask.status==='submitted'&&status!=='completed'?'queue-quiet queue-return':'agenda-primary'} key={status} disabled={busy||loading}
             onClick={()=>void transition(selectedTask,status)}>
             {status==='submitted'?'Ajukan pemeriksaan':status==='completed'?'Setujui tugas':
@@ -327,8 +371,14 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
       {error&&<p role="alert">{error}</p>}
       {team?.next&&<button type="button" disabled={busy} onClick={()=>void moreMembers()}>Muat anggota lain</button>}
     </WorkspaceDetail>}
-    {sheet==='new'&&<WorkspaceDetail title="Tugas baru" onClose={()=>setSheet(undefined)}>
-      <form onSubmit={create}>
+    {sheet==='new'&&<WorkspaceDetail title={followUp?'Tugas tindak lanjut':'Tugas baru'} onClose={()=>{if(!busy)setSheet(undefined)}}>
+      {uncertainCreate ? <>
+        <p>Hasil simpan belum pasti. Pengiriman ulang menggunakan ID dan isi yang sama.</p>
+        <p><strong>{uncertainCreate.title}</strong></p>
+        {error&&<p role="alert">{error}</p>}
+        <button className="agenda-primary" type="button" disabled={busy||loading} onClick={()=>void sendTask(uncertainCreate,true)}>Coba ulang pengiriman</button>
+      </> : <form onSubmit={create}>
+        {followUp&&<p>Periksa judul, pilih penerima, dan tentukan tenggat. Tugas ini tidak menyalin catatan, checklist, atau lampiran dari tugas asal.</p>}
         <div className="agenda-fields">
           <label>Anggota penerima<select name="assignee" required defaultValue="">
             <option value="" disabled>Pilih anggota</option>
@@ -337,12 +387,12 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
             </option>)}
           </select></label>
           <label>Tenggat (waktu perangkat)<input type="datetime-local" name="dueAt" required/></label>
-          <label className="agenda-span">Judul tugas<input name="title" maxLength={160} required/></label>
+          <label className="agenda-span">Judul tugas<input name="title" maxLength={160} required defaultValue={followUp?.title??''}/></label>
           <label className="agenda-span">Rincian tugas<textarea name="description" rows={3} maxLength={2000}/></label>
         </div>
         {error&&<p role="alert">{error}</p>}
         <button className="agenda-primary" disabled={busy||loading} type="submit">Simpan tugas</button>
-      </form>
+      </form>}
     </WorkspaceDetail>}
   </>
 }
