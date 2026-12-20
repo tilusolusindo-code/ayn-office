@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Kandidat staging privat d040fde · QA lulus (belum dipromosikan)
+
+[Branch integrasi terpisah](https://github.com/tilusolusindo-code/ayn-office/blob/4927624d790a7db92434a5a48814884d73c94578/docs/STAGING_CANDIDATE_D040FDE.md) menyimpan `4927624d790a7db92434a5a48814884d73c94578` dengan backend `0be09f2` dan blob frontend/tes Codex yang dipin persis ke `d040fde`, tanpa cherry-pick Analytics ulang. C03 offline `172dd2c` ada pada backend sesudahnya dan tidak terhubung ke runtime kandidat. Empat tes Chromium Analytics/GIS desktop dan mobile, typecheck, lint, build staging, serta budget 106.409 B JS / 6.269 B CSS lulus. Manifest output memberi 11 binding dan tanpa Cron/preview; tidak ada upload/promosi atau smoke edge kandidat ini. Staging tetap `3e206fe`. Sebelum promosi, pastikan pilihan pin terhadap HEAD Codex yang bergerak dan cek Access/binding/tag/rollback. Production **NO-GO**.
+
 ## C03 · hitungan aktivitas pada area rencana sintetis
 
 [Helper coverage fixture](../packages/contracts/src/geographic-fixture-coverage.ts) memverifikasi dua paket batas dan mengikat penyebut ke workspace, versi/checksum serta rentang WIB yang sama. Area rencana nol dipertahankan; aktivitas di luar rencana dan alasan lokasi tak terpetakan dicatat terpisah. Penyebut yang tidak diketahui, kosong, duplikat atau tidak cocok tidak mendapat rasio. Ini hitungan **aktivitas tercatat**, bukan kunjungan terverifikasi, dukungan politik atau hasil elektoral. Tidak ada API publik, mount Worker, perubahan frontend, jadwal atau staging. Tiga tes terfokus, lint dan typecheck lulus.
