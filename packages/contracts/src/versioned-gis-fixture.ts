@@ -1,0 +1,66 @@
+import {z} from 'zod'
+
+export const versionedGisFixtureId=z.string().regex(/^fixture-[a-z0-9-]{1,60}$/)
+export const versionedGisChecksum=z.string().regex(/^[a-f0-9]{64}$/)
+const id=z.string().regex(/^[a-z0-9][a-z0-9._-]{0,95}$/)
+const instant=z.iso.datetime({precision:3})
+const count=z.int().min(0)
+const date=z.iso.date()
+const period=z.strictObject({from:date,toExclusive:date}).refine(({from,toExclusive})=>from<toExclusive)
+const boundary=z.strictObject({
+  datasetId:versionedGisFixtureId,boundaryVersion:versionedGisFixtureId,
+  status:z.enum(['temporary','official_fixture']),crs:z.literal('EPSG:4326'),validFrom:date,validUntil:date.nullable(),
+})
+const release=z.strictObject({
+  origin:z.literal('synthetic_fixture'),releaseId:id,releasedOn:date,attribution:z.string().min(1).max(240),
+  usage:z.literal('fixture_only'),
+})
+const provenance=z.strictObject({release,checksumSha256:versionedGisChecksum})
+const boundaryDescription=z.strictObject({
+  boundary,provenance,step:z.enum(['published','archived']),official:z.literal(false),areaIds:z.array(id).min(1).max(64),
+})
+export const versionedGisPairQuery=z.strictObject({
+  beforeDataset:versionedGisFixtureId,beforeVersion:versionedGisFixtureId,
+  afterDataset:versionedGisFixtureId,afterVersion:versionedGisFixtureId,
+}).refine(o=>o.beforeDataset!==o.afterDataset||o.beforeVersion!==o.afterVersion)
+export const versionedGisPairResponse=z.strictObject({
+  synthetic:z.literal(true),before:boundaryDescription,after:boundaryDescription,
+})
+const projection=z.strictObject({
+  boundary,total:count,mapped:count,
+  byArea:z.array(z.strictObject({
+    areaId:id,counts:z.strictObject({pora:count,office_agenda:count,campaign:count}),
+  })).max(64),
+  unmatched:z.strictObject({missing:count,outside:count,edge:count,overlap:count}),
+})
+export const versionedGisReplayResponse=z.strictObject({
+  requestId:versionedGisChecksum,processedAt:instant,
+  payload:z.strictObject({
+    synthetic:z.literal(true),kind:z.literal('recorded_activity'),period,timezone:z.literal('Asia/Jakarta'),
+    source:z.strictObject({datasetId:id,datasetVersion:id}),factsCutoff:instant,
+    definition:z.literal('fixture-activity-boundary-replay-v1'),
+    before:projection,after:projection,provenance:z.strictObject({before:provenance,after:provenance}),
+    addedAreaIds:z.array(id).max(64),removedAreaIds:z.array(id).max(64),
+    changed:z.strictObject({movedBetweenAreas:count,gainedArea:count,lostArea:count,unmappedReasonChanged:count}),
+  }),
+})
+export const versionedGisAggregateLayer=z.enum(['registered_electors','polling_places','population'])
+const screenedCell=z.discriminatedUnion('state',[
+  z.strictObject({areaId:id,state:z.literal('provided'),count:z.int().min(10)}),
+  z.strictObject({areaId:id,state:z.literal('suppressed'),count:z.null()}),
+  z.strictObject({areaId:id,state:z.literal('not_supplied'),count:z.null()}),
+])
+export const versionedGisAggregateResponse=z.strictObject({
+  synthetic:z.literal(true),official:z.literal(false),kind:z.literal('separate_area_aggregate'),period,
+  timezone:z.literal('Asia/Jakarta'),layer:versionedGisAggregateLayer,releaseId:versionedGisFixtureId,
+  coverage:z.enum(['all_boundary_areas','partial']),unit:z.enum(['places','people_count']),
+  policy:z.literal('fixture-suppress-below-10'),
+  source:z.strictObject({
+    origin:z.literal('synthetic_fixture'),usage:z.literal('fixture_only'),dataset:versionedGisFixtureId,
+    edition:versionedGisFixtureId,publishedOn:date,attribution:versionedGisFixtureId,
+  }),
+  boundary:z.strictObject({datasetId:versionedGisFixtureId,versionId:versionedGisFixtureId,checksumSha256:versionedGisChecksum}),
+  cells:z.array(screenedCell).min(1).max(64),
+})
+export const versionedGisPath=(mandate:string,workspace:string)=>
+  '/api/v1/workspaces/'+encodeURIComponent(workspace)+'/gis/fixture/'+encodeURIComponent(mandate)

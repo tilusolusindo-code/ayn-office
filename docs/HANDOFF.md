@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Completion Sprint · API lintas sumber dan audit unduh
+
+C01: [tautan per entri](../apps/api/src/campaign/fixture-entry-link-routes.ts) memeriksa ulang izin Agenda kantor/Tugas, tanpa salin isi privat (3 tes). G04/G07: [pasangan versi, replay tetap dan layer agregat tersaring](../apps/api/src/gis/versioned-gis-fixture-routes.ts) via tiga GET berizin, koreksi tidak mengganti hasil lama (2 tes). V2-10: [GET metadata konsep](../apps/api/src/secretariat/fixture-document-concept-routes.ts) mengharuskan grant dokumen/mandat/sesi dan label berversi (3 tes). A08/A09: [POST download final](../apps/api/src/analytics/annual-executive-download-routes.ts) mengaudit persiapan PDF/XLSX sebelum merespons, bukan bukti penerimaan; audit gagal tidak mengeluarkan file (1 tes). Semua router ini fixture lokal, tidak dipasang ke Worker. [Kontrak](CODEX_FRONTEND_API_HANDOFF.md#delta-fixture--lineage-gis-konsep-dan-unduh) dan [matriks](V1_V3_ACCEPTANCE_MATRIX.md) diperbarui; **51,5/85 (61%)** tetap karena gerbang operasional/fisik belum ditutup. Tidak ada deployment.
+
 ## Completion Sprint · pemeriksaan LPJ/RAB dan buku event PORA
 
 [A07](../apps/api/src/analytics/annual-pora-finance-fixture.ts): cohort event selesai berdasar mulai-tahun WIB dan cutoff LPJ sintetis. Owner meninjau kecocokan versi/waktu snapshot final terhadap RAB disetujui dan buku organisasi per event; PA hanya status LPJ tanpa angka keuangan. Tiga tes PGlite memakai migrasi asli dan RLS. Agregat kas tahunan sengaja tidak dihitung: snapshot satu event bukan buku berdasarkan tanggal posting, dan linkage transfer belum ada. Tidak ada perubahan sumber, penyimpanan ulang, API, audit lampiran, atau deployment. [Matriks](V1_V3_ACCEPTANCE_MATRIX.md) tetap **51,5/85 (61%)**; A07 parsial. Belum ada kandidat lengkap untuk regresi menyeluruh atau staging final. OAuth live, Secret, consent, UAT perangkat dan tindakan pemilik tetap ditunda. Production **NO-GO**.

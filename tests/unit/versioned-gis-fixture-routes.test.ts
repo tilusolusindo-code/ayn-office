@@ -1,0 +1,158 @@
+import {readFile} from 'node:fs/promises'
+import {createHash} from 'node:crypto'
+import {PGlite} from '@electric-sql/pglite'
+import {afterAll,beforeAll,expect,it} from 'vitest'
+import {fixtureBoundaryRegistry} from '../../apps/api/src/gis/fixture-boundary-registry'
+import {fixtureLocationLedger} from '../../apps/api/src/gis/fixture-location-ledger'
+import {persistFixtureGeographicReplay} from '../../apps/api/src/gis/fixture-geographic-replay-snapshot'
+import {checksumGeographicBoundaryFixture} from '../../packages/contracts/src/geographic-boundary-provenance'
+
+import {sessionCookie} from '../../apps/api/src/access/auth'
+import {fixtureAreaAggregateReleases} from '../../apps/api/src/gis/fixture-area-aggregate-release'
+import {versionedGisFixtureRoutes} from '../../apps/api/src/gis/versioned-gis-fixture-routes'
+import {versionedGisAggregateResponse,versionedGisPairResponse,versionedGisPath,versionedGisReplayResponse} from '../../packages/contracts/src/versioned-gis-fixture'
+
+let db:PGlite
+let requestId:string
+let app:ReturnType<typeof versionedGisFixtureRoutes>
+const workspaceId='fixture-office'
+const owner='fixture-owner'
+const pa='fixture-pa'
+const other='fixture-other-owner'
+const tokens:Record<string,string>={[owner]:'1',[pa]:'2',[other]:'3'}
+const token=(person:string)=>tokens[person]!.repeat(64)
+const expiry=Math.floor(Date.now()/1000)+3600
+const actor=(subject=owner)=>({
+  workspaceId:subject===other?'fixture-other':workspaceId,identity:{subject,email:subject+'@example.invalid',expiresAt:expiry},
+  mandateId:subject+'-mandate',idHash:createHash('sha256').update(token(subject)).digest('hex'),
+})
+const before={datasetId:'fixture-dapil',versionId:'fixture-v1'}
+const after={datasetId:'fixture-dapil',versionId:'fixture-v2'}
+const future={datasetId:'fixture-dapil',versionId:'fixture-v3'}
+const cutoff='2027-01-02T18:00:00.000Z'
+const input={from:'2027-01-01',toExclusive:'2027-01-02',asOf:cutoff,before,after}
+const occurredAt='2026-12-31T17:00:00.000Z'
+const geometry=(key:typeof before,area:string)=>({
+  boundary:{synthetic:true,workspaceId,datasetId:key.datasetId,boundaryVersion:key.versionId,
+    status:'temporary',crs:'EPSG:4326',validFrom:'2027-01-01',validUntil:null,
+    areas:[{id:area,rectangles:[[[0,0],[1,1]]]}]},
+  release:{origin:'synthetic_fixture',releaseId:'fixture-release',releasedOn:'2026-12-31',
+    attribution:'Synthetic local evidence',usage:'fixture_only'},
+})
+const activity={
+  source:'pora' as const,id:'fixture-activity',occurredAt,
+  location:{kind:'recorded' as const,coordinates:[0.5,0.5] as [number,number],administrativeCode:'fixture-code'},
+}
+const initial={workspaceId,revision:1,sourceRef:'fixture-ingest',precisionM:6,recordedAt:'2027-01-02T17:00:00.000Z',activity}
+
+beforeAll(async()=>{
+  db=new PGlite()
+  for(const name of ['0001_iam_foundation','0003_iam_lifecycle'])
+    await db.exec(await readFile(new URL('../../database/postgres/'+name+'.sql',import.meta.url),'utf8'))
+  for(const name of ['gis-location-ledger','gis-boundary-registry','gis-geographic-replay-snapshot','gis-area-aggregate-release'])
+    await db.exec(await readFile(new URL('../fixtures/'+name+'.sql',import.meta.url),'utf8'))
+  await db.exec("INSERT INTO ayn_office.workspaces VALUES ('fixture-office','Synthetic office'),('fixture-other','Separate office')")
+  for(const subject of [owner,pa,other]){
+    const current=actor(subject)
+    await db.query('INSERT INTO ayn_office.identities VALUES ($1,$2,1)',[subject,current.identity.email])
+    await db.query('INSERT INTO ayn_office.sessions(id_hash,subject,started_at,expires_at) VALUES ($1,$2,1,$3)',
+      [current.idHash,subject,expiry])
+  }
+  await db.query(`INSERT INTO ayn_office.mandates(id,subject,workspace_id,role,parent_id,starts_at,expires_at)
+    VALUES ('fixture-owner-mandate','fixture-owner','fixture-office','owner',NULL,1,$1),
+      ('fixture-pa-mandate','fixture-pa','fixture-office','assistant','fixture-owner-mandate',1,$1),
+      ('fixture-other-owner-mandate','fixture-other-owner','fixture-other','owner',NULL,1,$1)`,[expiry])
+  expect(await fixtureLocationLedger(db).append(initial)).toMatchObject({status:'recorded'})
+  await db.exec('SET ROLE ayn_gis_fixture_registrar')
+  const r=fixtureBoundaryRegistry(db)
+  for(const [version,area] of [[before,'fixture-west'],[after,'fixture-east'],[future,'fixture-future']] as const){
+    const data=geometry(version,area)
+    expect(await r.propose(actor(),{...data,checksumSha256:await checksumGeographicBoundaryFixture(data)}))
+      .toMatchObject({status:'recorded'})
+    if(version===future)continue
+    expect(await r.transition(actor(pa),{version,step:'reviewed',decisionRef:'fixture-review'}))
+      .toMatchObject({status:'recorded'})
+    expect(await r.transition(actor(),{version,step:'published',decisionRef:'fixture-publish'}))
+      .toMatchObject({status:'recorded'})
+  }
+  expect(await r.transition(actor(),{version:before,step:'archived',decisionRef:'fixture-archive'}))
+    .toMatchObject({status:'recorded'})
+  const capture=await persistFixtureGeographicReplay(db,actor(),input)
+  if(capture.status!=='recorded')throw new Error('Cannot seed replay fixture')
+  requestId=capture.snapshot.requestId
+  const boundaryData=geometry(after,'fixture-east')
+  expect(await fixtureAreaAggregateReleases(db).append(actor(),{
+    synthetic:true,layer:'registered_electors',releaseId:'fixture-aggregate',
+    period:{from:input.from,toExclusive:input.toExclusive},
+    source:{origin:'synthetic_fixture',usage:'fixture_only',dataset:'fixture-dpt',edition:'fixture-jan',
+      publishedOn:'2027-01-02',attribution:'fixture-attribution'},
+    boundary:{...after,checksumSha256:await checksumGeographicBoundaryFixture(boundaryData)},
+    cells:[{areaId:'fixture-east',count:7}],
+  })).toEqual({status:'recorded'})
+  const verify=async(subject?:string)=>subject&&Object.hasOwn(tokens,subject)?actor(subject).identity:undefined
+  app=versionedGisFixtureRoutes(verify,db)
+},20000)
+afterAll(async()=>{await db?.close()})
+
+const origin='https://ayn-gis-fixture.example.invalid'
+const env={APP_MODE:'development',ACCESS_TEAM_DOMAIN:'ayn-fixture.cloudflareaccess.com',ACCESS_AUDIENCE:'a'.repeat(64)}
+const base=versionedGisPath(owner+'-mandate',workspaceId)
+const ownerReplay=()=>base+'/replays/'+requestId
+const aggregatePath=base+'/area-aggregates/registered_electors/fixture-aggregate'
+const pair=(a=after)=>base+'/boundary-pair?'+new URLSearchParams({
+  beforeDataset:before.datasetId,beforeVersion:before.versionId,afterDataset:a.datasetId,afterVersion:a.versionId,
+})
+function request(path:string,subject:string|null=owner,method='GET',mode='development'){
+  const url=new URL(path,origin)
+  if(url.origin!==origin||!path.startsWith('/')||path.startsWith('//'))throw new Error('Only synthetic relative paths')
+  const headers=new Headers()
+  if(subject){headers.set('Cf-Access-Jwt-Assertion',subject);headers.set('Cookie',sessionCookie+'='+token(subject))}
+  return app.fetch(new Request(url,{method,headers}),{...env,APP_MODE:mode})
+}
+
+it('reads the explicitly selected archived/published pair and frozen cutoff, without recalculating or exposing facts',async()=>{
+  const pairResponse=await request(pair())
+  expect(pairResponse.headers.get('cache-control')).toBe('no-store')
+  expect(versionedGisPairResponse.parse(await pairResponse.json())).toMatchObject({
+    synthetic:true,before:{step:'archived',areaIds:['fixture-west']},after:{step:'published',areaIds:['fixture-east']},
+  })
+  expect((await request(pair(future))).status).toBe(404)
+  expect((await request(pair()+'&afterVersion=fixture-v3')).status).toBe(400)
+  const first=await request(ownerReplay())
+  expect(first.status).toBe(200)
+  const data=versionedGisReplayResponse.parse(await first.json())
+  expect(data).toMatchObject({requestId,payload:{
+    timezone:'Asia/Jakarta',factsCutoff:cutoff,before:{mapped:1},after:{mapped:1},changed:{movedBetweenAreas:1},
+  }})
+  expect(JSON.stringify(data)).not.toContain(JSON.stringify(activity.id))
+  expect(data).not.toHaveProperty('factHash')
+  await db.exec('RESET ROLE')
+  expect(await fixtureLocationLedger(db).append({...initial,revision:2,recordedAt:'2027-01-04T17:00:00.000Z',
+    precisionM:null,correctionReason:'withheld',activity:{...activity,location:{kind:'missing',reason:'withheld'}}}))
+    .toMatchObject({status:'recorded'})
+  await db.exec('SET ROLE ayn_gis_fixture_registrar')
+  expect(await (await request(ownerReplay())).json()).toEqual(data)
+  expect((await db.query('SELECT count(*)::int AS n FROM ayn_gis_fixture.geographic_replay_snapshots')).rows)
+    .toEqual([{n:1}])
+})
+
+it('keeps screened aggregate layers separate and denies paths outside the authenticated fixture scope',async()=>{
+  const response=await request(aggregatePath)
+  const aggregate=versionedGisAggregateResponse.parse(await response.json())
+  expect(aggregate).toMatchObject({kind:'separate_area_aggregate',official:false,unit:'people_count',
+    cells:[{areaId:'fixture-east',state:'suppressed',count:null}]})
+  expect((await request(aggregatePath.replace('registered_electors','candidate_results'))).status).toBe(404)
+  expect((await request(ownerReplay(),null)).status).toBe(401)
+  expect((await request(ownerReplay(),other)).status).toBe(404)
+  expect((await request(ownerReplay(),pa)).status).toBe(404)
+  const otherReplay=versionedGisPath(other+'-mandate','fixture-other')+'/replays/'+requestId
+  expect((await request(otherReplay,other)).status).toBe(404)
+  expect((await request(ownerReplay()+'?asOf=2027-01-02T18:00:00.000Z')).status).toBe(400)
+  expect((await request(ownerReplay(),owner,'POST')).status).toBe(404)
+  expect((await request(ownerReplay(),owner,'GET','production')).status).toBe(404)
+  await db.exec('RESET ROLE')
+  await db.query('UPDATE ayn_office.sessions SET revoked_at=2 WHERE subject=$1',[owner])
+  await db.exec('SET ROLE ayn_gis_fixture_registrar')
+  expect((await request(ownerReplay())).status).toBe(404)
+  expect((await request(aggregatePath)).status).toBe(404)
+})
