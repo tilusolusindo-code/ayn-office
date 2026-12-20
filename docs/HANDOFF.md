@@ -1,5 +1,11 @@
 # Development Handoff
 
+## V3.1 · replay geografis fixture
+
+[Kontrak/replay offline](../packages/contracts/src/geographic-history.ts) menerima fakta lokasi terpisah dari batas, dua versi, dan periode WIB. Menghitung delta area dan hitungan per sumber; edge, tumpang tindih, luar batas dan lokasi kosong tetap terpisah. Input lama tidak ditulis; urutan versi bisa dibalik, repeat deterministik, ID duplikat dan workspace berbeda ditolak. Adapter hanya menerima persegi panjang sintetis EPSG:4326, tanpa importer resmi, data elektoral, database, route/API, atau perubahan UI. G04/G05 parsial di [roadmap](V2_V3_PRODUCT_ROADMAP.md), bukan bukti manajemen Dapil atau histori cloud.
+
+Bukti: 5 tes `geographic-history.test.ts` lulus dan lint kedua file lulus. [Satu daftar tindakan manual](V1_V3_MANUAL_GATES.md) memisahkan kebutuhan UAT/izin/sumber dari pekerjaan sintetis. Tidak ada artefak runtime staging baru dari increment offline ini. Production **NO-GO**.
+
 ## Arah produk V3.1–V3.3 · 20 Desember 2026
 
 [Product Blueprint](PRODUCT_BLUEPRINT.md#arah-produk-v31v33) dan [roadmap](V2_V3_PRODUCT_ROADMAP.md#ekstensi-v3--arah-produk-20-desember-2026) merekam perubahan arah; baseline tetap 61 dan empat nama milestone V3 lama mempunyai alias B-V3.x. Pada checkpoint audit `f3449e51`, skor baseline **V1 75%, V2 61%, V3 50%**. Ekstensi terpisah: **GIS & Electoral Intelligence 1/9 (11%)**, **Campaign Operations 0/4 (0%)**, **Organizational Performance & Annual Report 1,5/11 (14%)**. Nilai parsial tidak berarti tahapan baru sudah dieksekusi end-to-end.

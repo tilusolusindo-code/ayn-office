@@ -99,8 +99,8 @@ Tujuan: statistik geografis yang dapat dihitung ulang. Data dasar fakta kegiatan
 | G01 | Pengelola berizin dapat membuat, memeriksa dan mengarsipkan konfigurasi Dapil tanpa menyentuh fakta. Multi-Dapil bisa dipilih dan dibatasi per mandat. Uji lintas workspace dan mandat ditolak. | Belum, 0 |
 | G02 | Status sementara dan resmi dibedakan jelas. Promosi resmi memerlukan referensi resmi, tanggal berlaku, persetujuan dan audit; versi lama tetap bisa dibuka. Tidak ada aktivasi resmi otomatis. | Belum, 0 |
 | G03 | Setiap batas menyimpan versi, periode berlaku, CRS, atribusi, checksum, dan dataset. Validasi geometri; titik tepi/tumpang tindih/tanpa padanan ditangani dengan aturan eksplisit dan tidak terhitung diam-diam. | Belum, 0 |
-| G04 | Pilih dua versi dari Dapil yang sama atau terkait; tampilkan wilayah yang ditambah/dihapus serta hasil yang tidak dapat dipetakan. Uji fixture split/merge dan perubahan batas tanpa mengedit fakta. | Belum, 0 |
-| G05 | Jalankan ulang statistik historis untuk periode dan versi batas tertentu; hasil paralel memuat versi sumber/area, definisi, waktu proses dan jumlah tak terpetakan. Hasil lama dan hash fakta tetap, dan re-run tidak menambah duplikat. | Belum, 0 |
+| G04 | Pilih dua versi dari Dapil yang sama atau terkait; tampilkan wilayah yang ditambah/dihapus serta hasil yang tidak dapat dipetakan. Uji fixture split/merge dan perubahan batas tanpa mengedit fakta. | Parsial, 0,5: perbandingan split dan arah balik pada adapter fixture. Belum ada pemilih versi dalam aplikasi atau geometri resmi. |
+| G05 | Jalankan ulang statistik historis untuk periode dan versi batas tertentu; hasil paralel memuat versi sumber/area, definisi, waktu proses dan jumlah tak terpetakan. Hasil lama dan hash fakta tetap, dan re-run tidak menambah duplikat. | Parsial, 0,5: periode WIB dan proyeksi deterministik dengan provenance sumber/versi; belum ada snapshot simpan, hash fakta, atau job. |
 | G06 | Koordinat (atau alasan tidak tersedia) dan wilayah administratif dasar tersimpan independen dari versi Dapil dengan sumber, tanggal, presisi dan riwayat koreksi; transformasi batas tidak melakukan update/delete fakta. | Parsial, 0,5: ID lokasi sintetis sudah dipakai, belum ada penyimpanan dasar mandiri. |
 | G07 | Gunakan peta yang ada untuk lapisan PORA, kampanye, Agenda kantor, DPT, TPS, demografi agregat dan hasil pemilu historis. Tampilkan periode, satuan, sumber dan cakupan; filter versi/area/periode dan akses per lapisan; tidak membuka agenda privat. | Parsial, 0,5: PORA/Agenda pada katalog sintetis tersedia. Layer lain dan integrasi berversi belum ada. |
 | G08 | Storage/API agregat membedakan fakta sumber, hitungan kegiatan dan data elektoral. Uji bahwa penggantian batas hanya menambah proyeksi hasil; fixture memiliki versi resmi/simulasi yang jelas dan tidak memuat DPT individu. | Belum, 0 |
@@ -137,10 +137,10 @@ Pertahankan jalur operasional kampanye terpisah dari PORA dan agenda privat. Spe
 
 | Ekstensi | Kriteria | Selesai | Parsial | Belum | Terblokir | Skor |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| V3.1 GIS & Electoral Intelligence | 9 | 0 | 2 | 6 | 1 | 1/9 (**11%**) |
+| V3.1 GIS & Electoral Intelligence | 9 | 0 | 4 | 4 | 1 | 2/9 (**22%**) |
 | V3.2 Campaign Operations | 4 | 0 | 0 | 4 | 0 | 0/4 (**0%**) |
 | V3.3 Organizational Performance & Annual Report | 11 | 0 | 3 | 8 | 0 | 1,5/11 (**14%**) |
-| Total ekstensi | **24** | **0** | **5** | **18** | **1** | 2,5/24 (**10%**) |
+| Total ekstensi | **24** | **0** | **7** | **16** | **1** | 3,5/24 (**15%**) |
 
 ### Urutan berdasarkan dependensi
 
