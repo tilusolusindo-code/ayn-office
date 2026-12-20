@@ -237,6 +237,7 @@ function CashBook({base,eventId,book,currentBook,chooseBook,toggleBudget,budgetO
   const [divisionId,setDivisionId] = useState('')
   const [compose,setCompose]=useState(false)
   const [detailId,setDetailId]=useState('')
+  const [entryFilter,setEntryFilter]=useState<'all'|'actionable'>('all')
   const [direction,setDirection] = useState<'income'|'expense'>('income')
   const [after, setAfter] = useState<string>()
   const [draft, setDraft] = useState(() => crypto.randomUUID())
@@ -302,12 +303,16 @@ function CashBook({base,eventId,book,currentBook,chooseBook,toggleBudget,budgetO
   const balance = income - expense
   const ordered = (page?.entries??[]).toSorted((left,right)=>right.occurredOn.localeCompare(left.occurredOn))
 
+  const actionable=ordered.filter(item=>item.status==='pending'
+    ?item.allowedActions.some(action=>action==='approve'||action==='reject')
+    :item.status==='approved'&&item.allowedActions.includes('reconcile'))
+  const visibleEntries=entryFilter==='actionable'?actionable:ordered
   const entry=page?.entries.find(item=>item.id===detailId)
   const closeDetail=()=>{setDetailId('');setReview(undefined);setFailure('')}
   const closeCompose=()=>{setCompose(false);setFailure('');setDirection('income');setDivisionId('')}
 
   const groups=new Map<string,Entry[]>()
-  for(const item of ordered) groups.set(item.occurredOn,[...(groups.get(item.occurredOn)??[]),item])
+  for(const item of visibleEntries) groups.set(item.occurredOn,[...(groups.get(item.occurredOn)??[]),item])
 
   return <div className="money-ledger">
     <section className="money-wallet" aria-label="Ringkasan kas">
@@ -332,7 +337,13 @@ function CashBook({base,eventId,book,currentBook,chooseBook,toggleBudget,budgetO
       <header className="money-feed-header"><h3 id="cash-recent-title">{after||page.next?'Transaksi di halaman ini':'Transaksi terbaru'}</h3>
         <button className="money-refresh" type="button" aria-label="Perbarui buku kas" disabled={busy} onClick={()=>{setReview(undefined);setAfter(undefined);refresh()}}><OfficeIcon name="refresh"/></button>
       </header>
-      {ordered.length===0&&<NativeState kind="empty" title="Belum ada transaksi pada buku kas ini" description="Gunakan Catat untuk menambah transaksi."/>}
+      <div className="money-segments money-segments--ledger" role="group" aria-label="Filter transaksi di halaman ini">
+        <button type="button" aria-pressed={entryFilter==='all'} onClick={()=>setEntryFilter('all')}>Semua</button>
+        <button type="button" aria-pressed={entryFilter==='actionable'} onClick={()=>setEntryFilter('actionable')}>Perlu tindakan ({actionable.length})</button>
+      </div>
+      {visibleEntries.length===0&&(entryFilter==='actionable'
+        ?<NativeState kind="empty" title="Tidak ada tindakan di halaman ini" description="Saldo tetap mencakup seluruh buku kas."/>
+        :<NativeState kind="empty" title="Belum ada transaksi pada buku kas ini" description="Gunakan Catat untuk menambah transaksi."/>)}
       {[...groups].map(([day,items])=><section className="money-day" key={day}>
         <h4><time dateTime={day}>{ledgerDate.format(new Date(day+'T00:00:00Z'))}</time></h4>
         <ul className="register-native-list money-rows" aria-label={'Transaksi '+day}>

@@ -46,3 +46,5 @@
  .money-rows .register-row-end { min-inline-size:0;max-inline-size:42vw; }
  .money-rows .register-row-end strong { font-size:clamp(.78rem,3.45vw,.94rem); }
 }
+
+.money-segments.money-segments--ledger {grid-template-columns:repeat(2,minmax(0,1fr))}

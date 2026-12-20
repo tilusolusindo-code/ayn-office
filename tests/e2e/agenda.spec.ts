@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { startAgendaHarness } from '../support/agenda'
 
@@ -26,6 +27,13 @@ test('PA menjadwalkan, mengubah, dan membatalkan agenda tersimpan lewat browser'
 
     const record = page.getByRole('article', { name: 'Rapat staf sintetis' })
     await expect(record.getByText('Ruang awal')).toBeVisible()
+    const download=page.getByRole('button',{name:'Unduh agenda (.ics)',exact:true})
+    const [calendar]=await Promise.all([page.waitForEvent('download'),download.click()])
+    expect(calendar.suggestedFilename()).toMatch(/^ayn-agenda-\d{4}-\d{2}-\d{2}\.ics$/)
+    const content=await readFile(await calendar.path(),'utf8')
+    expect(content).toContain('SUMMARY:Rapat staf sintetis\r\n')
+    expect(content).not.toContain('Ruang awal')
+
     await page.getByRole('button', { name: 'Hari',exact:true }).click()
     await expect(record).toBeVisible()
     await expect(page.getByLabel('Kalender mingguan')).toHaveCount(0)
@@ -74,6 +82,7 @@ test('PA menjadwalkan, mengubah, dan membatalkan agenda tersimpan lewat browser'
     await record.getByRole('button',{name:/Rapat staf sintetis/}).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Batalkan' }).click()
     await expect(record.getByText('Dibatalkan', { exact: true })).toBeVisible()
+    await expect(download).toBeDisabled()
     await expect(page.getByLabel('Kalender mingguan').getByRole('button',{pressed:true})).not.toHaveAttribute('aria-label',/ada agenda/)
     await expect(page.getByRole('region',{name:'Peta agenda sintetis'})).toHaveCount(0)
     expect((await harness.database.prepare('SELECT status, version FROM agenda_entries').first()))

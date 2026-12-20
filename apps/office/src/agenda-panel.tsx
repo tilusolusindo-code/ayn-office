@@ -1,3 +1,4 @@
+import { agendaIcs,agendaIcsEntries } from './agenda-ics'
 import {DeskState} from './desk-system'
 import { agendaPage, agendaPath } from '@ayn/contracts'
 import type { AgendaEntry, sessionResponse } from '@ayn/contracts'
@@ -151,9 +152,32 @@ function AgendaList({endpoint,workspace,principal,from,to,first,next,period,date
   const dayEntries=agendaDayEntries(visible.filter(entry=>status==='all'||entry.status===status),dateRange.start,dateRange.end)
   const hasMore=Boolean(page?.next)
   const coverageId=useId()
+  const exportHint=useId()
   const uncertain=loadError?'Penanda belum dapat diperbarui.':loading?'Memuat penanda…':hasMore?'Penanda baru mencakup agenda yang dimuat.':''
   const selected=page?.entries.find(entry=>entry.id===detail)
   const mapEntries = agendaMapMarkers(dayEntries)
+  const exported=agendaIcsEntries(dayEntries)
+  const exportReason=loading?'Tunggu hingga agenda selesai dimuat.':loadError?'Muat ulang agenda sebelum mengunduh.':
+    hasMore?'Muat semua halaman sebelum mengunduh.':cancelling?'Tunggu hingga pembatalan selesai.':
+    !exported.length?'Tidak ada agenda aktif ruang kerja pada tampilan ini.':'Hanya judul dan waktu agenda aktif ruang kerja.'
+
+  function downloadCalendar() {
+    if (loading||loadError||hasMore||cancelling||!exported.length) return
+    let url=''
+    try {
+      url=URL.createObjectURL(new Blob([agendaIcs(exported)],{type:'text/calendar;charset=utf-8'}))
+      const link=document.createElement('a')
+      link.href=url
+      link.download='ayn-agenda-'+date+'.ics'
+      document.body.append(link)
+      try {link.click()} finally {link.remove()}
+    } catch {
+      setFeedback('Agenda belum dapat diunduh.')
+    } finally {
+      if (url) window.setTimeout(()=>URL.revokeObjectURL(url),1000)
+    }
+  }
+
 
   useEffect(() => {
     const controller = new AbortController()
@@ -241,6 +265,11 @@ function AgendaList({endpoint,workspace,principal,from,to,first,next,period,date
         {mapEntries.length>0&&<button className="calendar-icon-button" type="button" aria-expanded={mapOpen}
           aria-label={mapOpen?'Tutup peta agenda':'Lihat peta agenda'} onClick={()=>setMapOpen(value=>!value)}><OfficeIcon name="pin"/></button>}
       </header>
+      <div className="calendar-detail-actions">
+        <button className="calendar-today" type="button" aria-describedby={exportHint}
+          disabled={Boolean(loading||loadError||hasMore||cancelling||!exported.length)} onClick={downloadCalendar}>Unduh agenda (.ics)</button>
+        <p id={exportHint} className="calendar-partial">{exportReason}</p>
+      </div>
       {feedback&&<p role="status">{feedback}</p>}
       {loadError&&<DeskState kind="error" title={loadError} action="Coba lagi" onAction={reload}/>}
       {loading&&<DeskState kind="loading" title="Memuat agenda…"/>}
