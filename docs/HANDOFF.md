@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Completion Sprint · Dot mengambil alih integrasi (13.02 WIB)
+
+Branch `integration/ayn-office-v1-v33` berawal dari backend `2783f11` + 28 blob Codex `f5f0b6e` terverifikasi; branch Codex, branch backend lama dan main utuh. V2-12: route native PostgreSQL baca-saja terpasang pada profil development kandidat, dengan scope sesi, workspace, mandat dan RLS. UI mempertahankan desain dan daftar aksi, memakai total cakupan mandat atau fallback yang dilabeli. 7 tes runtime/fixture dan 2 browser lulus. Enam tes UI Agenda (kontras light/dark, 320px, focus form dan regresi filter) dan build lokal lulus. [Preflight baseline](../tools/release/verify-staging-baseline-artifact.mjs) lulus 3 tes dan menolak metadata placeholder; bukan izin deploy. Matriks **52/85 (61%)**, terpisah dari cakupan implementasi/kesiapan rilis. Belum ada perubahan staging, Secret, Google live, Cron, billing, atau UAT fisik. Production NO-GO.
+
 ## Completion Sprint · QA kandidat lokal 13.00 WIB
 
 [Rekap dan provenance tes](CODEX_CANDIDATE_LOCAL_QA.md): Codex `f5f0b6e` lulus 8 browser compiled-preview + 2 GIS dev + 2 bridge dev setelah dependency `zod` dikoreksi. Kandidat gabungan source backend `569a574` lulus typecheck, 4 tes jadwal provider, dan build staging-profile **lokal**; budget 108.443 B JS / 6.269 B CSS gzip, tanpa rute/panel fixture, Cron atau provider. V3-10 ditutup untuk fungsi filter rentang WIB 1–32 hari dan wilayah pada fixture desktop/mobile; bukan geometri resmi atau UAT fisik. [Matriks](V1_V3_ACCEPTANCE_MATRIX.md) **52/85 (61%)**, V3 **53%**. Belum merupakan regresi menyeluruh pada kandidat final: UI Codex belum menggunakan semua API fixture baru, dan route/schema operasional, izin dan sumber yang tersisa, serta UAT final tidak dianggap selesai. Staging tidak diubah; production NO-GO.

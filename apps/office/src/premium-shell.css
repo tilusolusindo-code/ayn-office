@@ -9,9 +9,9 @@
 .native-workspace[data-workbench] .executive-sidebar a[aria-current="page"] { box-shadow:none; color:var(--desk-accent); background:var(--desk-accent-soft); }
 .native-workspace[data-workbench] .executive-sidebar a { border-radius:10px; }
 .native-workspace[data-workbench] .executive-bottom { background:var(--desk-paper); border-color:var(--desk-line); }
-.native-workspace[data-workbench] .executive-bottom a[aria-current="page"] { color:var(--desk-accent); }
+.native-workspace[data-workbench] .executive-bottom a[aria-current="page"] { color:var(--office-accent); }
 .native-workspace[data-workbench] .executive-bottom a[aria-current="page"]::before { display:none; }
-.native-workspace[data-workbench] .executive-bottom a[aria-current="page"] .office-icon { background:var(--desk-accent-soft); border-radius:8px; box-shadow:0 0 0 4px var(--desk-accent-soft); }
+.native-workspace[data-workbench] .executive-bottom a[aria-current="page"] .office-icon { background:var(--desk-subtle); border-radius:8px; box-shadow:0 0 0 4px var(--desk-subtle); }
 .desk-menu .desk-menu-group ul { padding-inline:0; border:0; }
 .desk-menu .desk-menu-group li a { min-height:53px; padding-inline:12px; }
 .desk-menu .desk-menu-group .desk-mark { width:30px; height:30px; margin-block:2px; }

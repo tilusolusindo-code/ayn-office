@@ -1,4 +1,4 @@
-import {agendaPage,agendaPath,approvalPath,approvalsPage,financePage,financePath,teamPath,teamTasksPage} from '@ayn/contracts'
+import {agendaPage,agendaPath,approvalPath,approvalsPage,executiveBriefingPath,executiveBriefingRuntimeResponse,financePage,financePath,teamPath,teamTasksPage} from '@ayn/contracts'
 import {lazy,Suspense,useId,useState} from 'react'
 import type {ReactNode} from 'react'
 import {mandateLabel} from './access-labels'
@@ -74,8 +74,10 @@ function WorkspaceReport({mandate,go,drill}:{mandate:AccessMandate;go:DeskNaviga
   const agenda=useOfficePage(agendaPath(mandate.workspaceId)+'?'+new URLSearchParams({from:period.start.toISOString(),to:period.end.toISOString()}),agendaPage)
   const tasks=useOfficePage(teamPath(mandate.id)+'/tasks',teamTasksPage)
   const approvals=useOfficePage(approvalPath(mandate.id),approvalsPage)
+  const briefing=useOfficePage(executiveBriefingPath(mandate.workspaceId)+'?'+new URLSearchParams({mandateId:mandate.id}),executiveBriefingRuntimeResponse)
+  const totals=briefing.loading?undefined:briefing.page
   return <>
-    <button className="native-secondary" type="button" onClick={()=>{setAsOf(new Date());agenda.refresh();tasks.refresh();approvals.refresh()}}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Perbarui agenda dan antrean</span></button>
+    <button className="native-secondary" type="button" onClick={()=>{setAsOf(new Date());agenda.refresh();tasks.refresh();approvals.refresh();briefing.refresh()}}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Perbarui agenda dan antrean</span></button>
     <DeskSection title="Agenda resmi" kicker={agendaView==='day'?'Hari pilihan · WIB':'Bulan pilihan · WIB'} action={<DeskLink to="agenda-title" go={go}>Sumber: Agenda</DeskLink>}>
       <label className="executive-report-date">Tanggal laporan agenda <input type="date" value={dateDraft}
         required min={firstReportDay} max={lastReportDay} aria-invalid={dateInvalid||undefined}
@@ -105,9 +107,9 @@ function WorkspaceReport({mandate,go,drill}:{mandate:AccessMandate;go:DeskNaviga
     </Suspense>}
     <DeskSection title="Tugas tim" kicker="Antrean mandat" action={<DeskLink to="team-office-title" go={go}>Sumber: Tugas</DeskLink>}>
       <Result what="tugas" result={tasks}>{page=>{
-        const counts=reportTasks(page.entries,asOf)
+        const counts=totals?.tasks??reportTasks(page.entries,asOf)
         return <><Metrics items={[['Belum selesai',counts.open],['Lewat tenggat',counts.overdue],['Diajukan untuk ditinjau',counts.submitted]]}
-          scope={reportScope(page.next)+' Tenggat dihitung per '+formatWib(asOf)+'. Tugas selesai tidak dihitung.'}/>
+          scope={totals?'Seluruh tugas yang dapat dibaca pada mandat ini · Per '+formatWib(totals.asOf)+'. Daftar tindakan tetap dari halaman aktif.':reportScope(page.next)+' Tenggat dihitung per '+formatWib(asOf)+'. Tugas selesai tidak dihitung.'}/>
           <NextActions title="Tugas yang bisa ditindak" rows={executiveTaskQueue(page.entries)} dateLabel="Tenggat"
             onOpen={itemId=>drill('team-office-title',{mandateId:mandate.id,itemId})}/>
         </>
@@ -115,8 +117,8 @@ function WorkspaceReport({mandate,go,drill}:{mandate:AccessMandate;go:DeskNaviga
     </DeskSection>
     <DeskSection title="Persetujuan" kicker="Antrean mandat" action={<DeskLink to="approval-title" go={go}>Sumber: Persetujuan</DeskLink>}>
       <Result what="persetujuan" result={approvals}>{page=>
-        <><Metrics items={[['Dapat Anda putuskan',reportApprovals(page.entries)]]}
-          scope={reportScope(page.next)+' Hanya pengajuan yang bisa Anda putuskan.'}/>
+        <><Metrics items={[['Dapat Anda putuskan',totals?.approvals.pendingReview??reportApprovals(page.entries)]]}
+          scope={totals?'Seluruh pengajuan yang dapat Anda putuskan pada mandat ini · Per '+formatWib(totals.asOf)+'. Daftar tindakan tetap dari halaman aktif.':reportScope(page.next)+' Hanya pengajuan yang bisa Anda putuskan.'}/>
           <NextActions title="Pengajuan yang bisa diputuskan" rows={executiveApprovalQueue(page.entries)} dateLabel="Diajukan"
             onOpen={itemId=>drill('approval-title',{mandateId:mandate.id,itemId})}/>
         </>

@@ -1,3 +1,4 @@
+import {executiveBriefingRoutes} from './analytics/executive-briefing-routes'
 import {productionEnvironment, type PostgresProductionBindings} from './postgres-production-policy'
 import {HEALTH_PATH} from '@ayn/contracts'
 import {Hono} from 'hono'
@@ -124,7 +125,10 @@ export function createPostgresStaging(
     }}
   }))
   app.route('/',agendaRoutes(requestIdentity,(env,identity,hash,workspace)=>postgresAgenda(database(env),identity,hash,workspace)))
-  if (profile==='development') app.route('/',agendaAnalyticsRoutes(requestIdentity,database))
+  if (profile==='development') {
+    app.route('/',agendaAnalyticsRoutes(requestIdentity,database))
+    app.route('/',executiveBriefingRoutes(requestIdentity,database))
+  }
   app.route('/',googleRoutes(requestIdentity,googleFetch,{
     connection:(env,identity,hash)=>postgresGoogle(database(env),identity,hash),
     imports:(env,identity,hash,workspace)=>postgresGoogleImport(database(env),identity,hash,workspace),
