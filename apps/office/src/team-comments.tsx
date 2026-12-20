@@ -1,3 +1,4 @@
+import {OfficeIcon} from './office-icon'
 import { teamCommentCreate, teamCommentsPage } from '@ayn/contracts'
 import type { TeamCommentsPage } from '@ayn/contracts'
 import { useEffect, useState } from 'react'
@@ -93,7 +94,7 @@ function CommentThread({ endpoint, assignmentGeneration }: { endpoint: string; a
     <div className="mt-3">
       {error && <p role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}
-      <button type="button" disabled={loading || saving} onClick={() => { setError(''); reload() }}>Perbarui komentar</button>
+      <button type="button" disabled={loading || saving} onClick={() => { setError(''); reload() }}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Perbarui komentar</span></button>
       {loading && <p role="status">Memuat komentar…</p>}
       {!loading && page && (
         <>

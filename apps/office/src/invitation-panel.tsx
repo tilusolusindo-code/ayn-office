@@ -255,7 +255,7 @@ function MandateInvitations({ mandate, handoverRevision }: { mandate: AccessMand
           <div className="native-ops-toolbar">
             <h3 id="invitation-history">Riwayat undangan</h3>
             {selected && <button type="button" className="agenda-primary" disabled={busy} onClick={()=>{setMessage('');setCreating(true)}}>Buat undangan</button>}
-            <button type="button" disabled={busy} onClick={() => { setMessage(''); refresh() }}>Perbarui riwayat</button>
+            <button type="button" disabled={busy} onClick={() => { setMessage(''); refresh() }}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Perbarui riwayat</span></button>
           </div>
           {!list.entries.length && <DeskState kind="empty" title="Belum ada undangan dari mandat ini."/>}
           <ul className="native-ops-list">

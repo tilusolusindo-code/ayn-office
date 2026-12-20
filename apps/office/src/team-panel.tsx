@@ -231,15 +231,14 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
   const unfinished=tasks?.entries.filter(task=>task.status!=='completed').length
 
   return <>
-    <div className="queue-tools">
+    <div className="queue-tools queue-team-tools">
       <div className="queue-segments" role="group" aria-label="Penugasan">
         <button type="button" aria-pressed={view==='all'} onClick={()=>setView('all')}>Semua</button>
         <button type="button" aria-pressed={view==='mine'} onClick={()=>setView('mine')}>Tugas saya</button>
         {manager&&<button type="button" aria-pressed={view==='team'} onClick={()=>setView('team')}>Tim</button>}
       </div>
       <div className="queue-actions">
-        {manager&&<button className="queue-quiet queue-icon" type="button" aria-label="Anggota" title="Anggota" onClick={()=>setSheet('members')}><OfficeIcon name="person"/></button>}
-        {manager&&Boolean(team?.entries.length)&&<button className="agenda-primary queue-main-action" type="button" onClick={()=>setSheet('new')}><span aria-hidden="true">+</span> Tugas baru</button>}
+        {manager&&Boolean(team?.entries.length)&&<button className="agenda-primary queue-main-action" type="button" onClick={()=>setSheet('new')}><OfficeIcon name="plus"/> Tugas baru</button>}
       </div>
     </div>
     {loading&&<DeskState kind="loading" title="Memuat tugas…"/>}
@@ -247,13 +246,14 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
     {message&&!selectedTask&&!sheet&&<p role="status" className="queue-notice">{message}</p>}
     <div className={'task-workspace'+(selectedTask&&wide?' with-task-detail':'')}>
       <div className="queue-list">
-        <div className="queue-find">
+        <div className="queue-find queue-team-find">
           <label className="queue-search">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg>
             <input type="search" aria-label="Cari tugas" value={search} placeholder="Cari tugas"
               onChange={event=>setSearch(event.target.value)}/>
           </label>
-          <button className="queue-quiet queue-icon" type="button" aria-label={statusFilter!=='all'?'Filter aktif':'Filter'} title="Filter status" data-on={statusFilter!=='all'} onClick={()=>setSheet('filter')}><OfficeIcon name="menu"/></button>
+          <button className="queue-quiet queue-icon" type="button" aria-label={statusFilter!=='all'?'Filter aktif':'Filter'} title="Filter status" data-on={statusFilter!=='all'} onClick={()=>setSheet('filter')}><OfficeIcon name="tune"/></button>
+          {manager&&<button className="queue-quiet queue-icon" type="button" aria-label="Anggota" title="Anggota" onClick={()=>setSheet('members')}><OfficeIcon name="person"/></button>}
         </div>
         {tasks&&!loading&&<p className="queue-counts"><strong>{unfinished} aktif</strong>{Boolean(overdue)&&<> · <strong data-alert>{overdue} terlambat</strong></>}{(tasks.next||cursor)&&' · halaman ini'}</p>}
         {!loading&&tasks&&!visibleTasks.length&&<DeskState kind="empty" title={tasks.entries.length?
@@ -275,7 +275,7 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
           })}</ul>
         </section>)}
         <div className="queue-footer">
-          <button className="queue-quiet" type="button" disabled={busy||loading} onClick={()=>reload(cursor)}>Perbarui tugas</button>
+          <button className="queue-quiet queue-refresh" type="button" disabled={busy||loading} onClick={()=>reload(cursor)}><OfficeIcon name="refresh"/> Perbarui tugas</button>
           {cursor&&<button className="queue-quiet" type="button" disabled={loading} onClick={()=>{setSelected(undefined);reload()}}>Halaman awal</button>}
           {tasks?.next&&<button className="queue-quiet" type="button" disabled={loading} onClick={()=>{setSelected(undefined);reload(tasks.next)}}>Halaman tugas berikutnya</button>}
         </div>
@@ -291,7 +291,7 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
         {error&&<p role="alert">{error}</p>}
         {message&&<p role="status">{message}</p>}
         <div className="slice-action-group queue-detail-actions">
-          <button className="queue-quiet" type="button" disabled={busy||loading} onClick={()=>reload(cursor)}>Perbarui detail</button>
+          <button className="queue-quiet queue-refresh" type="button" disabled={busy||loading} onClick={()=>reload(cursor)}><OfficeIcon name="refresh"/> Perbarui detail</button>
           {selectedTask.allowedStatuses.map(status=><button type="button" className={selectedTask.status==='submitted'&&status!=='completed'?'queue-quiet queue-return':'agenda-primary'} key={status} disabled={busy||loading}
             onClick={()=>void transition(selectedTask,status)}>
             {status==='submitted'?'Ajukan pemeriksaan':status==='completed'?'Setujui tugas':

@@ -1,3 +1,4 @@
+import {OfficeIcon} from './office-icon'
 import { teamAttachmentMaxBytes, teamAttachmentMaxFiles, teamAttachmentsPage } from '@ayn/contracts'
 import type { TeamAttachmentsPage } from '@ayn/contracts'
 import { useEffect, useRef, useState } from 'react'
@@ -81,7 +82,7 @@ function AttachmentList({ endpoint, assignmentGeneration }: { endpoint: string; 
   return <div className="mt-3 grid gap-2">
     {error && <p role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}
-    <button type="button" disabled={loading || busy} onClick={() => { setError(''); refresh() }}>Perbarui lampiran</button>
+    <button type="button" disabled={loading || busy} onClick={() => { setError(''); refresh() }}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Perbarui lampiran</span></button>
     {loading && <p role="status">Memuat lampiran…</p>}
     {!loading && page && (page.assignmentGeneration !== assignmentGeneration
       ? <p role="alert">Penugasan telah berubah. Perbarui daftar tugas.</p>

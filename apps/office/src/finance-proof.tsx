@@ -1,3 +1,4 @@
+import {OfficeIcon} from './office-icon'
 import { financeProofMaxBytes, financeProofView } from '@ayn/contracts'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
@@ -58,7 +59,7 @@ function ProofView({endpoint}:{endpoint:string}) {
   }
 
   return <div className="desk-file-evidence-body">
-    <button type="button" disabled={busy||loading} onClick={refresh}>Perbarui bukti transaksi</button>
+    <button type="button" disabled={busy||loading} onClick={refresh}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Perbarui bukti transaksi</span></button>
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
     {loading && <p role="status">Memuat bukti transaksi…</p>}

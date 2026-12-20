@@ -59,7 +59,7 @@ function FinanceBooks({endpoint,canUsePersonal}:{endpoint:string;canUsePersonal:
       {page?.entries.map((entry) => <option value={entry.id} key={entry.id}>{entry.name}</option>)}
     </select></label>
     {loading && <p role="status" className="register-meta">Memuat pilihan event…</p>}
-    {error && <div className="register-state"><p role="alert">Pilihan event tidak dapat dimuat. Buku kas organisasi tetap dapat dibuka.</p><button type="button" onClick={refresh}>Muat ulang event</button></div>}
+    {error && <div className="register-state"><p role="alert">Pilihan event tidak dapat dimuat. Buku kas organisasi tetap dapat dibuka.</p><button type="button" onClick={refresh}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Muat ulang event</span></button></div>}
     {page?.next && <button type="button" disabled={loading} onClick={() => { setSelected(''); setAfter(page.next!); refresh() }}>Event berikutnya</button>}
     {after && <button type="button" disabled={loading} onClick={() => { setSelected(''); setAfter(undefined); refresh() }}>Event halaman awal</button>}
     </>}
@@ -185,7 +185,7 @@ function BudgetBook({ endpoint,scope }: { endpoint:string;scope:BudgetScope }) {
   }
 
   return <>
-    <button type="button" disabled={busy || loading} onClick={() => { setAfter(undefined); setRejecting(''); refresh() }}>Perbarui RAB</button>
+    <button type="button" disabled={busy || loading} onClick={() => { setAfter(undefined); setRejecting(''); refresh() }}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Perbarui RAB</span></button>
     {(failure || error) && <p role="alert">{failure || error}</p>}
     {loading && <p role="status">Memuat RAB…</p>}
     {page && !loading && <>

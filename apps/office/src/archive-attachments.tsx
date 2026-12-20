@@ -1,3 +1,4 @@
+import {OfficeIcon} from './office-icon'
 import { archiveAttachmentLimit, archiveAttachmentMaxBytes, archiveAttachmentPage } from '@ayn/contracts'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
@@ -65,7 +66,7 @@ function AttachmentList({endpoint,version}:{endpoint:string;version:number}) {
   }
 
   return <div className="desk-file-evidence-body">
-    <button type="button" disabled={busy||loading} onClick={refresh}>Perbarui lampiran arsip</button>
+    <button type="button" disabled={busy||loading} onClick={refresh}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Perbarui lampiran arsip</span></button>
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
     {loading && <p role="status">Memuat lampiran…</p>}

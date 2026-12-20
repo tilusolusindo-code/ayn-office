@@ -1,15 +1,12 @@
 # Runbook rilis dan pemulihan AYN Office V1
 
 Status: **runbook siap; production belum boleh deploy**. Semua kebutuhan
-pemilik digabung di [satu checklist](V1_OWNER_UAT.md). [Gerbang rilis](V1_RELEASE_GATE.md)
+pemilik digabung di [satu checklist](V1_DESIGN_LOCK_RELEASE_CHECKLIST.md). [Gerbang rilis](V1_RELEASE_GATE.md)
 adalah sumber keputusan. Lulus PWA bukan persetujuan desain atau aktivasi.
 
 ## 1. Bukti sebelum menyiapkan cutover
 
-- Bekukan SHA kandidat yang telah mengintegrasikan hasil Codex yang disetujui
-  pemilik. Tinjau diff frontend dari basisnya, termasuk logo asli, API,
-  dependensi, pipeline, dan file binding; jangan menimpa atau memindahkan
-  branch sumber Codex. Jalankan satu regresi final setelah integrasi.
+- Bekukan SHA kandidat yang memakai fondasi visual V1 yang disetujui pemilik. Pertahankan logo asli, kontrak API, dan isolasi binding. Tinjau diff final dan jalankan regresi kandidat apabila ada perubahan relevan.
 - Simpan SHA, versi Worker staging aktif, hasil Access/MFA/UAT, manifest,
   perangkat fisik, bukti Storage, provider dan lease, serta matriks mandat.
   Gunakan fixture sintetis pada staging, tidak pernah pada production.
@@ -69,7 +66,7 @@ adalah sumber keputusan. Lulus PWA bukan persetujuan desain atau aktivasi.
 
 | Gerbang | Bukti minimum untuk lanjut | Status saat runbook disusun |
 | --- | --- | --- |
-| Visual dan integrasi | SHA tampilan yang disetujui, scope modul lengkap, diff final memahami kontrak Agenda GIS dan manifest privat | Satu konflik HTML ditemukan lewat dry run. Branch Codex terbaru tidak sama dengan preview staging dan desain belum disetujui. [Rencana integrasi](V1_VISUAL_INTEGRATION.md) |
+| Visual dan integrasi | SHA tampilan yang disetujui, scope modul lengkap, diff final memahami kontrak Agenda GIS dan manifest privat | Fondasi visual V1 disetujui; bukan izin production. [Kunci desain dan checklist rilis](V1_DESIGN_LOCK_RELEASE_CHECKLIST.md). |
 | PWA dan Storage | UAT perangkat dan byte fixture mencakup perubahan yang benar-benar dipromosikan | Android/iPhone dan unggah-unduh staging lulus. Jangan ulangi tanpa perubahan relevan. |
 | Google dan Push | Persetujuan akun sintetis, OAuth/putus sambungan, notifikasi dua perangkat, pencabutan serta penutupan Cron | Operator belum menjalankan provider nyata. [Runbook provider](V1_PROVIDER_OPERATOR_RUNBOOK.md) |
 | Scanner dan retensi | Host yang biayanya terverifikasi, Service Auth/TOTP tetap, signature segar, audit/ACL, kegagalan tertutup | Engine lokal lulus; host Rp0 aktif dan transport live belum terbukti. [Pilihan scanner](SCANNER_HOSTING_RP0.md) |
@@ -83,8 +80,7 @@ disetujui, versi Worker sebelumnya dan rencana pemulihan, target/skema
 PostgreSQL, ID snapshot/waktu freeze, hasil restore ke lingkungan lain,
 watermark terakhir, bukti rekonsiliasi object+DB, hasil isolasi/performa,
 dan pihak yang memeriksa. Jangan memasukkan nilai secret atau snapshot
-mentah ke tiket/log. Hasil `ready:true` dari checker hanya evaluasi
-metadata, bukan persetujuan pemilik ataupun pemulihan yang sudah dilakukan.
+mentah ke tiket/log. Hasil `evidence-aligned-not-authorized` (exit 0) hanya menunjukkan bukti offline konsisten, bukan izin atau pemulihan yang sudah dilakukan. `blocked` (exit 2) berarti tahan cutover dan perbaiki bukti.
 
 ### Titik balik
 

@@ -75,6 +75,7 @@ export default function WorkspaceModules({session,focusOnMount,settings}:{sessio
   const active=selected && links.includes(selected) ? selected : null
   const menuOpen=selected===menu
   const inModule=Boolean(active)
+  const showBack=inModule&&!primary.some(([id])=>id===active)
   const activeLabel=targets.find(([id])=>id===active)?.[1]
   const mandate=session.mandates[0]
   const scoped=session.mandates.filter(item=>item.workspaceId===mandate?.workspaceId)
@@ -154,7 +155,7 @@ export default function WorkspaceModules({session,focusOnMount,settings}:{sessio
   }
 
   return (
-    <section className="workspace-modules executive-layout native-workspace" data-workbench={active||menuOpen?true:undefined} aria-label="Ruang kerja">
+    <section className="workspace-modules executive-layout native-workspace" data-workbench={active||menuOpen?true:undefined} data-top-level={!showBack?true:undefined} aria-label="Ruang kerja">
       <nav className="executive-sidebar" aria-label="Navigasi desktop">
         <a href={window.location.pathname} aria-current={!active&&!menuOpen?'page':undefined} onClick={event=>navigate(event,null)}><OfficeIcon name="home"/>Beranda</a>
         {groups.map(group=>{
@@ -165,7 +166,7 @@ export default function WorkspaceModules({session,focusOnMount,settings}:{sessio
         })}
       </nav>
       <div className="executive-main">
-      {(inModule||menuOpen)&&<div className="polish-subnav" aria-label={activeLabel??'Ruang kerja'}>
+      {showBack&&<div className="polish-subnav" aria-label={activeLabel??'Ruang kerja'}>
         <button type="button" onClick={goBack}><OfficeIcon name="back"/>Kembali</button>
       </div>}
       {!active&&!menuOpen&&<OfficeSummary mandate={mandate} agendaWorkspace={agendaWorkspace} finance={finance} go={navigate} heading={heading} links={links} />}

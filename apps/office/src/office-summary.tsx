@@ -120,7 +120,7 @@ function ActionQueue({mandate,now,go}:{mandate:AccessMandate;now:Date;go:DeskNav
       </DeskLink></li>
     </ul>
     {(approvals.error||tasks.error)&&<DeskState kind="error" title="Sebagian antrean belum dimuat" action="Coba lagi" onAction={()=>{if(approvals.error) approvals.refresh();if(tasks.error) tasks.refresh()}}/>}
-    {(approvals.page?.next||tasks.page?.next)&&<p className="desk-queue-note">Angka + adalah batas bawah dari halaman pertama.</p>}
+    {(approvals.page?.next||tasks.page?.next)&&<p className="desk-queue-note">Jumlah berdasarkan data yang sudah dimuat.</p>}
   </DeskSection>
 }
 

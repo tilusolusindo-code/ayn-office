@@ -1,3 +1,4 @@
+import {OfficeIcon} from './office-icon'
 import { ArchiveAttachments } from './archive-attachments'
 import { poraReportDraft, poraReportView } from '@ayn/contracts'
 import { useState } from 'react'
@@ -61,7 +62,7 @@ export function PoraReport({ endpoint }: { endpoint: string }) {
 
   return <section className="ops-report" aria-label="Laporan pertanggungjawaban">
     <div className="agenda-heading"><h5>LPJ event</h5>
-      <button type="button" disabled={busy||loading} onClick={()=>{setConfirm(false);refresh()}}>Muat ulang LPJ</button>
+      <button type="button" disabled={busy||loading} onClick={()=>{setConfirm(false);refresh()}}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Muat ulang LPJ</span></button>
     </div>
     {feedback && <p role="status">{feedback}</p>}
     {error && <p role="alert">{error}</p>}

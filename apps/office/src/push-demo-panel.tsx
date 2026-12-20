@@ -1,3 +1,4 @@
+import {OfficeIcon} from './office-icon'
 import { pushBrowserConfig,pushBrowserSubscription,pushClickResult,pushDemoDevice,pushDemoPath,pushDemoStatus } from '@ayn/contracts'
 import { useEffect,useState } from 'react'
 import type { FormEvent } from 'react'
@@ -183,7 +184,7 @@ export function PushDemoPanel() {
         </div><button className="agenda-primary">Simpan preferensi simulasi</button>
       </fieldset>
     </form>
-    {loadError&&<p role="alert">{loadError} <button type="button" onClick={()=>{setLoadError('');setTick(n=>n+1)}}>Muat ulang preferensi</button></p>}
+    {loadError&&<p role="alert">{loadError} <button type="button" onClick={()=>{setLoadError('');setTick(n=>n+1)}}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Muat ulang preferensi</span></button></p>}
     {message&&<p role="status">{message}</p>}
   </section>
 }

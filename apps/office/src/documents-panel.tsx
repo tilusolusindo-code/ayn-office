@@ -1,3 +1,4 @@
+import {OfficeIcon} from './office-icon'
 import { ArchiveAttachments } from './archive-attachments'
 import { documentCreate, documentDetail, documentHistory, documentList, documentUpdate } from '@ayn/contracts'
 import type { DocumentDetail, DocumentList } from '@ayn/contracts'
@@ -53,7 +54,7 @@ export function DocumentsPanel({ endpoint }: { endpoint:string }) {
   return <section className="files-browse" aria-label="Pusat dokumen">
     <div className="files-toolbar">
       <h3>Arsip kantor</h3>
-      <button className="files-icon-button" type="button" aria-label="Perbarui daftar" onClick={()=>navigate()}><FileGlyph type="refresh"/></button>
+      <button className="files-icon-button" type="button" aria-label="Perbarui daftar" onClick={()=>navigate()}><OfficeIcon name="refresh"/></button>
       {page && !loading && <button type="button" className="agenda-primary files-primary" aria-expanded={newOpen} onClick={()=>{setSelection(undefined);setNewOpen(true)}}>
         <FileGlyph type="plus"/>{kind==='document'?'Buat dokumen':'Buat template'}
       </button>}
@@ -206,7 +207,7 @@ function DocumentViewer({ endpoint,version,onSelect,onClose,onSaved }: {
   return <section className="desk-document-reading files-reader" aria-label="Detail dokumen">
     <div className="desk-toolbar files-reader-actions">
       <button className="files-text-button" type="button" onClick={onClose}>Tutup detail</button>
-      <button className="files-icon-button" type="button" aria-label="Perbarui dokumen" onClick={()=>{setConfirm(false);refresh()}} disabled={busy}><FileGlyph type="refresh"/></button>
+      <button className="files-icon-button" type="button" aria-label="Perbarui dokumen" onClick={()=>{setConfirm(false);refresh()}} disabled={busy}><OfficeIcon name="refresh"/></button>
       <button className="files-text-button" type="button" aria-expanded={history} onClick={()=>setHistory(!history)}>Riwayat versi</button>
       {version!==undefined && <button type="button" onClick={()=>onSelect()}>Buka versi terkini</button>}
     </div>

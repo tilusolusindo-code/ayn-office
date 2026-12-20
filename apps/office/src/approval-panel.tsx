@@ -196,7 +196,7 @@ function ApprovalWorkspace({ mandateId }: { mandateId: string }) {
           })}</ul>
         </section>)}
         <div className="queue-footer">
-          <button type="button" className="queue-quiet" disabled={busy||loading} onClick={()=>{setError('');reload()}}>Perbarui persetujuan</button>
+          <button type="button" className="queue-quiet" disabled={busy||loading} onClick={()=>{setError('');reload()}}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Perbarui persetujuan</span></button>
           {page?.next&&<button type="button" className="queue-quiet" disabled={busy||loading} onClick={()=>reload(page.next)}>Halaman pengajuan berikutnya</button>}
         </div>
       </div>

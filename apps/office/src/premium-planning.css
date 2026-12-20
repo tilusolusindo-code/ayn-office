@@ -74,3 +74,10 @@
  .premium-queue button.queue-record {column-gap:6px;padding-inline:4px}
  .premium-queue .queue-record-end time {max-inline-size:6.4em}
 }
+
+.queue-team-tools .queue-actions:empty {display:none}
+.queue-team-tools .queue-main-action {white-space:nowrap}
+.queue-team-tools .queue-main-action svg,.premium-queue .queue-refresh svg {inline-size:16px;block-size:16px;flex:none}
+.premium-queue .queue-team-find .queue-search {flex:1 1 auto;inline-size:auto;max-inline-size:28rem}
+.premium-queue .queue-team-find button.queue-icon {flex:none}
+.premium-queue button.queue-refresh {display:inline-flex;align-items:center;gap:5px}

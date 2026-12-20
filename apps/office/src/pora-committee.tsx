@@ -1,3 +1,4 @@
+import {OfficeIcon} from './office-icon'
 import { committeeDivisionCreate, committeeDivisionUpdate, committeeDivisionsPage, committeeHistoryPage, committeeMembersPage } from '@ayn/contracts'
 import type { CommitteeDivisionsPage } from '@ayn/contracts'
 import { useState } from 'react'
@@ -38,7 +39,7 @@ export function PoraCommittee({ endpoint, history }: { endpoint: string; history
     <section className="ops-committee" aria-label="Struktur kepanitiaan">
       <div className="agenda-heading">
         <h5 className="font-semibold">Divisi kepanitiaan</h5>
-        <button type="button" disabled={loading} onClick={() => move()}>Perbarui divisi</button>
+        <button type="button" disabled={loading} onClick={() => move()}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Perbarui divisi</span></button>
       </div>
       {loading && <p role="status">Memuat divisi…</p>}
       {message && <p role="status">{message}</p>}
@@ -161,7 +162,7 @@ function CommitteeMembers({ endpoint, division, clearDivision }: {
       <h5 className="font-semibold">{division ? 'Panitia · ' + division.name : 'Panitia aktif'}</h5>
       <div className="agenda-actions">
         {division && <button type="button" onClick={clearDivision}>Seluruh cakupan</button>}
-        <button type="button" disabled={loading} onClick={() => move()}>Perbarui panitia</button>
+        <button type="button" disabled={loading} onClick={() => move()}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Perbarui panitia</span></button>
       </div>
     </div>
     {loading && <p role="status">Memuat panitia…</p>}

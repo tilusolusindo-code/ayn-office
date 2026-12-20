@@ -36,7 +36,7 @@ export function CommerceDemo({endpoint}:{endpoint:string}) {
     }
   }
   return <section className="native-ops-body" aria-label="Perdagangan demo">
-    <header className="native-ops-toolbar"><h3>Simulasi transaksi</h3><button type="button" disabled={busy||loading} onClick={refresh}>Perbarui</button></header>
+    <header className="native-ops-toolbar"><h3>Simulasi transaksi</h3><button type="button" disabled={busy||loading} onClick={refresh}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Perbarui</span></button></header>
     <p className="native-ops-note">Kredit sintetis. Tidak ada pembayaran atau pengiriman barang.</p>
     {!action&&notice&&<p role="status">{notice}</p>}
     {loading&&<DeskState kind="loading" title="Memuat simulasi…"/>}

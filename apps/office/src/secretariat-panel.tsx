@@ -1,3 +1,4 @@
+import {OfficeIcon} from './office-icon'
 import { letterAssign, letterAssignees, letterCreate, lettersPage, secretariatPath } from '@ayn/contracts'
 import type { LettersPage } from '@ayn/contracts'
 import { useState } from 'react'
@@ -94,7 +95,7 @@ function Register({ endpoint }: { endpoint:string }) {
   return <div className="files-browse">
     <div className="files-toolbar">
       <h3>Ringkasan persuratan</h3>
-      <button className="files-icon-button" type="button" aria-label="Perbarui register" disabled={busy||loading} onClick={()=>move()}><FileGlyph type="refresh"/></button>
+      <button className="files-icon-button" type="button" aria-label="Perbarui register" disabled={busy||loading} onClick={()=>move()}><OfficeIcon name="refresh"/></button>
       {page&&!loading&&<button type="button" className="agenda-primary files-primary" onClick={()=>{setFailure('');setMessage('');setCompose(true)}}><FileGlyph type="plus"/>Catat surat</button>}
     </div>
     {message && !letter && <p role="status">{message}</p>}
@@ -179,7 +180,7 @@ function AssignmentForm({endpoint,version,busy,onSave,onCancel}: {
   }
   return <form className="agenda-editor" onSubmit={submit}>
     {loading && <p role="status">Memuat pilihan PA…</p>}
-    {error && <div className="register-state"><p role="alert">{error}</p><button type="button" onClick={refresh}>Muat ulang pilihan PA</button></div>}
+    {error && <div className="register-state"><p role="alert">{error}</p><button type="button" onClick={refresh}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Muat ulang pilihan PA</span></button></div>}
     {page && !loading && page.entries.length===0 && <p className="register-state">Tidak ada PA yang tersedia pada mandat ini.</p>}
     <fieldset className="agenda-fields" disabled={busy||loading}>
       <label>PA penerima<select name="assigneeId" required defaultValue=""><option value="" disabled>Pilih PA</option>

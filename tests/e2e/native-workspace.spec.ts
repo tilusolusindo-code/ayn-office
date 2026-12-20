@@ -20,6 +20,9 @@ test('ruang kerja native menjaga warna sistem, navigasi, dan lembar modal',async
     ['secretariat-title','Sekretariat'],['approval-title','Persetujuan administratif'],['gis-title','Peta wilayah']] as const){
     await page.evaluate(id=>{location.hash=id},hash)
     await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible()
+    const back=page.getByRole('button',{name:'Kembali',exact:true})
+    if(['agenda-title','team-office-title','approval-title'].includes(hash)) await expect(back).toHaveCount(0)
+    else await expect(back).toBeVisible()
     await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1)).toBe(true)
   }
   await expect(page.getByRole('region',{name:'Peta wilayah dan lokasi sintetis',includeHidden:true})).toHaveAttribute('data-map-state',/ready|fallback|schematic/)
@@ -62,6 +65,7 @@ test('ruang kerja native menjaga warna sistem, navigasi, dan lembar modal',async
   await expect(page.getByRole('heading',{name:'Keuangan',exact:true})).toBeVisible()
   await page.getByRole('button',{name:'Kembali',exact:true}).click()
   await expect(page.getByRole('heading',{name:'Ruang kerja',exact:true})).toBeFocused()
+  await expect(page.getByRole('button',{name:'Kembali',exact:true})).toHaveCount(0)
   await page.getByRole('navigation',{name:'Ruang kerja'}).getByRole('link',{name:'Keuangan',exact:true}).click()
   await expect(page.getByRole('heading',{name:'Keuangan',exact:true})).toBeFocused()
   await page.getByRole('button',{name:'Kembali',exact:true}).click()

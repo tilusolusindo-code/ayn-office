@@ -1,3 +1,4 @@
+import {OfficeIcon} from './office-icon'
 import {DeskState} from './desk-system'
 import {NativeSheet} from './native-ui'
 import { delegatedInvitationIssued, delegatedMandateHandover, delegatedMandateList, delegationPath } from '@ayn/contracts'
@@ -164,7 +165,7 @@ function MandateList({ mandate, onHandover }: MandatePanelProps) {
         </div>
       )}
       <div className="agenda-actions">
-        <button type="button" disabled={loading || saving} onClick={() => load()}>Muat ulang mandat</button>
+        <button type="button" disabled={loading || saving} onClick={() => load()}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Muat ulang mandat</span></button>
         {page?.next && <button type="button" disabled={loading || saving} onClick={() => load(page.next ?? undefined)}>Halaman berikutnya</button>}
       </div>
       {page && !loading && (page.entries.length ? (

@@ -61,7 +61,7 @@ function Programs({ base }: { base:string }) {
     <div className="pora-stream" hidden={tab!=='programs'}>
     <div className="native-ops-toolbar">
       <h3>Program</h3><div className="native-ops-toolbar">
-      <button type="button" disabled={loading} onClick={() => move()}>Perbarui program</button>
+      <button type="button" disabled={loading} onClick={() => move()}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Perbarui program</span></button>
       {page&&!loading&&<button type="button" className="agenda-primary" onClick={()=>setCreating(true)}>Buat program</button>}
     </div></div>
     {error&&<DeskState kind="error" title="Daftar program belum tersedia" detail={error} action="Coba lagi" onAction={refresh}/>}
@@ -129,7 +129,7 @@ function Events({ base,program }: {base:string;program?:Program}) {
       <h3>{program ? program.name : 'Event administratif'}</h3>
       <div className="native-ops-toolbar">
         {page?.canManage&&program&&isOpen(program.status)&&<button type="button" className="agenda-primary" onClick={()=>setCreating(true)}>Buat event</button>}
-        <button type="button" disabled={loading} onClick={() => move()}>Perbarui event</button>
+        <button type="button" disabled={loading} onClick={() => move()}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Perbarui event</span></button>
         {page && <button type="button" aria-expanded={map === 'all'} onClick={() => setMap(map === 'all' ? '' : 'all')}>
           {map === 'all' ? 'Tutup peta administratif' : 'Buka peta administratif'}
         </button>}
