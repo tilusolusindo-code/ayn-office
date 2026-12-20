@@ -86,7 +86,10 @@ it('renders only an authorized archived final, with stable totals, coverage and 
     return streams.flatMap(stream=>{
       if(!(stream instanceof PDFRawStream))return []
       const text=new TextDecoder().decode(decodePDFRawStream(stream).decode())
-      return [...text.matchAll(/<([\dA-F]+)> Tj/g)].map(m=>Buffer.from(m[1],'hex').toString('latin1'))
+      return [...text.matchAll(/<([\dA-F]+)> Tj/g)].map(([,caption])=>{
+        if(caption===undefined)throw new Error('Missing PDF text capture')
+        return Buffer.from(caption,'hex').toString('latin1')
+      })
     })
   }).join('\n')
   expect(captions).toContain('Total tahunan: 2026-01-01 sampai < 2027-01-01: 5 (365/365 hari)')

@@ -12,6 +12,9 @@ export const stagingV33MigrationNames=Object.freeze([
   '0039_annual_cash_classification.sql',
   '0040_gis_catalog_activity_counts.sql',
   '0041_annual_agenda_runtime.sql',
+  '0042_campaign_source_links.sql',
+  '0043_annual_agenda_download_audit.sql',
+  '0044_annual_cash_classification_preview.sql',
 ])
 const stage=Object.freeze({
   environment:'private-staging',
@@ -20,9 +23,11 @@ const stage=Object.freeze({
   supabaseProject:'nscbitmsewmixfcojaka',
   applicationRole:'ayn_staging_iam_agenda',
 })
-const capabilities=Object.freeze(['campaignRegister','annualCashClassification','gisCatalogActivityCounts','annualAgendaLifecycle'])
-const controls=Object.freeze(['catalogProbeReadOnly','noProductionChanges','noHistoricalOrRealDataImport','noRoleEscalation'])
-const expectedReceiptFields=['version','sourceCommit','observedAt','target','migrations','capabilities','controls']
+const capabilities=Object.freeze(['campaignRegister','annualCashClassification','gisCatalogActivityCounts','annualAgendaLifecycle',
+  'campaignSourceLinks','annualAgendaDownloadAudit','annualCashClassificationPreview'])
+const controls=Object.freeze(['catalogProbeReadOnly','noProductionChanges','noHistoricalOrRealDataImport','noRoleEscalation',
+  'cashClassificationPublishDisabled'])
+const expectedReceiptFields=['version','sourceCommit','observedAt','target','migrationOrder','migrations','capabilities','controls']
 const record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)
 const exact=(value,names)=>record(value)&&Object.keys(value).length===names.length&&names.every(name=>Object.hasOwn(value,name))
 const code=(value,length)=>typeof value==='string'&&value.length===length&&!/[^a-f0-9]/.test(value)
@@ -34,6 +39,8 @@ const maxAgeMs=24*60*60*1000
  * separately verified staging role/read-only catalog probe and reviewed source.
  * A structurally matching receipt is not proof that migrations ran in Cloudflare
  * or PostgreSQL, that a receipt is authentic, or that deployment is authorized.
+ * Cash classification preview is read-only; this receipt cannot verify a bank
+ * source or grant publication permissions.
  */
 export function verifyStagingV33Artifact(config,expectedAccess,expectedSource,receipt,now=Date.now()) {
   const checks=[]
@@ -47,12 +54,16 @@ export function verifyStagingV33Artifact(config,expectedAccess,expectedSource,re
   }:config
   checks.push(...verifyStagingBaselineArtifact(baseline,expectedAccess).checks)
 
-  if (!exact(receipt,expectedReceiptFields)||receipt.version!==1) {
+  if (!exact(receipt,expectedReceiptFields)||receipt.version!==2) {
     return {status:'blocked',checks:[...checks,'invalid-migration-receipt']}
   }
   if (!exact(expectedSource,['sourceCommit','migrations'])||!code(expectedSource.sourceCommit,40)
     || !code(receipt.sourceCommit,40)||receipt.sourceCommit!==expectedSource.sourceCommit) {
     checks.push('migration-source-commit-mismatch')
+  }
+  if (!Array.isArray(receipt.migrationOrder)||receipt.migrationOrder.length!==stagingV33MigrationNames.length
+    || stagingV33MigrationNames.some((name,index)=>receipt.migrationOrder[index]!==name)) {
+    checks.push('migration-order-mismatch')
   }
   const sourceHashes=expectedSource?.migrations
   const observedHashes=receipt.migrations

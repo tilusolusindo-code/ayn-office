@@ -2,12 +2,14 @@ import {DeskPageHeader,DeskState} from './desk-system'
 import {handoverContinuity} from './handover-continuity'
 import type {HandoverHistoryFilter} from './handover-continuity'
 import {formatWib} from './wib-display'
+import {useOfficePage} from './office-page'
 import './desk-admin.css'
 import './premium-operations.css'
 import { OfficeIcon } from './office-icon'
 import { NativeSheet } from './native-ui'
 import {
-  delegatedInvitationCreate, delegatedInvitationIssued, delegatedInvitationList, delegationPath, delegationScopes,
+  delegatedHandoverContinuity, delegatedHandoverContinuityPath, delegatedInvitationCreate, delegatedInvitationIssued,
+  delegatedInvitationList, delegationPath, delegationScopes,
 } from '@ayn/contracts'
 import type { DelegatedInvitationCreate, DelegatedInvitationList, DelegationScopes } from '@ayn/contracts'
 import { useEffect, useState } from 'react'
@@ -54,10 +56,23 @@ export function InvitationPanel({ mandates, active }: { mandates: AccessMandate[
   </section>
 }
 
+function HandoverValidity({mandateId,invitationId}:{mandateId:string;invitationId:string}) {
+  const check=useOfficePage(delegatedHandoverContinuityPath(mandateId,invitationId),delegatedHandoverContinuity)
+  const proof=check.page?.invitationId===invitationId?check.page:undefined
+  return <div className="desk-page-description" role="status" aria-label="Status akses penerus">
+    {check.loading?'Memeriksa akses penerus…'
+      :proof?.state==='accepted_active'&&proof.activeUntil?<p>Akses penerus aktif saat diperiksa <time dateTime={proof.observedAt}>{formatWib(proof.observedAt)}</time>.
+        Batas akses tercatat <time dateTime={proof.activeUntil}>{formatWib(proof.activeUntil)}</time>.</p>
+      :proof?.state==='accepted_inactive'?<p>Akses penerus tidak aktif saat diperiksa <time dateTime={proof.observedAt}>{formatWib(proof.observedAt)}</time>.</p>
+      :<p>Status akses penerus belum dapat dikonfirmasi. Riwayat penerimaan bukan bukti akses aktif.</p>}
+  </div>
+}
+
 function MandateInvitations({ mandate, handoverRevision }: { mandate: AccessMandate; handoverRevision: number }) {
   const [scopes, setScopes] = useState<DelegationScopes>()
   const [list, setList] = useState<DelegatedInvitationList>()
   const [historyFilter,setHistoryFilter]=useState<HandoverHistoryFilter>('all')
+  const [check,setCheck]=useState<{id:string;revision:number}>()
   const [role, setRole] = useState('')
   const [creating, setCreating] = useState(false)
   const [issued, setIssued] = useState<{ id: string; url: string; expiresAt: string }>()
@@ -102,6 +117,7 @@ function MandateInvitations({ mandate, handoverRevision }: { mandate: AccessMand
   }, [attempt, base, handoverRevision])
 
   function refresh() {
+    setCheck(undefined)
     setLoading(true)
     setAttempt((value) => value + 1)
   }
@@ -275,9 +291,9 @@ function MandateInvitations({ mandate, handoverRevision }: { mandate: AccessMand
             <p>{continuity.pending} menunggu · {continuity.accepted} diterima · {continuity.closed} ditutup tanpa diterima</p>
             <p className="desk-page-description">Riwayat yang dimuat saja. Diterima tidak berarti akses penerus masih aktif.</p>
             <div className="agenda-actions" role="group" aria-label="Filter riwayat undangan">
-              <button type="button" aria-pressed={historyFilter==='all'} disabled={busy} onClick={()=>setHistoryFilter('all')}>Semua undangan</button>
-              <button type="button" aria-pressed={historyFilter==='handover'} disabled={busy} onClick={()=>setHistoryFilter('handover')}>Serah terima</button>
-              <button type="button" aria-pressed={historyFilter==='pending'} disabled={busy} onClick={()=>setHistoryFilter('pending')}>Menunggu penerus</button>
+              <button type="button" aria-pressed={historyFilter==='all'} disabled={busy} onClick={()=>{setCheck(undefined);setHistoryFilter('all')}}>Semua undangan</button>
+              <button type="button" aria-pressed={historyFilter==='handover'} disabled={busy} onClick={()=>{setCheck(undefined);setHistoryFilter('handover')}}>Serah terima</button>
+              <button type="button" aria-pressed={historyFilter==='pending'} disabled={busy} onClick={()=>{setCheck(undefined);setHistoryFilter('pending')}}>Menunggu penerus</button>
             </div>
           </section>}
           {!continuity.visible.length&&<DeskState kind="empty" title={list.entries.length?'Tidak ada serah terima dalam pilihan ini.':'Belum ada undangan dari mandat ini.'}
@@ -291,6 +307,14 @@ function MandateInvitations({ mandate, handoverRevision }: { mandate: AccessMand
                   {entry.replacesMandateId && <p>Serah terima jabatan{entry.status==='active'&&<> · Tautan sampai <time dateTime={entry.expiresAt}>{formatWib(entry.expiresAt)}</time></>}</p>}
                   <p><span className="desk-tag">{statusNames[entry.status]}</span> · Akhir akses {dateTime.format(new Date(entry.membershipExpiresAt))}</p>
                 </div>
+                {entry.replacesMandateId&&entry.status==='accepted'&&<div>
+                  <div className="agenda-actions">
+                    <button type="button" disabled={busy} onClick={()=>setCheck(previous=>({id:entry.id,revision:(previous?.revision??0)+1}))}>
+                      Periksa akses penerus
+                    </button>
+                  </div>
+                  {check?.id===entry.id&&<HandoverValidity key={check.revision} mandateId={mandate.id} invitationId={entry.id}/>}
+                </div>}
                 {entry.status === 'active' && (
                   <div className="agenda-actions">
                     {confirming === entry.id ? (

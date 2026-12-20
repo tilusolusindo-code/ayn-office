@@ -1,3 +1,8 @@
+import {campaignRuntimeReconciliationRoutes} from './campaign/campaign-reconciliation-runtime-routes'
+import {campaignRuntimeSourceLinksRoutes} from './campaign/runtime-source-link-routes'
+import {postgresCampaignSourceLinks} from './campaign/postgres-campaign-source-links'
+import {annualAgendaComparisonRoutes} from './analytics/annual-agenda-comparison-routes'
+import {annualAgendaNativeDownloadRoutes} from './analytics/annual-agenda-native-download-routes'
 import {v33CapabilityRoutes} from './access/v33-capability-routes'
 import {campaignRuntimeRoutes} from './campaign/runtime-routes'
 import {postgresCampaignRegister} from './campaign/postgres-campaign-register'
@@ -141,6 +146,11 @@ export function createPostgresStaging(
     app.route('/',catalogGisRoutes(requestIdentity,database,enableV33))
     app.route('/',annualCashRoutes(requestIdentity,scopedDatabase,enableV33))
     app.route('/',annualAgendaRuntimeRoutes(requestIdentity,database,enableV33))
+    app.route('/',annualAgendaComparisonRoutes(requestIdentity,database,enableV33))
+    app.route('/',annualAgendaNativeDownloadRoutes(requestIdentity,database,enableV33))
+    app.route('/',campaignRuntimeReconciliationRoutes(requestIdentity,database,enableV33))
+    app.route('/',campaignRuntimeSourceLinksRoutes(requestIdentity,(env,_identity,_hash,mandate)=>
+      postgresCampaignSourceLinks(scopedDatabase(env,mandate)),enableV33))
   }
   app.route('/',googleRoutes(requestIdentity,googleFetch,{
     connection:(env,identity,hash)=>postgresGoogle(database(env),identity,hash),

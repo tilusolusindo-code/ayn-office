@@ -91,5 +91,5 @@ it('limits inbound and outbound mutations including cancellation to the same exa
     [eventsPath + '/fixture-event', 'DELETE'],
     [eventsPath, 'GET'],
   ])
-  expect(calls[4].url.searchParams.get('sendUpdates')).toBe('none')
+  expect(calls[4]?.url.searchParams.get('sendUpdates')).toBe('none')
 })

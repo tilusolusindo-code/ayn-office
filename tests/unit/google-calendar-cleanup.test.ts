@@ -93,8 +93,10 @@ it('cancels only the attested, unchanged pinned-calendar event using its current
   const { request, calls } = provider(await originalEvent())
   expect(await runAgendaSync(jobs, settings, request)).toBe('processed')
   expect(calls.map((call) => call.method)).toEqual(['POST', 'GET', 'DELETE'])
-  expect(calls[2].headers.get('If-Match')).toBe('"fixture-etag"')
-  expect(new URL(calls[2].url).searchParams.get('sendUpdates')).toBe('none')
+  const cancellation=calls[2]
+  if(!cancellation)throw new Error('Missing expected cancellation request')
+  expect(cancellation.headers.get('If-Match')).toBe('"fixture-etag"')
+  expect(new URL(cancellation.url).searchParams.get('sendUpdates')).toBe('none')
   expect(jobs.finish).toHaveBeenCalledWith(job, expect.any(String), { meet: 'none', url: null, clearAccepted: true })
 })
 

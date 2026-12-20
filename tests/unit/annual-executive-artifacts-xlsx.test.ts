@@ -75,8 +75,10 @@ it('exports the exact authorized final as a formula-free XLSX with fixed evidenc
   expect(Object.keys(entries).sort()).toEqual([
     '[Content_Types].xml','_rels/.rels','xl/_rels/workbook.xml.rels','xl/workbook.xml','xl/worksheets/sheet1.xml','xl/worksheets/sheet2.xml',
   ].sort())
-  const summary=strFromU8(entries['xl/worksheets/sheet1.xml'])
-  const sources=strFromU8(entries['xl/worksheets/sheet2.xml'])
+  const firstSheet=entries['xl/worksheets/sheet1.xml'], secondSheet=entries['xl/worksheets/sheet2.xml']
+  if(!firstSheet||!secondSheet)throw new Error('Missing workbook sheets')
+  const summary=strFromU8(firstSheet)
+  const sources=strFromU8(secondSheet)
   expect(summary).toContain('<c r="F9" t="n"><v>5</v></c>')
   expect(summary).toContain('<c r="E9" t="n"><v>365</v></c>')
   expect(sources).toContain('<c r="C367" t="n"><v>5</v></c>')

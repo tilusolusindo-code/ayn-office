@@ -1,3 +1,5 @@
+import {CampaignRuntimeSourceLinks} from './campaign-runtime-source-links'
+import {CampaignReconciliationPanel} from './campaign-reconciliation-panel'
 import {
   runtimeCampaignCommand,runtimeCampaignCreate,runtimeCampaignCreateDecision,runtimeCampaignDecision,
   runtimeCampaignId,runtimeCampaignRegisterPage,runtimeCampaignRegisterQuery,
@@ -109,6 +111,7 @@ function RuntimeCampaignScope({mandate}:{mandate:AccessMandate}) {
       if(!response.ok){
         if(response.status===408||response.status===429||response.status>=500)throw new Error('Ambiguous write')
         setPending(undefined)
+        if(response.status===401||response.status===403||response.status===404)setSearch(undefined)
         fail(response.status===401?'Sesi berakhir. Masuk kembali sebelum melanjutkan.'
           :response.status===403||response.status===404?'Kampanye atau tindakan tidak tersedia untuk mandat ini.'
           :response.status===409?'Data berubah atau permintaan bertentangan. Register dimuat ulang; periksa hasilnya.'
@@ -225,6 +228,8 @@ function RuntimeCampaignEntries({scope,mandate,root,disabled,stageCommand}:{
     return <DeskState kind="error" title="Register respons tidak cocok dengan pilihan"/>
   return <>
     <p role="status" className="desk-page-description">{name} · {filter.from} hingga sebelum {filter.toExclusive} WIB · Halaman {cursors.length+1}</p>
+    {!disabled&&<CampaignReconciliationPanel workspaceId={mandate.workspaceId} mandateId={mandate.id}
+      campaignId={campaignId} from={filter.from} toExclusive={filter.toExclusive} kind={filter.kind}/>}
     <details>
       <summary>Tambah rencana</summary>
       <form aria-label="Tambah rencana" onSubmit={plan}>
@@ -246,6 +251,12 @@ function RuntimeCampaignEntries({scope,mandate,root,disabled,stageCommand}:{
           <p className="desk-page-description">Rencana {formatWib(entry.startsAt)} – {formatWib(entry.endsAt)}</p>
           {entry.actual&&<p className="desk-page-description">Realisasi {formatWib(entry.actual.occurredAt)}
             {entry.actual.evidenceCode?' · '+evidences[entry.actual.evidenceCode]:''}</p>}
+          {!disabled&&<>
+            <CampaignRuntimeSourceLinks workspaceId={mandate.workspaceId} mandateId={mandate.id} campaignId={campaignId}
+              entryId={entry.id} canAttach={mandate.role==='owner'}/>
+            <CampaignReconciliationPanel workspaceId={mandate.workspaceId} mandateId={mandate.id} campaignId={campaignId}
+              from={filter.from} toExclusive={filter.toExclusive} kind={filter.kind} entryId={entry.id}/>
+          </>}
           {entry.status==='planned'&&<details>
             <summary>Kelola rencana</summary>
             <form aria-label={'Realisasi '+entry.title} onSubmit={event=>complete(event,entry)}>

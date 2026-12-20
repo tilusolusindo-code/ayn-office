@@ -3,6 +3,8 @@ import {PGlite} from '@electric-sql/pglite'
 import {expect,it} from 'vitest'
 import {annualAgendaArtifactPath,annualAgendaArtifactResponse,annualAgendaRuntimeListPath,annualAgendaRuntimeListResponse} from '../../packages/contracts/src/annual-agenda-runtime'
 import {annualAgendaRuntimeRoutes} from '../../apps/api/src/analytics/annual-agenda-runtime-routes'
+import {annualAgendaComparisonRoutes} from '../../apps/api/src/analytics/annual-agenda-comparison-routes'
+import {annualAgendaComparisonPath,annualAgendaComparisonResponse} from '../../packages/contracts/src/annual-agenda-comparison'
 import {hashToken} from '../../apps/api/src/access/repository'
 import {sessionCookie} from '../../apps/api/src/access/auth'
 import {scopePostgres} from '../../apps/api/src/postgres/request-scope'
@@ -94,6 +96,23 @@ it('freezes native Agenda, requires separate review, and never finalizes an open
     await entry('late-office',begin(year)+1000)
     await db.exec('SET ROLE ayn_staging_iam_agenda')
     expect(await state('closed','owner')).toEqual(frozen)
+    expect((await request('older','pa',{action:'capture',year:year-1})).status).toBe(204)
+    expect((await request('older','pa',{action:'request_review'})).status).toBe(204)
+    expect((await request('older','owner',{action:'review',decision:'approve'})).status).toBe(204)
+    expect((await request('older','owner',{action:'finalize'})).status).toBe(204)
+    const compare=annualAgendaComparisonRoutes(verify,()=>db,()=>true)
+    const diff=(who:Actor,fromArtifactId:string,toArtifactId:string)=>compare.request(
+      origin+annualAgendaComparisonPath('annual-office')+'?'+new URLSearchParams({mandateId:'annual-'+who,fromArtifactId,toArtifactId}),
+      {headers:{'Cf-Access-Jwt-Assertion':who,Cookie:sessionCookie+'='+hash(who)}},env,
+    )
+    const compared=await diff('pa','older','closed')
+    expect(compared.status).toBe(200)
+    expect(annualAgendaComparisonResponse.parse(await compared.json())).toMatchObject({
+      from:{total:1},to:{total:2},totalDelta:1,monthlyDelta:[1,0,0,0,0,0,0,0,0,0,0,0],
+    })
+    expect((await diff('owner','open','closed')).status).toBe(404)
+    expect((await diff('outside','older','closed')).status).toBe(404)
+    expect((await diff('owner','closed','closed')).status).toBe(400)
     const dark=annualAgendaRuntimeRoutes(verify,()=>{throw new Error('must not query when disabled')})
     expect((await dark.request(origin+path('closed','owner'),undefined,env)).status).toBe(404)
   } finally { await db.close() }
