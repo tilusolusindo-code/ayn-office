@@ -1,5 +1,9 @@
 # Development Handoff
 
+## UI V1 — pemolesan terakhir, UAT final
+
+Pemilik menyetujui fondasi visual 0d9a017; Beranda dan logo tetap utuh. [Staging privat](https://ayn-office-postgres-staging.adityaluthfifatih.workers.dev/?build=35a1897) aktif 100%; sumber 35a18971ca13897db3478ddfb732e1037605e639; Worker 13993be6-5d42-4607-a138-8b66f7ce19b6; deployment ce7b0dcc-be86-458e-9ef6-93ab1cd4f782; rollback e6ec702b-6a87-4b51-8ec3-62f3f15b3bd6. [Checklist UAT perangkat](V1_FINAL_VISUAL_POLISH.md). 14 tes browser terfokus lulus; bar sistem dan keyboard fisik Android/iPhone masih harus diperiksa. Aset/manifest/health tetap ditutup Cloudflare Access. Backend byte-identik, tidak ada aktivasi penyedia atau perubahan production.
+
 ## UI V1 — UAT alur native setelah ebbd70f
 
 Beranda dan logo dipertahankan, judul Ringkasan hari ini. Modul lain memakai alur kerja berbeda sesuai fungsi, sesuai [panduan UAT](V1_PREMIUM_NATIVE_UAT.md). [Staging privat](https://ayn-office-postgres-staging.adityaluthfifatih.workers.dev/?build=0d9a017) 100%, sumber 0d9a01718beeac8c9b2fb3c1a83b282ec0199a9c, versi Worker e6ec702b-6a87-4b51-8ec3-62f3f15b3bd6, deployment 5874f222-5f15-4d03-910c-ba0f9e586d88, rollback 66d8b77a-566d-478f-adfa-fe51db2ad609. Lima rute anonim tetap meminta Cloudflare Access, TOTP dan satu pemilik. 26 skenario browser lulus setelah retest. Peta sintetis berbasis SVG tidak memerlukan GPU; warna bar Android pada PWA yang sudah terpasang masih menunggu UAT fisik. Backend, database, keamanan, dan production tidak diubah.
