@@ -24,3 +24,7 @@ Buka dari Android/iPhone yang sudah dipakai. Jangan instal ulang kecuali diagnos
 [Checklist gerbang provider, scanner, dan histori](V1_OWNER_UAT.md) tidak berubah. Google dan Push nyata tetap memerlukan identitas/jendela uji; scanner perlu host privat Rp0; migrasi nyata memerlukan scope dan backup/restore. Tidak mengulang pemasangan PWA, Storage atau audit backend yang tidak terdampak.
 
 Pemeriksaan visual akhir menemukan teks pemilih buku berpotensi terpotong ketika dua dropdown tampil berdampingan. Pemilih sekarang ada di lembar terpisah, dengan nama buku aktif terbaca pada ringkasan; transaksi memakai tanda panah teks, bukan emoji. Retest Keuangan desktop dan mobile lulus 2/2 setelah perubahan tersebut.
+
+## Staging aktif
+
+Checkpoint aplikasi: `abd113a39baf5bfc4caa7fed7eafa2bfded6b8c1`; versi Worker `0ffc9d79-daaa-477d-aa8e-40ef2ed37625` pada 100%; deployment `f509861a-fbe5-4bef-86e7-a5e981123dfb`. [Buka UAT dari HP](https://ayn-office-postgres-staging.adityaluthfifatih.workers.dev/?build=abd113a). Root, JavaScript, manifest, service worker, dan health API anonim semuanya dialihkan ke Access yang tepat. Access tetap hanya pemilik dengan TOTP, preview dan Cron nonaktif; tidak ada perubahan bucket, role, provider, migrasi atau production. Versi rollback: `e86f8878-08c0-4fd8-875a-a76ad1cec38e`. Tidak memutar ulang rollback yang telah teruji; kondisi aplikasi setelah login dan bar sistem fisik masih menunggu pemilik.
