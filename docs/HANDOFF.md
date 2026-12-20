@@ -1,5 +1,11 @@
 # Development Handoff
 
+## V2/V3 · pekerjaan berizin dari ringkasan ke sumber
+
+V2: tindak lanjut dari Tugas membuka draf terpisah untuk ditinjau, tanpa menyalin catatan, checklist atau lampiran; retry tidak pasti memakai payload+ID yang identik. Pencarian lokal dokumen hanya membaca versi tersimpan yang sudah dibuka dalam mandat dan tidak membaca lampiran. V3: Laporan eksekutif menampilkan tindakan nyata dari sumber berizin dan membuka detail setelah verifikasi daftar segar pada mandat yang sama; tidak ada aksi otomatis. IAM memprioritaskan mandat langsung yang berakhir dalam 7/30 hari. Peta membandingkan PORA/Agenda pada hari WIB, menunjukkan jumlah per halaman per wilayah serta titik bersama unik; batas tetap sintetis.
+
+12 unit dan 10 skenario browser terfokus lulus (5 alur pada desktop dan seluler). Typecheck, lint dan anggaran startup lulus. Bundel API byte-identik `731b4e1656a7e0f8f5400ef8cf70f0d82481722b1c273d32da8c010e2442fc5c`. [Satu daftar blocker manual](V1_V3_MANUAL_GATES.md). Belum ada OCR/AI, data operasional GIS, otomatisasi konsekuensial, pemulihan production, atau izin rilis. Tidak ada perubahan V1 desain, backend, biaya, migrasi nyata, atau production.
+
 ## Staging terkini · `7019cfb`
 
 Aplikasi privat 100% pada `b8d42230-086a-4373-9257-da7d5b597db7`, deployment `21c494bf-9c28-4fe9-87d1-0f915d18e43e`. Tujuh rute anonim meminta Access; TOTP, binding, batas biaya dan isolasi tetap. [Bukti, rollback staging, dan retest HP](V2_V3_STAGING_UAT_2026-12-20.md). [Acceptance criteria](V2_V3_PRODUCT_ROADMAP.md) menandai milestone parsial dan yang belum tersedia. Production NO-GO.

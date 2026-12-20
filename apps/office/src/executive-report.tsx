@@ -8,12 +8,16 @@ import {DeskLink,DeskSection,DeskState} from './desk-system'
 import type {DeskNavigate} from './desk-system'
 import {executiveReportMandates,reportAgenda,reportApprovals,reportBalance,reportScope,reportTasks} from './executive-report-model'
 import {useOfficePage} from './office-page'
+import {executiveApprovalQueue,executiveQueueLimit,executiveTaskQueue} from './executive-queue'
+import type {ExecutiveDestination,ExecutiveTarget} from './executive-queue'
+
+type Drill=(where:ExecutiveDestination,target:ExecutiveTarget)=>void
 
 const stamp=new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:agendaZone})
 const rupiah=new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0})
 type QueryResult<T>={page?:T;loading:boolean;error:string;refresh:()=>void}
 
-export default function ExecutiveReport({mandates,go}:{mandates:readonly AccessMandate[];go:DeskNavigate}) {
+export default function ExecutiveReport({mandates,go,drill}:{mandates:readonly AccessMandate[];go:DeskNavigate;drill:Drill}) {
   const [selected,setSelected]=useState('')
   const eligible=executiveReportMandates(mandates)
   const mandate=eligible.find(item=>item.id===selected)??eligible[0]
@@ -22,7 +26,7 @@ export default function ExecutiveReport({mandates,go}:{mandates:readonly AccessM
     {eligible.length>1?<label>Mandat laporan<select value={mandate.id} onChange={event=>setSelected(event.target.value)}>
       {eligible.map(item=><option key={item.id} value={item.id}>{mandateLabel(item)}</option>)}
     </select></label>:<p>{mandateLabel(mandate)}</p>}
-    <WorkspaceReport key={mandate.id} mandate={mandate} go={go}/>
+    <WorkspaceReport key={mandate.id} mandate={mandate} go={go} drill={drill}/>
   </>
 }
 
@@ -37,7 +41,22 @@ function Result<T>({what,result,children}:{what:string;result:QueryResult<T>;chi
   if (result.error||!result.page) return <DeskState kind="error" title={'Tidak dapat memuat '+what} detail={result.error||undefined} action="Coba lagi" onAction={result.refresh}/>
   return children(result.page)
 }
-function WorkspaceReport({mandate,go}:{mandate:AccessMandate;go:DeskNavigate}) {
+type QueueRow={id:string;title:string;date:string;label:string}
+function NextActions({title,rows,dateLabel,scope,onOpen}:{
+  title:string;rows:readonly QueueRow[];dateLabel:string;scope:string;onOpen:(id:string)=>void
+}) {
+  if (!rows.length) return <p className="desk-page-description">Tidak ada tindakan yang tersedia pada halaman ini.</p>
+  return <section aria-label={title}>
+    <p className="desk-page-description">{scope} Maksimal {executiveQueueLimit} item, diurutkan dari yang paling awal.</p>
+    <ul className="desk-worklist">{rows.map(item=><li key={item.id}>
+      <button type="button" className="queue-record" onClick={()=>onOpen(item.id)}>
+        <span className="queue-record-copy"><strong>{item.title}</strong><small>{item.label}</small></span>
+        <span className="queue-record-end"><small>{dateLabel} <time dateTime={item.date}>{stamp.format(new Date(item.date))} WIB</time></small></span>
+      </button>
+    </li>)}</ul>
+  </section>
+}
+function WorkspaceReport({mandate,go,drill}:{mandate:AccessMandate;go:DeskNavigate;drill:Drill}) {
   const [asOf,setAsOf]=useState(()=>new Date())
   const [day,setDay]=useState(()=>dateInput(new Date()))
   const period=agendaPeriod(day,'day')
@@ -61,14 +80,20 @@ function WorkspaceReport({mandate,go}:{mandate:AccessMandate;go:DeskNavigate}) {
     <DeskSection title="Tugas tim" kicker="Antrean mandat" action={<DeskLink to="team-office-title" go={go}>Sumber: Tugas</DeskLink>}>
       <Result what="tugas" result={tasks}>{page=>{
         const counts=reportTasks(page.entries,asOf)
-        return <Metrics items={[['Belum selesai',counts.open],['Lewat tenggat',counts.overdue],['Diajukan untuk ditinjau',counts.submitted]]}
+        return <><Metrics items={[['Belum selesai',counts.open],['Lewat tenggat',counts.overdue],['Diajukan untuk ditinjau',counts.submitted]]}
           scope={reportScope(page.next)+' Tenggat dihitung per '+stamp.format(asOf)+' WIB; tugas selesai tidak dihitung.'}/>
+          <NextActions title="Tugas yang bisa ditindak" rows={executiveTaskQueue(page.entries)} dateLabel="Tenggat"
+            scope={reportScope(page.next)} onOpen={itemId=>drill('team-office-title',{mandateId:mandate.id,itemId})}/>
+        </>
       }}</Result>
     </DeskSection>
     <DeskSection title="Persetujuan" kicker="Antrean mandat" action={<DeskLink to="approval-title" go={go}>Sumber: Persetujuan</DeskLink>}>
       <Result what="persetujuan" result={approvals}>{page=>
-        <Metrics items={[['Dapat Anda putuskan',reportApprovals(page.entries)]]}
+        <><Metrics items={[['Dapat Anda putuskan',reportApprovals(page.entries)]]}
           scope={reportScope(page.next)+' Hanya pengajuan tertunda yang dapat Anda setujui atau tolak.'}/>
+          <NextActions title="Pengajuan yang bisa diputuskan" rows={executiveApprovalQueue(page.entries)} dateLabel="Diajukan"
+            scope={reportScope(page.next)} onOpen={itemId=>drill('approval-title',{mandateId:mandate.id,itemId})}/>
+        </>
       }</Result>
     </DeskSection>
     {mandate.role==='owner'&&<CashReport mandate={mandate} go={go}/>}

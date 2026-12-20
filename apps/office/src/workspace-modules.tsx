@@ -24,6 +24,7 @@ import './premium-shell.css'
 import './final-visual-polish.css'
 import {DeskMark,DeskPageHeader,DeskState} from './desk-system'
 import {executiveReportId,executiveReportMandates} from './executive-report-model'
+import type {ExecutiveDestination,ExecutiveTarget} from './executive-queue'
 const ExecutiveReport=lazy(()=>import('./executive-report'))
 const GisPanel=lazy(()=>import('./gis-panel'))
 
@@ -74,6 +75,7 @@ export default function WorkspaceModules({session,focusOnMount,settings}:{sessio
   const resumeScroll=useRef<number|undefined>(undefined)
 
   const [selected,setSelected]=useState(fromHash)
+  const [drillTarget,setDrillTarget]=useState<(ExecutiveTarget&{to:ExecutiveDestination})>()
   const [links,setLinks]=useState<string[]>([])
   const active=selected && links.includes(selected) ? selected : null
   const menuOpen=selected===menu
@@ -100,6 +102,7 @@ export default function WorkspaceModules({session,focusOnMount,settings}:{sessio
         const entry=window.history.state?.aynOffice
         resumeScroll.current=entry?.owner===navOwner&&typeof entry.scroll==='number'?Math.max(0,entry.scroll):0
       }
+      setDrillTarget(undefined)
       setSelected(fromHash())
     }
     update()
@@ -131,6 +134,11 @@ export default function WorkspaceModules({session,focusOnMount,settings}:{sessio
   function navigate(event:MouseEvent<HTMLAnchorElement>,id:string|null) {
     if (event.ctrlKey||event.metaKey||event.shiftKey||event.altKey) return
     event.preventDefault()
+    setDrillTarget(undefined)
+    openRoute(id)
+  }
+
+  function openRoute(id:string|null) {
     const fragment=id?'#'+id:''
     if (window.location.hash!==fragment) {
       const state=window.history.state
@@ -143,7 +151,14 @@ export default function WorkspaceModules({session,focusOnMount,settings}:{sessio
     setSelected(id===menu ? menu : targets.find(([key])=>key===id)?.[0]??null)
   }
 
+  function drill(where:ExecutiveDestination,target:ExecutiveTarget) {
+    if(!session.mandates.some(item=>item.id===target.mandateId)) return
+    setDrillTarget({...target,to:where})
+    openRoute(where)
+  }
+
   function goBack() {
+    setDrillTarget(undefined)
     const entry=window.history.state?.aynOffice
     if(entry?.owner===navOwner&&entry.back===true) {
       window.history.back()
@@ -189,13 +204,13 @@ export default function WorkspaceModules({session,focusOnMount,settings}:{sessio
         </div>
         <div hidden={active!=='access-notifications-title'}><AccessNotifications active={active==='access-notifications-title'}/></div>
         <div hidden={active!=='agenda-title'}><AgendaPanel session={session} /></div>
-        <div hidden={active!=='team-office-title'}><TeamPanel mandates={session.mandates} active={active==='team-office-title'} /></div>
-        <div hidden={active!=='approval-title'}><ApprovalPanel mandates={session.mandates} active={active==='approval-title'} /></div>
+        <div hidden={active!=='team-office-title'}><TeamPanel key={drillTarget?.to==='team-office-title'?drillTarget.itemId:undefined} initialTarget={drillTarget?.to==='team-office-title'?drillTarget:undefined} mandates={session.mandates} active={active==='team-office-title'} /></div>
+        <div hidden={active!=='approval-title'}><ApprovalPanel key={drillTarget?.to==='approval-title'?drillTarget.itemId:undefined} initialTarget={drillTarget?.to==='approval-title'?drillTarget:undefined} mandates={session.mandates} active={active==='approval-title'} /></div>
         <div hidden={active!=='pora-title'}><PoraPanel mandates={session.mandates} active={active==='pora-title'}/></div>
         {executiveReportMandates(session.mandates).length>0&&<section hidden={active!==executiveReportId} className="agenda-panel office-module desk-page" aria-labelledby={executiveReportId}>
           <DeskPageHeader id={executiveReportId} title="Laporan eksekutif" kicker="Sumber data kantor" icon="folder"/>
           {active===executiveReportId&&<Suspense fallback={<DeskState kind="loading" title="Memuat laporan…"/>}>
-            <ExecutiveReport mandates={session.mandates} go={navigate}/>
+            <ExecutiveReport mandates={session.mandates} go={navigate} drill={drill}/>
           </Suspense>}
         </section>}
         {availableGis&&<div hidden={active!=='gis-title'} className="agenda-panel office-module premium-map-route">

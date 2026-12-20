@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { mandateLabel } from './access-labels'
 import type { AccessMandate } from './access-labels'
+import type {ExecutiveTarget} from './executive-queue'
 import { OfficeIcon } from './office-icon'
 import { NativeSheet } from './native-ui'
 import './approval-polish.css'
@@ -16,8 +17,8 @@ const statuses = { pending: 'Menunggu keputusan', approved: 'Disetujui', rejecte
 const actionNames = { approve: 'Setujui', reject: 'Tolak', withdraw: 'Tarik pengajuan' }
 const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone:'Asia/Jakarta' })
 
-export function ApprovalPanel({ mandates,active }: { mandates: AccessMandate[];active:boolean }) {
-  const [selection, setSelection] = useState('')
+export function ApprovalPanel({ mandates,active,initialTarget }: { mandates: AccessMandate[];active:boolean;initialTarget?:ExecutiveTarget }) {
+  const [selection, setSelection] = useState(initialTarget?.mandateId??'')
   const mandate = mandates.find(({ id }) => id === selection) ?? mandates[0]
   if (!mandate) return null
   return (
@@ -30,14 +31,14 @@ export function ApprovalPanel({ mandates,active }: { mandates: AccessMandate[];a
               {mandates.map((item) => <option key={item.id} value={item.id}>{mandateLabel(item)}</option>)}
             </select>
           </label>
-          <ApprovalWorkspace key={mandate.id} mandateId={mandate.id} />
+          <ApprovalWorkspace key={mandate.id} mandateId={mandate.id} initialItem={initialTarget?.mandateId===mandate.id?initialTarget.itemId:undefined} />
         </div>
       )}
     </section>
   )
 }
 
-function ApprovalWorkspace({ mandateId }: { mandateId: string }) {
+function ApprovalWorkspace({ mandateId,initialItem }: { mandateId: string;initialItem?:string }) {
   const [page, setPage] = useState<ApprovalsPage>()
   const [filter,setFilter]=useState<'all'|'pending'|'approved'|'rejected'|'history'>('all')
   const [cursor, setCursor] = useState<ApprovalsPage['next']>(null)
@@ -48,7 +49,7 @@ function ApprovalWorkspace({ mandateId }: { mandateId: string }) {
   const [error, setError] = useState('')
   const [listError, setListError] = useState('')
   const [composerOpen, setComposerOpen] = useState(false)
-  const [detailId, setDetailId] = useState<string>()
+  const [detailId, setDetailId] = useState<string|undefined>(initialItem)
   const detail = page?.entries.find(item => item.id === detailId)
   const [draftId, setDraftId] = useState(() => crypto.randomUUID())
   const base = approvalPath(mandateId)
@@ -174,6 +175,7 @@ function ApprovalWorkspace({ mandateId }: { mandateId: string }) {
       {loading&&<DeskState kind="loading" title="Memuat persetujuan"/>}
       <div className="queue-list" aria-busy={loading}>
         {!loading&&listError&&<DeskState kind="error" title="Persetujuan belum bisa dimuat" detail={listError} action="Coba lagi" onAction={()=>reload(cursor)}/>}
+        {!loading&&page&&detailId&&detailId===initialItem&&!detail&&<p className="queue-notice" role="status">Pengajuan tidak tersedia pada halaman awal mandat ini.</p>}
         {!loading&&page&&reviewCount>0&&!historical&&<p className="queue-counts"><strong data-alert>{reviewCount} perlu keputusan Anda</strong> · halaman ini</p>}
         {!loading&&page&&!requests.length&&<DeskState kind="empty" title={page.entries.length?'Tidak ada pengajuan yang cocok':'Belum ada pengajuan'}/>}
         {!loading&&groups.filter(group=>group.items.length>0).map(group=><section key={group.name} className="queue-group" aria-label={group.name}>

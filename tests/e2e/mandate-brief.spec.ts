@@ -1,0 +1,26 @@
+import {expect,test} from '@playwright/test'
+
+test('Organization shows direct scoped expiry and preserves the explicit renewal dialog',async({page})=>{
+  const expiry=(days:number)=>new Date(Date.now()+days*86_400_000).toISOString()
+  await page.route(/\/api\/v1\/access\/delegation\/[^/]+\/mandates(?:\?.*)?$/,route=>route.fulfill({json:{
+    entries:[
+      {id:'two',email:'later@example.invalid',role:'member',eventName:null,divisionName:null,expiresAt:expiry(24)},
+      {id:'one',email:'soon@example.invalid',role:'assistant',eventName:null,divisionName:null,expiresAt:expiry(3)},
+    ],next:'more',
+  }}))
+  await page.goto('/')
+  await page.getByRole('button',{name:'Masuk',exact:true}).click()
+  await page.evaluate(()=>{location.hash='invitation-title'})
+  await page.getByRole('button',{name:'Mandat aktif',exact:true}).click()
+  const mandates=page.getByRole('region',{name:'Mandat anggota aktif'})
+  await expect(mandates.getByRole('region',{name:'Ringkasan halaman mandat'})).toContainText('2 mandat langsung di halaman ini')
+  await mandates.getByRole('button',{name:/7 hari · 1/}).click()
+  await expect(mandates.getByText('soon@example.invalid')).toBeVisible()
+  await expect(mandates.getByText('later@example.invalid')).toHaveCount(0)
+  await mandates.getByRole('button',{name:'Perpanjang mandat',exact:true}).click()
+  const renewal=page.getByRole('dialog',{name:'Perpanjang mandat'})
+  await expect(renewal).toBeVisible()
+  await renewal.getByRole('button',{name:'Tutup panel'}).click()
+  await mandates.getByRole('button',{name:/30 hari · 2/}).click()
+  await expect(mandates.getByText('later@example.invalid')).toBeVisible()
+})

@@ -1,6 +1,8 @@
 import {OfficeIcon} from './office-icon'
 import {DeskState} from './desk-system'
 import {NativeSheet} from './native-ui'
+import {mandatesEndingWithin,summarizeMandates} from './mandate-brief'
+import type {MandateBriefFilter} from './mandate-brief'
 import { delegatedInvitationIssued, delegatedMandateHandover, delegatedMandateList, delegationPath } from '@ayn/contracts'
 import type { DelegatedMandateList } from '@ayn/contracts'
 import { useEffect, useState } from 'react'
@@ -25,6 +27,8 @@ function MandateList({ mandate, onHandover }: MandatePanelProps) {
   const [page, setPage] = useState<DelegatedMandateList>()
   const [after, setAfter] = useState<string>()
   const [attempt, setAttempt] = useState(0)
+  const [filter,setFilter]=useState<MandateBriefFilter>('all')
+  const [asOf,setAsOf]=useState(0)
   const [change, setChange] = useState<Change>()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -40,7 +44,7 @@ function MandateList({ mandate, onHandover }: MandatePanelProps) {
         const response = await fetch(path + query, { cache: 'no-store', signal: controller.signal })
         if (!response.ok) throw new Error('Mandates unavailable')
         const next = delegatedMandateList.parse(await response.json())
-        if (!controller.signal.aborted) setPage(next)
+        if (!controller.signal.aborted) {setAsOf(Date.now());setPage(next)}
       } catch {
         if (!controller.signal.aborted) {
           setPage(undefined)
@@ -121,6 +125,7 @@ function MandateList({ mandate, onHandover }: MandatePanelProps) {
     try {
       const response = await fetch(path + '/' + encodeURIComponent(selected.member.id), request)
       if (response.ok) {
+        setAsOf(Date.now())
         setChange(undefined)
         setPage((current) => current && ({
           ...current,
@@ -143,6 +148,9 @@ function MandateList({ mandate, onHandover }: MandatePanelProps) {
     }
   }
 
+  const visible=page?(filter==='all'?page.entries:mandatesEndingWithin(page.entries,asOf,filter==='week'?7:30)):[]
+  const summary=page?summarizeMandates(page.entries,asOf):undefined
+  const filteredLabel=filter==='week'?'7 hari':'30 hari'
   return (
     <>
       {loading && <DeskState kind="loading" title="Memuat mandat…"/>}
@@ -168,9 +176,21 @@ function MandateList({ mandate, onHandover }: MandatePanelProps) {
         <button type="button" disabled={loading || saving} onClick={() => load()}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Muat ulang mandat</span></button>
         {page?.next && <button type="button" disabled={loading || saving} onClick={() => load(page.next ?? undefined)}>Halaman berikutnya</button>}
       </div>
-      {page && !loading && (page.entries.length ? (
+      {summary&&!loading&&summary.visible>0&&<>
+        <section aria-label="Ringkasan halaman mandat">
+          <p><strong>{summary.visible} mandat langsung di halaman ini</strong></p>
+          <p>{summary.byRole.map(([role,count])=>count+' '+roleNames[role]).join(' · ')}</p>
+          <p className="desk-page-description">Dihitung per <time dateTime={new Date(asOf).toISOString()}>{dateTime.format(new Date(asOf))}</time> (waktu perangkat). Bukan total anggota.</p>
+        </section>
+        <div className="agenda-actions" role="group" aria-label="Tenggat mandat pada halaman ini">
+          <button type="button" aria-pressed={filter==='all'} disabled={saving} onClick={()=>setFilter('all')}>Semua</button>
+          <button type="button" aria-pressed={filter==='week'} disabled={saving} onClick={()=>setFilter('week')}>7 hari · {summary.week}</button>
+          <button type="button" aria-pressed={filter==='month'} disabled={saving} onClick={()=>setFilter('month')}>30 hari · {summary.month}</button>
+        </div>
+      </>}
+      {page && !loading && (visible.length ? (
         <ul className="agenda-list native-ops-list">
-          {page.entries.map((member) => (
+          {visible.map((member) => (
             <li className="agenda-item desk-admin-row desk-admin-access-row" key={member.id}>
               <div>
                 <h4>{member.email}</h4>
@@ -209,7 +229,7 @@ function MandateList({ mandate, onHandover }: MandatePanelProps) {
             </li>
           ))}
         </ul>
-      ) : <DeskState kind="empty" title="Halaman ini tidak memuat mandat turunan aktif."/>)}
+      ) : <DeskState kind="empty" title={page.entries.length===0?'Halaman ini tidak memuat mandat turunan aktif.':'Tidak ada mandat yang berakhir dalam '+filteredLabel+' pada halaman ini.'} detail={page.next?'Masih ada halaman berikutnya.':undefined}/>)}
     </>
   )
 }
