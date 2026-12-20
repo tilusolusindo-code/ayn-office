@@ -1,5 +1,9 @@
 # Development Handoff
 
+## V3 · penelusuran sumber dokumen
+
+Detail dokumen kini dapat memeriksa metadata versi template asli dengan tindakan eksplisit. API riwayat yang sudah ada memeriksa mandat, workspace dan kerahasiaan. Hanya judul, versi dan tanggal yang terbukti persis dimuat; saat ditolak atau tidak ditemukan, UI tidak menampilkan versi pengganti atau isi template. 3 tes unit dan 2 browser sintetis lulus; tidak mengulang Storage. Ini melengkapi sebagian jejak Digital Secretariat, bukan pengganti antivirus, OCR, ataupun bukti pengamanan unggahan production.
+
 ## V1–V3 · koreksi Android dan increment operasional
 
 V1: angka aktif/terlambat Tugas mengikuti filter dan halaman yang terlihat; notifikasi menempatkan waktu WIB konsisten; penanda kalender hanya untuk agenda aktif, sesuai filter dan irisan hari WIB. Tema disinkronkan saat aplikasi dibuka kembali; hasil bar OS tetap perlu Android fisik. Kontrol Peta dirapikan. Tombol Program/Event PORA sudah memakai ikon refresh yang sama; ditambahkan regresi, bukan redesign. Bukti pemilik tetap di [UAT Android](V1_ANDROID_UAT_2026-12-20.md).

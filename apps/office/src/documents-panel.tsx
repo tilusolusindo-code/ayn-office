@@ -5,6 +5,8 @@ import type { DocumentDetail, DocumentList } from '@ayn/contracts'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useOfficePage } from './office-page'
+import {exactSourceMetadata,sourceHistoryPath} from './document-provenance'
+import type {DocumentSource} from './document-provenance'
 import { DeskState } from './desk-system'
 import { NativeSheet } from './native-ui'
 import { useWorkspaceWide } from './workspace-sheet'
@@ -79,7 +81,7 @@ export function DocumentsPanel({ endpoint }: { endpoint:string }) {
   }
   const label=kind==='document'?'Cari dokumen':'Cari template'
 
-  const detail=selection&&<DocumentViewer key={selection.id+':'+(selection.version??'latest')} endpoint={endpoint+'/'+selection.id}
+  const detail=selection&&<DocumentViewer key={selection.id+':'+(selection.version??'latest')} endpoint={endpoint+'/'+selection.id} collectionEndpoint={endpoint}
     version={selection.version} onSelect={(version)=>setSelection({id:selection.id,version})}
     onClose={()=>setSelection(undefined)} onSaved={refresh} />
   return <section className="files-browse" aria-label="Pusat dokumen">
@@ -205,8 +207,8 @@ function TemplatePicker({ endpoint,source,onSelect }: {endpoint:string;source?:S
   </div>
 }
 
-function DocumentViewer({ endpoint,version,onSelect,onClose,onSaved }: {
-  endpoint:string;version?:number;onSelect:(version?:number)=>void;onClose:()=>void;onSaved:()=>void
+function DocumentViewer({ endpoint,collectionEndpoint,version,onSelect,onClose,onSaved }: {
+  endpoint:string;collectionEndpoint:string;version?:number;onSelect:(version?:number)=>void;onClose:()=>void;onSaved:()=>void
 }) {
   const {page,loading,error,refresh} = useOfficePage(endpoint+(version?'?version='+version:''),documentDetail)
   const [busy,setBusy] = useState(false)
@@ -266,7 +268,7 @@ function DocumentViewer({ endpoint,version,onSelect,onClose,onSaved }: {
         <p className="desk-label">{categories[page.category]} · {page.confidentiality==='confidential'?'Rahasia':'Internal'}</p>
         <h4>{page.title}</h4>
         <p>Versi {page.version} · {page.status==='final'?'Final':page.kind==='document'?'Draf':'Template'}</p>
-        {page.source && <p>Dibuat dari template versi {page.source.version}.</p>}
+        {page.kind==='document'&&page.source&&<TemplateProvenance key={page.source.id+':'+page.source.version} source={page.source} endpoint={collectionEndpoint}/>}
       </header>
       {page.canEdit && version===undefined ? <form className="native-register-form" key={page.version} onSubmit={(event)=>void change(event,false)}>
         <fieldset className="agenda-fields" disabled={busy}>
@@ -284,6 +286,30 @@ function DocumentViewer({ endpoint,version,onSelect,onClose,onSaved }: {
       </form>:<button type="button" disabled={busy} onClick={()=>setConfirm(true)}>Finalisasi dokumen</button>)}
     </>}
   </section>
+}
+
+function TemplateProvenance({source,endpoint}:{source:DocumentSource;endpoint:string}) {
+  const [open,setOpen]=useState(false)
+  const path=sourceHistoryPath(endpoint,source)
+  return <div>
+    <p>Dibuat dari template versi {source.version}.</p>
+    {path&&<button className="files-text-button" type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>
+      {open?'Tutup sumber template':'Periksa sumber template'}
+    </button>}
+    {open&&path&&<TemplateVersionMetadata path={path} version={source.version}/>}
+  </div>
+}
+
+function TemplateVersionMetadata({path,version}:{path:string;version:number}) {
+  const {page,loading,error,refresh}=useOfficePage(path,documentHistory)
+  if (loading) return <DeskState kind="loading" title="Memeriksa sumber template"/>
+  const record=error?undefined:exactSourceMetadata(page,version)
+  if (!record) return <DeskState kind="error" title="Versi sumber tidak tersedia atau tidak dapat diakses"
+    action="Coba lagi" onAction={refresh}/>
+  return <div className="desk-document-text">
+    <strong>{record.title}</strong>
+    <p>Versi {record.version} · <time dateTime={record.createdAt}>{new Date(record.createdAt).toLocaleDateString('id-ID')}</time></p>
+  </div>
 }
 
 function History({ endpoint,onSelect }: {endpoint:string;onSelect:(version?:number)=>void}) {

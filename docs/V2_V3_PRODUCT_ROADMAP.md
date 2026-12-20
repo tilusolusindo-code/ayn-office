@@ -26,6 +26,20 @@ Prioritas: **P0** dikerjakan tanpa provider/hosting/data nyata; **P1** sesudah k
 
 **Keluar V3:** bukti runtime dan UAT seluruh scope yang disepakati, anggaran frontend, recovery/replay terverifikasi, dan daftar batasan nyata. V3 bukan izin untuk production atau untuk melewati gerbang V1.
 
+## Kemajuan acceptance criteria · 20 Desember 2026 WIB
+
+| Milestone | Bukti/keterbatasan terbaru |
+| --- | --- |
+| V1 | [UAT visual Android](V1_ANDROID_UAT_2026-12-20.md) sebagian besar lulus dan agenda sintetis tersimpan. Koreksi browser untuk kalender, penghitung Tugas, waktu Notifikasi, peta, tema aplikasi dan ikon PORA tidak menggantikan retest OS/keyboard/kalender pada HP atau UAT visual iPhone. PWA fisik dan Storage sebelumnya lulus. Google/Push nyata, scanner privat, histori/restore production terbuka. |
+| V2.1 | Pencarian PORA/Sekretariat tersedia di staging, hanya pada halaman yang dimuat. |
+| V2.2 | Ekspor agenda kantor, antrean kas berizin dan antrean Tugas mengikuti cakupan API; laporan menampilkan sumber/definisi serta batas halaman. Browser sintetis lulus. Belum ada alur otomatis lintas divisi. |
+| V2.3 | Facet arsip dan penelusuran versi template tersedia; pencarian semantik, OCR, ringkasan berizin dan retensi otomatis belum tersedia. |
+| V2.4 | Laporan baca-saja untuk pimpinan/PA pada mandat kantor menunjukkan agenda WIB, status Tugas dan persetujuan; kas organisasi hanya bagi pimpinan. Tidak ada AI atau rekomendasi otomatis. |
+| V3.1 | Kandidat staging privat lewat typecheck/budget, binding yang diizinkan, dan verifikasi Access/TOTP. Pemulihan konfigurasi/data production tetap belum terbukti. |
+| V3.2 | Ada fondasi command center baca-saja dan tautan ke modul; jejak aksi lintas modul, idempotensi untuk aksi tersebut, dan organisasi lanjutan belum lengkap. |
+| V3.3 | Peta tanpa WebGL memakai lapisan Agenda kantor/PORA, pilihan wilayah/tanggal WIB dan detail lokasi; geometri tetap sintetis, bukan data wilayah operasional. Penelusuran sumber dokumen adalah increment sekretariat, bukan bukti scan/retensi. |
+| V3.4 | Belum tersedia; tidak ada model atau otomasi aksi yang aktif. |
+
 ## Urutan kerja hari ini
 
 1. Pertahankan bukti [UAT Android pada `04604c9`](V1_ANDROID_UAT_2026-12-20.md). Kembangkan P0 pada branch V2/V3, simpan checkpoint terpisah, dan jalankan pengujian terfokus tanpa mengulang suite backend lama.
