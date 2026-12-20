@@ -169,3 +169,42 @@ it('mounts coverage in the real staging worker only when the opt-in is present',
   expect(response.headers.get('cache-control')).toContain('no-store')
   expect((await decode(response)).counts.completedEvents).toBe(3)
 })
+
+it('bounds details to 20, uses exact timestamp/ID ties, and preserves independent full cohort counts',async()=>{
+  const start=eventStart+3*86_400_000
+  await db.exec('RESET ROLE')
+  await db.query(`INSERT INTO ayn_office.pora_events(workspace_id,id,program_id,name,description,venue,
+    starts_at_ms,ends_at_ms,status,created_by_mandate_id,updated_by_mandate_id,created_at,updated_at)
+    SELECT 'native-office','page-'||lpad(i::text,2,'0'),'native-program','Page fixture','Fixture','Synthetic',
+      $1,$2,'completed','native-owner-mandate','native-owner-mandate',1,1 FROM generate_series(0,21) s(i)`,[start,start+3_600_000])
+  await db.exec(`INSERT INTO ayn_office.finance_entries
+    (workspace_id,id,event_id,direction,amount_idr,occurred_on,memo,submitted_by,updated_by,status,updated_at)
+    VALUES ('native-office','page-21-income','page-21','income',34,'2026-01-05','Synthetic fixture',
+      'native-assistant-mandate','native-owner-mandate','approved',1)`)
+  await db.query(`INSERT INTO ayn_office.pora_event_reports
+    (workspace_id,event_id,results,evaluation,follow_up,author_mandate_id,updated_by,updated_at)
+    VALUES ('native-office','page-21','Synthetic','Synthetic','Synthetic','native-assistant-mandate','native-assistant-mandate',$1)`,[finalAt-100])
+  await db.query(`UPDATE ayn_office.pora_event_reports SET status='final',version=2,updated_by='native-owner-mandate',updated_at=$1
+    WHERE workspace_id='native-office' AND event_id='page-21'`,[finalAt])
+  await db.exec('SET ROLE ayn_staging_iam_agenda')
+  const first=await decode(await request())
+  expect(first.counts).toEqual({completedEvents:25,finalLpj:3,unverifiedLpj:22})
+  expect(first.events).toHaveLength(20)
+  expect(first.next).toEqual({afterStartMs:start,afterId:'page-16'})
+  expect(first.events.map(e=>e.eventId)).not.toContain('page-21')
+  const extra='&'+new URLSearchParams({afterStartMs:String(first.next?.afterStartMs),afterId:first.next?.afterId??''})
+  const second=await decode(await request({extra}))
+  expect(second.counts).toEqual(first.counts)
+  expect(second.events.map(e=>e.eventId)).toEqual(['page-17','page-18','page-19','page-20','page-21'])
+  expect(second.events.at(-1)).toMatchObject({lpj:'final',reportVersion:2,
+    finance:{state:'matches_current_book',frozen:{acceptedIncome:'34'}}})
+  expect(second.next).toBeNull()
+  const pa=await decode(await request({actor:assistant,extra}))
+  expect(pa.counts).toEqual(first.counts)
+  expect(pa.events.every(e=>e.finance===null)).toBe(true)
+
+  expect((await request({extra:'&afterId=page-16'})).status).toBe(400)
+  expect((await request({extra:`&afterStartMs=${start+1}&afterId=page-16`})).status).toBe(404)
+  expect((await request({extra:`&afterStartMs=${start}&afterId=does-not-exist`})).status).toBe(404)
+  expect((await request({actor:other,requested:foreignWorkspace,extra})).status).toBe(404)
+})

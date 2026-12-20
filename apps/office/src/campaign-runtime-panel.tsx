@@ -1,6 +1,7 @@
 import {CampaignRuntimeSupersession} from './campaign-runtime-supersession'
 import {CampaignRuntimeSourceLinks} from './campaign-runtime-source-links'
 import {CampaignReconciliationPanel} from './campaign-reconciliation-panel'
+import {CampaignRuntimePoraContext} from './campaign-runtime-pora-context'
 import {
   runtimeCampaignCommand,runtimeCampaignCreate,runtimeCampaignCreateDecision,runtimeCampaignDecision,
   runtimeCampaignId,runtimeCampaignRegisterPage,runtimeCampaignRegisterQuery,
@@ -233,6 +234,8 @@ function RuntimeCampaignEntries({scope,mandate,root,disabled,stageCommand,suppor
     <p role="status" className="desk-page-description">{name} · {filter.from} hingga sebelum {filter.toExclusive} WIB · Halaman {cursors.length+1}</p>
     {!disabled&&<CampaignReconciliationPanel workspaceId={mandate.workspaceId} mandateId={mandate.id}
       campaignId={campaignId} from={filter.from} toExclusive={filter.toExclusive} kind={filter.kind}/>}
+    <CampaignRuntimePoraContext workspaceId={mandate.workspaceId} mandateId={mandate.id}
+      campaignId={campaignId} eventId={eventId} enabled={!disabled}/>
     <details>
       <summary>Tambah rencana</summary>
       <form aria-label="Tambah rencana" onSubmit={plan}>

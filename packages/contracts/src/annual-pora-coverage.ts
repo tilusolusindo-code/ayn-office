@@ -15,10 +15,16 @@ const discrepancy=z.discriminatedUnion('state',[
     frozen:money,observed:money,deltas:z.array(z.enum(fields)).max(4),capturedAt:z.iso.datetime(),
   }),
 ])
+const exactId=z.string().regex(/^[A-Za-z0-9_-]{1,128}$/)
+const startMs=z.int().min(946659600000).max(4102444800000)
+export const annualPoraCoverageCursor=z.strictObject({afterStartMs:startMs,afterId:exactId})
+export type AnnualPoraCoverageCursor=z.infer<typeof annualPoraCoverageCursor>
 export const annualPoraCoverageQuery=z.strictObject({
   mandateId:z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
   year:z.string().regex(/^20[0-9]{2}$/).transform(Number).pipe(year),
-})
+  afterStartMs:z.string().regex(/^[0-9]{12,13}$/).transform(Number).pipe(startMs).optional(),
+  afterId:exactId.optional(),
+}).refine(q=>(q.afterStartMs===undefined)===(q.afterId===undefined))
 export const annualPoraCoverageResponse=z.strictObject({
   year,timezone:z.literal('Asia/Jakarta'),from:z.iso.date(),toExclusive:z.iso.date(),
   census:z.literal('current_completed_event_start_wib'),
@@ -29,11 +35,13 @@ export const annualPoraCoverageResponse=z.strictObject({
     lpj:z.enum(['event_not_ended_at_cutoff','draft','missing','not_final_at_cutoff','invalid_finalization','final']),
     reportVersion:z.int().positive().nullable(),
     finance:discrepancy.nullable(),
-  })),
+  })).max(20),
+  next:annualPoraCoverageCursor.nullable(),
   annualCash:z.strictObject({state:z.literal('withheld'),
     reason:z.literal('event_snapshots_not_annual_books_and_transfer_provenance_missing'),
   }).nullable(),
 })
 export type AnnualPoraCoverageResponse=z.infer<typeof annualPoraCoverageResponse>
-export const annualPoraCoveragePath=(workspaceId:string,mandateId:string,year:number)=>
-  `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/analytics/annual-pora-coverage?${new URLSearchParams({mandateId,year:String(year)})}`
+export const annualPoraCoveragePath=(workspaceId:string,mandateId:string,year:number,cursor?:AnnualPoraCoverageCursor)=>
+  `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/analytics/annual-pora-coverage?${new URLSearchParams({mandateId,year:String(year),
+    ...(cursor?{afterStartMs:String(cursor.afterStartMs),afterId:cursor.afterId}:{})})}`

@@ -92,3 +92,5 @@ export * from './catalog-observation'
 export * from './native-snapshot-readiness'
 
 export * from './campaign-area-coverage'
+
+export * from './campaign-runtime-pora-context'

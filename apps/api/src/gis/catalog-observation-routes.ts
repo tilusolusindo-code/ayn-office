@@ -50,13 +50,13 @@ export function catalogObservationRoutes(
   app.notFound(c=>c.json({error:{code:'not_found'}},404,headers))
   app.onError((_error,c)=>c.json({error:{code:'unavailable'}},503,headers))
   async function scoped(c:Context<AccessEnv>) {
-    if(c.env.APP_MODE!=='development'||!enabled(c.env))return c.notFound()
+    if(c.env.APP_MODE!=='development'||!enabled(c.env))return c.json({error:{code:'not_found'}},404,headers)
     const token=sessionId(c)
     const access=token&&await session(c)
     if(!access||!token)return c.json({error:{code:'unauthorized'}},401,headers)
     const workspace=workspaceId.safeParse(c.req.param('workspaceId'))
     const mandate=delegationId.safeParse(c.req.param('mandateId'))
-    if(!workspace.success||!mandate.success)return c.notFound()
+    if(!workspace.success||!mandate.success)return c.json({error:{code:'not_found'}},404,headers)
     return {workspace:workspace.data,mandateId:mandate.data,identity:access.identity,token}
   }
   const repo=(c:Context<AccessEnv>,a:Exclude<Awaited<ReturnType<typeof scoped>>,Response>)=>
@@ -69,9 +69,9 @@ export function catalogObservationRoutes(
     if(a instanceof Response)return a
     if(new URL(c.req.url).searchParams.size)return invalid(c)
     const id=catalogObservationId.safeParse(c.req.param('observationId'))
-    if(!id.success)return c.notFound()
+    if(!id.success)return c.json({error:{code:'not_found'}},404,headers)
     const result=await repo(c,a).read(id.data)
-    return result?c.json(result,200,headers):c.notFound()
+    return result?c.json(result,200,headers):c.json({error:{code:'not_found'}},404,headers)
   })
   // Trusted release gate before a body is even read; no operation on an
   // unauthorized actor/workspace. JSON receipt is derived entirely in SQL.
@@ -86,7 +86,7 @@ export function catalogObservationRoutes(
     const body=catalogObservationCommand.safeParse(input.value)
     if(!body.success)return invalid(c)
     const result=await repo(c,a).capture({...body.data,observationId:body.data.observationId.toLowerCase()})
-    if(result.status==='not_found')return c.notFound()
+    if(result.status==='not_found')return c.json({error:{code:'not_found'}},404,headers)
     if(result.status==='conflict')return c.json({error:{code:'conflict'}},409,headers)
     return c.json(catalogObservationReceipt.parse(result),result.status==='recorded'?201:200,headers)
   })

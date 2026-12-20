@@ -1,10 +1,11 @@
-import { expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { SESSION_PATH, budgetPage, financeEvents, financePage, financePath, financeProofView } from '../../packages/contracts/src/index'
 import { startAccessHarness } from '../support/access'
 
-it('memisahkan buku kas dan menegakkan persetujuan serta rekonsiliasi lintas identitas', async () => {
-  const harness = await startAccessHarness()
-  const db = harness.database
+// One synthetic workflow; isolate deadlines without repeating the seeded databases.
+describe('Buku kas: alur Keuangan dengan D1 simulator',()=>{
+  let harness:Awaited<ReturnType<typeof startAccessHarness>>
+  let db:Awaited<ReturnType<typeof startAccessHarness>>['database']
   const origin = 'https://ayn-office.example.invalid'
   type Actor = { jwt: string; cookie?: string }
   async function request(path: string, actor?: Actor, method = 'GET', body?: object, requestOrigin = origin) {
@@ -20,13 +21,37 @@ it('memisahkan buku kas dan menegakkan persetujuan serta rekonsiliasi lintas ide
     expect(response.status).toBe(204)
     return {jwt,cookie:response.headers.get('set-cookie')!.split(';')[0]!}
   }
-  try {
-    const event = crypto.randomUUID()
-    const outsideEvent = crypto.randomUUID()
-    const program = crypto.randomUUID()
-    const outsideProgram = crypto.randomUUID()
-    const division = 'finance-team'
-    const otherDivision = 'finance-team-luar'
+  let owner:Actor, cashier:Actor, pa:Actor, outsider:Actor
+  const event=crypto.randomUUID()
+  const outsideEvent = crypto.randomUUID()
+  const program = crypto.randomUUID()
+  const outsideProgram = crypto.randomUUID()
+  const division = 'finance-team'
+  const otherDivision = 'finance-team-luar'
+  const entries = (id: string) => financePath(id) + '/entries'
+  const payload = {id:crypto.randomUUID(),eventId:event,divisionId:division,direction:'expense',amountIdr:350000,occurredOn:'2027-01-02',memo:'Sewa sintetis'}
+  const make = (body:object, actor = owner, path = entries('root')) => request(path,actor,'POST',body)
+  const decide = (path: string, actor: Actor, action: string, version: number, note = '') =>
+    request(path + '/' + payload.id,actor,'PATCH',{action,version,note})
+  const proof = (id:string) => entries(id)+'/'+payload.id+'/proof'
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a/1EAAAAASUVORK5CYII=','base64')
+  const proofForm = (content:Uint8Array<ArrayBuffer> = new Uint8Array(png)) => {
+    const form = new FormData()
+    form.set('file',new File([content],'bukti-sintetis.png',{type:'image/png'}))
+    return form
+  }
+  const read = async (id: string, actor: Actor, eventId?: string) =>
+    financePage.parse(await (await request(entries(id)+(eventId?'?eventId='+eventId:''),actor)).json())
+  const budgets = (id:string) => financePath(id) + '/budgets'
+  const budgetRead = async (query:string)=>
+    budgetPage.parse(await (await request(budgets('root')+query,owner)).json())
+  const approval = {action:'approve',version:1,note:''}
+  const exportUrl = (id:string) => entries(id) + '/export'
+  const period = {eventId:event,start:'2027-01-01',end:'2027-01-31'}
+
+  beforeAll(async()=>{
+    harness=await startAccessHarness()
+    db=harness.database
     await db.batch([
       db.prepare("INSERT INTO workspaces VALUES ('ledger','Ledger sintetis'),('outside','Workspace lain')"),
       db.prepare(`INSERT INTO identities VALUES ('root','root@example.invalid',unixepoch()),('cash','cash@example.invalid',unixepoch()),
@@ -46,12 +71,12 @@ it('memisahkan buku kas dan menegakkan persetujuan serta rekonsiliasi lintas ide
       db.prepare("INSERT INTO access_divisions(workspace_id,event_id,id,name) VALUES ('ledger',?,?,'Tim acara'),('outside',?,?,'Tim luar')")
         .bind(event,division,outsideEvent,otherDivision),
     ])
-    const [owner, cashier, pa, outsider] = await Promise.all([login('root'),login('cash'),login('pa'),login('other')])
-    const entries = (id: string) => financePath(id) + '/entries'
-    const payload = {id:crypto.randomUUID(),eventId:event,divisionId:division,direction:'expense',amountIdr:350000,occurredOn:'2027-01-02',memo:'Sewa sintetis'}
-    const make = (body:object, actor = owner, path = entries('root')) => request(path,actor,'POST',body)
-    const decide = (path: string, actor: Actor, action: string, version: number, note = '') =>
-      request(path + '/' + payload.id,actor,'PATCH',{action,version,note})
+    const [chief,treasurer,assistant,external]=await Promise.all([login('root'),login('cash'),login('pa'),login('other')])
+    owner=chief;cashier=treasurer;pa=assistant;outsider=external
+  },20_000)
+  afterAll(async()=>{await harness?.runtime.dispose()},15_000)
+
+  it('mengunci bukti, duplikasi, persetujuan lintas identitas dan rekonsiliasi rekening event',async()=>{
     expect((await request(entries('root'))).status).toBe(401)
     expect((await request(entries('pa'),pa)).status).toBe(404)
     expect((await request(entries('cash'),owner)).status).toBe(404)
@@ -63,13 +88,6 @@ it('memisahkan buku kas dan menegakkan persetujuan serta rekonsiliasi lintas ide
     expect(financeEvents.parse(await (await request(financePath('cash')+'/events',cashier)).json()).entries).toEqual([{id:event,name:'Kegiatan sintetis'}])
     const submissions = await Promise.all([make(payload),make(payload)])
     expect(submissions.map(({status})=>status).sort()).toEqual([200,201])
-    const proof = (id:string) => entries(id)+'/'+payload.id+'/proof'
-    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a/1EAAAAASUVORK5CYII=','base64')
-    const proofForm = (content:Uint8Array<ArrayBuffer> = new Uint8Array(png)) => {
-      const form = new FormData()
-      form.set('file',new File([content],'bukti-sintetis.png',{type:'image/png'}))
-      return form
-    }
     expect(financeProofView.parse(await (await request(proof('root'),owner)).json())).toEqual({
       file:null,canUpload:true,canDownload:false,
     })
@@ -106,8 +124,6 @@ it('memisahkan buku kas dan menegakkan persetujuan serta rekonsiliasi lintas ide
     expect((await decide(entries('root'),owner,'approve',1)).status).toBe(409)
     expect((await decide(entries('own-treasurer'),owner,'approve',1)).status).toBe(409)
     expect((await decide(entries('other'),outsider,'approve',1)).status).toBe(404)
-    const read = async (id: string, actor: Actor, eventId?: string) =>
-      financePage.parse(await (await request(entries(id)+(eventId?'?eventId='+eventId:''),actor)).json())
     expect((await read('cash',cashier)).entries).toEqual([])
     expect((await read('cash',cashier,event)).expense).toBe('0')
     expect((await decide(entries('cash'),cashier,'reject',1)).status).toBe(400)
@@ -118,13 +134,14 @@ it('memisahkan buku kas dan menegakkan persetujuan serta rekonsiliasi lintas ide
     expect((await read('root',owner,event)).entries[0]).toMatchObject({status:'reconciled',version:3,note:'Bukti sintetis-001',allowedActions:[]})
     expect((await db.prepare('SELECT status FROM finance_entry_audit WHERE entry_id=? ORDER BY version').bind(payload.id).all()).results)
       .toEqual([{status:'pending'},{status:'approved'},{status:'reconciled'}])
-    const budgets = (id:string) => financePath(id) + '/budgets'
+  },20_000)
+
+  it('membatasi RAB, ekspor dan audit menurut program, event, divisi dan cakupan volume',async()=>{
     const plan = {id:crypto.randomUUID(),eventId:event,label:'Anggaran sintetis',quantity:2,unitPriceIdr:250000}
     expect((await request(budgets('root'),owner,'POST',{...plan,unitPriceIdr:1_000_000_000_000})).status).toBe(400)
     expect((await request(budgets('root'),owner,'POST',{...plan,eventId:outsideEvent})).status).toBe(404)
     expect((await request(budgets('root'),owner,'POST',plan)).status).toBe(201)
     expect((await request(budgets('root'),owner,'POST',plan)).status).toBe(200)
-    const approval = {action:'approve',version:1,note:''}
     expect((await request(budgets('own-treasurer')+'/'+plan.id,owner,'PATCH',approval)).status).toBe(409)
     expect((await request(budgets('other')+'/'+plan.id,outsider,'PATCH',approval)).status).toBe(404)
     expect((await request(budgets('cash')+'/'+plan.id,cashier,'PATCH',approval)).status).toBe(204)
@@ -134,8 +151,6 @@ it('memisahkan buku kas dan menegakkan persetujuan serta rekonsiliasi lintas ide
     expect(await db.prepare('SELECT count(*) AS n FROM finance_budget_audit WHERE line_id=?').bind(plan.id).first('n')).toBe(2)
     const programLine = {...plan,id:crypto.randomUUID(),eventId:null,programId:program,label:'RAB program',quantity:1,unitPriceIdr:900000}
     const divisionLine = {...plan,id:crypto.randomUUID(),divisionId:division,label:'=RAB divisi',quantity:1,unitPriceIdr:400000}
-    const budgetRead = async (query:string)=>
-      budgetPage.parse(await (await request(budgets('root')+query,owner)).json())
     expect((await request(budgets('root'),owner,'POST',{...programLine,eventId:event})).status).toBe(400)
     expect((await request(budgets('root'),owner,'POST',{...programLine,programId:outsideProgram})).status).toBe(404)
     expect((await request(budgets('root'),owner,'POST',{...divisionLine,divisionId:otherDivision})).status).toBe(404)
@@ -159,8 +174,6 @@ it('memisahkan buku kas dan menegakkan persetujuan serta rekonsiliasi lintas ide
     expect(divisionText).not.toContain(plan.id)
     expect((await db.prepare('SELECT division_id,row_count FROM finance_budget_exports').all()).results)
       .toEqual([{division_id:division,row_count:1}])
-    const exportUrl = (id:string) => entries(id) + '/export'
-    const period = {eventId:event,start:'2027-01-01',end:'2027-01-31'}
     expect((await request(exportUrl('root'),owner,'POST',period,'https://wrong.example.invalid')).status).toBe(403)
     expect((await request(exportUrl('pa'),pa,'POST',period)).status).toBe(404)
     expect((await request(exportUrl('other'),outsider,'POST',period)).status).toBe(404)
@@ -184,6 +197,9 @@ it('memisahkan buku kas dan menegakkan persetujuan serta rekonsiliasi lintas ide
     expect((await request(exportUrl('cash'),cashier,'POST',period)).status).toBe(422)
     expect((await db.prepare('SELECT actor_mandate_id,row_count FROM finance_export_audit ORDER BY row_count').all()).results)
       .toEqual([{actor_mandate_id:'root',row_count:0},{actor_mandate_id:'cash',row_count:1}])
+  },20_000)
+
+  it('memisahkan penggantian biaya dan buku pribadi serta menegakkan pencabutan akses',async()=>{
     const claims = (id:string)=>financePath(id)+'/reimbursements'
     const claim = {id:crypto.randomUUID(),eventId:null,amountIdr:125000,occurredOn:'2025-03-04',memo:'Perjalanan PA sintetis'}
     expect((await request(claims('pa'),pa,'POST',{...claim,eventId:outsideEvent})).status).toBe(404)
@@ -250,5 +266,5 @@ it('memisahkan buku kas dan menegakkan persetujuan serta rekonsiliasi lintas ide
     expect((await request(proof('cash')+'/download',cashier)).status).toBe(404)
     expect((await request(entries('cash'),cashier)).status).toBe(404)
     expect((await request(exportUrl('cash'),cashier,'POST',period)).status).toBe(404)
-  } finally { await harness.runtime.dispose() }
-},20000)
+  },20_000)
+})

@@ -1,13 +1,16 @@
+import type {AnnualPoraCoverageCursor} from '../../../../packages/contracts/src/annual-pora-coverage'
 import type { QueryClient } from '../access/postgres-delegation'
 
 type Money = { approvedBudget: string; acceptedIncome: string; acceptedExpense: string; reconciledExpense: string }
 type Snapshot = Money & { version: number; capturedAtSeconds: number }
 type Row = {
   role: 'owner' | 'assistant'
+  completed:number;final:number;has_more:boolean
   events: {
     id: string
     name: string
     program: string
+    startMs: number
     endMs: number
     reportStatus: 'draft' | 'final' | null
     reportVersion: number | null
@@ -22,18 +25,39 @@ const sql = `WITH reader AS (
   JOIN ayn_office.identities i ON i.subject=a.subject
   WHERE a.workspace_id=$1 AND a.role IN ('owner','assistant') AND a.event_id IS NULL AND a.division_id IS NULL
     AND ($5::text IS NULL OR i.email=$5)
+), cohort AS MATERIALIZED (
+  SELECT e.workspace_id,e.id,e.starts_at_ms,e.ends_at_ms,r.status AS report_status,r.version AS report_version,
+    r.updated_at AS report_at_seconds
+  FROM reader a JOIN ayn_office.pora_events e ON e.workspace_id=a.workspace_id
+  LEFT JOIN ayn_office.pora_event_reports r ON r.workspace_id=e.workspace_id AND r.event_id=e.id
+  WHERE e.status='completed' AND e.starts_at_ms>=$2 AND e.starts_at_ms<$3
+), valid_cursor AS (
+  SELECT 1 FROM reader WHERE ($7::bigint IS NULL AND $8::text IS NULL)
+    OR EXISTS (SELECT 1 FROM cohort c WHERE c.starts_at_ms=$7 AND c.id=$8)
+), totals AS (
+  SELECT count(*)::int AS completed,
+    count(*) FILTER (WHERE c.report_status='final' AND c.ends_at_ms<=$6
+      AND c.report_at_seconds<=$4 AND c.report_at_seconds*1000>=c.ends_at_ms)::int AS final
+  FROM cohort c
+), lookahead AS MATERIALIZED (
+  SELECT c.* FROM cohort c CROSS JOIN valid_cursor
+  WHERE $7::bigint IS NULL OR (c.starts_at_ms,c.id COLLATE "C")>($7,$8)
+  ORDER BY c.starts_at_ms,c.id COLLATE "C" LIMIT 21
+), page AS MATERIALIZED (
+  SELECT * FROM lookahead ORDER BY starts_at_ms,id COLLATE "C" LIMIT 20
 )
-SELECT a.role,COALESCE((
+SELECT a.role,totals.completed,totals.final,
+  (SELECT count(*)>20 FROM lookahead) AS has_more,COALESCE((
   SELECT jsonb_agg(jsonb_build_object(
-    'id',e.id,'name',e.name,'program',e.program_id,'endMs',e.ends_at_ms,
-    'reportStatus',r.status,'reportVersion',r.version,'reportAtSeconds',r.updated_at,
+    'id',e.id,'name',details.name,'program',details.program_id,'startMs',e.starts_at_ms,'endMs',e.ends_at_ms,
+    'reportStatus',e.report_status,'reportVersion',e.report_version,'reportAtSeconds',e.report_at_seconds,
     'snapshot',CASE WHEN f.event_id IS NOT NULL THEN jsonb_build_object(
       'version',f.report_version,'capturedAtSeconds',f.captured_at,
       'approvedBudget',f.approved_budget::text,'acceptedIncome',f.accepted_income::text,
       'acceptedExpense',f.accepted_expense::text,'reconciledExpense',f.reconciled_expense::text
     ) END,
-    'observedBook',CASE WHEN f.event_id IS NOT NULL AND r.status='final'
-      AND f.report_version=r.version AND f.captured_at=r.updated_at AND f.captured_at<=$4
+    'observedBook',CASE WHEN f.event_id IS NOT NULL AND e.report_status='final'
+      AND f.report_version=e.report_version AND f.captured_at=e.report_at_seconds AND f.captured_at<=$4
     THEN jsonb_build_object(
       'approvedBudget',COALESCE((
         SELECT sum(b.quantity::numeric*b.unit_price_idr) FROM ayn_office.finance_budget_lines b
@@ -42,8 +66,7 @@ SELECT a.role,COALESCE((
       'acceptedIncome',book.income,'acceptedExpense',book.expense,'reconciledExpense',book.reconciled
     ) END
   ) ORDER BY e.starts_at_ms,e.id COLLATE "C")
-  FROM ayn_office.pora_events e
-  LEFT JOIN ayn_office.pora_event_reports r ON r.workspace_id=e.workspace_id AND r.event_id=e.id
+  FROM page e JOIN ayn_office.pora_events details ON details.workspace_id=e.workspace_id AND details.id=e.id
   LEFT JOIN ayn_office.pora_report_finance_snapshots f
     ON a.role='owner' AND f.workspace_id=e.workspace_id AND f.event_id=e.id
   LEFT JOIN LATERAL (
@@ -54,20 +77,19 @@ SELECT a.role,COALESCE((
     WHERE a.role='owner' AND f.event_id IS NOT NULL AND x.workspace_id=e.workspace_id
       AND x.event_id=e.id AND x.book_kind='organization'
   ) book ON true
-  WHERE e.workspace_id=a.workspace_id AND e.status='completed' AND e.starts_at_ms>=$2 AND e.starts_at_ms<$3
-),'[]'::jsonb) AS events FROM reader a`
+),'[]'::jsonb) AS events FROM reader a CROSS JOIN totals CROSS JOIN valid_cursor`
 
 const dateWib=(date:string)=>Date.parse(date+'T00:00:00+07:00')
 /** Native PORA/RAB/book/LPJ reader with existing selected-mandate RLS. The
  * trusted cutoff gates frozen LPJ evidence, not current event eligibility
  * or the current observed book. This is never an as-of reconstruction. */
 export async function postgresAnnualPoraCoverage(
-  db: QueryClient, workspace: string, year: number, checkedAtMs: number, identityEmail?:string,
+  db: QueryClient, workspace: string, year: number, checkedAtMs: number, identityEmail?:string,cursor?:AnnualPoraCoverageCursor,
 ) {
   if (!/^[A-Za-z0-9_-]{1,100}$/.test(workspace) || !Number.isInteger(year) || year<2000 || year>2098
     || !Number.isSafeInteger(checkedAtMs) || checkedAtMs<0 || checkedAtMs>8_640_000_000_000_000) return null
   const from=year+'-01-01', toExclusive=(year+1)+'-01-01'
-  const { rows }=await db.query<Row>(sql,[workspace,dateWib(from),dateWib(toExclusive),Math.floor(checkedAtMs/1000),identityEmail??null])
+  const { rows }=await db.query<Row>(sql,[workspace,dateWib(from),dateWib(toExclusive),Math.floor(checkedAtMs/1000),identityEmail??null,checkedAtMs,cursor?.afterStartMs??null,cursor?.afterId??null])
   const row=rows[0]
   if (!row) return null
   const events=row.events.map(e=>{
@@ -88,13 +110,15 @@ export async function postgresAnnualPoraCoverage(
       frozen,observed,deltas,capturedAt:new Date(capturedAtSeconds*1000).toISOString(),
     } as const }
   })
-  const final=events.filter(e=>e.lpj==='final').length
+  const {completed,final}=row
+  const last=row.events.at(-1)
+  const next=row.has_more&&last?{afterStartMs:last.startMs,afterId:last.id}:null
   return {
     year,timezone:'Asia/Jakarta',from,toExclusive,census:'current_completed_event_start_wib',
     coverage:checkedAtMs<dateWib(toExclusive)?'period_open'
-      :!events.length?'no_eligible_events':final===events.length?'all_lpj_final':'lpj_incomplete',
-    counts:{ completedEvents:events.length, finalLpj:final, unverifiedLpj:events.length-final },
-    events,
+      :!completed?'no_eligible_events':final===completed?'all_lpj_final':'lpj_incomplete',
+    counts:{ completedEvents:completed, finalLpj:final, unverifiedLpj:completed-final },
+    events,next,
     annualCash: row.role==='owner' ? { state:'withheld',reason:'event_snapshots_not_annual_books_and_transfer_provenance_missing' } : null,
   } as const
 }

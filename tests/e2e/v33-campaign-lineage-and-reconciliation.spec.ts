@@ -7,7 +7,7 @@ const source='32345678-1234-4234-8234-123456789abc'
 const start='2026-12-12T01:00:00.000Z',end='2026-12-12T02:00:00.000Z',at='2026-12-12T01:45:00.000Z'
 const from='2026-12-01',toExclusive='2027-01-01'
 test('Workspace Campaign connects authorized reconciliation and entry source controls only when opened',async({page},info)=>{
-  let reconciliation=0,links=0,histories=0,areas=0
+  let reconciliation=0,links=0,histories=0,areas=0,poraReads=0
   await page.route(/\/api\/v1\/workspaces\/[^/]+\/v33-capabilities\?/,route=>route.fulfill({
     json:{campaign:true,campaignPlanSupersession:true,catalogGis:false,annualAgenda:false,annualCash:false},
   }))
@@ -46,6 +46,14 @@ test('Workspace Campaign connects authorized reconciliation and entry source con
         'not_verified_visits_or_electoral_metrics'],
     })})
   })
+  await page.route('**/campaigns/'+campaign+'/pora-context',route=>{
+    poraReads++
+    expect(new URL(route.request().url()).search).toBe('')
+    return route.fulfill({json:{
+      campaignId:campaign,eventId:'synthetic-event',catalogId:'arena-utara',
+      locationCatalog:'synthetic',source:'pora_event',scope:'current_campaign_event_context',
+    }})
+  })
   await page.route('**/campaigns/'+campaign+'/register/'+entry+'/links',route=>{
     links++
     return route.fulfill({json:runtimeCampaignSourceLinks.parse({
@@ -69,6 +77,11 @@ test('Workspace Campaign connects authorized reconciliation and entry source con
   expect(reconciliation).toBe(0)
   expect(links).toBe(0)
   expect(histories).toBe(0)
+  expect(poraReads).toBe(0)
+  await register.getByText('Konteks lokasi PORA',{exact:true}).click()
+  await expect(register.getByText('Arena Olahraga Utara',{exact:false})).toBeVisible()
+  await expect(register.getByText('Bukan lokasi realisasi rencana.',{exact:false})).toBeVisible()
+  expect(poraReads).toBe(1)
   await register.getByRole('button',{name:'Buka rekonsiliasi',exact:true}).click()
   const summary=register.getByRole('region',{name:'Rekonsiliasi register',exact:true})
   await expect(summary.locator('dd')).toHaveText(['2','0','2','0','0'])

@@ -13,11 +13,14 @@ test('requests scoped annual PORA coverage on demand and distinguishes LPJ value
     const params=new URL(route.request().url()).searchParams
     expect(params.get('mandateId')).toBe('ui-owner')
     const year=Number(params.get('year'))
+    const after=params.get('afterId')
+    if(after)expect(params.get('afterStartMs')).toBe('1732932000000')
     return route.fulfill({json:{
       year,timezone:'Asia/Jakarta',from:year+'-01-01',toExclusive:(year+1)+'-01-01',
       census:'current_completed_event_start_wib',coverage:year===2024?'lpj_incomplete':'no_eligible_events',
-      counts:year===2024?{completedEvents:2,finalLpj:1,unverifiedLpj:1}:{completedEvents:0,finalLpj:0,unverifiedLpj:0},
-      events:year===2024?[{eventId:'pora-1',eventName:'Pelatihan sintetis',programId:'Latihan',lpj:'final',reportVersion:3,finance:{
+      counts:year===2024?{completedEvents:25,finalLpj:1,unverifiedLpj:24}:{completedEvents:0,finalLpj:0,unverifiedLpj:0},
+      next:year===2024&&!after?{afterStartMs:1732932000000,afterId:'pora-1'}:null,
+      events:year===2024&&after?[{eventId:'pora-2',eventName:'Kegiatan halaman berikutnya',programId:'Latihan',lpj:'missing',reportVersion:null,finance:null}]:year===2024?[{eventId:'pora-1',eventName:'Pelatihan sintetis',programId:'Latihan',lpj:'final',reportVersion:3,finance:{
         state:'differs_from_current_book',frozen:workbook,observed:{...workbook,acceptedExpense:'7'},
         deltas:['acceptedExpense'],capturedAt:'2024-12-30T05:00:00.000Z',
       }}]:[],
@@ -38,7 +41,13 @@ test('requests scoped annual PORA coverage on demand and distinguishes LPJ value
   await expect(panel.getByText('LPJ final berbeda dari buku kini.')).toBeVisible()
   await expect(panel.getByText(/Rp\s*7 · Buku kini/)).toBeVisible()
   await expect(panel.getByText('Kas tahunan tidak ditampilkan sampai bukti transfer terverifikasi.')).toBeVisible()
+  await panel.getByRole('button',{name:'Berikutnya'}).click()
+  await expect(panel.getByText('Kegiatan halaman berikutnya · Belum ada LPJ',{exact:true})).toBeVisible()
+  await expect(panel.getByText('25',{exact:true})).toBeVisible()
+  await expect(panel.getByText('Pelatihan sintetis · LPJ final',{exact:true})).toHaveCount(0)
+  await panel.getByRole('button',{name:'Sebelumnya'}).click()
+  await expect(panel.getByText('Pelatihan sintetis · LPJ final',{exact:true})).toBeVisible()
   await panel.getByRole('button',{name:'Tutup cakupan LPJ'}).click()
   await expect(panel.getByLabel('Tahun LPJ PORA')).toHaveCount(0)
-  expect(calls).toBe(2)
+  expect(calls).toBe(4)
 })

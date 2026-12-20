@@ -42,3 +42,7 @@
 ## Probe DBA baca-saja, tanpa data kantor
 
 Jalankan [SQL probe](../tools/release/staging-v33-catalog-probe.sql) dalam transaksi `BEGIN READ ONLY` dan akhir `ROLLBACK` **hanya** sesudah target staging diidentifikasi terpisah dan menggunakan login runtime staging asli `ayn_app_staging` yang menjadi anggota efektif role grup NOLOGIN `ayn_staging_iam_agenda`. Probe sengaja menolak `SET ROLE` dari sesi administrator sebagai bukti koneksi. Ia hanya membaca katalog PostgreSQL, tidak menjalankan fungsi bisnis dan tidak membaca isi tabel aplikasi. Periksa tabel/RLS, fungsi executable dan pembatasan kolom observasi dan audit. `shape_matches:true` bukan bukti deployment, integritas migrasi, Access, rollback atau hak menerapkan perubahan. Catat hasil tanpa DSN, secret, kredensial, atau data pengguna. Hasil metadata cloud sebelum promosi tetap versi Worker 45/`3e206fe` dan schema native kandidat belum diterapkan.
+
+## Paginasi LPJ dan konteks PORA Campaign
+
+[Lihat kontrak LPJ](V33_PORA_COVERAGE_PAGING.md) dan [kontrak integrasi](CODEX_FRONTEND_API_HANDOFF.md#lanjutan-cakupan-lpj-dan-konteks-pora). Keduanya tidak mengubah skema dan hanya terpasang pada profil development dengan V3.3 diaktifkan. Tidak mengaktifkan sumber data, penulisan API, jadwal atau provider baru. Verifikasi RLS dan skema tetap diperlukan sebelum promosi.

@@ -1,4 +1,5 @@
 import {annualPoraCoveragePath,annualPoraCoverageResponse} from '@ayn/contracts'
+import type {AnnualPoraCoverageCursor} from '@ayn/contracts'
 import {useState} from 'react'
 import {dateInput} from './agenda-period'
 import {DeskSection,DeskState} from './desk-system'
@@ -22,7 +23,7 @@ export function AnnualPoraCoverage({workspaceId,mandateId}:{workspaceId:string;m
   return <DeskSection title="Cakupan LPJ tahunan PORA" kicker="PORA · WIB"
     action={<button type="button" className="native-secondary" aria-expanded={open} onClick={()=>setOpen(value=>!value)}>{open?'Tutup cakupan LPJ':'Lihat cakupan LPJ'}</button>}>
     <p className="desk-page-description">Menurut tahun mulai kegiatan selesai. Bukan saldo kas tahunan atau rekonstruksi histori.</p>
-    {open&&<Coverage workspaceId={workspaceId} mandateId={mandateId}/>}
+    {open&&<Coverage key={JSON.stringify([workspaceId,mandateId])} workspaceId={workspaceId} mandateId={mandateId}/>}
   </DeskSection>
 }
 
@@ -30,20 +31,23 @@ function Coverage({workspaceId,mandateId}:{workspaceId:string;mandateId:string})
   const current=Math.max(2000,Math.min(2098,Number(dateInput(new Date()).slice(0,4))))
   const [year,setYear]=useState(current)
   const [draft,setDraft]=useState(String(current))
-  const result=useOfficePage(annualPoraCoveragePath(workspaceId,mandateId,year),annualPoraCoverageResponse)
+  const [history,setHistory]=useState<(AnnualPoraCoverageCursor|undefined)[]>([undefined])
+  const index=history.length-1
+  const result=useOfficePage(annualPoraCoveragePath(workspaceId,mandateId,year,history[index]),annualPoraCoverageResponse)
   const page=result.loading?undefined:result.page
   return <>
     <form className="agenda-actions" onSubmit={event=>{
       event.preventDefault()
       const candidate=Number(draft)
       if(Number.isInteger(candidate)&&candidate>=2000&&candidate<=current) {
-        if(candidate===year)result.refresh()
-        else setYear(candidate)
+        if(candidate===year&&index===0)result.refresh()
+        else {setYear(candidate);setHistory([undefined])}
       }
     }}>
       <label>Tahun LPJ PORA<input name="year" type="number" min="2000" max={current} step="1" required value={draft} onChange={event=>setDraft(event.target.value)}/></label>
       <button type="submit" className="native-secondary">Tampilkan cakupan</button>
     </form>
+    {index>0&&<button type="button" className="native-secondary" onClick={()=>setHistory([undefined])}>Ke awal daftar</button>}
     {result.loading?<DeskState kind="loading" title="Memuat cakupan LPJ…"/>:
       !page?<DeskState kind="error" title="Cakupan LPJ belum tersedia" detail={result.error} action="Coba lagi" onAction={result.refresh}/>:
       <>
@@ -67,6 +71,14 @@ function Coverage({workspaceId,mandateId}:{workspaceId:string;mandateId:string})
                 })}</dl></>:finance?<p className="desk-page-description">Bukti keuangan LPJ belum terverifikasi.</p>:null}
           </details></li>
         })}</ul>}
+        {(index>0||page.next)&&<nav className="agenda-actions" aria-label="Halaman kegiatan LPJ">
+          <p role="status" className="desk-page-description">Halaman {index+1} · {page.events.length} kegiatan ditampilkan. Ringkasan di atas mencakup seluruh tahun, bukan halaman ini.</p>
+          {index>0&&<button type="button" className="native-secondary" onClick={()=>setHistory(items=>items.slice(0,-1))}>Sebelumnya</button>}
+          {page.next&&<button type="button" className="native-secondary" onClick={()=>{
+            const next=page.next
+            if(next)setHistory(items=>[...items,next])
+          }}>Berikutnya</button>}
+        </nav>}
         {page.annualCash&&<p className="desk-page-description">Kas tahunan tidak ditampilkan sampai bukti transfer terverifikasi.</p>}
       </>}
   </>
