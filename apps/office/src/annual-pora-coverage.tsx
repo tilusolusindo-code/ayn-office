@@ -1,4 +1,4 @@
-import {annualPoraCoveragePath,annualPoraCoverageResponse} from '@ayn/contracts'
+import {annualPoraBookPath,annualPoraBookResponse} from '../../../packages/contracts/src/annual-pora-book-comparison'
 import type {AnnualOfficeObservedCount,AnnualPoraActivityCount,AnnualPoraCoverageCursor} from '@ayn/contracts'
 import {useState} from 'react'
 import {dateInput} from './agenda-period'
@@ -36,8 +36,9 @@ function Coverage({workspaceId,mandateId}:{workspaceId:string;mandateId:string})
   const [draft,setDraft]=useState(String(current))
   const [history,setHistory]=useState<(AnnualPoraCoverageCursor|undefined)[]>([undefined])
   const [observe,setObserve]=useState(false)
+  const [compareBook,setCompareBook]=useState(false)
   const index=history.length-1
-  const result=useOfficePage(annualPoraCoveragePath(workspaceId,mandateId,year,history[index],true,observe?'observed':true),annualPoraCoverageResponse)
+  const result=useOfficePage(annualPoraBookPath(workspaceId,mandateId,year,history[index],observe?'observed':true,compareBook),annualPoraBookResponse)
   const page=result.loading?undefined:result.page
   return <>
     <form className="agenda-actions" onSubmit={event=>{
@@ -78,6 +79,13 @@ function Coverage({workspaceId,mandateId}:{workspaceId:string;mandateId:string})
           <p className="desk-page-description">Perubahan hanya memengaruhi tampilan kini. Arsip final yang tersegel tidak dihitung ulang.</p>
         </details>}
         {page.financeEvidence&&<div>
+          <button type="button" className="native-secondary" aria-expanded={compareBook} onClick={()=>setCompareBook(v=>!v)}>
+            {compareBook?'Sembunyikan perbandingan buku':'Bandingkan LPJ dengan buku kini'}
+          </button>
+          {page.bookComparison&&<p className="desk-page-description">
+            {page.bookComparison.compared} LPJ dibandingkan di seluruh tahun · {page.bookComparison.matching} cocok · {page.bookComparison.differing} berbeda · {page.bookComparison.withoutExactSnapshot} belum bisa dibandingkan.
+            Angka ini bukan total kas atau verifikasi bukti transfer.
+          </p>}
           <p className="desk-page-description">Bukti keuangan LPJ se-tahun: {page.financeEvidence.exactSnapshots} cocok dengan versi final · {page.financeEvidence.missingSnapshots} belum tersedia · {page.financeEvidence.mismatchedSnapshots} tidak cocok.</p>
           {page.financeEvidence.frozenApprovedBudgetIdr===null?
             <p className="desk-page-description">Total RAB belum tersedia sampai tahun selesai dan semua bukti LPJ final cocok.</p>:

@@ -1,4 +1,4 @@
-import { ACCEPT_INVITATION_PATH, SESSION_PATH, invitationClaim, sessionResponse } from '@ayn/contracts'
+import { ACCEPT_INVITATION_PATH, SESSION_PATH, invitationClaim, sessionResponse } from '../../../packages/contracts/src/session-shell'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import {OfficeIcon} from './office-icon'

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AYN Office — Rehearsal taksonomi dokumen</title>
+<style>
+:root{font:16px system-ui;color:#161b27;background:#f5f7fa;color-scheme:light dark}
+body{margin:0}main{max-width:56rem;margin:auto;padding:1rem}form,section{padding:1rem;border:1px solid #808080;border-radius:.65rem;margin-block:1rem}
+fieldset{border:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.65rem}
+label{display:flex;flex-direction:column;gap:.25rem}button,select{font:inherit;padding:.5rem;max-width:100%}
+.controls{display:flex;flex-wrap:wrap;gap:.5rem;margin-block:.75rem}li{margin-block:.35rem;overflow-wrap:anywhere}
+@media(prefers-color-scheme:dark){:root{background:#171b24;color:#eff2f8}}
+</style>
+<main>
+  <h1>Pencarian taksonomi dokumen</h1>
+  <p>Rehearsal lokal · hanya metadata dokumen berizin yang sudah ditinjau. Tidak membuka isi atau lampiran.</p>
+  <form aria-label="Filter taksonomi dokumen">
+    <fieldset>
+      <label><span id="v210-module">Modul</span><select aria-labelledby="v210-module" name="module"><option value="">Semua</option><option value="secretariat">Sekretariat</option><option value="finance">Keuangan</option><option value="pora">PORA</option></select></label>
+      <label><span id="v210-division">Divisi</span><select aria-labelledby="v210-division" name="division"><option value="">Semua</option><option value="secretariat">Sekretariat</option><option value="finance">Keuangan</option><option value="pora">PORA</option></select></label>
+      <label><span id="v210-documentType">Jenis dokumen</span><select aria-labelledby="v210-documentType" name="documentType"><option value="">Semua</option><option value="general">Umum</option><option value="assignment_letter">Surat tugas</option><option value="committee_decree">SK kepanitiaan</option><option value="proposal">Proposal</option><option value="minutes">Notulensi</option><option value="receipt">Kuitansi</option><option value="budget">RAB</option><option value="event_report">LPJ</option><option value="certificate">Sertifikat</option></select></label>
+      <label><span id="v210-classification">Klasifikasi akses</span><select aria-labelledby="v210-classification" name="classification"><option value="">Semua</option><option value="office">Internal</option><option value="confidential">Rahasia</option></select></label>
+      <label><span id="v210-concept">Konsep ditinjau</span><select aria-labelledby="v210-concept" name="concept"><option value="">Semua</option><option value="pelaporan-organisasi">Pelaporan organisasi</option><option value="pertanggungjawaban-keuangan">Pertanggungjawaban keuangan</option><option value="rekonsiliasi-kas">Rekonsiliasi kas</option><option value="bukti-transfer">Bukti transfer</option><option value="pelaporan-pora">Pelaporan PORA</option><option value="laporan-kegiatan">Laporan kegiatan</option><option value="korespondensi">Korespondensi</option><option value="surat-masuk">Surat masuk</option></select></label>
+    </fieldset>
+    <div class="controls"><button type="submit">Cari metadata</button><button type="reset">Bersihkan</button></div>
+  </form>
+  <section aria-label="Hasil taksonomi" aria-busy="false">
+    <p role="status" aria-live="polite">Pilih sedikitnya satu filter.</p>
+    <ul aria-label="Dokumen yang sesuai"></ul>
+    <button id="next" type="button" hidden>Halaman berikutnya</button>
+  </section>
+</main>
+<script type="module">
+const form=document.querySelector('form')
+const output=document.querySelector('section')
+const status=document.querySelector('[role=status]')
+const entries=document.querySelector('ul')
+const next=document.querySelector('#next')
+const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+const endpoint='/api/v1/workspaces/preview-office/mandates/preview-pa-mandate/document-concepts'
+let controller
+let pageCursor
+let committed
+const fields=['module','division','documentType','classification']
+const selectedLabel=(name,value)=>Array.from(form.elements.namedItem(name).options).find(x=>x.value===value)?.textContent
+function reset() {
+  controller?.abort()
+  controller=undefined
+  pageCursor=undefined
+  committed=undefined
+  entries.replaceChildren()
+  output.setAttribute('aria-busy','false')
+  next.hidden=true
+  status.textContent='Pilih sedikitnya satu filter.'
+}
+function valid(page) {
+  return page?.taxonomyVersion==='governed-taxonomy-v1'
+    && (page.coverage==='partial'||page.coverage==='reviewed')
+    && Number.isSafeInteger(page.unreviewedCount)&&page.unreviewedCount>=0&&page.unreviewedCount<=200
+    && (page.coverage==='partial')===(page.unreviewedCount>0)
+    && (page.next===null || typeof page.next==='string'&&uuid.test(page.next))
+    && Array.isArray(page.entries)&&page.entries.length<=20
+    && page.entries.every(e=>e&&typeof e.id==='string'&&uuid.test(e.id)
+      && Number.isSafeInteger(e.version)&&e.version>0&&fields.every(k=>typeof e[k]==='string'&&e[k]&&selectedLabel(k,e[k])))
+}
+async function search(filters,cursor) {
+  controller?.abort()
+  const current=new AbortController()
+  controller=current
+  entries.replaceChildren()
+  next.hidden=true
+  pageCursor=undefined
+  output.setAttribute('aria-busy','true')
+  status.textContent='Memuat metadata…'
+  const query=new URLSearchParams(filters)
+  if(cursor)query.set('after',cursor)
+  try{
+    const response=await fetch(endpoint+'?'+query,{signal:current.signal,credentials:'same-origin',cache:'no-store'})
+    if(controller!==current)return
+    if(response.status===401||response.status===404)throw new Error('access')
+    if(!response.ok)throw new Error('unavailable')
+    const page=await response.json()
+    if(controller!==current)return
+    if(!valid(page))throw new Error('unavailable')
+    for(const item of page.entries) {
+      const row=document.createElement('li')
+      row.textContent=fields.map(k=>selectedLabel(k,item[k])).join(' · ')+' · Versi '+item.version+' · '+item.id
+      entries.append(row)
+    }
+    const summary=page.entries.length
+      ?page.entries.length+' hasil pada halaman ini.'
+      :page.coverage==='partial'?'Belum ada hasil terverifikasi.':'Tidak ada hasil terverifikasi.'
+    status.textContent=summary+(page.coverage==='partial'
+      ?' Cakupan parsial: '+page.unreviewedCount+' dokumen berizin belum ditinjau.':'')
+    pageCursor=page.next
+    next.hidden=!pageCursor
+  }catch(error){
+    if(controller!==current)return
+    status.textContent=error.message==='access'?'Akses metadata tidak tersedia.':'Metadata tidak dapat diperiksa. Coba lagi.'
+  }finally{
+    if(controller===current)output.setAttribute('aria-busy','false')
+  }
+}
+form.addEventListener('submit',event=>{
+  event.preventDefault()
+  const chosen=Array.from(new FormData(form)).filter(([,value])=>value)
+  if(!chosen.length){reset();return}
+  committed=chosen
+  void search(chosen)
+})
+form.addEventListener('change',reset)
+form.addEventListener('reset',reset)
+next.addEventListener('click',()=>{if(committed&&pageCursor)void search(committed,pageCursor)})
+</script>

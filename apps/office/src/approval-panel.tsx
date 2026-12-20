@@ -2,7 +2,7 @@ import {DeskState} from './desk-system'
 import './desk-operations.css'
 import { approvalCreate, approvalDecision, approvalPath, approvalsPage } from '@ayn/contracts'
 import type { ApprovalCreate, ApprovalDecision, ApprovalsPage } from '@ayn/contracts'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { mandateLabel } from './access-labels'
 import type { AccessMandate } from './access-labels'
@@ -11,6 +11,8 @@ import { OfficeIcon } from './office-icon'
 import { NativeSheet } from './native-ui'
 import './approval-polish.css'
 import './premium-planning.css'
+
+const FixtureFollowUp=lazy(()=>import('./fixture-approval-task-form'))
 
 type Entry = ApprovalsPage['entries'][number]
 const statuses = { pending: 'Menunggu keputusan', approved: 'Disetujui', rejected: 'Ditolak', withdrawn: 'Ditarik' }
@@ -226,6 +228,12 @@ function ApprovalWorkspace({ mandateId,initialItem }: { mandateId: string;initia
                   {detail.status === 'pending' && !detail.reviewAvailable && (
                     <p className="approval-state">Mandat pemeriksa tidak lagi berlaku. Tarik pengajuan sebelum membuat yang baru.</p>
                   )}
+                  {detail.status==='approved' && detail.reviewAvailable &&
+                    location.origin.startsWith('http://127.0.0.1:') &&
+                    document.querySelector('meta[name="ayn-local-approval-follow-up"]')?.getAttribute('content')===mandateId &&
+                    <Suspense fallback={<p role="status">Memuat tindak lanjut simulasi…</p>}>
+                      <FixtureFollowUp key={detail.id+':'+detail.version} item={detail} path={base+'/'+encodeURIComponent(detail.id)+'/fixture-task-follow-up'}/>
+                    </Suspense>}
                   {detail.allowedActions.length > 0 && (
                     <DecisionForm key={detail.version} item={detail} busy={busy} decide={(decision) => void decide(detail, decision)} />
                   )}

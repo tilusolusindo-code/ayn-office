@@ -1,44 +1,4 @@
-import { z } from 'zod'
-
-export const API_V1 = '/api/v1'
-export const HEALTH_PATH = `${API_V1}/health` as const
-
-export const healthResponse = z.object({
-  status: z.literal('ok'),
-  appName: z.string().min(1).max(80),
-})
-
-export type HealthResponse = z.infer<typeof healthResponse>
-
-export type ApiError = {
-  error: { code: 'not_found' | 'unavailable' | 'unauthorized' | 'forbidden' | 'invalid_request' | 'invalid_invitation' | 'conflict' | 'google_reauth' | 'rate_limited' }
-}
-
-export const SESSION_PATH = `${API_V1}/auth/session` as const
-export const ACCEPT_INVITATION_PATH = `${API_V1}/auth/invitations/accept` as const
-
-export const accessRole = z.enum([
-  'owner', 'assistant', 'event_lead', 'division_lead', 'member', 'treasurer', 'administrator',
-])
-
-export type AccessRole = z.infer<typeof accessRole>
-
-export const invitationClaim = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/) })
-
-export const sessionResponse = z.object({
-  email: z.email(),
-  mandates: z.array(z.object({
-    id: z.string(),
-    workspaceId: z.string(),
-    workspaceName: z.string(),
-    eventId: z.string().nullable(),
-    eventName: z.string().nullable(),
-    divisionId: z.string().nullable(),
-    divisionName: z.string().nullable(),
-    role: accessRole,
-    expiresAt: z.iso.datetime(),
-  })),
-})
+export * from './session-shell'
 
 export * from './agenda'
 export * from './agenda-analytics'

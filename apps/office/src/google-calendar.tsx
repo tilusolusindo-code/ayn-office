@@ -184,7 +184,7 @@ function Connection({ workspace, onImported }: { workspace: string; onImported: 
             <button type="button" disabled={busy} onClick={() => load()}>Pilih kalender</button>
             <button type="button" disabled={busy} onClick={disconnect}>Putuskan Google Calendar</button>
           </div>
-          {status.calendar && <GoogleImport key={status.calendar.id} endpoint={endpoint} onImported={onImported} />}
+          {status.calendar && <GoogleImport key={JSON.stringify([endpoint, status.calendar.id])} endpoint={endpoint} onImported={onImported} />}
         </>
       )}
       {page && (

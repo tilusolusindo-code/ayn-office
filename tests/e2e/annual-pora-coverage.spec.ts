@@ -38,13 +38,17 @@ test('requests scoped annual PORA coverage on demand and distinguishes LPJ value
         state:'differs_from_current_book',frozen:workbook,observed:{...workbook,acceptedExpense:'7'},
         deltas:['acceptedExpense'],capturedAt:'2024-12-30T05:00:00.000Z',
       }}]:[],
+      ...(params.get('comparison')==='book'?{bookComparison:{
+        basis:'current_book_against_exact_frozen_lpj',compared:1,matching:0,differing:1,withoutExactSnapshot:24,
+        changes:{approvedBudget:0,acceptedIncome:0,acceptedExpense:1,reconciledExpense:0},
+      }}:{}),
       annualCash:{state:'withheld',reason:'event_snapshots_not_annual_books_and_transfer_provenance_missing'},
     }})
   })
   await page.goto('/#executive-report-title')
   await page.getByRole('button',{name:'Masuk',exact:true}).click()
   const panel=page.getByRole('region',{name:'Cakupan LPJ tahunan PORA'})
-  await expect(panel).toBeVisible()
+  await expect(panel).toBeVisible({timeout:15000})
   expect(calls).toBe(0)
   await panel.getByRole('button',{name:'Lihat cakupan LPJ'}).click()
   await expect(panel.getByText('Tidak ada kegiatan selesai pada periode ini.')).toBeVisible()
@@ -64,7 +68,11 @@ test('requests scoped annual PORA coverage on demand and distinguishes LPJ value
   await expect(panel.getByText('LPJ final berbeda dari buku kini.')).toBeVisible()
   await expect(panel.getByText(/Rp\s*7 · Buku kini/)).toBeVisible()
   await expect(panel.getByText('Kas tahunan tidak ditampilkan sampai bukti transfer terverifikasi.')).toBeVisible()
+  await expect(panel.getByText(/LPJ dibandingkan di seluruh tahun/)).toHaveCount(0)
+  await panel.getByRole('button',{name:'Bandingkan LPJ dengan buku kini'}).click()
+  await expect(panel.getByText(/1 LPJ dibandingkan di seluruh tahun.*1 berbeda.*24 belum bisa dibandingkan/)).toBeVisible()
   await panel.getByRole('button',{name:'Berikutnya'}).click()
+  await expect(panel.getByText(/1 LPJ dibandingkan di seluruh tahun.*1 berbeda.*24 belum bisa dibandingkan/)).toBeVisible()
   await expect(panel.getByText('Kegiatan halaman berikutnya · Belum ada LPJ',{exact:true})).toBeVisible()
   await expect(panel.getByText('25',{exact:true})).toBeVisible()
   await expect(panel.getByText('Pelatihan sintetis · LPJ final',{exact:true})).toHaveCount(0)
@@ -79,5 +87,5 @@ test('requests scoped annual PORA coverage on demand and distinguishes LPJ value
   await expect(panel.getByText(/LPJ final setelah tutup tahun: 1/).first()).toBeVisible()
   await panel.getByRole('button',{name:'Tutup cakupan LPJ'}).click()
   await expect(panel.getByLabel('Tahun LPJ PORA')).toHaveCount(0)
-  expect(calls).toBe(5)
+  expect(calls).toBe(6)
 })

@@ -3,7 +3,8 @@ import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { hashToken } from '../../apps/api/src/access/repository'
 import {annualPoraCoverageRoutes} from '../../apps/api/src/analytics/annual-pora-coverage-routes'
-import {annualPoraCoveragePath,annualPoraCoverageResponse} from '../../packages/contracts/src/annual-pora-coverage'
+import {annualPoraBookResponse} from '../../packages/contracts/src/annual-pora-book-comparison'
+import {annualPoraCoveragePath} from '../../packages/contracts/src/annual-pora-coverage'
 import {sessionCookie} from '../../apps/api/src/access/auth'
 import {createPostgresStaging} from '../../apps/api/src/postgres-staging'
 import {postgresPoraReport} from '../../apps/api/src/pora/postgres-report'
@@ -117,7 +118,7 @@ async function request({
   if(token)headers.set('Cookie',sessionCookie+'='+token)
   return route.request(origin+annualPoraCoveragePath(requested,mandate,year)+extra,{method,headers},{...env,APP_MODE:mode})
 }
-const decode=async (r:Response)=>annualPoraCoverageResponse.parse(await r.json())
+const decode=async (r:Response)=>annualPoraBookResponse.parse(await r.json())
 
 it('serves native completed-event coverage; only owner receives exact-version frozen/current discrepancy',async()=>{
   const response=await request()
@@ -193,26 +194,35 @@ it('bounds details to 20, uses exact timestamp/ID ties, and preserves independen
     VALUES ('native-office','page-21','Synthetic','Synthetic','Synthetic','native-assistant-mandate','native-assistant-mandate',$1)`,[finalAt-100])
   await db.query(`UPDATE ayn_office.pora_event_reports SET status='final',version=2,updated_by='native-owner-mandate',updated_at=$1
     WHERE workspace_id='native-office' AND event_id='page-21'`,[finalAt])
+  await db.exec(`INSERT INTO ayn_office.finance_entries
+    (workspace_id,id,event_id,direction,amount_idr,occurred_on,memo,submitted_by,updated_by,status,updated_at)
+    VALUES ('native-office','page-21-late-income','page-21','income',9,'2026-11-02','Synthetic current book change',
+      'native-assistant-mandate','native-owner-mandate','approved',1)`)
   await db.exec('SET ROLE ayn_staging_iam_agenda')
-  const first=await decode(await request({extra:'&evidence=finance&periods=activity'}))
+  const first=await decode(await request({extra:'&evidence=finance&periods=activity&comparison=book'}))
   expect(first.financeEvidence).toEqual({exactSnapshots:3,missingSnapshots:0,mismatchedSnapshots:0,frozenApprovedBudgetIdr:null})
   expect(first.counts).toEqual({completedEvents:25,finalLpj:3,unverifiedLpj:22})
+  expect(first.bookComparison).toEqual({basis:'current_book_against_exact_frozen_lpj',compared:3,matching:1,differing:2,
+    withoutExactSnapshot:22,changes:{approvedBudget:0,acceptedIncome:1,acceptedExpense:1,reconciledExpense:0}})
   expect(first.events).toHaveLength(20)
   expect(first.next).toEqual({afterStartMs:start,afterId:'page-16'})
   expect(first.events.map(e=>e.eventId)).not.toContain('page-21')
-  const extra='&'+new URLSearchParams({evidence:'finance',periods:'activity',afterStartMs:String(first.next?.afterStartMs),afterId:first.next?.afterId??''})
+  const extra='&'+new URLSearchParams({evidence:'finance',periods:'activity',comparison:'book',afterStartMs:String(first.next?.afterStartMs),afterId:first.next?.afterId??''})
   const second=await decode(await request({extra}))
   expect(second.counts).toEqual(first.counts)
   expect(second.financeEvidence).toEqual(first.financeEvidence)
+  expect(second.bookComparison).toEqual(first.bookComparison)
   expect(second.periodCounts).toEqual(first.periodCounts)
   expect(second.periodCounts?.monthly[0]).toEqual({completedEvents:25,finalLpj:3,unverifiedLpj:22})
   expect(second.events.map(e=>e.eventId)).toEqual(['page-17','page-18','page-19','page-20','page-21'])
   expect(second.events.at(-1)).toMatchObject({lpj:'final',reportVersion:2,
-    finance:{state:'matches_current_book',frozen:{acceptedIncome:'34'}}})
+    finance:{state:'differs_from_current_book',frozen:{acceptedIncome:'34'},observed:{acceptedIncome:'43'}}})
   expect(second.next).toBeNull()
   const pa=await decode(await request({actor:assistant,extra}))
   expect(pa.counts).toEqual(first.counts)
   expect(pa.financeEvidence).toBeNull()
+  expect(pa.bookComparison).toBeNull()
+  expect((await request({extra:'&comparison=book'})).status).toBe(400)
   expect(pa.events.every(e=>e.finance===null)).toBe(true)
 
   expect((await request({extra:'&afterId=page-16'})).status).toBe(400)
@@ -275,7 +285,7 @@ it('buckets the scoped PORA cohort via the Worker at WIB year edges and carries 
   expect(response.status).toBe(200)
   const raw=await response.text()
   expect(raw).not.toMatch(/acceptedExpense|frozenApprovedBudgetIdr|native-secret|out-before|out-after|native-at-start/)
-  const report=annualPoraCoverageResponse.parse(JSON.parse(raw))
+  const report=annualPoraBookResponse.parse(JSON.parse(raw))
   const pending={completedEvents:1,finalLpj:0,unverifiedLpj:1}
   const closed={completedEvents:1,finalLpj:1,unverifiedLpj:0}
   const empty={completedEvents:0,finalLpj:0,unverifiedLpj:0}
@@ -338,7 +348,7 @@ it('seals LPJ only after the event ends and uses the exact seal for annual evide
 
 it('reconciles independent scoped Agenda and LPJ observation periods and distinguishes late changes after year close',async()=>{
   const starts=(d:string)=>Date.parse(d+'T00:00:00+07:00')
-  const year=2023,first=starts('2023-01-01'),april=starts('2023-04-01'),close=starts('2024-01-01')
+  const year=2022,first=starts('2022-01-01'),april=starts('2022-04-01'),close=starts('2023-01-01')
   const at=Math.max(Date.now(),close+86_400_000)+60_000, before=close-1000
   await db.exec('RESET ROLE')
   try {
@@ -383,7 +393,7 @@ it('reconciles independent scoped Agenda and LPJ observation periods and disting
   expect(o.monthly[11]).toMatchObject({agendaTimingUnknown:1,lpjFinalizedAfterYearClose:1})
   expect(observed.periodCounts?.monthly[11]).toMatchObject({completedEvents:1,finalLpj:1})
   expect(JSON.stringify(o)).not.toMatch(/Synthetic title|observed-first|observed-private|acceptedExpense/)
-  expect(annualPoraCoverageResponse.safeParse({...observed,observation:{...o,
+  expect(annualPoraBookResponse.safeParse({...observed,observation:{...o,
     quarterly:[{...o.quarterly[0],officeAgenda:1},{...o.quarterly[1],officeAgenda:2},...o.quarterly.slice(2)],
   }}).success).toBe(false)
 

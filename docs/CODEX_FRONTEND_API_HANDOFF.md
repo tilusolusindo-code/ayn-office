@@ -1,5 +1,12 @@
 # Handoff Frontend–Backend · V1–V3.3
 
+## Setelah `f5f6ad1`
+
+- A07: `GET /api/v1/workspaces/:workspaceId/analytics/annual-pora-coverage?mandateId=...&year=...&evidence=finance&comparison=book` memakai gate native yang sama. `bookComparison` hanya diminta eksplisit, dihitung untuk seluruh cohort dan dikirim kepada Pimpinan; PA mendapat null. `compared` hanya LPJ final dengan snapshot exact. `withoutExactSnapshot` tidak dianggap cocok. Ini perbandingan dengan buku kini, bukan rekonstruksi histori/kas final.
+- G05/A05: Peta dan Laporan Eksekutif memakai daftar dan receipt dari GET GIS loopback yang sudah ada dengan scope workspace + mandat. Operator replay terpisah tidak dipasang ke Worker. Perbandingan mencatat cutoff, definisi, cakupan, sumber dan checksum; delta disembunyikan jika dasar tidak sebanding.
+- V3-08 dan V2-10: formulir/preview **uji loopback saja**, tidak dipasang di staging/production. Consent tindakan eksplisit, isi Persetujuan tidak disalin, dan pencarian metadata tunduk pada RLS versi/grant.
+- A10/A11: scheduler rehearsal hanya memakai tick sintetis; konfigurasi Cron cloud tetap tidak aktif.
+
 ## Batch setelah `dd8b19c`
 
 - V1-05: `GET /changes` menerima cursor tinjauan konflik tanpa menggantikan cursor kandidat impor; bentuk lama tidak berubah jika tidak opt-in. Dukungan D1/PostgreSQL; tanpa panggilan Google.

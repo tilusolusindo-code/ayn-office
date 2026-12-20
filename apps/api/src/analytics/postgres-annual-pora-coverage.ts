@@ -8,6 +8,8 @@ type Row = {
   completed:number;final:number;has_more:boolean
   month_activity:{month:number;completed:number;final:number;late:number}[]|null
   agenda_activity:{month:number;total:number;added:number;edited:number;unknown:number}[]|null
+  book_comparison:{basis:'current_book_against_exact_frozen_lpj';compared:number;matching:number;differing:number;
+    withoutExactSnapshot:number;changes:{approvedBudget:number;acceptedIncome:number;acceptedExpense:number;reconciledExpense:number}}|null
   finance_evidence:{exactSnapshots:number;missingSnapshots:number;mismatchedSnapshots:number;frozenApprovedBudgetIdr:string|null}|null
   events: {
     id: string
@@ -24,6 +26,19 @@ type Row = {
     observedBook: Money | null
   }[]
 }
+
+// Keep page detail and whole-cohort reconciliation on exactly the same current-book basis.
+const budgetFor=(event:'c'|'e')=>`COALESCE((
+  SELECT sum(b.quantity::numeric*b.unit_price_idr) FROM ayn_office.finance_budget_lines b
+  WHERE b.workspace_id=${event}.workspace_id AND b.event_id=${event}.id AND b.status='approved'
+),0)::text`
+const bookFor=(event:'c'|'e')=>`
+  SELECT COALESCE(sum(x.amount_idr) FILTER(WHERE x.direction='income'),0)::text AS income,
+    COALESCE(sum(x.amount_idr) FILTER(WHERE x.direction='expense'),0)::text AS expense,
+    COALESCE(sum(x.amount_idr) FILTER(WHERE x.direction='expense' AND x.status='reconciled'),0)::text AS reconciled
+  FROM ayn_office.finance_posted_entries x
+  WHERE a.role='owner' AND f.event_id IS NOT NULL AND x.workspace_id=${event}.workspace_id
+    AND x.event_id=${event}.id AND x.book_kind='organization'`
 
 const sql = `WITH reader AS (
   SELECT a.workspace_id,a.role FROM ayn_office.staging_actor() a
@@ -92,6 +107,24 @@ SELECT a.role,totals.completed,totals.final,
         ON f.workspace_id=c.workspace_id AND f.event_id=c.id
     ) s
   ) END AS finance_evidence,
+  CASE WHEN $12::boolean AND a.role='owner' THEN (
+    SELECT jsonb_build_object('basis','current_book_against_exact_frozen_lpj',
+      'compared',count(*)::int,'matching',count(*) FILTER(WHERE NOT changed.differs)::int,
+      'differing',count(*) FILTER(WHERE changed.differs)::int,
+      'withoutExactSnapshot',totals.completed-count(*)::int,
+      'changes',jsonb_build_object('approvedBudget',count(*) FILTER(WHERE delta.budget)::int,
+        'acceptedIncome',count(*) FILTER(WHERE delta.income)::int,'acceptedExpense',count(*) FILTER(WHERE delta.expense)::int,
+        'reconciledExpense',count(*) FILTER(WHERE delta.reconciled)::int))
+    FROM eligible_final c JOIN ayn_office.pora_report_finance_snapshots f
+      ON f.workspace_id=c.workspace_id AND f.event_id=c.id
+      AND f.report_version=c.report_version AND f.captured_at=c.report_at_seconds
+    CROSS JOIN LATERAL (${bookFor('c')}) book
+    CROSS JOIN LATERAL (SELECT f.approved_budget::text IS DISTINCT FROM ${budgetFor('c')} AS budget,
+      f.accepted_income::text IS DISTINCT FROM book.income AS income,
+      f.accepted_expense::text IS DISTINCT FROM book.expense AS expense,
+      f.reconciled_expense::text IS DISTINCT FROM book.reconciled AS reconciled) delta
+    CROSS JOIN LATERAL (SELECT delta.budget OR delta.income OR delta.expense OR delta.reconciled AS differs) changed
+  ) END AS book_comparison,
   (SELECT count(*)>20 FROM lookahead) AS has_more,COALESCE((
   SELECT jsonb_agg(jsonb_build_object(
     'id',e.id,'name',details.name,'program',details.program_id,'startMs',e.starts_at_ms,'endMs',e.ends_at_ms,
@@ -105,24 +138,14 @@ SELECT a.role,totals.completed,totals.final,
     'observedBook',CASE WHEN f.event_id IS NOT NULL AND e.verified_final
       AND f.report_version=e.report_version AND f.captured_at=e.report_at_seconds
     THEN jsonb_build_object(
-      'approvedBudget',COALESCE((
-        SELECT sum(b.quantity::numeric*b.unit_price_idr) FROM ayn_office.finance_budget_lines b
-        WHERE b.workspace_id=e.workspace_id AND b.event_id=e.id AND b.status='approved'
-      ),0)::text,
+      'approvedBudget',${budgetFor('e')},
       'acceptedIncome',book.income,'acceptedExpense',book.expense,'reconciledExpense',book.reconciled
     ) END
   ) ORDER BY e.starts_at_ms,e.id COLLATE "C")
   FROM page e JOIN ayn_office.pora_events details ON details.workspace_id=e.workspace_id AND details.id=e.id
   LEFT JOIN ayn_office.pora_report_finance_snapshots f
     ON a.role='owner' AND f.workspace_id=e.workspace_id AND f.event_id=e.id
-  LEFT JOIN LATERAL (
-    SELECT COALESCE(sum(x.amount_idr) FILTER(WHERE x.direction='income'),0)::text AS income,
-      COALESCE(sum(x.amount_idr) FILTER(WHERE x.direction='expense'),0)::text AS expense,
-      COALESCE(sum(x.amount_idr) FILTER(WHERE x.direction='expense' AND x.status='reconciled'),0)::text AS reconciled
-    FROM ayn_office.finance_posted_entries x
-    WHERE a.role='owner' AND f.event_id IS NOT NULL AND x.workspace_id=e.workspace_id
-      AND x.event_id=e.id AND x.book_kind='organization'
-  ) book ON true
+  LEFT JOIN LATERAL (${bookFor('e')}) book ON true
 ),'[]'::jsonb) AS events FROM reader a CROSS JOIN totals CROSS JOIN valid_cursor`
 
 const dateWib=(date:string)=>Date.parse(date+'T00:00:00+07:00')
@@ -130,12 +153,12 @@ const dateWib=(date:string)=>Date.parse(date+'T00:00:00+07:00')
  * trusted cutoff gates frozen LPJ evidence, not current event eligibility
  * or the current observed book. This is never an as-of reconstruction. */
 export async function postgresAnnualPoraCoverage(
-  db: QueryClient, workspace: string, year: number, checkedAtMs: number, identityEmail?:string,cursor?:AnnualPoraCoverageCursor,includeFinanceEvidence=false,includeActivityPeriods=false,includeObservation=false,
+  db: QueryClient, workspace: string, year: number, checkedAtMs: number, identityEmail?:string,cursor?:AnnualPoraCoverageCursor,includeFinanceEvidence=false,includeActivityPeriods=false,includeObservation=false,compareBook=false,
 ) {
   if (!/^[A-Za-z0-9_-]{1,100}$/.test(workspace) || !Number.isInteger(year) || year<2000 || year>2098
     || !Number.isSafeInteger(checkedAtMs) || checkedAtMs<0 || checkedAtMs>8_640_000_000_000_000) return null
   const from=year+'-01-01', toExclusive=(year+1)+'-01-01'
-  const { rows }=await db.query<Row>(sql,[workspace,dateWib(from),dateWib(toExclusive),Math.floor(checkedAtMs/1000),identityEmail??null,checkedAtMs,cursor?.afterStartMs??null,cursor?.afterId??null,includeFinanceEvidence?'true':'false',includeActivityPeriods||includeObservation?'true':'false',includeObservation?'true':'false'])
+  const { rows }=await db.query<Row>(sql,[workspace,dateWib(from),dateWib(toExclusive),Math.floor(checkedAtMs/1000),identityEmail??null,checkedAtMs,cursor?.afterStartMs??null,cursor?.afterId??null,includeFinanceEvidence?'true':'false',includeActivityPeriods||includeObservation?'true':'false',includeObservation?'true':'false',compareBook?'true':'false'])
   const row=rows[0]
   if (!row) return null
   const events=row.events.map(e=>{
@@ -193,6 +216,7 @@ export async function postgresAnnualPoraCoverage(
       :!completed?'no_eligible_events':final===completed?'all_lpj_final':'lpj_incomplete',
     counts:{ completedEvents:completed, finalLpj:final, unverifiedLpj:completed-final },
     events,next,...(observation?{observation}:{}),...(monthly&&quarterly?{periodCounts:{monthly,quarterly}}:{}),...(includeFinanceEvidence?{financeEvidence:row.finance_evidence}:{}),
+    ...(compareBook?{bookComparison:row.book_comparison}:{}),
     annualCash: row.role==='owner' ? { state:'withheld',reason:'event_snapshots_not_annual_books_and_transfer_provenance_missing' } : null,
   } as const
 }

@@ -131,7 +131,7 @@ function WorkspaceReport({mandate,go,drill}:{mandate:AccessMandate;go:DeskNaviga
       <ExecutiveSnapshotPanel workspace={mandate.workspaceId}/>
     </Suspense>}
     {ExecutiveEvidenceComparison&&mandate.workspaceId.startsWith('fixture-')&&<Suspense fallback={<DeskState kind="loading" title="Memuat perbandingan bukti…"/>}>
-      <ExecutiveEvidenceComparison/>
+      <ExecutiveEvidenceComparison workspaceId={mandate.workspaceId} mandateId={mandate.id}/>
     </Suspense>}
     <DeskSection title="Tugas tim" kicker="Antrean mandat" action={<DeskLink to="team-office-title" go={go}>Sumber: Tugas</DeskLink>}>
       <Result what="tugas" result={tasks}>{page=>{

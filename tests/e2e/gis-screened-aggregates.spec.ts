@@ -5,6 +5,9 @@ import {expect,test} from '@playwright/test'
 import {createPostgresGisLocal} from '../../apps/api/src/postgres-gis-local'
 import {createPostgresStaging} from '../../apps/api/src/postgres-staging'
 import {sessionCookie} from '../../apps/api/src/access/auth'
+import {fixtureLocationLedger} from '../../apps/api/src/gis/fixture-location-ledger'
+import {geographicReplayOperatorFixtureRoutes} from '../../apps/api/src/gis/geographic-replay-operator-fixture-routes'
+import {geographicReplayOperatorPath,geographicReplayRecorded} from '../../packages/contracts/src/geographic-replay-operator'
 import {fixtureBoundaryRegistry} from '../../apps/api/src/gis/fixture-boundary-registry'
 import {fixtureAreaAggregateReleases} from '../../apps/api/src/gis/fixture-area-aggregate-release'
 import {checksumGeographicBoundaryFixture} from '../../packages/contracts/src/geographic-boundary-provenance'
@@ -23,6 +26,11 @@ const otherActor={identity:{subject:reviewer,email:testEmail(reviewer),expiresAt
   idHash:createHash('sha256').update('2'.repeat(64)).digest('hex')}
 const datasetId='fixture-dapil'
 const period={from:'2027-01-01',toExclusive:'2027-02-01'}
+const firstCutoff='2027-02-02T00:10:00.000Z'
+const lateCutoff='2027-02-03T00:20:00.000Z'
+const origin='http://127.0.0.1:4173'
+const env={APP_MODE:'development',ACCESS_TEAM_DOMAIN:'ayn-fixture.cloudflareaccess.com',ACCESS_AUDIENCE:'a'.repeat(64)}
+const verify=async(jwt?:string)=>jwt===subject?identity:undefined
 
 async function seed(db:PGlite) {
   for(const name of ['0001_iam_foundation','0003_iam_lifecycle','0004_pora_events','0005_agenda',
@@ -47,7 +55,7 @@ async function seed(db:PGlite) {
       boundary:{synthetic:true as const,workspaceId,datasetId,boundaryVersion:versionId,
         status:'temporary' as const,crs:'EPSG:4326' as const,validFrom:'2027-01-01',validUntil:null,
         areas:[
-          {id:'fixture-east',rectangles:[[[0,0],[1,1]]]},
+          {id:'fixture-east',rectangles:[[[versionId==='fixture-v1'?0:0.5,0],[1,1]]]},
           {id:'fixture-west',rectangles:[[[1,0],[2,1]]]},
           {id:'fixture-north',rectangles:[[[0,1],[1,2]]]},
         ]},
@@ -68,18 +76,47 @@ async function seed(db:PGlite) {
       })).toMatchObject({status:'recorded'})
     }
   }
+  await db.exec('SET ROLE ayn_gis_fixture_writer')
+  const ledger=fixtureLocationLedger(db)
+  const fact={workspaceId,revision:1,sourceRef:'fixture-operator-intake',precisionM:5,
+    recordedAt:'2027-02-02T00:00:00.000Z',activity:{source:'campaign' as const,id:'fixture-private-activity-id',
+      occurredAt:'2026-12-31T17:00:00.000Z',location:{kind:'recorded' as const,
+        coordinates:[0.25,0.25] as [number,number],administrativeCode:'fixture-admin'}}}
+  expect(await ledger.append(fact)).toMatchObject({status:'recorded'})
+  await db.exec('SET ROLE ayn_gis_fixture_registrar')
+  const operator=geographicReplayOperatorFixtureRoutes(verify,db)
+  async function run(asOf:string,status:number) {
+    const response=await operator.request(origin+geographicReplayOperatorPath(mandateId,workspaceId),{
+      method:'POST',headers:{Origin:origin,'Content-Type':'application/json','Cf-Access-Jwt-Assertion':subject,
+        Cookie:sessionCookie+'='+proof},
+      body:JSON.stringify({...period,asOf,before:{datasetId,versionId:'fixture-v1'},after:{datasetId,versionId:'fixture-v2'}}),
+    },env)
+    expect(response.status).toBe(status)
+    return geographicReplayRecorded.parse(await response.json()).requestId
+  }
+  const initialReplay=await run(firstCutoff,201)
+  await db.exec('SET ROLE ayn_gis_fixture_writer')
+  expect(await ledger.append({...fact,revision:2,correctionReason:'coordinate',recordedAt:'2027-02-03T00:00:00.000Z',
+    activity:{...fact.activity,location:{...fact.activity.location,coordinates:[1.25,0.25]}}})).toMatchObject({status:'recorded'})
+  await db.exec('SET ROLE ayn_gis_fixture_registrar')
+  expect(await run(firstCutoff,200)).toBe(initialReplay)
+  const amendedReplay=await run(lateCutoff,201)
+  expect(amendedReplay).not.toBe(initialReplay)
   await db.exec('RESET ROLE')
+  const beforeRows=(await db.query('SELECT * FROM ayn_gis_fixture.geographic_replay_snapshots ORDER BY request_id')).rows
+  expect(beforeRows).toHaveLength(2)
   await db.exec(await readFile(new URL('../fixtures/gis-versioned-runtime-reader.sql',import.meta.url),'utf8'))
   await db.exec('SET ROLE ayn_staging_iam_agenda')
+  return {initialReplay,amendedReplay,beforeRows}
 }
 
-test('opens independent screened GIS layers from the map using the authorized local Worker',async({page},info)=>{
+test('opens independent GIS layers and immutable operator replay history from the map',async({page},info)=>{
   test.slow()
   const harness=await startAccessHarness()
   const postgres=new PGlite()
   let gisCalls=0
   try {
-    await seed(postgres)
+    const {initialReplay,amendedReplay,beforeRows}=await seed(postgres)
     const connect=()=>({query:postgres.query.bind(postgres),transaction:postgres.transaction.bind(postgres),close:async()=>{}})
     const local=createPostgresGisLocal(createPostgresStaging(async jwt=>jwt===subject?identity:undefined,
       connect,undefined,undefined,'development',{gisFixtureReads:true}))
@@ -96,9 +133,10 @@ test('opens independent screened GIS layers from the map using the authorized lo
       const headers=new Headers(await req.allHeaders())
       headers.set('Cf-Access-Jwt-Assertion',access)
       const body=req.postDataBuffer()
-      const isAggregate=new URL(req.url()).pathname.includes('/area-aggregates/')
+      const isGis=new URL(req.url()).pathname.includes('/gis/fixture/')
       let response:Response
-      if(isAggregate){
+      if(isGis){
+        expect(req.method()).toBe('GET')
         gisCalls++
         headers.set('Cf-Access-Jwt-Assertion',subject)
         headers.set('Cookie',sessionCookie+'='+proof)
@@ -146,6 +184,30 @@ test('opens independent screened GIS layers from the map using the authorized lo
     await expect(panel.getByRole('status')).toHaveText('Belum ada rilis untuk lapisan ini.')
     await page.getByRole('button',{name:'Tutup lapisan agregat sintetis'}).click()
     await expect(panel).toHaveCount(0)
+    const callsBeforeHistory=gisCalls
+    await page.getByRole('button',{name:'Buka histori penghitungan sintetis'}).click()
+    const history=page.getByRole('region',{name:'Histori penghitungan sintetis'})
+    const saved=history.getByLabel('Periode dan waktu penghitungan')
+    await expect(saved.getByRole('option')).toHaveCount(3)
+    expect(gisCalls-callsBeforeHistory).toBe(1)
+    await saved.selectOption(initialReplay)
+    const details=history.getByRole('article',{name:'Hasil penghitungan tersimpan'})
+    await expect(details).toContainText(/Sumber fixture-location-ledger.*fixture-activity-boundary-replay-v1/)
+    await expect(details).not.toContainText('fixture-private-activity-id')
+    const beforeRegion=details.getByRole('region',{name:'Sebelum perubahan batas'})
+    const afterRegion=details.getByRole('region',{name:'Sesudah perubahan batas'})
+    await expect(beforeRegion.getByRole('row',{name:/fixture-east/}).getByRole('cell')).toHaveText(['0','0','1'])
+    await expect(afterRegion).toContainText('0 dari 1 kegiatan terpetakan')
+    await expect(afterRegion).toContainText('di luar 1')
+    await saved.selectOption(amendedReplay)
+    await expect(afterRegion).toContainText('1 dari 1 kegiatan terpetakan')
+    await expect(afterRegion.getByRole('row',{name:/fixture-west/}).getByRole('cell')).toHaveText(['0','0','1'])
+    await afterRegion.getByText('Rilis dan checksum sesudah',{exact:true}).click()
+    await expect(afterRegion.getByText('atribusi Synthetic local evidence',{exact:false})).toBeVisible()
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1)
+    await postgres.exec('RESET ROLE')
+    expect((await postgres.query('SELECT * FROM ayn_gis_fixture.geographic_replay_snapshots ORDER BY request_id')).rows)
+      .toEqual(beforeRows)
   } finally {
     await postgres.close()
     await harness.runtime.dispose()

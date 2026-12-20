@@ -1,5 +1,6 @@
 import {useState} from 'react'
 import {compareFixturePerformance} from '../../../packages/contracts/src/fixture-performance-comparison'
+import {ExecutiveReplayComparison} from './executive-replay-comparison'
 import {DeskSection,DeskState} from './desk-system'
 
 const fixture={
@@ -37,7 +38,7 @@ const reasons={
 const integer=new Intl.NumberFormat('id-ID')
 const signed=new Intl.NumberFormat('id-ID',{signDisplay:'exceptZero'})
 
-export default function ExecutiveEvidenceComparison() {
+export default function ExecutiveEvidenceComparison(scope:{workspaceId:string;mandateId:string}) {
   const [axis,setAxis]=useState<'period'|'geography'>('period')
   const [first,setFirst]=useState(0)
   const [second,setSecond]=useState(1)
@@ -73,5 +74,6 @@ export default function ExecutiveEvidenceComparison() {
         <p>{sample.coverage.sourceRevision} · Metode {sample.coverage.methodVersion} · {sample.coverage.verifiedThrough?'Terverifikasi hingga batas '+sample.coverage.verifiedThrough:'Watermark belum tersedia'}</p>
       </li>)}</ul>
     </details>
+    <ExecutiveReplayComparison {...scope}/>
   </DeskSection>
 }

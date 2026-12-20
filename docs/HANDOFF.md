@@ -1,5 +1,17 @@
 # Development Handoff
 
+## Penutupan parsial setelah `f5f6ad1`
+
+- **G05 dan A05 selesai pada cakupan fixture sintetis.** Peta menampilkan receipt replay historis yang benar-benar dipersistenkan oleh operator terpisah. Kondisi terlambat menghasilkan cut-off baru; fakta dan hasil lama tetap. Laporan Eksekutif membandingkan dua wilayah atau dua periode dengan dasar sumber, periode WIB, versi/checksum batas, dan cakupan yang sebanding; menahan delta ketika dasar berbeda. Kedua alur lulus Chromium desktop/seluler dan tes terarah. Gate geografi resmi dan UAT staging dipisahkan.
+- **A07/A08:** Pimpinan dapat meminta perbandingan snapshot LPJ final exact-version dengan buku kini di seluruh cohort, tidak hanya halaman aktif. API menutup angka bagi PA. Verifikasi offline mengurai PDF dan XLSX native yang disajikan dari arsip final dengan Poppler/OpenPyXL; uji HP belum ada. Bukan total kas atau verifikasi transfer aktual.
+- **V3-08/V2-10:** formulir loopback Persetujuan → Tugas memerlukan judul baru, tenggat WIB, dan konfirmasi. Simulasi respons hilang tetap menghasilkan satu tugas, satu audit dan satu receipt. Preview terisolasi konsep dokumen kini teruji browser → Hono → PostgreSQL dengan RLS. Alur umum, mount operasional dan UAT masih terbuka.
+- **V1-05/A10/A11:** pratinjau Calendar memakai WIB dan muat ulang lokal; tidak mengaktifkan Google. Scheduler sintetis memicu 03.00/06.00, menahan laporan bila sumber telat atau gagal, menjaga tanggal bisnis WIB dan mencegah duplikasi. Tidak ada Cron cloud.
+- **V1-24:** pemuatan awal hanya mengimpor kontrak health/sesi yang diperlukan. Validation dan nama ekspor lama tetap sama; perubahan ini tidak mengubah desain atau menggantikan UAT perangkat.
+
+**Bukti kandidat:** lint perubahan, typecheck dan build offline lulus. Startup 100.234 B JS / 5.827 B CSS gzip; kontrak health/sesi tetap identik dan modul privat tetap lazy. Tidak ada pengujian yang dianggap lulus hanya karena fixture lain lolos atau browser dihentikan sebelum skenario.
+
+**Penerimaan: 60,5/85 (71% dibulatkan), 49 selesai, 23 parsial, 13 terblokir.** Peta sisa dan kriteria tidak menukar bukti operasional dengan fixture. Staging tetap `3e206fe`, akses privat tidak diubah, promosi ditahan, production **NO-GO**. Tidak ada biaya atau perubahan Rekhastha. GPG/HP tetap diparkir. [Checklist tunggal](OWNER_MANUAL_RELEASE_CHECKLIST_2026-12-20.md).
+
 ## Batch lintas modul · setelah `dd8b19c`
 
 - **V3-08:** alur baru Persetujuan final → Tugas pengaju berjalan pada rehearsal PostgreSQL/Hono di bawah role terbatas. Peninjau berizin harus mengonfirmasi tindakan; tidak ada perubahan keputusan, penyalinan isi pengajuan, atau tindakan otomatis. Tugas, audit native, dan receipt korelasi disimpan dalam satu transaksi. Retry input identik mengembalikan tugas yang sama; input berbeda, sumber belum final, dan sesi/mandat tidak tepat ditolak. SQL proposal tidak masuk ledger migrasi dan adapter tidak dimount ke Worker.

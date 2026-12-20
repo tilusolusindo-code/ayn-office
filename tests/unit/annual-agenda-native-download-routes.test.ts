@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process'
 import {readFile} from 'node:fs/promises'
 import {createRequire} from 'node:module'
 import {PGlite} from '@electric-sql/pglite'
@@ -90,7 +91,8 @@ it('serves the signed-off native archive only; logs each finite download without
     expect(manifest.headers.get('cache-control')).toBe('private, no-store')
     const rawManifest=await manifest.text()
     expect(rawManifest).not.toMatch(/example\.invalid|Sensitive location|Private memo|FORMULA|annual-owner|annual-pa/)
-    expect(annualAgendaManifestResponse.parse(JSON.parse(rawManifest))).toMatchObject({
+    const sealed=annualAgendaManifestResponse.parse(JSON.parse(rawManifest))
+    expect(sealed).toMatchObject({
       annual:2,quarterly:[1,0,0,1],approvedByRole:'owner',separationOfDuties:true,
       sourceRecordVersions:'not_recorded',attachments:'not_included',lateDataPolicy:'final_not_recomputed',
     })
@@ -126,6 +128,42 @@ it('serves the signed-off native archive only; logs each finite download without
     expect(source).toContain('agenda-scheduled-wib-start-v1')
     expect(source).toContain('Disahkan Pimpinan berbeda')
     expect(summary+source).not.toMatch(/<f[\s>]|example\.invalid|annual-office|annual-art|Sensitive location|Private memo|FORMULA/)
+
+    // Opt-in workstation check only. Read this exact authorized HTTP response in two
+    // independent offline readers; no files, network, or new dependency in the app.
+    if(process.env.AYN_CHECK_OFFLINE_ANNUAL_EXPORT==='1'){
+      const text=execFileSync('pdftotext',['-layout','-','-'],{input:pdfBytes,encoding:'utf8',timeout:5000,maxBuffer:262144})
+      const lines=text.split(/\r?\n/).map(line=>line.trim())
+      const totals=[
+        ['Total entri',sealed.annual],
+        ...sealed.quarterly.map((n,i)=>['Kuartal '+(i+1),n]),
+        ...sealed.monthly.map((n,i)=>['Bulan '+(i+1),n]),
+      ]
+      for(const [label,n] of totals)expect(lines).toContain(label+': '+n)
+      expect(lines).toContain('Awal inklusif WIB: '+sealed.fromInclusive)
+      expect(lines).toContain('Akhir eksklusif WIB: '+sealed.toExclusive)
+      expect(lines).toContain('Definisi: '+sealed.definitionVersion)
+      expect(text).not.toMatch(/example\.invalid|Sensitive location|Private memo|FORMULA/)
+      const nativeExcel=execFileSync('python',['-c',`
+import io,json,sys
+from openpyxl import load_workbook
+with io.BytesIO(sys.stdin.buffer.read()) as data:
+    wb=load_workbook(data,read_only=True,data_only=False,keep_links=True)
+    print(json.dumps({
+        "names":wb.sheetnames,
+        "links":len(wb._external_links),
+        "formula":any(c.data_type=="f" for ws in wb for row in ws.iter_rows() for c in row),
+        "summary":list(wb["Ringkasan"].values),
+        "sources":list(wb["Sumber"].values),
+    }))
+    wb.close()
+`],{input:xlsxBytes,encoding:'utf8',timeout:5000,maxBuffer:262144})
+      const workbook=JSON.parse(nativeExcel)
+      expect(workbook).toMatchObject({names:['Ringkasan','Sumber'],links:0,formula:false})
+      expect(workbook.summary).toEqual(expect.arrayContaining(totals))
+      expect(workbook.sources).toEqual(expect.arrayContaining([['Definisi',sealed.definitionVersion]]))
+      expect(nativeExcel).not.toMatch(/example\.invalid|Sensitive location|Private memo|FORMULA/)
+    }
 
     await expect(db.query("UPDATE ayn_office.annual_agenda_download_audit SET format='pdf'")).rejects.toMatchObject({code:'42501'})
     await db.exec('RESET ROLE')

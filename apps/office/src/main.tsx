@@ -1,4 +1,4 @@
-import { HEALTH_PATH, healthResponse } from '@ayn/contracts'
+import { HEALTH_PATH, healthResponse } from '../../../packages/contracts/src/session-shell'
 import { useEffect, useState } from 'react'
 import type { MouseEvent } from 'react'
 import { createRoot } from 'react-dom/client'

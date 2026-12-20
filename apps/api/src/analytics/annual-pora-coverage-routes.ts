@@ -1,6 +1,6 @@
 import {Hono} from 'hono'
 import {workspaceId} from '../../../../packages/contracts/src/agenda'
-import {annualPoraCoverageQuery,annualPoraCoverageResponse} from '../../../../packages/contracts/src/annual-pora-coverage'
+import {annualPoraBookQuery,annualPoraBookResponse} from '../../../../packages/contracts/src/annual-pora-book-comparison'
 import {accessIdentityAuth,sessionId} from '../access/auth'
 import type {AccessEnv,AccessVerifier} from '../access/auth'
 import type {QueryClient,TransactionClient} from '../access/postgres-delegation'
@@ -27,14 +27,14 @@ export function annualPoraCoverageRoutes(
     if(!token||!access)return c.json({error:{code:'unauthorized'}},401,headers)
     const scope=workspaceId.safeParse(c.req.param('workspaceId'))
     const params=new URL(c.req.url).searchParams
-    const query=annualPoraCoverageQuery.safeParse(Object.fromEntries(params))
-    if(!scope.success||!query.success||params.size!==(query.data.afterStartMs===undefined?2:4)+(query.data.evidence?1:0)+(query.data.periods?1:0))
+    const query=annualPoraBookQuery.safeParse(Object.fromEntries(params))
+    if(!scope.success||!query.success||params.size!==(query.data.afterStartMs===undefined?2:4)+(query.data.evidence?1:0)+(query.data.periods?1:0)+(query.data.comparison?1:0))
       return c.json({error:{code:'invalid_request'}},400,headers)
     const db=scopePostgres(database(c.env),access.identity.subject,token,query.data.mandateId)
     const {year,afterStartMs,afterId}=query.data
     const cursor=afterStartMs!==undefined&&afterId!==undefined?{afterStartMs,afterId}:undefined
-    const result=await postgresAnnualPoraCoverage(db,scope.data,year,now(),access.identity.email,cursor,query.data.evidence==='finance',query.data.periods==='activity',query.data.periods==='observed')
-    return result?c.json(annualPoraCoverageResponse.parse(result),200,headers):c.json(missing,404,headers)
+    const result=await postgresAnnualPoraCoverage(db,scope.data,year,now(),access.identity.email,cursor,query.data.evidence==='finance',query.data.periods==='activity',query.data.periods==='observed',query.data.comparison==='book')
+    return result?c.json(annualPoraBookResponse.parse(result),200,headers):c.json(missing,404,headers)
   })
   return app
 }
