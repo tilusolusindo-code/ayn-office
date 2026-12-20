@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Staging privat · tindak lanjut dan koordinasi `4620310`
+
+[Staging](https://ayn-office-postgres-staging.adityaluthfifatih.workers.dev/?build=4620310) aktif 100% pada Worker `068345d6-4d86-4915-bc30-b55a23503051`, deployment `a3ba87fc-46ed-4fb9-8c8c-4cb4590ad285`. Rollback aplikasi staging saja: `b8d42230-086a-4373-9257-da7d5b597db7` dari `7019cfb`; tidak mengembalikan skema/data. Access satu akun + TOTP, binding dan secret tetap, preview nonaktif, Cron kosong. Tujuh rute anonim diarahkan 302 ke Access; bukan bukti sesi cloud setelah login. Uji terfokus: 12 unit dan 10 browser, startup 104.523 B JS/6.246 B CSS gzip, API byte-identik. [Blocker manual terpadu](V1_V3_MANUAL_GATES.md). Desain V1 tidak diubah; Production NO-GO.
+
 ## V2/V3 · pekerjaan berizin dari ringkasan ke sumber
 
 V2: tindak lanjut dari Tugas membuka draf terpisah untuk ditinjau, tanpa menyalin catatan, checklist atau lampiran; retry tidak pasti memakai payload+ID yang identik. Pencarian lokal dokumen hanya membaca versi tersimpan yang sudah dibuka dalam mandat dan tidak membaca lampiran. V3: Laporan eksekutif menampilkan tindakan nyata dari sumber berizin dan membuka detail setelah verifikasi daftar segar pada mandat yang sama; tidak ada aksi otomatis. IAM memprioritaskan mandat langsung yang berakhir dalam 7/30 hari. Peta membandingkan PORA/Agenda pada hari WIB, menunjukkan jumlah per halaman per wilayah serta titik bersama unik; batas tetap sintetis.

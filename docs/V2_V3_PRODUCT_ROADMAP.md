@@ -40,6 +40,14 @@ Prioritas: **P0** dikerjakan tanpa provider/hosting/data nyata; **P1** sesudah k
 | V3.3 | Peta tanpa WebGL memakai lapisan Agenda kantor/PORA, pilihan wilayah/tanggal WIB dan detail lokasi; geometri tetap sintetis, bukan data wilayah operasional. Penelusuran sumber dokumen adalah increment sekretariat, bukan bukti scan/retensi. |
 | V3.4 | Belum tersedia; tidak ada model atau otomasi aksi yang aktif. |
 
+### Increment tindak lanjut dan koordinasi
+
+- **V2.2:** Draf tugas tindak lanjut menggunakan judul saja. Pengguna memilih penerima/tenggat dan meninjau sebelum simpan; jika respons hilang, aplikasi menyediakan retry dengan ID dan payload identik. Tidak membuat relasi backend yang belum ada, tidak menyalin isi tugas, dan tidak menjalankan otomasi.
+- **V2.3:** Pencarian literal pada teks versi tersimpan yang sedang terbuka berjalan di perangkat. Hanya versi yang diotorisasi; tidak ada pengindeksan lintas arsip, pembacaan lampiran, OCR, atau layanan AI. Penelusuran versi template tetap tersedia.
+- **V3.2:** Laporan menampilkan tindakan yang benar-benar tersedia dari halaman data, dan membuka detail setelah modul sumber memeriksa ulang hasil API untuk mandat yang sama. ID detail tidak disimpan ke URL/penyimpanan, tidak ada keputusan otomatis. Daftar mandat langsung berizin menampilkan tenggat 7/30 hari; bukan daftar seluruh organisasi.
+- **V3.3:** Komparasi PORA/Agenda kantor berjalan pada tanggal WIB yang sama, mencatat angka masing-masing halaman menurut wilayah dan menghitung titik bersama sekali. Keduanya harus selesai sebelum angka gabungan tampil. Tidak memakai agenda pribadi, geocoding, pengiriman data atau batas wilayah resmi.
+- **V2.4/V3.4 dan V3.1:** model/otomasi belum dinyalakan, metrik/saran baru masih perlu keputusan, dan pemulihan production tidak bisa disimpulkan dari rollback staging. [Daftar blocker manual V1–V3](V1_V3_MANUAL_GATES.md).
+
 ## Urutan kerja hari ini
 
 1. Pertahankan bukti [UAT Android pada `04604c9`](V1_ANDROID_UAT_2026-12-20.md). Kembangkan P0 pada branch V2/V3, simpan checkpoint terpisah, dan jalankan pengujian terfokus tanpa mengulang suite backend lama.
