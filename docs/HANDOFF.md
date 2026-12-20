@@ -1,5 +1,11 @@
 # Development Handoff
 
+## Backup staging · verifikasi jalur terminal dan format native
+
+Checkpoint ops berbasis `1ac96d5`. Koneksi Supabase **Akun aditya** mengonfirmasi proyek staging AYN Office PostgreSQL 17.12, 66 tabel dan satu objek privat. Otorisasi berlaku di konektor SQL. Terminal ini tidak memiliki akses autentikasi PostgreSQL atau unduhan bucket yang sah; TCP PostgreSQL langsung gagal dan kandidat Session Pooler Singapura menolak koneksi sebelum autentikasi. HTTPS Storage terjangkau. Tidak ada perubahan role, konfigurasi, data sumber atau deployment.
+
+Uji native custom archive PostgreSQL 17.12 lulus dengan stream terenkripsi dan dua kontainer terisolasi. Latihan WASM maupun Storage sintetis sebelumnya dipertahankan sebagai bukti yang sudah valid. Backup aktual, restore dari backup aktual dan receipt login runtime masih menjadi gerbang. Dot perlu menjalankan jalur operator dari terminal dengan rute PostgreSQL dan akses unduhan Storage privat yang sah, menggunakan jendela tanpa penulisan. [Bukti dan handoff operator](STAGING_RP0_BACKUP_RESTORE.md). Production **NO-GO**.
+
 ## Backup staging tanpa biaya · 20 Desember 2026 WIB
 
 [Prosedur dan bukti](STAGING_RP0_BACKUP_RESTORE.md): dua error dashboard berasal dari inspeksi katalog dan percobaan role pada latihan. Restore logis sintetis lulus (68 tabel, 115 kebijakan dan satu checksum objek). Backup sumber dan restore Storage aktual masih membutuhkan akses staging privat yang sah; receipt login runtime belum ada. Kandidat `b435310` belum dipromosikan; staging `3e206fe` dan production **NO-GO**.
