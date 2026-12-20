@@ -1,5 +1,13 @@
 # Development Handoff
 
+## Matriks 85 kriteria dan persiapan integrasi
+
+[Matriks 85 kriteria](V1_V3_ACCEPTANCE_MATRIX.md) mempertahankan baseline 61 serta 24 ekstensi. Status bukti: V1 **75%**, V2 **61%**, V3 baseline **50%**, V3.1 **22%**, V3.2 **0%**, V3.3 **27%**; total **44,5/85 poin (52%)**, bukan readiness production. Bukti sintetis, UAT perangkat, staging aktif, dan kandidat GitHub dibedakan.
+
+HEAD Codex `515cdd0`; titik temu `6e76122`. Isi enam file API/kontrak/tes backend dari cherry-pick `8312d7e` identik dengan cabang Dot; asal `97231ff` sudah ada. Jangan cherry-pick lagi. Rencana kandidat: gunakan basis Dot untuk backend dan ambil sembilan blob frontend/tes Codex secara persis ke branch integrasi terpisah. Rekonsiliasi dokumentasi tanpa mengganti HANDOFF backend.
+
+Gerbang V1 yang belum selesai: UAT identitas/perangkat, OAuth, Push, host scanner privat dan prosedur restore/cutover. V2: OCR/AI/retensi dan workflow tetap memerlukan kebijakan/sumber yang disetujui. V3: luluskan kandidat integrasi terlebih dahulu; fixture GIS/analytics bukan data resmi atau pekerjaan terjadwal. [Blocker manual terpadu](V1_V3_MANUAL_GATES.md). Tidak mengubah runtime atau branch Codex pada checkpoint matriks. Production **NO-GO**.
+
 ## V3.3 · tinjauan selisih revisi sumber (baca-saja)
 
 [Preview revisi](../apps/api/src/analytics/synthetic-agenda-pipeline.ts) membandingkan snapshot yang telah diterbitkan dengan manifest terbaru yang lengkap pada waktu peninjauan. Status dibedakan: belum ada laporan, sumber belum siap, tidak berubah, angka berubah, atau sumber berubah walau angka sama. Preview tidak menerbitkan/menerapkan koreksi, tidak membuat catatan publikasi, dan tidak menimpa hasil lama. Kebijakan koreksi resmi/pengesahan tetap terbuka; fixture statistik tidak dipakai untuk klaim dampak.
