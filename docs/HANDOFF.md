@@ -1,13 +1,5 @@
 # Development Handoff
 
-## Codex · V3-08 Persetujuan → Tugas pada runtime PostgreSQL lokal
-
-Branch `feat/codex-approval-follow-up` dari checkpoint Dot `f130fde`. [Kepemilikan, kontrak, dan rollback](CODEX_V3_08_FOLLOW_UP.md). Codex menangani Persetujuan/Tugas, Dot tetap menangani Calendar. Kandidat ini berdiri sendiri dari PR Sekretariat #2 untuk menghindari duplikasi perubahan.
-
-UI Persetujuan mengecek status native sebelum menawarkan tindak lanjut. POST terkonfirmasi pada persetujuan final membuat tugas untuk pengaju, audit Tugas, dan receipt private dalam satu transaksi. Migrasi 0049 bersifat aditif dan memperketat akses receipt dengan RLS. Retry tidak menggandakan tugas, dan pembukaan ulang menunjukkan receipt yang sudah tercatat. Gate development PostgreSQL default off. Staging `3e206fe`, migrasi cloud dan konfigurasi rilis tidak berubah.
-
-Bukti sintetis lulus: 2 skenario HTTP/PGlite (native dan rehearsal, termasuk rollback commit, task terlihat oleh pengaju dan lintas workspace ditolak), 3 regresi Worker/PostgreSQL dengan skema lama, 2 Chromium native desktop/mobile, 1 Chromium mobile rehearsal, typecheck, lint perubahan, build dan pemeriksaan artefak rehearsal. Aset awal 100.237 B JS / 5.827 B CSS gzip. Matriks tervalidasi **60,5/85 (71,18%)**, **+0 poin**. Implementasi native untuk alur ini selesai lokal. Status V3-08 tetap parsial karena cakupan lain dan UAT integrasi belum disahkan. Deployment dan production tetap **NO-GO**.
-
 ## V1-05 · impor seharian permanen, rehearsal PostgreSQL
 
 Backend menyimpan judul dan rentang tanggal asli (`date`, akhir eksklusif) hanya setelah konfirmasi eksplisit candidate+revision. Salinan lokal tetap dapat dibaca oleh mandat kantor yang sah setelah putus koneksi Google. Retry tidak menggandakan entri; versi sumber lama, penulisan langsung oleh role uji, dan lintas workspace ditolak. Data penerimaan tersimpan bersama entri; sumber tidak diubah. API belum tersambung ke ingest provider dan belum dipasang pada Worker. 
@@ -15,6 +7,14 @@ Backend menyimpan judul dan rentang tanggal asli (`date`, akhir eksklusif) hanya
 Adapter acara berulang membaca instance bertimestamp dari kalender sekunder yang dipilih dan dipin. Rentang maksimal 32 hari, maksimal dua halaman; identitas berdasarkan seri dan waktu awal asli, sehingga pindah jam tidak membuat kejadian baru. Pembatalan membawa identitas saja, kejadian privat tidak diproyeksikan, dan hasil terpotong dilabeli. Adapter belum dipasang dan tidak menyimpan atau mengubah seri.
 
 **Bukti:** 1 skenario HTTP/PGlite dari role tersendiri dan 7 tes instance provider sintetis lulus, bersama lint dan pemeriksaan tipe perubahan. Matriks tetap 60,5/85. Tidak ada perubahan frontend/browser, live Google, Cron, staging, production, atau Rekhastha. [Kontrak dan kepemilikan Codex](CODEX_FRONTEND_API_HANDOFF.md).
+
+## Codex · V3-08 Persetujuan → Tugas pada runtime PostgreSQL lokal
+
+Branch `feat/codex-approval-follow-up` dari checkpoint Dot `f130fde`. [Kepemilikan, kontrak, dan rollback](CODEX_V3_08_FOLLOW_UP.md). Codex menangani Persetujuan/Tugas, Dot tetap menangani Calendar. Kandidat ini berdiri sendiri dari PR Sekretariat #2 untuk menghindari duplikasi perubahan.
+
+UI Persetujuan mengecek status native sebelum menawarkan tindak lanjut. POST terkonfirmasi pada persetujuan final membuat tugas untuk pengaju, audit Tugas, dan receipt private dalam satu transaksi. Migrasi 0049 bersifat aditif dan memperketat akses receipt dengan RLS. Retry tidak menggandakan tugas, dan pembukaan ulang menunjukkan receipt yang sudah tercatat. Receipt kini membuka tugas di luar halaman pertama melalui Team Office dengan pengecekan ulang hak baca. Gate development PostgreSQL default off. Staging `3e206fe`, migrasi cloud dan konfigurasi rilis tidak berubah.
+
+Bukti sintetis lulus: 2 skenario HTTP/PGlite (native dan rehearsal, termasuk rollback commit, task terlihat oleh pengaju dan lintas workspace ditolak), 3 regresi Worker/PostgreSQL dengan skema lama, 2 Chromium native desktop/mobile, 1 Chromium mobile rehearsal, typecheck, lint perubahan, build dan pemeriksaan artefak rehearsal. Aset awal 100.237 B JS / 5.827 B CSS gzip. Matriks tervalidasi **60,5/85 (71,18%)**, **+0 poin**. Implementasi native untuk alur ini selesai lokal. Alur tulis yang ditetapkan selesai secara lokal. Status V3-08 tetap parsial sampai staging dan UAT terverifikasi. [Inventaris cakupan dan gerbang](CODEX_V3_08_FOLLOW_UP.md#cakupan-penerimaan-dan-gerbang-yang-tersisa). Deployment dan production tetap **NO-GO**.
 
 ## V1-05 · pratinjau acara seharian Google
 

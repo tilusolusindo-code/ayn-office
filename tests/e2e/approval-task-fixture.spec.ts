@@ -82,6 +82,15 @@ for(const mode of ['fixture','native'] as const)test(mode+' creates a single aud
       expect(response.status).toBe(200)
       await route.fulfill({status:response.status,contentType:'application/json',body:await response.text()})
     })
+    const detailReads:string[]=[]
+    if(nativeMode)await page.route('**/api/v1/team/ui-owner/**',async route=>{
+      const url=new URL(route.request().url())
+      if(url.pathname.startsWith('/api/v1/team/ui-owner/tasks/'))detailReads.push(url.pathname)
+      const result=await worker.fetch(new Request(url,{headers:{
+        'Cf-Access-Jwt-Assertion':'synthetic',Cookie:sessionCookie+'='+token,
+      }}),env)
+      await route.fulfill({status:result.status,json:await result.json()})
+    })
     await page.goto('/')
     await page.getByRole('button',{name:'Masuk',exact:true}).click()
     await expect(page.getByRole('heading',{name:'Ringkasan hari ini'})).toBeVisible({timeout:20000})
@@ -113,7 +122,7 @@ for(const mode of ['fixture','native'] as const)test(mode+' creates a single aud
     await form.getByRole('button',{name:nativeMode?'Buat tugas':'Buat tugas simulasi',exact:true}).click()
     await expect(form.getByRole('alert')).toHaveText('Hasil belum terkonfirmasi. Coba lagi dengan permintaan yang sama.')
     await form.getByRole('button',{name:'Coba lagi'}).click()
-    await expect(detail.getByRole('status')).toHaveText(nativeMode?'Tugas tercatat untuk pengaju.':'Tugas simulasi tercatat untuk pengaju.')
+    await expect(detail.getByRole('status')).toHaveText(nativeMode?'Tugas tindak lanjut sudah tercatat untuk pengaju.':'Tugas simulasi tercatat untuk pengaju.')
     expect(requests).toHaveLength(2)
     expect(requests[1]).toEqual(requests[0])
     expect(requests[0]).toEqual({id:expect.any(String),title:'Tugas uji ditulis sendiri',
@@ -122,11 +131,30 @@ for(const mode of ['fixture','native'] as const)test(mode+' creates a single aud
       await detail.getByRole('button',{name:'Tutup panel'}).click()
       await page.getByRole('button',{name:'Lihat detail pengajuan'}).click()
       await expect(detail.getByText('Tugas tindak lanjut sudah tercatat untuk pengaju.')).toBeVisible()
+      const receipt=await scopePostgres(native,'ui-owner',token,'ui-owner').query<{task_id:string}>(`SELECT task_id FROM ${table}`)
+      const taskId=receipt.rows[0]!.task_id
+      await db.exec('RESET ROLE')
+      await db.query(`INSERT INTO ayn_office.team_tasks(id,assignee_mandate_id,created_by_mandate_id,updated_by_mandate_id,title,description,due_at,created_at)
+        SELECT gen_random_uuid()::text,'ui-pa','ui-owner','ui-owner','Tugas sintetis lebih baru','',$1,$2
+        FROM generate_series(1,21)`,[now+3600,now+240])
+      await db.exec('SET ROLE ayn_staging_iam_agenda')
+      const [firstPage]=await Promise.all([
+        page.waitForResponse(response=>new URL(response.url()).pathname==='/api/v1/team/ui-owner/tasks'),
+        detail.getByRole('button',{name:'Buka tugas tindak lanjut'}).click(),
+      ])
+      const {entries}=await firstPage.json() as {entries:{id:string}[]}
+      expect(entries).toHaveLength(20)
+      expect(entries.some(task=>task.id===taskId)).toBe(false)
+      await expect(page.getByRole('heading',{name:'Tugas uji ditulis sendiri'})).toBeVisible()
+      await expect(page).toHaveURL(/#team-office-title$/)
+      expect(decodeURIComponent(page.url())).not.toContain(taskId)
+      expect(detailReads).toContain('/api/v1/team/ui-owner/tasks/'+taskId)
     }
     await db.exec('RESET ROLE')
-    expect((await db.query('SELECT title,description,assignee_mandate_id FROM ayn_office.team_tasks')).rows)
+    expect((await db.query(`SELECT title,description,assignee_mandate_id FROM ayn_office.team_tasks
+      WHERE id IN (SELECT task_id FROM ${table})`)).rows)
       .toEqual([{title:'Tugas uji ditulis sendiri',description:'',assignee_mandate_id:'ui-pa'}])
     expect((await db.query(`SELECT task_id FROM ${table}`)).rows).toHaveLength(1)
-    expect((await db.query('SELECT task_id FROM ayn_office.team_task_audit')).rows).toHaveLength(1)
+    expect((await db.query(`SELECT task_id FROM ayn_office.team_task_audit WHERE task_id IN (SELECT task_id FROM ${table})`)).rows).toHaveLength(1)
   }finally{await db.close()}
 })

@@ -5,7 +5,7 @@ import type {FormEvent} from 'react'
 type Source={version:number}
 type Command={id:string;title:string;dueAt:string;sourceVersion:number;confirm:true}
 
-export function ApprovalTaskForm({item,path,simulation=false}:{item:Source;path:string;simulation?:boolean}) {
+export function ApprovalTaskForm({item,path,simulation=false,onSaved}:{item:Source;path:string;simulation?:boolean;onSaved?:()=>void}) {
   const draft=useRef<Command|undefined>(undefined)
   const pending=useRef(false)
   const [state,setState]=useState<'closed'|'edit'|'pending'|'retry'|'saved'|'blocked'>('closed')
@@ -41,6 +41,7 @@ export function ApprovalTaskForm({item,path,simulation=false}:{item:Source;path:
       }else{
         if(![200,201].includes(response.status)||(await response.json()).id!==command.id)throw new Error('receipt')
         setState('saved')
+        onSaved?.()
       }
     }catch{
       setState('retry');setMessage('Hasil belum terkonfirmasi. Coba lagi dengan permintaan yang sama.')

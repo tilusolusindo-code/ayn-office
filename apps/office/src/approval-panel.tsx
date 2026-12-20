@@ -22,7 +22,7 @@ const statuses = { pending: 'Menunggu keputusan', approved: 'Disetujui', rejecte
 const actionNames = { approve: 'Setujui', reject: 'Tolak', withdraw: 'Tarik pengajuan' }
 const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone:'Asia/Jakarta' })
 
-export function ApprovalPanel({ mandates,active,initialTarget }: { mandates: AccessMandate[];active:boolean;initialTarget?:ExecutiveTarget }) {
+export function ApprovalPanel({ mandates,active,initialTarget,openTask }: { mandates: AccessMandate[];active:boolean;initialTarget?:ExecutiveTarget;openTask?:(target:ExecutiveTarget)=>void }) {
   const [selection, setSelection] = useState(initialTarget?.mandateId??'')
   const mandate = mandates.find(({ id }) => id === selection) ?? mandates[0]
   if (!mandate) return null
@@ -36,14 +36,14 @@ export function ApprovalPanel({ mandates,active,initialTarget }: { mandates: Acc
               {mandates.map((item) => <option key={item.id} value={item.id}>{mandateLabel(item)}</option>)}
             </select>
           </label>
-          <ApprovalWorkspace key={mandate.id} mandateId={mandate.id} initialItem={initialTarget?.mandateId===mandate.id?initialTarget.itemId:undefined} />
+          <ApprovalWorkspace key={mandate.id} mandateId={mandate.id} initialItem={initialTarget?.mandateId===mandate.id?initialTarget.itemId:undefined} openTask={openTask} />
         </div>
       )}
     </section>
   )
 }
 
-function ApprovalWorkspace({ mandateId,initialItem }: { mandateId: string;initialItem?:string }) {
+function ApprovalWorkspace({ mandateId,initialItem,openTask }: { mandateId: string;initialItem?:string;openTask?:(target:ExecutiveTarget)=>void }) {
   const [page, setPage] = useState<ApprovalsPage>()
   const [filter,setFilter]=useState<'all'|'pending'|'approved'|'rejected'|'history'>('all')
   const [cursor, setCursor] = useState<ApprovalsPage['next']>(null)
@@ -232,7 +232,7 @@ function ApprovalWorkspace({ mandateId,initialItem }: { mandateId: string;initia
                     <p className="approval-state">Mandat pemeriksa tidak lagi berlaku. Tarik pengajuan sebelum membuat yang baru.</p>
                   )}
                   {!FixtureFollowUp&&detail.status==='approved'&&detail.reviewAvailable&&detail.requesterMandateId!==mandateId&&
-                    <NativeApprovalTask key={detail.id+':'+detail.version} item={detail} mandateId={mandateId}/>}
+                    <NativeApprovalTask key={detail.id+':'+detail.version} item={detail} mandateId={mandateId} openTask={openTask}/>}
                   {FixtureFollowUp && detail.status==='approved' && detail.reviewAvailable &&
                     location.origin.startsWith('http://127.0.0.1:') &&
                     document.querySelector('meta[name="ayn-local-approval-follow-up"]')?.getAttribute('content')===mandateId &&
@@ -291,10 +291,21 @@ function DecisionForm({ item, busy, decide }: {
 }
 
 
-function NativeApprovalTask({item,mandateId}:{item:Entry;mandateId:string}) {
+function NativeApprovalTask({item,mandateId,openTask}:{item:Entry;mandateId:string;openTask?:(target:ExecutiveTarget)=>void}) {
   const path=approvalTaskFollowUpPath(mandateId,item.id)
   const result=useOfficePage(path,approvalTaskFollowUpStatus)
-  if(result.loading||result.error||result.page?.sourceVersion!==item.version)return null
-  if(result.page.state==='created')return <p role="status">Tugas tindak lanjut sudah tercatat untuk pengaju.</p>
-  return <ApprovalTaskForm item={item} path={path}/>
+  if(result.loading)return null
+  if(result.error)return result.status===401||result.status===403||result.status===404?null:
+    <DeskState kind="error" title="Status tindak lanjut belum bisa dimuat" action="Coba lagi" onAction={result.refresh}/>
+  if(result.page?.sourceVersion!==item.version)return null
+  if(result.page.state==='created'){
+    const taskId=result.page.taskId
+    return <>
+      <p role="status">Tugas tindak lanjut sudah tercatat untuk pengaju.</p>
+      {taskId&&openTask&&<button type="button" className="queue-quiet" onClick={()=>openTask({mandateId,itemId:taskId})}>
+        Buka tugas tindak lanjut
+      </button>}
+    </>
+  }
+  return <ApprovalTaskForm item={item} path={path} onSaved={result.refresh}/>
 }

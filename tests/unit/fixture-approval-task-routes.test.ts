@@ -56,7 +56,7 @@ it.each(['fixture','native'] as const)('%s persists a confirmed follow-up with a
     const worker=createPostgresStaging(verify,()=>({...native,transaction,close:async()=>{}}))
     const env={APP_MODE:'development',ACCESS_TEAM_DOMAIN:'fixture.cloudflareaccess.com',ACCESS_AUDIENCE:'a'.repeat(64),
       AYN_HYPERDRIVE:{connectionString:'postgres://fixture.invalid/local'},ENABLE_POSTGRES_STAGING_APPROVAL_FOLLOW_UP:'true'}
-    const tasks=(actor:Actor)=>worker.fetch(new Request(origin+'/api/v1/team/'+actor+'/tasks',{
+    const tasks=(actor:Actor,suffix='')=>worker.fetch(new Request(origin+'/api/v1/team/'+actor+'/tasks'+suffix,{
       headers:{'Cf-Access-Jwt-Assertion':actor,Cookie:sessionCookie+'='+tokens[actor]},
     }),env)
     const request=(actor:Actor,mandate:string,approval:string,input?:unknown,mode='development',enabled=true,site=origin)=>{
@@ -96,9 +96,12 @@ it.each(['fixture','native'] as const)('%s persists a confirmed follow-up with a
     expect(await successful.json()).toEqual({id:input.id})
     expect((await request('owner','owner',source,input)).status).toBe(200)
     if(nativeMode){
-      expect(await (await request('owner','owner',source)).json()).toEqual({state:'created',sourceVersion:2})
+      expect(await (await request('owner','owner',source)).json()).toEqual({state:'created',sourceVersion:2,taskId:input.id})
       expect(await (await tasks('assistant')).json()).toMatchObject({entries:[{id:input.id,title:input.title,description:''}]})
       expect(await (await tasks('other')).json()).toMatchObject({entries:[]})
+      expect(await (await tasks('assistant','/'+input.id)).json()).toMatchObject({id:input.id,title:input.title,description:''})
+      expect((await tasks('other','/'+input.id)).status).toBe(404)
+      expect((await tasks('owner','/'+input.id+'?mandateId=assistant')).status).toBe(400)
     }
     expect((await request('owner','owner',source,{...input,title:'Changed'})).status).toBe(409)
     expect((await request('owner','owner',source,{...input,id:crypto.randomUUID()})).status).toBe(409)
@@ -111,6 +114,14 @@ it.each(['fixture','native'] as const)('%s persists a confirmed follow-up with a
     expect((await db.query(`SELECT approval_id,task_id,reviewer_id,source_version FROM ${table}`)).rows)
       .toEqual([{approval_id:source,task_id:input.id,reviewer_id:'owner',source_version:2}])
     expect((await db.query('SELECT status,actor_mandate_id FROM ayn_office.team_task_audit')).rows).toEqual([{status:'assigned',actor_mandate_id:'owner'}])
+    if(nativeMode){
+      // Model an out-of-scope reassignment in this disposable fixture, preserving the original approval route.
+      await db.query("UPDATE ayn_office.team_tasks SET assignee_mandate_id='other' WHERE id=$1",[input.id])
+      await db.exec('SET ROLE ayn_staging_iam_agenda')
+      expect(await (await request('owner','owner',source)).json()).toEqual({state:'created',sourceVersion:2})
+      expect((await tasks('owner','/'+input.id)).status).toBe(404)
+      await db.exec('RESET ROLE')
+    }
     await db.query('UPDATE ayn_office.sessions SET revoked_at=$1 WHERE subject=$2',[now,'owner'])
     await db.exec('SET ROLE ayn_staging_iam_agenda')
     expect((await request('owner','owner',source,input)).status).toBe(404)

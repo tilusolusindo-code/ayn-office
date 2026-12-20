@@ -53,7 +53,14 @@ export function approvalTaskFollowUpRoutes(
       if(data&&source.version!==data.sourceVersion)return 'conflict'
       const existing=(await tx.query<{task_id:string;payload_digest:string}>(`SELECT task_id,payload_digest
         FROM ${settings.receiptTable} WHERE approval_id=$1`,[approval.data])).rows[0]
-      if(!data)return approvalTaskFollowUpStatus.parse({state:existing?'created':'ready',sourceVersion:source.version})
+      if(!data){
+        if(!existing)return approvalTaskFollowUpStatus.parse({state:'ready',sourceVersion:source.version})
+        const {rows:[access]}=await tx.query<{allowed:boolean}>(
+          'SELECT ayn_office.staging_team_task($1,false,false) AS allowed',[existing.task_id])
+        return approvalTaskFollowUpStatus.parse({state:'created',sourceVersion:source.version,
+          ...(access?.allowed?{taskId:existing.task_id}:{}),
+        })
+      }
       const {id,title,dueAt,sourceVersion}=data
       const due=Math.floor(Date.parse(dueAt)/1000)
       if(existing)return existing.task_id===id&&existing.payload_digest===digest?'replayed':'conflict'
