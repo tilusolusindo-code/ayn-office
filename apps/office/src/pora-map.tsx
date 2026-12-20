@@ -19,7 +19,7 @@ const regions = Object.entries(poraRegions) as [Region, (typeof poraRegions)[Reg
 const venues = Object.entries(poraLocations) as [PoraLocationId, (typeof poraLocations)[PoraLocationId]][]
 const syntheticBounds: [[number, number], [number, number]] = [[107.49, -6.985], [107.59, -6.866]]
 
-export default function PoraMap({ events, mini = false, agenda = false, native = false, layerControls, linkedOnly=false, layerStatus }: { events: Event[]; mini?: boolean; agenda?: boolean; native?: boolean; layerControls?:ReactNode; linkedOnly?:boolean; layerStatus?:ReactNode }) {
+export default function PoraMap({ events, mini = false, agenda = false, native = false, layerControls, linkedOnly=false, layerStatus, onRegionChange }: { events: Event[]; mini?: boolean; agenda?: boolean; native?: boolean; layerControls?:ReactNode; linkedOnly?:boolean; layerStatus?:ReactNode; onRegionChange?:(region:Region|'')=>void }) {
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<Map>(null)
   const [mode, setMode] = useState<'loading' | 'ready' | 'fallback'>(native?'fallback':'loading')
@@ -137,7 +137,7 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
     selected={selected} onSelect={focusVenue}/>
   const filters = <div className="agenda-fields">
       {layerControls}
-      <label>Wilayah sintetis<select value={region} onChange={(event) => setRegion(event.target.value as Region | '')}>
+      <label>Wilayah sintetis<select value={region} onChange={(event) => {const value=event.target.value as Region|'';setRegion(value);onRegionChange?.(value)}}>
         <option value="">Semua wilayah</option>
         {regions.map(([id, item]) => <option key={id} value={id}>{item.name}</option>)}
       </select></label>
@@ -152,7 +152,7 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
         <button type="button" aria-pressed={showRegions} onClick={() => setShowRegions(!showRegions)}>Batas wilayah</button>
         <button type="button" aria-pressed={showVenues} onClick={() => setShowVenues(!showVenues)}>Titik lokasi</button>
         {native&&(region||status||!showRegions||!showVenues)&&<button type="button" onClick={()=>{
-          setRegion('');setStatus('');setSelected(undefined);setShowRegions(true);setShowVenues(true);setMapRevision(n=>n+1)
+          setRegion('');onRegionChange?.('');setStatus('');setSelected(undefined);setShowRegions(true);setShowVenues(true);setMapRevision(n=>n+1)
         }}>Hapus pilihan wilayah dan lapisan</button>}
       </div>
     </div>

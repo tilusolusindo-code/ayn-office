@@ -1,5 +1,6 @@
 import { expect,test } from '@playwright/test'
 import { startExecutiveFixture } from '../support/executive-fixture'
+import {dateInput,shiftDay} from '../../apps/office/src/agenda-period'
 
 test('GIS memisahkan sumber pada peta dan membandingkan versi batas dengan fixture lokal',async({page},info)=>{
   const harness=await startExecutiveFixture()
@@ -29,6 +30,24 @@ test('GIS memisahkan sumber pada peta dan membandingkan versi batas dengan fixtu
       await page.setViewportSize({width:320,height:720})
       await page.emulateMedia({colorScheme:'dark'})
     }
+    await page.getByRole('button',{name:'Filter peta',exact:true}).click()
+    const filters=page.getByRole('dialog',{name:'Filter peta'})
+    const today=dateInput(new Date())
+    const last=filters.getByLabel('Tanggal akhir (WIB)')
+    await last.fill(shiftDay(today,-1))
+    await filters.getByRole('button',{name:'Terapkan rentang'}).click()
+    await expect(filters.getByRole('alert')).toContainText('paling lama 32 hari')
+    await expect(last).toHaveAccessibleDescription(/termasuk tanggal akhir/)
+    await last.fill(shiftDay(today,1))
+    const apply=filters.getByRole('button',{name:'Terapkan rentang'})
+    await apply.click()
+    await expect(apply).toBeFocused()
+    await filters.getByRole('combobox',{name:'Wilayah sintetis'}).selectOption('north')
+    await filters.getByRole('button',{name:'Tutup panel'}).click()
+    await expect(table.getByRole('row',{name:/Wilayah Utara/}).getByRole('cell')).toHaveText(['1','4','2'])
+    await expect(table.getByRole('row',{name:/Wilayah Selatan/})).toHaveCount(0)
+    await expect(table).toHaveAccessibleName(new RegExp(today+'–'+shiftDay(today,1)))
+
     await page.getByRole('button',{name:'Bandingkan versi batas sintetis'}).click()
     const replay=page.getByRole('region',{name:'Perbandingan versi batas sintetis'})
     await expect(replay.getByRole('status')).toContainText('2026 WIB · V1 → V2 · 1 pindah wilayah, 1 kehilangan padanan')

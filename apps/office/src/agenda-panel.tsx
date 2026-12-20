@@ -108,17 +108,27 @@ function AgendaCalendar({ workspace, principal, importRevision, active }: { work
     </div>
     {message&&<p className="slice-message" role="status">{message}</p>}
     {sheet==='filter'&&<WorkspaceDetail title="Filter agenda" onClose={()=>setSheet(undefined)}>
+      <form onSubmit={event=>{
+        event.preventDefault()
+        const values=new FormData(event.currentTarget)
+        const nextStatus=values.get('status')
+        const nextVisibility=values.get('visibility')
+        setDate(String(values.get('date')))
+        setStatus(nextStatus==='scheduled'||nextStatus==='cancelled'?nextStatus:'all')
+        setVisibility(nextVisibility==='office'||nextVisibility==='principal'?nextVisibility:'all')
+        setSheet(undefined)
+      }}>
       <div className="agenda-fields calendar-form-grid">
-        <label>Lompat ke tanggal<input aria-label="Tanggal agenda" type="date" min="1900-01-01" max="9998-12-31" value={date}
-          onChange={event=>{if (event.target.value&&event.target.validity.valid) setDate(event.target.value)}} /></label>
-        <label>Status<select value={status} onChange={event=>setStatus(event.target.value as typeof status)}>
+        <label>Lompat ke tanggal<input aria-label="Tanggal agenda" type="date" name="date" min="1900-01-01" max="9998-12-31" defaultValue={date} required /></label>
+        <label>Status<select name="status" defaultValue={status}>
           <option value="all">Semua status</option><option value="scheduled">Terjadwal</option><option value="cancelled">Dibatalkan</option>
         </select></label>
-        {principal&&<label>Akses<select value={visibility} onChange={event=>setVisibility(event.target.value as typeof visibility)}>
+        {principal&&<label>Akses<select name="visibility" defaultValue={visibility}>
           <option value="all">Semua agenda</option><option value="office">Ruang kerja</option><option value="principal">Pribadi</option>
         </select></label>}
       </div>
-      <button className="agenda-primary" type="button" onClick={()=>setSheet(undefined)}>Tampilkan agenda</button>
+      <button className="agenda-primary" type="submit">Tampilkan agenda</button>
+      </form>
     </WorkspaceDetail>}
     {sheet==='new'&&<WorkspaceDetail title="Agenda baru" onClose={()=>setSheet(undefined)}>
       <AgendaEditor date={date} workspace={workspace} principal={principal} onClose={()=>setSheet(undefined)}

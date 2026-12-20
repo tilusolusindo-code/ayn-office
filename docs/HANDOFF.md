@@ -1,5 +1,11 @@
 # Development Handoff
 
+## Frontend independen · GIS dan penerapan filter Agenda
+
+Acuan Dot `1ced7be` mencatat 48/85 poin. **V3-10**: peta dan perbandingan Agenda/PORA dapat menerima rentang inklusif 1–32 hari WIB. Permintaan Agenda memakai batas akhir eksklusif yang sama dengan penyaringan PORA. Paginasi kembali ke awal saat rentang diterapkan. Filter wilayah juga membatasi baris komparasi. Perhitungan tetap pada halaman sumber yang dimuat.
+
+**V1-24**: perubahan pada dialog Filter Agenda baru diterapkan setelah pengguna mengirim formulir valid. Escape atau Tutup membuang draf dan mengembalikan fokus. Retest perangkat nyata tetap dilakukan setelah koordinasi staging. Bukti lokal: 3 unit GIS, 4 skenario Chromium desktop/mobile, lint terfokus, typecheck, build, dan anggaran aset lulus.
+
 ## V3.2/V3.3 · register lokal dan status publikasi
 
 Basis penilaian [matriks dan handoff Dot `164537b`](https://github.com/tilusolusindo-code/ayn-office/blob/164537bcebcf30286d69bf6ca85daf3440a8f179/docs/CODEX_FRONTEND_API_HANDOFF.md). Dua file schema frontend disalin persis dari commit itu. Pola integrasi berikutnya: gunakan schema yang sudah ada pada basis Dot dan terapkan delta frontend, tanpa menerapkan kembali cherry-pick Analytics `8312d7e`.

@@ -119,3 +119,8 @@
 .gis-replay-controls select { min-block-size:44px; font-size:1rem; }
 .gis-replay-results { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(16rem,100%),1fr)); gap:8px 24px; margin-block:12px; }
 .gis-replay-results > div { min-inline-size:0; padding-block:8px; border-block-start:1px solid var(--desk-line); }
+
+.gis-date-filter { grid-column:1/-1; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; min-inline-size:0; }
+.gis-date-filter label { min-inline-size:0; }
+.gis-date-filter input { inline-size:100%; min-inline-size:0; max-inline-size:100%; }
+.gis-date-filter .gis-paging,.gis-date-filter p { grid-column:1/-1; }
