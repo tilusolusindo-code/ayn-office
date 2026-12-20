@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Completion Sprint · workflow laporan dan operator GIS
+
+A06/A09: [router fixture](../apps/api/src/analytics/annual-executive-artifact-routes.ts) menyelesaikan draft → permintaan review eksplisit → keputusan owner berbeda → final. Draft tidak berubah setelah data tambahan, draft belum lengkap tidak bisa final; 2 tes PGlite HTTP. G05: [router operator fixture](../apps/api/src/gis/geographic-replay-operator-fixture-routes.ts) menyimpan replay terotorisasi satu kali dan GET terpisah membaca artefak yang sama; masukan 2 KiB, idempotensi, cutoff drift 409, blokir akses/mode salah; 2 tes PGlite HTTP. C01: [bridge mandiri](../tests/support/v3-campaign-lineage-fixture.ts) siap dipakai tanpa jaringan; 4 tes PGlite dan typecheck terfokus. [Kontrak](CODEX_FRONTEND_API_HANDOFF.md) diperbarui. Tidak mengubah kode Codex, runtime staging/production atau jadwal; [matriks](V1_V3_ACCEPTANCE_MATRIX.md) **51,5/85 (61%)** karena kriteria operasional tetap terbuka.
+
 ## Completion Sprint · kesinambungan mandat PostgreSQL dan Push one-shot
 
 V3-07: endpoint baca-saja dalam router delegasi PostgreSQL existing memeriksa status penerus dari mandat efektif dengan sesi aktif, scope induk yang sama dan hubungan undangan persis; `accepted_inactive` bukan akses berlanjut. D1 tidak mendukung dan tetap 404. Dua tes PGlite terfokus (alur serah terima/audit dan HTTP restricted role) lulus. Belum ada penyambungan UI atau validasi cloud. V1-21: satu latihan Push tanpa Cron dengan migrasi asli dan provider tiruan lulus, meliputi quiet hours, opt-in, revocation, retry sementara dan deduplikasi; tidak membuktikan notifikasi HP. Fixture tes schedule Google disesuaikan untuk pin; uji Worker schedule penuh belum dijalankan pada harness terisolasi yang sama. [Matriks](V1_V3_ACCEPTANCE_MATRIX.md) **51,5/85 (61%)**. Tidak ada deployment atau perubahan Cron/Secret.
