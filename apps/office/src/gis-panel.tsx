@@ -7,6 +7,7 @@ import { dateInput } from './agenda-period'
 import { gisActiveRange,gisAgendaPoints,gisCoverage,gisDayRange } from './gis-layer-data'
 import { useOfficePage } from './office-page'
 import PoraMap from './pora-map'
+import GisBoundaryReplay from './gis-boundary-replay'
 import './gis-polish.css'
 
 type Source='pora'|'agenda'
@@ -37,6 +38,7 @@ const agendaLayer={parse(value:unknown):LayerPage {return {source:'agenda',data:
 function GisEvents({ mandate,workspace,agendaAllowed }: { mandate:string;workspace:string;agendaAllowed:boolean }) {
   const [source,setSource]=useState<Source>('pora')
   const [comparison,setComparison]=useState(false)
+  const [replay,setReplay]=useState(false)
   const [date,setDate]=useState('')
   const today=dateInput(new Date())
   const chosen=source==='agenda'?date||today:date
@@ -45,6 +47,8 @@ function GisEvents({ mandate,workspace,agendaAllowed }: { mandate:string;workspa
     {comparison&&agendaAllowed
       ? <GisComparison mandate={mandate} workspace={workspace} today={today}/>
       : <GisSingleSource mandate={mandate} workspace={workspace} agendaAllowed={agendaAllowed} source={source} setSource={setSource} date={date} setDate={setDate} chosen={chosen}/>}
+    {agendaAllowed&&<div className="gis-paging"><button type="button" aria-expanded={replay} onClick={()=>setReplay(value=>!value)}>{replay?'Tutup simulasi versi batas':'Bandingkan versi batas sintetis'}</button></div>}
+    {agendaAllowed&&replay&&<GisBoundaryReplay/>}
   </>
 }
 

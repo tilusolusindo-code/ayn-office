@@ -1,5 +1,15 @@
 # Development Handoff
 
+## Frontend Codex · Vite, GIS sintetis, dan kandidat integrasi
+
+[Peta cakupan 85 kriteria](CODEX_FRONTEND_CRITERIA.md) mencatat bukti frontend, batas skor roadmap dan dependensi. G04/G05 kini dapat ditinjau melalui **Peta wilayah → Bandingkan versi batas sintetis**. Tahun WIB dapat diubah, urutan dua versi dibalik, dan selisih serta sebab lokasi tanpa padanan ditampilkan dari kontrak replay yang sudah ada. Data lokal hanya untuk simulasi. G04/G05 tetap parsial dan desain V1 dipertahankan.
+
+Vite `51334ab` memuat konfigurasi PostgreSQL hanya untuk target yang dipilih. Smoke HTTP health lokal lulus, deny list dan mode strict tetap aktif, serta hasil resolusi profil lokal dan kedua profil PostgreSQL sintetis identik dengan baseline. Tidak ada perubahan binding atau infrastruktur.
+
+Kandidat `2551093` pada `integration/codex-frontend-941165b` langsung berbasis Dot `941165b`. Delta dipilih dari perubahan frontend terhadap `97231ff` sehingga `8312d7e` tidak diterapkan lagi. API, kontrak, konfigurasi Worker staging dan database identik dengan Dot. Bukti lokal: 15 tes kontrak/replay/API PostgreSQL sintetis, 6 browser Chromium desktop/mobile untuk GIS, aksesibilitas dan Analytics, typecheck, lint terfokus, build profil staging dengan nilai sintetis, dan anggaran startup 105.789 B JS / 5.647 B CSS gzip.
+
+Berikutnya: review dan UAT staging privat bersama Dot setelah koordinasi. V3.2 membutuhkan kontrak register/mandat; V3.3 A10/A11 masih latihan backend sintetis dan belum menyediakan endpoint snapshot/status. Tidak ada merge maupun deployment. Production **NO-GO**.
+
 ## Frontend Codex · Analitik agenda kantor V3.3
 
 `feat/codex-frontend` memasang dependensi Dot `97231ff` lewat cherry-pick `8312d7e`. Perubahan frontend ada pada `executive-report.tsx`, `executive-agenda-analytics.tsx`, CSS laporan dan `useOfficePage`. Bagian **Analitik agenda kantor** memakai GET `/api/v1/workspaces/:workspaceId/analytics/agenda` dan kontrak yang sama dengan Dot. Tahun dan periode bulan/kuartal/tahun memakai WIB. UI menangani loading, nol sah, penolakan, endpoint belum tersedia, kegagalan yang dapat dicoba ulang, dan respons yang tidak lengkap. Ringkasan **Agenda resmi** dengan batas halaman tetap terpisah dan dapat digunakan di staging `4bba853`.
