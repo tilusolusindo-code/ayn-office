@@ -11,7 +11,7 @@ import {createPostgresGisLocal} from '../../apps/api/src/postgres-gis-local'
 import {createPostgresStaging} from '../../apps/api/src/postgres-staging'
 import {geographicReplayOperatorPath,geographicReplayRecorded} from '../../packages/contracts/src/geographic-replay-operator'
 import {geographicReplayOperatorFixtureRoutes} from '../../apps/api/src/gis/geographic-replay-operator-fixture-routes'
-import {versionedGisReplayResponse} from '../../packages/contracts/src/versioned-gis-fixture'
+import {versionedGisFixtureIndex,versionedGisPath,versionedGisReplayResponse} from '../../packages/contracts/src/versioned-gis-fixture'
 
 let db:PGlite
 let app:ReturnType<typeof geographicReplayOperatorFixtureRoutes>
@@ -29,9 +29,10 @@ const actor=(subject=owner)=>({
 const before={datasetId:'fixture-dapil',versionId:'fixture-v1'}
 const after={datasetId:'fixture-dapil',versionId:'fixture-v2'}
 const future={datasetId:'fixture-dapil',versionId:'fixture-v3'}
-const cutoff='2027-01-02T18:00:00.000Z'
-const laterCutoff='2027-01-03T18:00:00.000Z'
-const input={from:'2027-01-01',toExclusive:'2027-01-02',asOf:cutoff,before,after}
+const cutoff='2028-01-02T18:00:00.000Z'
+const laterCutoff='2028-01-03T18:00:00.000Z'
+const input={from:'2027-01-01',toExclusive:'2028-01-01',asOf:cutoff,before,after}
+const earlier={...input,from:'2026-01-01',toExclusive:input.from}
 const occurredAt='2026-12-31T17:00:00.000Z'
 const geometry=(key:typeof before,area:string)=>({
   boundary:{synthetic:true,workspaceId,datasetId:key.datasetId,boundaryVersion:key.versionId,
@@ -45,6 +46,8 @@ const activity={
   location:{kind:'recorded' as const,coordinates:[0.5,0.5] as [number,number],administrativeCode:'fixture-code'},
 }
 const initial={workspaceId,revision:1,sourceRef:'fixture-ingest',precisionM:6,recordedAt:'2027-01-02T17:00:00.000Z',activity}
+const previous={...initial,activity:{...activity,source:'office_agenda' as const,id:'fixture-previous-december',
+  occurredAt:'2026-12-31T16:59:59.999Z'}}
 
 beforeAll(async()=>{
   db=new PGlite()
@@ -65,6 +68,7 @@ beforeAll(async()=>{
       ('fixture-pa-mandate','fixture-pa','fixture-office','assistant','fixture-owner-mandate',1,$1),
       ('fixture-other-owner-mandate','fixture-other-owner','fixture-other','owner',NULL,1,$1)`,[expiry])
   expect(await fixtureLocationLedger(db).append(initial)).toMatchObject({status:'recorded'})
+  expect(await fixtureLocationLedger(db).append(previous)).toMatchObject({status:'recorded'})
   await db.exec('SET ROLE ayn_gis_fixture_registrar')
   const r=fixtureBoundaryRegistry(db)
   for(const [version,area] of [[before,'fixture-west'],[after,'fixture-east'],[future,'fixture-future']] as const){
@@ -132,7 +136,7 @@ it('does not write for unauthorized actors, undeclared mounts, unrelated origin 
     .toEqual([{n:0}])
 })
 
-it('reruns one exact replay, preserves the original watermark, and reads both immutable cutoffs through the local Worker',async()=>{
+it('publishes separate synthetic WIB years, preserving both and the corrected parallel replay through the local read Worker',async()=>{
   const first=await request()
   expect(first.status).toBe(201)
   const output=geographicReplayRecorded.parse(await first.json())
@@ -140,19 +144,34 @@ it('reruns one exact replay, preserves the original watermark, and reads both im
   const retry=await request()
   expect(retry.status).toBe(200)
   expect(geographicReplayRecorded.parse(await retry.json())).toEqual({...output,status:'replayed'})
+  const earlierResponse=await request({},earlier)
+  expect(earlierResponse.status).toBe(201)
+  const earlierOutput=geographicReplayRecorded.parse(await earlierResponse.json())
+  expect(earlierOutput.requestId).not.toBe(output.requestId)
   const storedSql='SELECT request_id,fact_hash,payload,processed_at FROM ayn_gis_fixture.geographic_replay_snapshots ORDER BY request_id'
   const original=(await db.query<{request_id:string;fact_hash:string}>(storedSql)).rows
-  expect(original).toHaveLength(1)
+  expect(original).toHaveLength(2)
 
   await db.exec('SET ROLE ayn_gis_fixture_writer')
-  expect(await fixtureLocationLedger(db).append({
-    ...initial,revision:2,recordedAt:'2027-01-03T17:00:00.000Z',sourceRef:'fixture-correction',precisionM:null,
-    correctionReason:'withheld',activity:{...activity,location:{kind:'missing',reason:'withheld'}},
-  })).toMatchObject({status:'recorded'})
+  const correction={...initial,revision:2,recordedAt:'2028-01-03T17:00:00.000Z',sourceRef:'fixture-correction',precisionM:null,
+    correctionReason:'withheld',activity:{...activity,location:{kind:'missing',reason:'withheld'}}} as const
+  const ledger=fixtureLocationLedger(db)
+  expect(await ledger.append(correction)).toMatchObject({status:'recorded'})
+  expect(await ledger.append(correction)).toEqual({status:'replayed',revision:2})
+  const [priorFacts,currentFacts,correctedFacts]=await Promise.all([
+    ledger.asOf({workspaceId,...earlier}),ledger.asOf({workspaceId,...input}),
+    ledger.asOf({workspaceId,...input,asOf:laterCutoff}),
+  ])
+  expect(priorFacts.facts.map(({id,revision})=>({id,revision}))).toEqual([{id:previous.activity.id,revision:1}])
+  expect(currentFacts.facts.map(({id,revision})=>({id,revision}))).toEqual([{id:activity.id,revision:1}])
+  expect(correctedFacts.facts.map(({id,revision})=>({id,revision}))).toEqual([{id:activity.id,revision:2}])
   await db.exec('SET ROLE ayn_gis_fixture_registrar')
   const retryAfterCorrection=await request()
   expect(retryAfterCorrection.status).toBe(200)
   expect(geographicReplayRecorded.parse(await retryAfterCorrection.json())).toEqual({...output,status:'replayed'})
+  const retryEarlier=await request({},earlier)
+  expect(retryEarlier.status).toBe(200)
+  expect(geographicReplayRecorded.parse(await retryEarlier.json())).toEqual({...earlierOutput,status:'replayed'})
   expect((await db.query(storedSql)).rows).toEqual(original)
 
   const newInput={...input,asOf:laterCutoff}
@@ -164,9 +183,10 @@ it('reruns one exact replay, preserves the original watermark, and reads both im
   expect(laterRetry.status).toBe(200)
   expect(geographicReplayRecorded.parse(await laterRetry.json())).toEqual({...laterOutput,status:'replayed'})
   const parallel=(await db.query<{request_id:string;fact_hash:string}>(storedSql)).rows
-  expect(parallel).toHaveLength(2)
-  expect(parallel.find(row=>row.request_id===output.requestId)).toEqual(original[0])
-  expect(parallel.find(row=>row.request_id===laterOutput.requestId)?.fact_hash).not.toBe(original[0]?.fact_hash)
+  expect(parallel).toHaveLength(3)
+  expect(parallel.filter(row=>row.request_id!==laterOutput.requestId)).toEqual(original)
+  expect(parallel.find(row=>row.request_id===laterOutput.requestId)?.fact_hash)
+    .not.toBe(original.find(row=>row.request_id===output.requestId)?.fact_hash)
 
   await db.exec('SET ROLE ayn_gis_fixture_writer')
   expect(await fixtureLocationLedger(db).append({...initial,activity:{...activity,id:'fixture-backdated-source'}}))
@@ -187,11 +207,31 @@ it('reruns one exact replay, preserves the original watermark, and reads both im
   const fetchRead=(requestId:string,method='GET')=>reader.fetch(new Request('http://127.0.0.1:4173'+base+'/'+requestId,{
     headers:headersFor(owner),method,
   }),{...env,AYN_HYPERDRIVE:{connectionString:'isolated-fixture'}})
+  const indexResponse=await reader.fetch(new Request('http://127.0.0.1:4173'+versionedGisPath(owner+'-mandate',workspaceId),{
+    headers:headersFor(owner),
+  }),{...env,AYN_HYPERDRIVE:{connectionString:'isolated-fixture'}})
+  expect(indexResponse.status).toBe(200)
+  const index=versionedGisFixtureIndex.parse(await indexResponse.json())
+  expect(index.replays.map(({period})=>period)).toHaveLength(3)
+  expect(index.replays).toEqual(expect.arrayContaining([
+    expect.objectContaining({requestId:earlierOutput.requestId,period:{from:earlier.from,toExclusive:earlier.toExclusive}}),
+    expect.objectContaining({requestId:output.requestId,period:{from:input.from,toExclusive:input.toExclusive}}),
+    expect.objectContaining({requestId:laterOutput.requestId,period:{from:input.from,toExclusive:input.toExclusive}}),
+  ]))
+  const priorResponse=await fetchRead(earlierOutput.requestId)
+  expect(priorResponse.status).toBe(200)
+  const priorSnapshot=versionedGisReplayResponse.parse(await priorResponse.json())
+  expect(priorSnapshot.payload).toMatchObject({period:{from:earlier.from,toExclusive:earlier.toExclusive},factsCutoff:cutoff,
+    before:{total:1,mapped:1,byArea:[{counts:{office_agenda:1,pora:0,campaign:0}}]},
+    after:{total:1,mapped:1,byArea:[{counts:{office_agenda:1,pora:0,campaign:0}}]},
+    changed:{movedBetweenAreas:1,gainedArea:0,lostArea:0},
+  })
   const oldResponse=await fetchRead(output.requestId)
   expect(oldResponse.status).toBe(200)
   const oldSnapshot=versionedGisReplayResponse.parse(await oldResponse.json())
   expect(oldSnapshot).toMatchObject({requestId:output.requestId,payload:{
-    factsCutoff:cutoff,before:{total:1,mapped:1},after:{total:1,mapped:1},
+    factsCutoff:cutoff,before:{total:1,mapped:1,byArea:[{counts:{pora:1,office_agenda:0,campaign:0}}]},
+    after:{total:1,mapped:1,byArea:[{counts:{pora:1,office_agenda:0,campaign:0}}]},
   }})
   const newResponse=await fetchRead(laterOutput.requestId)
   expect(newResponse.status).toBe(200)
@@ -200,15 +240,16 @@ it('reruns one exact replay, preserves the original watermark, and reads both im
     factsCutoff:laterCutoff,before:{total:1,mapped:0,unmatched:{missing:1}},
     after:{total:1,mapped:0,unmatched:{missing:1}},
   }})
-  for(const receipt of [oldSnapshot,newSnapshot]){
+  for(const [receipt,period] of [[priorSnapshot,earlier],[oldSnapshot,input],[newSnapshot,input]] as const){
     expect(receipt.processedAt).toMatch(/^20[0-9]{2}-/)
     expect(receipt.payload).toMatchObject({
       definition:'fixture-activity-boundary-replay-v1',timezone:'Asia/Jakarta',
-      period:{from:input.from,toExclusive:input.toExclusive},source:{datasetId:'fixture-location-ledger'},
+      period:{from:period.from,toExclusive:period.toExclusive},source:{datasetId:'fixture-location-ledger'},
       before:{boundary:{datasetId:before.datasetId,boundaryVersion:before.versionId}},
       after:{boundary:{datasetId:after.datasetId,boundaryVersion:after.versionId}},
     })
     expect(receipt).not.toHaveProperty('factHash')
+    expect(JSON.stringify(receipt)).not.toMatch(/"fixture-previous-december"|"fixture-activity"|fixture-ingest|fixture-correction|"revision"|"coordinates"/)
   }
   expect(oldSnapshot.payload.source.datasetVersion).not.toBe(newSnapshot.payload.source.datasetVersion)
   expect(oldSnapshot.payload.provenance).toEqual(newSnapshot.payload.provenance)

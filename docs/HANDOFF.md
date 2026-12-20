@@ -1,5 +1,12 @@
 # Development Handoff
 
+## Penerimaan A01 · histori sintetis lintas batas tahun WIB
+
+**58,5/85 (69%)**. [Bukti A01](V33_SYNTHETIC_CROSS_YEAR_HISTORY.md) melalui operator PostgreSQL fixture dan Worker baca loopback: fakta satu milidetik di kedua sisi pergantian tahun 2026/2027 masuk periode tepat, riwayat koreksi tidak menggandakan fakta, dan perubahan proyeksi batas tidak menulis ulang fakta/receipt yang sudah disegel. Lulus satu skenario Worker/PostgreSQL baru, lint dan typecheck. Tidak mengekspor ID aktivitas mentah, menjalankan migrasi, atau membuka data operasional.
+
+A05 tetap parsial: arsip Agenda terkunci belum dilengkapi atribusi wilayah, dan receipt GIS tidak membawa definisi/populasi KPI non-elektoral maupun bukti kelengkapan sumber yang sama. Menyatukannya akan menebak cakupan. Gerbang staging/production tetap berlaku.
+
+
 ## Koreksi regresi · kompatibilitas daftar mandat
 
 Klien yang tidak meminta ringkasan kembali menerima bentuk lama `{entries,next}`. Klien PostgreSQL yang memintanya dengan `includeSummary=yes` mendapatkan ringkasan 7/30 hari bila tersedia; nilai ini tidak digeneralisasi menjadi total anggota. UI bisa kembali sekali ke bentuk lama jika Worker versi lebih lama menolak parameter tersebut. D1 tetap bisa melayani daftar tanpa ringkasan. Otorisasi dan `no-store` tidak berubah.

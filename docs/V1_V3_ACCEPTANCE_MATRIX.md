@@ -11,8 +11,8 @@ Satu baris berbobot satu. Selesai = 1; sebagian selesai/parsial = 0,5; belum dik
 | V3 | 17 | 7 | 4 | 0 | 6 | 9 | 53% |
 | V3.1 | 9 | 5 | 3 | 0 | 1 | 6,5 | 72% |
 | V3.2 | 4 | 3 | 1 | 0 | 0 | 3,5 | 88% |
-| V3.3 | 11 | 0 | 11 | 0 | 0 | 5,5 | 50% |
-| Total | 85 | 46 | 24 | 0 | 15 | 58 | 68% |
+| V3.3 | 11 | 1 | 10 | 0 | 0 | 6 | 55% |
+| Total | 85 | 47 | 23 | 0 | 15 | 58,5 | 69% |
 
 
 ## Bukti yang ditambahkan setelah laporan baseline
@@ -131,7 +131,7 @@ Lihat [roadmap](V2_V3_PRODUCT_ROADMAP.md), [HANDOFF](HANDOFF.md), [kontrak Codex
 
 | ID | Kriteria penerimaan | Status, skor, dan bukti |
 | --- | --- | --- |
-| A01 | Fakta kegiatan ber-ID dan versi dapat dipanggil lintas tahun. Fixture dua tahun membuktikan batas tahun WIB, tidak ada duplikat, dan perubahan Dapil tidak menghapus sejarah. | Parsial, 0,5: ledger lokasi sintetis PostgreSQL dua tahun WIB dengan ID/revisi append-only; replay dua paket batas tidak menulis ulang fakta. Dua arsip Agenda native berversi terbukti stabil setelah sumber bergeser antar-tahun WIB. Belum terhubung ke histori semua modul di staging/cloud. |
+| A01 | Fakta kegiatan ber-ID dan versi dapat dipanggil lintas tahun. Fixture dua tahun membuktikan batas tahun WIB, tidak ada duplikat, dan perubahan Dapil tidak menghapus sejarah. | Selesai, 1, untuk histori sintetis: tes operator + Worker baca lokal membuktikan pemisahan awal tahun 2026/2027 WIB hingga milidetik, ID/revisi internal, retry koreksi tanpa duplikasi, dan jejak/hashes tetap setelah replay perubahan batas. API tidak membuka fakta mentah. Histori operasional lintas modul dan sumber resmi bukan klaim penerimaan ini. |
 | A02 | Evaluasi dampak mengaitkan indikator dengan baseline, target, metode, sumber/bukti dan reviewer. Keluaran kegiatan tidak disebut dampak tanpa metodologi; nilai tidak tersedia dibedakan dari nol. | Parsial, 0,5: fixture deterministik menautkan baseline, target, metode, reviewer, sumber/revisi dan hanya valuasi bukti lengkap; deskriptif, bukan kausal. Belum ada definisi, bukti atau pengesahan operasional. |
 | A03 | Statistik bulanan, kuartalan dan tahunan cocok dengan rincian fixture; periode WIB, definisi, coverage, data terlambat, dan aturan pembetulan terlihat. | Parsial, 0,5: agregat lokal bulan/kuartal/tahun dan cakupan eksplisit; Laporan Eksekutif memakai API Agenda berizin untuk satu bulan WIB. Backend Agenda kantor menghasilkan 12/4/1 bucket WIB dari satu tahun PostgreSQL pada kandidat terpadu `3e206fe`; UAT PWA Android Pimpinan lulus untuk konsistensi harian/bulanan/kuartalan/tahunan, tema gelap, dan filter periode; PORA native menampilkan jumlah kegiatan dan LPJ final menurut bulan/kuartal WIB pada kohort tahunan yang sama, termasuk jumlah yang belum final; nominal tidak tercampur. Agregasi terpadu lintas modul, snapshot terbit di runtime, dan kebijakan koreksi tetap terbuka. |
 | A04 | Evaluasi organisasi dan divisi menggunakan indikator terdefinisi dalam mandat yang berlaku. Hasil agregat dapat ditelusuri tanpa membuka detail divisi bagi pihak tanpa hak. | Parsial, 0,5: proyeksi KPI fixture memisahkan lingkup workspace dan divisi secara default-deny. Harness PostgreSQL lokal sekarang memeriksa sesi dan mandat terpilih melalui RLS, termasuk ID divisi yang sama pada event berbeda, pencabutan mandat, dan nol yang sah. Bukan grant akses; definisi/sumber serta drilldown operasional masih terbuka. |
