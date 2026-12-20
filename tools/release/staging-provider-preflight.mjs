@@ -12,7 +12,7 @@ const staging = {
 }
 const evidenceKeys=new Set([
   'accountId','worker','origin','mode','accessPrivacyConfirmed','totpRequired','previewUrls',
-  'rollbackVersion','currentCron','flags','secretBindingNames','oauthRedirectUri','googleConsoleRedirectUri',
+  'rollbackVersion','currentCron','flags','secretBindingNames','oauthRedirectUri','googleConsoleRedirectUri','googleCalendarPinConfirmed',
   'httpHyperdriveId','runnerHyperdriveId','knownProductionHyperdriveIds','runnerRoleMembershipConfirmed',
   'pushUatStartAt','pushUatEndAt',
 ])
@@ -54,6 +54,7 @@ export function stagingProviderPreflight(snapshot,now=Date.now()) {
   if (google&&(snapshot.oauthRedirectUri!==staging.origin+'/'||snapshot.googleConsoleRedirectUri!==staging.origin+'/')) {
     errors.push('OAUTH_CALLBACK_MISMATCH')
   }
+  if (google&&snapshot.googleCalendarPinConfirmed!==true) errors.push('GOOGLE_CALENDAR_PIN_UNCONFIRMED')
   if (google&&googleSecrets.some(name=>!has(name))) errors.push('MISSING_GOOGLE_SECRET_BINDINGS')
   if (push&&pushSecrets.some(name=>!has(name))) errors.push('MISSING_PUSH_SECRET_BINDINGS')
   if (push) {

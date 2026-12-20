@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Completion Sprint · artefak tahunan tetap dan layer terpisah
+
+[A06](../apps/api/src/analytics/annual-executive-artifacts.ts): membekukan draft dari publikasi Agenda, review oleh owner berbeda, final hanya jika cakupan 365/366 hari lengkap, dan bytes tidak berubah ketika sumber berevolusi; 2 tes PGlite. Belum ada route lifecycle/ekspor, sumber non-Agenda atau sign-off. [G08](../apps/api/src/gis/fixture-area-aggregate-release.ts): penyimpanan DPT/TPS/populasi sintetis terpisah dari ledger/aktivitas, provenance dan mandat/versi diperiksa, sel kecil disuppress sebelum disimpan, tidak ada kandidat/vote/individu atau indikator dukungan; 2 tes PGlite. Ini bukan kebijakan disclosure resmi. Pemeriksa Google kini menolak kandidat tanpa bukti pin privat (hanya boolean, bukan ID); 2 tes Node terfokus. [Matriks](V1_V3_ACCEPTANCE_MATRIX.md) **50/85 (59%)**, V3.1 **44%**. A06 tetap parsial; tidak ada staging/Cron/production.
+
 ## Completion Sprint · batch bridge API, replay GIS, pin Google
 
 [Bridge](CODEX_FRONTEND_API_HANDOFF.md#delta-completion-sprint--api-fixture-lokal) kini memberi Codex POST realisasi idempoten, proyeksi register, GET rekonsiliasi C04 dan GET Annual Agenda dengan cakupan bulan/kuartal/tahun dan provenance publikasi harian. Empat tes gabungan PGlite lulus; 14 Campaign, 3 Annual, 3 GIS, dan 4 Google terfokus lulus. C01 masih menunggu tautan sumber berizin; C02 belum mencakup lifecycle rencana; C04 belum operasional; Annual belum mencakup finalisasi, sumber lintas modul dan ekspor. GIS menyimpan replay turunan berbeda per versi/cutoff dan menolak konflik tanpa menimpa fakta. Pin Google menolak kalender lain sebelum request provider, *bukan* pengurangan cakupan token dari Google. [Pembersihan UAT](GOOGLE_UAT_CLEANUP.md) siap. [Matriks](V1_V3_ACCEPTANCE_MATRIX.md) **49,5/85 (58%)**; bukti baru tidak otomatis menutup kriteria yang masih parsial. Tidak ada Worker, situs, cloud atau branch Codex yang diubah.

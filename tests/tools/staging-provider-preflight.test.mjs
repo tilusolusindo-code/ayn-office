@@ -16,7 +16,7 @@ const create=(flags,required=[])=>({
   origin,mode:'development',accessPrivacyConfirmed:true,totpRequired:true,previewUrls:false,
   rollbackVersion:'11111111-2222-3333-4444-555555555555',currentCron:[],
   pushUatStartAt:'2026-12-20T01:00:00Z',pushUatEndAt:'2026-12-20T01:30:00Z',
-  oauthRedirectUri:origin+'/',googleConsoleRedirectUri:origin+'/',
+  oauthRedirectUri:origin+'/',googleConsoleRedirectUri:origin+'/',googleCalendarPinConfirmed:true,
   httpHyperdriveId:'150d76123c9341019f239602b89a05c0',runnerHyperdriveId:'74a53463107a439c9da8856c03f3ab4c',runnerRoleMembershipConfirmed:true,
   knownProductionHyperdriveIds:['c'.repeat(32)], flags,
   secretBindingNames:['SUPABASE_STORAGE_SECRET_KEY',...required],
@@ -35,6 +35,7 @@ test('fails closed for mixed runtime, wrong callback, absent names or shared run
     [{totpRequired:false},'ACCESS_PRIVACY_NOT_CONFIRMED'],
     [{currentCron:['*/10 * * * *']},'NO_INACTIVE_BASELINE'],
     [{googleConsoleRedirectUri:origin+'/?x=1'},'OAUTH_CALLBACK_MISMATCH'],
+    [{googleCalendarPinConfirmed:false},'GOOGLE_CALENDAR_PIN_UNCONFIRMED'],
     [{oauthRedirectUri:origin},'OAUTH_CALLBACK_MISMATCH'],
     [{secretBindingNames:['SUPABASE_STORAGE_SECRET_KEY',...googleSecrets]},'MISSING_PUSH_SECRET_BINDINGS'],
     [{secretBindingNames:['SUPABASE_STORAGE_SECRET_KEY',...pushSecrets]},'MISSING_GOOGLE_SECRET_BINDINGS'],
@@ -65,4 +66,15 @@ test('CLI never echoes unapproved binding strings or malformed input',()=>{
     assert.equal(JSON.parse(result.stdout).ready,false)
     assert.ok(!(result.stdout+result.stderr).includes(forbidden))
   }
+})
+
+
+test('requires exact-calendar verification for Google only and accepts no actual calendar ID in metadata',()=>{
+  const googleCandidate=create(google,googleSecrets)
+  delete googleCandidate.googleCalendarPinConfirmed
+  assert.deepEqual(stagingProviderPreflight(googleCandidate,evidenceAt),{ready:false,checks:['GOOGLE_CALENDAR_PIN_UNCONFIRMED']})
+  const pushCandidate=create(push,pushSecrets)
+  delete pushCandidate.googleCalendarPinConfirmed
+  assert.deepEqual(stagingProviderPreflight(pushCandidate,evidenceAt),{ready:true,checks:[]})
+  assert.equal(stagingProviderPreflight({...googleCandidate,googleAllowedCalendarId:'synthetic@group.calendar.google.com'},evidenceAt).ready,false)
 })
