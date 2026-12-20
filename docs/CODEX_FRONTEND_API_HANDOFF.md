@@ -88,3 +88,5 @@ Parser dari `@ayn/contracts`: `campaignCompletionRequest`, `campaignCompletionRe
 - A08/A09: `POST /api/v1/workspaces/:workspaceId/analytics/annual-executive-artifacts/:artifactId/download/:format` (`pdf|xlsx`). Same origin, tanpa body/query, no-store, file hanya dari final tepat dengan mandat Pimpinan/PA saat ini. Audit persiapan file wajib sebelum byte; audit gagal → 503, bukan bukti file diterima. Jalankan tes wire terisolasi untuk seed final dan izin. Tidak diteruskan ke staging.
 
 Dilarang meneruskan Cookie/Access JWT browser nyata ke fixture atau memasang route ke Worker.
+
+- V3-07 · `GET /api/v1/access/delegation/:mandateId/invitations/:invitationId/continuity` (adapter PostgreSQL, no-store). `delegatedHandoverContinuity` membedakan menunggu, tertutup, penerus aktif, dan penerus tidak aktif; hanya status/masa berlaku bagi induk berizin, tidak menyertakan identitas/credential. Normal invitations, lintas scope, D1, dan undangan tak ditemukan memberikan 404. Legacy GET list tidak berubah. Belum dipromosikan ke staging.

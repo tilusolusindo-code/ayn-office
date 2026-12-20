@@ -1,5 +1,5 @@
 import type { DelegatedInvitationCreate, DelegatedInvitationList, DelegatedInvitationsQuery,
-  DelegatedMandateHandover, DelegatedMandateList, DelegatedMandateRenewal, DelegationScopes } from '@ayn/contracts'
+  DelegatedHandoverContinuity, DelegatedMandateHandover, DelegatedMandateList, DelegatedMandateRenewal, DelegationScopes } from '@ayn/contracts'
 import type { AccessIdentity } from './identity'
 import { hashToken, opaqueToken } from './repository'
 
@@ -126,6 +126,28 @@ export function postgresDelegation(db:TransactionClient & QueryClient,identity:A
       }))
       const last=row.page.length>pageSize?entries.at(-1):undefined
       return {entries,next:last?{at:last.issuedAt,id:last.id}:null}
+    },
+
+    // Current successor; an accepted invitation alone never implies active access.
+    async handoverContinuity(invitationId: string): Promise<DelegatedHandoverContinuity | null> {
+      const row = await first<{
+        id: string; state: DelegatedHandoverContinuity['state']; observed_at: number | string;
+        active_until: number | string | null;
+      }>(`
+        SELECT i.id,${now} AS observed_at,valid.expires_at AS active_until,
+          CASE WHEN i.accepted_at IS NOT NULL THEN
+            CASE WHEN valid.id IS NULL THEN 'accepted_inactive' ELSE 'accepted_active' END
+          WHEN i.revoked_at IS NULL AND i.expires_at>${now} AND EXISTS
+            (SELECT 1 FROM ayn_office.eligible_mandate_handovers h WHERE h.invitation_id=i.id)
+            THEN 'awaiting_acceptance' ELSE 'closed' END AS state
+        FROM parent p JOIN ayn_office.invitations i ON i.parent_id=p.id AND i.workspace_id=p.workspace_id
+        LEFT JOIN ayn_office.active_mandates valid ON i.accepted_at IS NOT NULL AND valid.id=i.id
+          AND valid.subject=i.accepted_subject AND valid.parent_id=i.parent_id AND valid.workspace_id=i.workspace_id
+          AND valid.role=i.role AND valid.event_id IS NOT DISTINCT FROM i.event_id
+          AND valid.division_id IS NOT DISTINCT FROM i.division_id AND valid.starts_at=i.accepted_at
+        WHERE i.id=$5 AND i.replaces_mandate_id IS NOT NULL`,[invitationId])
+      return row ? { invitationId: row.id, state: row.state, observedAt: utc(row.observed_at),
+        activeUntil: row.active_until === null ? null : utc(row.active_until) } : null
     },
 
     async listMandates(after?:string):Promise<DelegatedMandateList|null> {

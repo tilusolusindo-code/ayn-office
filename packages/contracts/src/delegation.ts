@@ -10,6 +10,18 @@ const expiry = z.iso.datetime({ precision: 3 }).refine((value) => {
 
 export const delegationPath = (mandate: string) => `/api/v1/access/delegation/${encodeURIComponent(mandate)}`
 
+export const delegatedHandoverContinuityPath = (mandate: string, invitation: string) =>
+  delegationPath(mandate) + '/invitations/' + encodeURIComponent(invitation) + '/continuity'
+
+export const delegatedHandoverContinuity = z.strictObject({
+  invitationId: delegationId,
+  state: z.enum(['awaiting_acceptance', 'closed', 'accepted_active', 'accepted_inactive']),
+  observedAt: expiry,
+  activeUntil: expiry.nullable(),
+}).refine(({ state, observedAt, activeUntil }) => state === 'accepted_active'
+  ? activeUntil !== null && activeUntil > observedAt
+  : activeUntil === null)
+
 export const delegationScopesQuery = z.strictObject({ after: delegationId.optional() })
 
 export const delegationScopes = z.object({
@@ -83,3 +95,5 @@ export type DelegationScopes = z.infer<typeof delegationScopes>
 export type DelegatedMandateList = z.infer<typeof delegatedMandateList>
 export type DelegatedMandateRenewal = z.infer<typeof delegatedMandateRenewal>
 export type DelegatedMandateHandover = z.infer<typeof delegatedMandateHandover>
+
+export type DelegatedHandoverContinuity = z.infer<typeof delegatedHandoverContinuity>

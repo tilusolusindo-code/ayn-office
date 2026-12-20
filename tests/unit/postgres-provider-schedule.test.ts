@@ -39,6 +39,7 @@ function harness(claimable=0) {
 const google={
   ENABLE_POSTGRES_STAGING_GOOGLE:'true',
   GOOGLE_REDIRECT_URI:new URL('/',POSTGRES_STAGING_ORIGIN).href,
+  GOOGLE_ALLOWED_CALENDAR_ID:'ayn-uat@group.calendar.google.com',
   GOOGLE_CLIENT_ID:'synthetic-client',
   GOOGLE_CLIENT_SECRET:'synthetic-secret',
   GOOGLE_TOKEN_KEY:'A'.repeat(43),
@@ -49,6 +50,7 @@ it('never starts Google work by default or with a foreign callback or missing se
     {...google,ENABLE_POSTGRES_STAGING_GOOGLE:'false'},
     {...google,GOOGLE_REDIRECT_URI:'https://foreign.invalid/'},
     {...google,GOOGLE_CLIENT_SECRET:undefined},
+    {...google,GOOGLE_ALLOWED_CALENDAR_ID:undefined},
   ]) {
     const {schedule,clients,network}=harness()
     await schedule({...env,...config})

@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Completion Sprint · kesinambungan mandat PostgreSQL dan Push one-shot
+
+V3-07: endpoint baca-saja dalam router delegasi PostgreSQL existing memeriksa status penerus dari mandat efektif dengan sesi aktif, scope induk yang sama dan hubungan undangan persis; `accepted_inactive` bukan akses berlanjut. D1 tidak mendukung dan tetap 404. Dua tes PGlite terfokus (alur serah terima/audit dan HTTP restricted role) lulus. Belum ada penyambungan UI atau validasi cloud. V1-21: satu latihan Push tanpa Cron dengan migrasi asli dan provider tiruan lulus, meliputi quiet hours, opt-in, revocation, retry sementara dan deduplikasi; tidak membuktikan notifikasi HP. Fixture tes schedule Google disesuaikan untuk pin; uji Worker schedule penuh belum dijalankan pada harness terisolasi yang sama. [Matriks](V1_V3_ACCEPTANCE_MATRIX.md) **51,5/85 (61%)**. Tidak ada deployment atau perubahan Cron/Secret.
+
 ## Completion Sprint · API lintas sumber dan audit unduh
 
 C01: [tautan per entri](../apps/api/src/campaign/fixture-entry-link-routes.ts) memeriksa ulang izin Agenda kantor/Tugas, tanpa salin isi privat (3 tes). G04/G07: [pasangan versi, replay tetap dan layer agregat tersaring](../apps/api/src/gis/versioned-gis-fixture-routes.ts) via tiga GET berizin, koreksi tidak mengganti hasil lama (2 tes). V2-10: [GET metadata konsep](../apps/api/src/secretariat/fixture-document-concept-routes.ts) mengharuskan grant dokumen/mandat/sesi dan label berversi (3 tes). A08/A09: [POST download final](../apps/api/src/analytics/annual-executive-download-routes.ts) mengaudit persiapan PDF/XLSX sebelum merespons, bukan bukti penerimaan; audit gagal tidak mengeluarkan file (1 tes). Semua router ini fixture lokal, tidak dipasang ke Worker. [Kontrak](CODEX_FRONTEND_API_HANDOFF.md#delta-fixture--lineage-gis-konsep-dan-unduh) dan [matriks](V1_V3_ACCEPTANCE_MATRIX.md) diperbarui; **51,5/85 (61%)** tetap karena gerbang operasional/fisik belum ditutup. Tidak ada deployment.

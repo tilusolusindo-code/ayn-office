@@ -1,4 +1,5 @@
-import { API_V1, delegatedInvitationCreate, delegatedInvitationsQuery, delegatedMandateHandover, delegatedMandateRenewal, delegationId, delegationScopesQuery } from '@ayn/contracts'
+import { API_V1, delegatedHandoverContinuity, delegatedInvitationCreate, delegatedInvitationsQuery, delegatedMandateHandover, delegatedMandateRenewal, delegationId, delegationScopesQuery } from '@ayn/contracts'
+import type { DelegatedHandoverContinuity } from '@ayn/contracts'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
@@ -9,10 +10,13 @@ import { createAccessVerifier } from './identity'
 import type { AccessIdentity } from './identity'
 import { delegationRepository } from './delegation-repository'
 
-type DelegationEnv = AccessEnv & { Variables: { delegation: ReturnType<typeof delegationRepository> } }
+type DelegationRepository = ReturnType<typeof delegationRepository> & {
+  handoverContinuity?(id: string): Promise<DelegatedHandoverContinuity | null>
+}
+type DelegationEnv = AccessEnv & { Variables: { delegation: DelegationRepository } }
 const base = `${API_V1}/access/delegation/:mandateId`
 
-type Repositories = (env:WorkerBindings,identity:AccessIdentity,hash:string,mandate:string)=>ReturnType<typeof delegationRepository>
+type Repositories = (env:WorkerBindings,identity:AccessIdentity,hash:string,mandate:string)=>DelegationRepository
 
 export function delegationRoutes(
   verify: AccessVerifier = createAccessVerifier(),
@@ -71,6 +75,20 @@ export function delegationRoutes(
     if (!invitation.success) return context.json({ error: { code: 'invalid_request' } }, 400)
     return await context.var.delegation.revoke(invitation.data)
       ? context.body(null, 204)
+      : context.json({ error: { code: 'not_found' } }, 404)
+  })
+
+  // Retained history does not grant a new live access path. D1 has no continuity adapter.
+  router.get(`${base}/invitations/:invitationId/continuity`, async (context, next) => {
+    context.header('Cache-Control', 'no-store')
+    await next()
+  }, authorize, async (context) => {
+    const invitation = delegationId.safeParse(context.req.param('invitationId'))
+    if (!invitation.success || new URL(context.req.url).searchParams.size) {
+      return context.json({ error: { code: 'invalid_request' } }, 400)
+    }
+    const result = await context.var.delegation.handoverContinuity?.(invitation.data)
+    return result ? context.json(delegatedHandoverContinuity.parse(result))
       : context.json({ error: { code: 'not_found' } }, 404)
   })
 
