@@ -1,5 +1,10 @@
 # Development Handoff
 
+## Completion Sprint · panel kesiapan snapshot native
+
+A10/A11: Laporan Eksekutif membaca status sumber native hanya ketika panel dibuka dengan mandat dan tanggal bisnis WIB terpilih. Panel tampil setelah daftar arsip native berhasil dimuat, menyebut 03.00/06.00 WIB sebagai batas rancangan, menampilkan bukti yang masih kurang, dan tidak mengeluarkan angka historis atau menyatakan publikasi/Cron berjalan. Dua Chromium desktop/mobile menguji tidak ada prefetch, pilihan tanggal/mandat tepat, 401/404/503, coba lagi, dan panel hilang ketika rute native ditutup. Typecheck/lint terfokus lulus; tidak ada migrasi, layanan aktif atau deployment. A10/A11 tetap parsial.
+
+
 ## Completion Sprint · halaman LPJ tahunan dan konteks PORA native
 
 - A07: halaman LPJ memuat maksimum 20 event dengan keyset tanggal mulai WIB + ID persis, sambil mempertahankan total cohort tahunan utuh pada setiap halaman. Hanya detail halaman dihitung, Pimpinan tetap melihat buku kini vs bukti LPJ final, PA tanpa angka. Cursor lama/tidak sesuai tertutup; [kontrak halaman](V33_PORA_COVERAGE_PAGING.md) menjelaskan data buku kini bukan snapshot lintas halaman. Tidak membuat klaim kas tahunan final.

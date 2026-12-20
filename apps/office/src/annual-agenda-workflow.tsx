@@ -1,3 +1,4 @@
+import {NativeSnapshotReadinessPanel} from './native-snapshot-readiness-panel'
 import {AnnualPoraCoverage} from './annual-pora-coverage'
 import {
   annualAgendaArtifactCommand,annualAgendaArtifactPath,annualAgendaRuntimeListPath,
@@ -155,6 +156,9 @@ function AnnualAgendaScope({workspaceId,mandateId}:{workspaceId:string;mandateId
       </div>
     </WorkspaceDetail>}
   </DeskSection>
-    {page&&!result.loading&&!result.error&&<AnnualPoraCoverage workspaceId={workspaceId} mandateId={mandateId}/>}
+    {page&&!result.loading&&!result.error&&<>
+      <AnnualPoraCoverage workspaceId={workspaceId} mandateId={mandateId}/>
+      <NativeSnapshotReadinessPanel workspaceId={workspaceId} mandateId={mandateId}/>
+    </>}
   </>
 }

@@ -111,3 +111,5 @@ Dilarang meneruskan Cookie/Access JWT browser nyata ke fixture atau memasang rou
 
 - A07: `annualPoraCoverageResponse.next` adalah `null` atau pasangan `afterStartMs` dan `afterId`. Kirim kedua parameter tanpa diubah. Server membatasi detail ke 20 event, `counts` tetap seluruh cohort. [Kontrak dan aturan reset](V33_PORA_COVERAGE_PAGING.md). Ini kandidat belum pernah aktif di staging; tidak mengubah kontrak kas.
 - C01: `GET /api/v1/workspaces/:workspaceId/mandates/:mandateId/campaigns/:campaignId/pora-context` tanpa query. Shape `runtimeCampaignPoraContext` hanya event native yang sudah tertaut dan katalog sintetis yang saat ini diizinkan. Jangan gunakan sebagai lokasi realisasi, indeks historis, atau input C03. Tanpa pemetaan atau izin respons 404.
+
+Panel readiness native memuat GET status secara on-demand setelah daftar arsip native tersedia. Tanggal bisnis berarti hari WIB sebelumnya hingga tengah malam tanggal pilihan. Tidak mengaktifkan job dan tidak menampilkan angka histori atau publikasi yang belum terbukti.
