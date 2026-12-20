@@ -67,8 +67,8 @@ function ApprovalWorkspace({ mandateId }: { mandateId: string }) {
       } catch {
         if (current) {
           setPage(undefined)
-          setListError(controller.signal.aborted ? 'Koneksi terlalu lama. Muat ulang daftar persetujuan.'
-            : 'Daftar persetujuan belum dapat dimuat. Periksa akses mandat atau coba lagi.')
+          setListError(controller.signal.aborted ? 'Koneksi terlalu lama.'
+            : 'Periksa akses mandat atau coba lagi.')
         }
       } finally {
         window.clearTimeout(timeout)
@@ -154,7 +154,7 @@ function ApprovalWorkspace({ mandateId }: { mandateId: string }) {
   return (
     <>
       {error && !composerOpen && !(detailId&&detail) && <p className="approval-state" role="alert">{error}</p>}
-      {message && <p className="approval-state" role="status">{message}</p>}
+      {message && <p className="queue-notice" role="status">{message}</p>}
       <div className="queue-tools">
         <div className="queue-segments" role="group" aria-label="Status persetujuan">
           <button type="button" aria-pressed={filter==='all'} onClick={()=>setFilter('all')}>Semua</button>
@@ -173,9 +173,9 @@ function ApprovalWorkspace({ mandateId }: { mandateId: string }) {
       </label>}
       {loading&&<DeskState kind="loading" title="Memuat persetujuan"/>}
       <div className="queue-list" aria-busy={loading}>
-        {!loading&&listError&&<DeskState kind="error" title="Daftar belum tersedia" detail={listError} action="Coba lagi" onAction={()=>reload(cursor)}/>}
+        {!loading&&listError&&<DeskState kind="error" title="Persetujuan belum bisa dimuat" detail={listError} action="Coba lagi" onAction={()=>reload(cursor)}/>}
         {!loading&&page&&reviewCount>0&&!historical&&<p className="queue-counts"><strong data-alert>{reviewCount} perlu keputusan Anda</strong> · halaman ini</p>}
-        {!loading&&page&&!requests.length&&<DeskState kind="empty" title={page.entries.length?'Tidak ada hasil untuk filter ini':'Belum ada pengajuan'}/>}
+        {!loading&&page&&!requests.length&&<DeskState kind="empty" title={page.entries.length?'Tidak ada pengajuan yang cocok':'Belum ada pengajuan'}/>}
         {!loading&&groups.filter(group=>group.items.length>0).map(group=><section key={group.name} className="queue-group" aria-label={group.name}>
           <h3>{group.name}<span>{group.items.length}</span></h3>
           <ul>{group.items.map(item=>{
@@ -206,8 +206,8 @@ function ApprovalWorkspace({ mandateId }: { mandateId: string }) {
           {error && <p role="alert" className="approval-state">{error}</p>}
                   <p className="approval-notes">{detail.description}</p>
                   <dl className="approval-people">
-                    <div><dt>Pengaju</dt><dd>{detail.requesterEmail}</dd></div>
-                    <div><dt>Pemeriksa</dt><dd>{detail.reviewerEmail}</dd></div>
+                    <div><dt>Pengaju</dt><dd className="queue-person">{detail.requesterEmail}</dd></div>
+                    <div><dt>Pemeriksa</dt><dd className="queue-person">{detail.reviewerEmail}</dd></div>
                   </dl>
                   {detail.decisionNote && <p className="approval-notes"><strong>Catatan keputusan:</strong> {detail.decisionNote}</p>}
                   {detail.status === 'pending' && !detail.reviewAvailable && (

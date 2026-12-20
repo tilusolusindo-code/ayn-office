@@ -21,6 +21,7 @@ import './executive-slice.css'
 import './native-workspace.css'
 import './desk-workspace.css'
 import './premium-shell.css'
+import './final-visual-polish.css'
 import {DeskMark,DeskPageHeader,DeskState} from './desk-system'
 const GisPanel=lazy(()=>import('./gis-panel'))
 
@@ -66,10 +67,15 @@ export default function WorkspaceModules({session,focusOnMount,settings}:{sessio
   const content=useRef<HTMLDivElement>(null)
   const heading=useRef<HTMLHeadingElement>(null)
   const navStarted=useRef(false)
+  const [navOwner]=useState(()=>crypto.randomUUID())
+  const resumeScroll=useRef<number|undefined>(undefined)
+
   const [selected,setSelected]=useState(fromHash)
   const [links,setLinks]=useState<string[]>([])
   const active=selected && links.includes(selected) ? selected : null
   const menuOpen=selected===menu
+  const inModule=Boolean(active)
+  const activeLabel=targets.find(([id])=>id===active)?.[1]
   const mandate=session.mandates[0]
   const scoped=session.mandates.filter(item=>item.workspaceId===mandate?.workspaceId)
   const agendaWorkspace=scoped.find(item=>!item.eventId&&!item.divisionId&&(item.role==='owner'||item.role==='assistant'))?.workspaceId
@@ -83,22 +89,29 @@ export default function WorkspaceModules({session,focusOnMount,settings}:{sessio
       const found=targets.filter(([id])=>root?.querySelector('#'+id)).map(([id])=>id)
       setLinks(old=>old.length===found.length&&old.every((id,index)=>id===found[index])?old:found)
     }
-    function syncHash() {
+    function syncHash(event:Event) {
       if (['#main-content'].includes(window.location.hash)||window.location.hash.startsWith('#push=')) return
       navStarted.current=true
+      if(event.type==='popstate'){
+        const entry=window.history.state?.aynOffice
+        resumeScroll.current=entry?.owner===navOwner&&typeof entry.scroll==='number'?Math.max(0,entry.scroll):0
+      }
       setSelected(fromHash())
     }
     update()
     const observer=new MutationObserver(update)
     observer.observe(root,{childList:true,subtree:true})
+    const previousRestoration=window.history.scrollRestoration
+    window.history.scrollRestoration='manual'
     window.addEventListener('hashchange',syncHash)
     window.addEventListener('popstate',syncHash)
     return ()=>{
       observer.disconnect()
       window.removeEventListener('hashchange',syncHash)
       window.removeEventListener('popstate',syncHash)
+      window.history.scrollRestoration=previousRestoration
     }
-  },[])
+  },[navOwner])
 
   useEffect(()=>{
     if (!focusOnMount&&!navStarted.current&&!active) return
@@ -106,16 +119,38 @@ export default function WorkspaceModules({session,focusOnMount,settings}:{sessio
     if (!dest) return
     dest.tabIndex=-1
     dest.focus({preventScroll:true})
-    window.scrollTo({top:0,behavior:'instant'})
+    const top=resumeScroll.current??0
+    resumeScroll.current=undefined
+    window.scrollTo({top,behavior:'instant'})
   },[active,focusOnMount,menuOpen])
 
   function navigate(event:MouseEvent<HTMLAnchorElement>,id:string|null) {
     if (event.ctrlKey||event.metaKey||event.shiftKey||event.altKey) return
     event.preventDefault()
     const fragment=id?'#'+id:''
-    if (window.location.hash!==fragment) window.history.pushState(null,'',window.location.pathname+window.location.search+fragment)
+    if (window.location.hash!==fragment) {
+      const state=window.history.state
+      const previous=state?.aynOffice
+      window.history.replaceState({...state,aynOffice:{owner:navOwner,back:previous?.owner===navOwner&&previous.back===true,scroll:window.scrollY}},'')
+      window.history.pushState({aynOffice:{owner:navOwner,back:true,scroll:0}},'',window.location.pathname+window.location.search+fragment)
+    }
+    resumeScroll.current=undefined
     navStarted.current=true
     setSelected(id===menu ? menu : targets.find(([key])=>key===id)?.[0]??null)
+  }
+
+  function goBack() {
+    const entry=window.history.state?.aynOffice
+    if(entry?.owner===navOwner&&entry.back===true) {
+      window.history.back()
+      return
+    }
+    // A deep link may be the first page in an installed PWA. Never send it outside AYN Office.
+    const fallback=inModule?menu:null
+    window.history.replaceState(null,'',window.location.pathname+window.location.search+(fallback?'#'+fallback:''))
+    navStarted.current=true
+    resumeScroll.current=undefined
+    setSelected(fallback)
   }
 
   return (
@@ -130,6 +165,9 @@ export default function WorkspaceModules({session,focusOnMount,settings}:{sessio
         })}
       </nav>
       <div className="executive-main">
+      {(inModule||menuOpen)&&<div className="polish-subnav" aria-label={activeLabel??'Ruang kerja'}>
+        <button type="button" onClick={goBack}><OfficeIcon name="back"/>Kembali</button>
+      </div>}
       {!active&&!menuOpen&&<OfficeSummary mandate={mandate} agendaWorkspace={agendaWorkspace} finance={finance} go={navigate} heading={heading} links={links} />}
       {menuOpen&&<nav className="executive-menu desk-menu desk-theme" aria-labelledby="workspace-title">
         <header className="desk-page-header"><div><p className="desk-page-kicker">AYN Office</p><h1 ref={heading} tabIndex={-1} id="workspace-title">Ruang kerja</h1></div></header>

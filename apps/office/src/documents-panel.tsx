@@ -142,10 +142,11 @@ function TemplatePicker({ endpoint,source,onSelect }: {endpoint:string;source?:S
   const [after,setAfter] = useState<string>()
   const {page,error,loading,refresh} = useOfficePage(endpoint+'?kind=template'+(after?'&after='+after:''),documentList)
   function move(next?:string) {setAfter(next);refresh()}
-  return <div className="agenda-span">
-    {loading && <p role="status">Memuat template…</p>}
-    {error && <p role="alert">{error}</p>}
+  return <div className="agenda-span files-template-picker">
+    {loading && <DeskState kind="loading" title="Memuat template"/>}
+    {error && <DeskState kind="error" title="Template belum dapat dimuat" detail={error} action="Coba lagi" onAction={refresh}/>}
     {page && !loading && <>
+      {!page.entries.length&&<DeskState kind="empty" title="Tidak ada template yang tersedia."/>}
       <label>Template sumber<select value={page.entries.some((item)=>item.id===source?.id)?source?.id:''} onChange={(event)=>{
         const template = page.entries.find(({id})=>id===event.target.value)
         if (template) onSelect(template)
@@ -242,10 +243,11 @@ function History({ endpoint,onSelect }: {endpoint:string;onSelect:(version?:numb
   const [before,setBefore] = useState<number>()
   const {page,error,loading,refresh} = useOfficePage(endpoint+(before?'?before='+before:''),documentHistory)
   return <div>
-    {error && <p role="alert">{error}</p>}
-    {loading && <p role="status">Memuat riwayat…</p>}
+    {error && <DeskState kind="error" title="Riwayat belum dapat dimuat" detail={error} action="Coba lagi" onAction={refresh}/>}
+    {loading && <DeskState kind="loading" title="Memuat riwayat"/>}
     {page && !loading && <>
-      <ul>{page.entries.map((entry)=><li key={entry.version}><button type="button" onClick={()=>onSelect(entry.version)}>
+      {!page.entries.length&&<DeskState kind="empty" title="Belum ada riwayat versi."/>}
+      <ul className="files-history">{page.entries.map((entry)=><li key={entry.version}><button className="files-text-button" type="button" onClick={()=>onSelect(entry.version)}>
         Versi {entry.version} · {entry.title}{entry.status==='final'?' · Final':''}
       </button></li>)}</ul>
       {page.next && <button type="button" onClick={()=>{setBefore(page.next!);refresh()}}>Versi lebih lama</button>}

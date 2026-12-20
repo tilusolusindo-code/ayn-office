@@ -1,7 +1,7 @@
 import {DeskState} from './desk-system'
 import { agendaPage, agendaPath } from '@ayn/contracts'
 import type { AgendaEntry, sessionResponse } from '@ayn/contracts'
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useId, useState } from 'react'
 import { AgendaEditor } from './agenda-editor'
 import { AgendaBriefing } from './agenda-briefing'
 import { AgendaGoogle } from './agenda-google'
@@ -147,9 +147,11 @@ function AgendaList({endpoint,workspace,principal,from,to,first,next,period,date
   const [editing,setEditing]=useState(false)
   const [mapOpen,setMapOpen]=useState(false)
   const dateRange=agendaPeriod(date,'day')
-  const visible=(page?.entries??[]).filter(entry=>(status==='all'||entry.status===status)&&
-    (visibility==='all'||entry.visibility===visibility))
-  const dayEntries=agendaDayEntries(visible,dateRange.start,dateRange.end)
+  const visible=(page?.entries??[]).filter(entry=>visibility==='all'||entry.visibility===visibility)
+  const dayEntries=agendaDayEntries(visible.filter(entry=>status==='all'||entry.status===status),dateRange.start,dateRange.end)
+  const hasMore=Boolean(page?.next)
+  const coverageId=useId()
+  const uncertain=loadError?'Penanda belum dapat diperbarui.':loading?'Memuat penanda…':hasMore?'Penanda baru mencakup agenda yang dimuat.':''
   const selected=page?.entries.find(entry=>entry.id===detail)
   const mapEntries = agendaMapMarkers(dayEntries)
 
@@ -226,23 +228,24 @@ function AgendaList({endpoint,workspace,principal,from,to,first,next,period,date
 
   return <div className="calendar-view" data-period={period}>
     {period!=='day'&&<section className="calendar-dates">
-      <CalendarGrid first={first} next={next} period={period} selected={date} entries={visible} chooseDate={value=>{
+      <CalendarGrid first={first} next={next} period={period} selected={date} entries={visible} notice={uncertain?coverageId:undefined} chooseDate={value=>{
         setDetail(undefined);setMapOpen(false);chooseDate(value)
       }}/>
-      {page?.next&&<p className="calendar-partial">Indikator mengikuti agenda yang sudah dimuat.</p>}
+      {uncertain&&<p className="calendar-partial" id={coverageId}>{uncertain}</p>}
     </section>}
     <section className="calendar-timeline agenda-list" aria-label="Timeline agenda">
       <header className="calendar-day-head">
         <time dateTime={date} aria-hidden="true">{calendarDayNumber.format(dateRange.start)}</time>
         <div><h3 aria-label={fullDate.format(dateRange.start)}>{calendarDayName.format(dateRange.start)}</h3>
-          <p>{!loading&&dayEntries.length>0?dayEntries.length+' agenda · ':''}WIB</p></div>
+          <p>{dayEntries.length>0?dayEntries.length+(hasMore||loadError?' dimuat':' agenda')+' · ':''}WIB</p></div>
         {mapEntries.length>0&&<button className="calendar-icon-button" type="button" aria-expanded={mapOpen}
           aria-label={mapOpen?'Tutup peta agenda':'Lihat peta agenda'} onClick={()=>setMapOpen(value=>!value)}><OfficeIcon name="pin"/></button>}
       </header>
       {feedback&&<p role="status">{feedback}</p>}
       {loadError&&<DeskState kind="error" title={loadError} action="Coba lagi" onAction={reload}/>}
       {loading&&<DeskState kind="loading" title="Memuat agenda…"/>}
-      {!loadError&&!loading&&!dayEntries.length&&<DeskState kind="empty" title="Belum ada agenda pada tanggal ini."/>}
+      {!loadError&&!loading&&!dayEntries.length&&<DeskState kind="empty" title={hasMore?'Belum ada agenda pada hasil yang dimuat.':status!=='all'||visibility!=='all'?'Tidak ada agenda yang cocok pada tanggal ini.':'Belum ada agenda pada tanggal ini.'}
+        detail={hasMore?'Muat halaman berikutnya untuk melanjutkan.':undefined}/>}
       {mapOpen&&mapEntries.length>0&&<Suspense fallback={<p role="status">Memuat peta…</p>}>
         <PoraMap events={mapEntries} agenda/>
       </Suspense>}
@@ -283,16 +286,16 @@ function AgendaList({endpoint,workspace,principal,from,to,first,next,period,date
   </div>
 }
 
-function CalendarGrid({first,next,period,selected,entries,chooseDate}:{
-  first:string;next:string;period:'week'|'month';selected:string;entries:AgendaEntry[];chooseDate:(day:string)=>void
+function CalendarGrid({first,next,period,selected,entries,notice,chooseDate}:{
+  first:string;next:string;period:'week'|'month';selected:string;entries:AgendaEntry[];notice?:string;chooseDate:(day:string)=>void
 }) {
   const offset=period==='month'?(new Date(first+'T12:00Z').getUTCDay()+6)%7:0
   const begin=shiftDay(first,-offset)
   const today=dateInput(new Date())
-  const ranges=entries.map(entry=>[Date.parse(entry.startsAt),Date.parse(entry.endsAt)] as const)
+  const ranges=entries.filter(entry=>entry.status!=='cancelled').map(entry=>[Date.parse(entry.startsAt),Date.parse(entry.endsAt)] as const)
   const days:string[]=[]
   for (let key=begin;key<next||days.length%7!==0;key=shiftDay(key,1)) days.push(key)
-  return <div className="calendar-grid calendar-native-grid" data-period={period} aria-label={period==='month'?'Kalender bulanan':'Kalender mingguan'}>
+  return <div className="calendar-grid calendar-native-grid" data-period={period} aria-label={period==='month'?'Kalender bulanan':'Kalender mingguan'} aria-describedby={notice}>
     {days.slice(0,7).map(key=><span className="calendar-weekday" key={key}>{briefDay.format(agendaInstant(key+'T12:00'))}</span>)}
     {days.map(key=>{
       const {start,end}=agendaPeriod(key,'day')

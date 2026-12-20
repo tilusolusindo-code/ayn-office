@@ -82,7 +82,7 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
       } catch {
         if (!controller.signal.aborted) {
           setTasks(undefined)
-            setError('Data Team Office belum dapat dimuat. Periksa sesi dan coba lagi.')
+          setError('Tugas belum bisa dimuat.')
         }
       } finally {
         if (!controller.signal.aborted) setLoading(false)
@@ -108,7 +108,7 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
       const page = teamMembersPage.parse(await response.json())
       setTeam({ ...page, entries: [...team.entries, ...page.entries] })
     } catch {
-      setError('Halaman anggota belum dapat dimuat.')
+      setError('Anggota belum bisa dimuat.')
     } finally {
       setBusy(false)
     }
@@ -244,7 +244,7 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
     </div>
     {loading&&<DeskState kind="loading" title="Memuat tugas…"/>}
     {error&&!selectedTask&&!sheet&&<DeskState kind="error" title={error} action="Coba lagi" onAction={()=>reload(cursor)}/>}
-    {message&&!selectedTask&&!sheet&&<p role="status" className="slice-message">{message}</p>}
+    {message&&!selectedTask&&!sheet&&<p role="status" className="queue-notice">{message}</p>}
     <div className={'task-workspace'+(selectedTask&&wide?' with-task-detail':'')}>
       <div className="queue-list">
         <div className="queue-find">
@@ -257,7 +257,7 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
         </div>
         {tasks&&!loading&&<p className="queue-counts"><strong>{unfinished} aktif</strong>{Boolean(overdue)&&<> · <strong data-alert>{overdue} terlambat</strong></>}{(tasks.next||cursor)&&' · halaman ini'}</p>}
         {!loading&&tasks&&!visibleTasks.length&&<DeskState kind="empty" title={tasks.entries.length?
-          'Tidak ada tugas yang cocok pada halaman ini.':'Belum ada tugas pada mandat ini.'}/>}
+          'Tidak ada tugas yang cocok.':'Belum ada tugas pada mandat ini.'}/>}
         {groups.filter(group=>group.items.length>0).map(group=><section className="queue-group" key={group.name} aria-label={group.name}>
           <h3>{group.name} <span>{group.items.length}</span></h3>
           <ul>{group.items.map(task=>{
@@ -266,7 +266,7 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
               aria-expanded={selected===task.id} onClick={()=>setSelected(task.id)}>
               <i className="queue-status" data-status={task.status} aria-hidden="true"/>
               <span className="queue-record-copy"><strong>{task.title}</strong>
-                <small><span>{task.assigneeEmail}</span><span className="queue-task-state">{labels[task.status]}</span></small>
+                <small><span className="queue-person">{task.assigneeEmail}</span><span className="queue-task-state">{labels[task.status]}</span></small>
               </span>
               <span className="queue-record-end"><time dateTime={task.dueAt}>{dateTime.format(new Date(task.dueAt))} WIB</time>
                 {task.checklist.length>0&&<small>{complete}/{task.checklist.length} checklist</small>}
@@ -282,7 +282,7 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
       </div>
       {selectedTask&&<WorkspaceDetail title={selectedTask.title} context="Detail tugas" inline={wide} onClose={()=>setSelected(undefined)}>
         <dl className="slice-detail-facts">
-          <div><dt>Penanggung jawab</dt><dd>{selectedTask.assigneeEmail}</dd></div>
+          <div><dt>Penanggung jawab</dt><dd className="queue-person">{selectedTask.assigneeEmail}</dd></div>
           <div><dt>Tenggat · WIB</dt><dd>{dateTime.format(new Date(selectedTask.dueAt))}</dd></div>
           <div><dt>Status</dt><dd>{labels[selectedTask.status]}{selectedTask.assignmentGeneration>1?
             ' · Dialihkan '+(selectedTask.assignmentGeneration-1)+' kali':''}</dd></div>
@@ -323,10 +323,10 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
     </WorkspaceDetail>}
     {sheet==='members'&&<WorkspaceDetail title="Anggota langsung" onClose={()=>setSheet(undefined)}>
       <ul className="slice-directory">{team?.entries.map(person=><li key={person.mandateId}>
-        <strong>{person.email}</strong><small>{[roleNames[person.role],person.eventName,person.divisionName].filter(Boolean).join(' · ')}</small>
+        <strong className="queue-person">{person.email}</strong><small>{[roleNames[person.role],person.eventName,person.divisionName].filter(Boolean).join(' · ')}</small>
         <small>Masa akses sampai {dateTime.format(new Date(person.expiresAt))} WIB</small>
       </li>)}</ul>
-      {team&&!team.entries.length&&<p className="slice-empty">Belum ada anggota aktif di bawah mandat ini.</p>}
+      {team&&!team.entries.length&&<p className="slice-empty">Belum ada anggota aktif.</p>}
       {error&&<p role="alert">{error}</p>}
       {team?.next&&<button type="button" disabled={busy} onClick={()=>void moreMembers()}>Muat anggota lain</button>}
     </WorkspaceDetail>}

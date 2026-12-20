@@ -43,6 +43,7 @@ test('pengaju dan pemeriksa mencatat serta merekonsiliasi kas sintetis', async (
     await own.getByLabel('Tanggal transaksi').fill('2027-01-02')
     await own.getByLabel('Keterangan transaksi').fill('Penerimaan sintetis')
     await own.getByRole('button',{name:'Ajukan transaksi'}).click()
+    await expect(own.getByRole('button',{name:/Penerimaan sintetis/}).locator('.register-row-icon svg path')).toHaveAttribute('d','M6 18 18 6m0 8V6h-8')
     await own.getByRole('button',{name:/Penerimaan sintetis/}).click()
     const ownRow = page.getByRole('dialog',{name:'Penerimaan sintetis'})
     await expect(ownRow).toContainText('Menunggu persetujuan')

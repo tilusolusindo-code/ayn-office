@@ -62,3 +62,15 @@
  .queue-task-record .queue-task-state {display:block}
  .queue-task-state::before {content:none}
 }
+
+/* Names and titles remain legible even when a validated email is the only identity. */
+.premium-queue .queue-person,
+.premium-queue .workspace-detail :is(.detail-heading h3,.agenda-notes,.approval-notes) {min-inline-size:0;overflow-wrap:anywhere}
+.premium-queue .queue-record-copy :is(strong,small) {text-wrap:pretty}
+.premium-queue .approval-people > div {flex:1 1 13rem;min-inline-size:0}
+.premium-queue .approval-people dt {font-weight:680}
+.premium-queue .queue-notice {margin:0;padding:6px 0;font-size:.82rem;color:var(--desk-muted);overflow-wrap:anywhere}
+@media(max-width:25rem){
+ .premium-queue button.queue-record {column-gap:6px;padding-inline:4px}
+ .premium-queue .queue-record-end time {max-inline-size:6.4em}
+}

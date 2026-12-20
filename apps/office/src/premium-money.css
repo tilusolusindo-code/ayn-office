@@ -38,3 +38,11 @@
 .money-page.agenda-panel .money-link {border:0;background:transparent;justify-self:start;color:var(--desk-accent);padding-inline:3px}
 .money-budget {display:grid;gap:8px;border-block-start:1px solid var(--desk-line);padding-block:10px;scroll-margin-top:70px}
 .money-budget h3 {scroll-margin-top:70px}
+
+.money-rows .register-row-icon .office-icon { width:18px; height:18px; flex:none; }
+.money-rows .register-row-end strong { font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+@media(max-width:480px) {
+ .money-page.agenda-panel button.register-native-row { grid-template-columns:35px minmax(0,1fr) minmax(0,auto);gap:7px; }
+ .money-rows .register-row-end { min-inline-size:0;max-inline-size:42vw; }
+ .money-rows .register-row-end strong { font-size:clamp(.78rem,3.45vw,.94rem); }
+}

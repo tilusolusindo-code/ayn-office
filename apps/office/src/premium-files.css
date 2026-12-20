@@ -38,3 +38,16 @@
 .files-list-pane {min-width:0}
 @media (min-width:64rem) {.files-page .desk-document-layout[data-reading=true] {grid-template-columns:minmax(235px,.8fr) minmax(310px,1.2fr)}}
 @media (max-width:390px) {.files-page .files-folder-strip button {padding-inline:4px}.files-folder-strip {gap:2px}.files-folder-strip .files-glyph {width:13px;height:13px}}
+
+
+/* Keep record controls reachable at narrow widths and with unbroken metadata. */
+.files-toolbar h3 {min-width:9ch;overflow-wrap:anywhere}
+.files-page .files-mandate select {max-inline-size:100%;min-inline-size:0;text-overflow:ellipsis}
+.files-row-copy {min-inline-size:0}
+.files-row-end {max-inline-size:12ch;overflow-wrap:anywhere}
+.files-page :is(.files-reader,.workspace-sheet) :is(dd,p,a,.desk-file-entry) {overflow-wrap:anywhere}
+.files-page :is(.files-reader,.workspace-sheet) :is(fieldset,input,textarea,select,button) {min-inline-size:0;max-inline-size:100%}
+.files-page :is(.files-reader,.workspace-sheet) button {white-space:normal;overflow-wrap:anywhere}
+.files-history {margin:0;padding:0;list-style:none}
+.files-history li+li {border-block-start:1px solid var(--desk-line)}
+.files-history button {text-align:start}

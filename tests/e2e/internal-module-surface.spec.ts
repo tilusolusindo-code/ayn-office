@@ -74,6 +74,17 @@ test('surface modul internal memakai tema dan tetap terbaca pada mobile dan desk
           await expect(canvas).toHaveAttribute('data-map-state','schematic')
           await expect(canvas.locator('[data-map-region]')).toHaveCount(2)
           await expect(canvas.getByRole('button',{name:'Buka lokasi Balai Kegiatan Utara'})).toBeVisible()
+          await expect(canvas.getByText('Wilayah Utara',{exact:true})).toBeVisible()
+          if (scheme==='dark') {
+            await canvas.getByRole('button',{name:'Perbesar peta'}).click()
+            const zoomed=canvas.getByRole('group',{name:/Area peta diperbesar/})
+            const boundary=zoomed.locator('[data-map-region=north]')
+            const before=await boundary.getAttribute('d')
+            await zoomed.press('ArrowRight')
+            await expect(boundary).not.toHaveAttribute('d',before!)
+            await canvas.getByRole('button',{name:'Pusatkan peta'}).click()
+            await expect(zoomed).toHaveCount(0)
+          }
 
         }
         if (['persetujuan','keuangan','sekretariat','peta','profil'].includes(id)) {

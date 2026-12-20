@@ -337,7 +337,7 @@ function CashBook({base,eventId,book,currentBook,chooseBook,toggleBudget,budgetO
         <h4><time dateTime={day}>{ledgerDate.format(new Date(day+'T00:00:00Z'))}</time></h4>
         <ul className="register-native-list money-rows" aria-label={'Transaksi '+day}>
           {items.map(item=><li key={item.id}><button type="button" className="register-native-row" onClick={()=>{setDetailId(item.id);setReview(undefined);setFailure('')}}>
-            <span className="register-row-icon" data-flow={item.direction} aria-hidden="true">{item.direction==='income'?'↙':'↗'}</span>
+            <span className="register-row-icon" data-flow={item.direction} aria-hidden="true"><OfficeIcon name={item.direction==='income'?'cashIn':'cashOut'}/></span>
             <span className="register-row-title"><strong>{item.memo}</strong><small>{item.book==='personal'?'Tercatat':statuses[item.status]}</small></span>
             <span className="register-row-end"><strong className="register-money" data-tone={item.direction}>{item.direction==='income'?'+':'−'}{rupiah.format(item.amountIdr)}</strong></span>
           </button></li>)}

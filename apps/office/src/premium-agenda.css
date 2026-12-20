@@ -71,3 +71,6 @@
   .calendar-identity { margin-block-end:9px; }
   .calendar-range-bar h3 { font-size:1.05rem; }
 }
+
+.calendar-event-hit :is(strong,small) { overflow-wrap:anywhere; }
+.calendar-native .calendar-day[aria-current=date]:not([aria-pressed=true]) span { box-shadow:inset 0 0 0 1px var(--desk-accent); }
