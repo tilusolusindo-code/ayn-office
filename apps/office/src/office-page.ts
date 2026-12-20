@@ -1,6 +1,6 @@
 import { useEffect,useState } from 'react'
 
-type Result<T>={endpoint:string;version:number;page?:T;error:string}
+type Result<T>={endpoint:string;version:number;page?:T;error:string;status?:number}
 const timeout=12_000
 
 export function useOfficePage<T>(endpoint:string,schema:{parse(value:unknown):T}) {
@@ -19,7 +19,7 @@ export function useOfficePage<T>(endpoint:string,schema:{parse(value:unknown):T}
             : response.status===403 ? 'Mandat ini tidak memiliki akses ke data tersebut.'
             : response.status===404 ? 'Data tidak tersedia pada cakupan aktif.'
             : 'Layanan belum dapat memuat data. Coba lagi.'
-          if (active) setResult({endpoint,version:revision,error})
+          if (active) setResult({endpoint,version:revision,error,status:response.status})
           return
         }
         const page=schema.parse(await response.json())
@@ -35,6 +35,6 @@ export function useOfficePage<T>(endpoint:string,schema:{parse(value:unknown):T}
     return ()=>{active=false;window.clearTimeout(timer);controller.abort()}
   },[endpoint,schema,revision])
   const loading=current?.version!==revision
-  return {page:current?.page,loading,error:loading?'':current?.error??'',
+  return {page:current?.page,loading,error:loading?'':current?.error??'',status:loading?undefined:current?.status,
     refresh:()=>setRevision(value=>value+1)}
 }

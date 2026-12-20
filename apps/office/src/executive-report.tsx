@@ -8,6 +8,7 @@ import {DeskLink,DeskSection,DeskState} from './desk-system'
 import type {DeskNavigate} from './desk-system'
 import {executiveReportMandates,reportAgenda,reportMonthAgenda,reportApprovals,reportBalance,reportScope,reportTasks} from './executive-report-model'
 import {useOfficePage} from './office-page'
+import {ExecutiveAgendaAnalytics} from './executive-agenda-analytics'
 import {executiveApprovalQueue,executiveQueueLimit,executiveTaskQueue} from './executive-queue'
 import type {ExecutiveDestination,ExecutiveTarget} from './executive-queue'
 
@@ -49,7 +50,7 @@ function NextActions({title,rows,dateLabel,onOpen}:{
 }) {
   if (!rows.length) return <p className="desk-page-description">Tidak ada tindakan yang tersedia pada halaman ini.</p>
   return <section aria-label={title}>
-    <p className="desk-page-description">Maks. {executiveQueueLimit} dari halaman ini, terlama dahulu.</p>
+    <p className="desk-page-description">Maks. {executiveQueueLimit} per halaman · Terlama dahulu</p>
     <ul className="desk-worklist executive-actions">{rows.map(item=><li key={item.id}>
       <button type="button" className="executive-action-row" onClick={()=>onOpen(item.id)}>
         <span className="executive-action-title"><strong>{item.title}</strong><small>{item.label}</small></span>
@@ -67,7 +68,6 @@ function WorkspaceReport({mandate,go,drill}:{mandate:AccessMandate;go:DeskNaviga
   const tasks=useOfficePage(teamPath(mandate.id)+'/tasks',teamTasksPage)
   const approvals=useOfficePage(approvalPath(mandate.id),approvalsPage)
   return <>
-    <p className="desk-page-description">Satu mandat. Agenda pribadi tidak dihitung.</p>
     <button className="native-secondary" type="button" onClick={()=>{setAsOf(new Date());agenda.refresh();tasks.refresh();approvals.refresh()}}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Perbarui agenda dan antrean</span></button>
     <DeskSection title="Agenda resmi" kicker={agendaView==='day'?'Hari pilihan · WIB':'Bulan pilihan · WIB'} action={<DeskLink to="agenda-title" go={go}>Sumber: Agenda</DeskLink>}>
       <label className="executive-report-date">Tanggal laporan agenda <input type="date" value={day} onChange={event=>{
@@ -80,11 +80,12 @@ function WorkspaceReport({mandate,go,drill}:{mandate:AccessMandate;go:DeskNaviga
       </select></label>
       <Result what="agenda" result={agenda}>{page=>agendaView==='month'?
         <Metrics items={[['Agenda aktif mulai bulan ini',reportMonthAgenda(page.entries,mandate.workspaceId,period.first.slice(0,7),page.next===null)??'Belum diketahui']]}
-          scope={'Bulan dari tanggal pilihan (WIB). Hanya agenda kantor aktif yang dimulai pada bulan itu. '+reportScope(page.next)}/>:
+          scope={'Bulan dari tanggal pilihan (WIB). Agenda kantor aktif yang dimulai bulan itu. '+reportScope(page.next)}/>:
         <Metrics items={[['Agenda aktif',reportAgenda(page.entries,period.start,period.end)]]}
           scope={'Agenda kantor aktif pada hari pilihan WIB. '+reportScope(page.next)}/>
       }</Result>
     </DeskSection>
+    <ExecutiveAgendaAnalytics workspaceId={mandate.workspaceId}/>
     <DeskSection title="Tugas tim" kicker="Antrean mandat" action={<DeskLink to="team-office-title" go={go}>Sumber: Tugas</DeskLink>}>
       <Result what="tugas" result={tasks}>{page=>{
         const counts=reportTasks(page.entries,asOf)
@@ -112,7 +113,7 @@ function CashReport({mandate,go}:{mandate:AccessMandate;go:DeskNavigate}) {
   return <DeskSection title="Buku kas organisasi" kicker="Posisi tercatat" action={<DeskLink to="finance-title" go={go}>Sumber: Keuangan</DeskLink>}>
     <Result what="buku kas" result={cash}>{page=><Metrics items={[
       ['Saldo yang tercatat',rupiah.format(reportBalance(page))],['Pemasukan tercatat',rupiah.format(BigInt(page.income))],['Pengeluaran tercatat',rupiah.format(BigInt(page.expense))],
-    ]} scope="Total transaksi tercatat pada buku organisasi tanpa lingkup event. Tidak mengikuti tanggal agenda."/>}</Result>
+    ]} scope="Buku kas organisasi · Semua tanggal · Di luar buku event."/>}</Result>
     <button className="native-secondary" type="button" onClick={cash.refresh}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Perbarui buku kas</span></button>
   </DeskSection>
 }
