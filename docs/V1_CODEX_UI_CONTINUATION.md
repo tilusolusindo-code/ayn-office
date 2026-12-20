@@ -18,3 +18,12 @@ Verifikasi histori lengkap dan proyeksi arsip Google yang sudah disaring dipisah
 - Build profil staging, typecheck dan lint terfokus lulus. Gzip startup: JS 102737 / 115000 byte dan CSS 6236 / 6500 byte.
 - Chromium: 8/8 skenario terfokus, termasuk dua retest penanganan API gagal dengan selector yang mengikuti konten Codex. Preview mencakup Beranda, Agenda, Tugas, panel detail, lima lebar viewport, tema terang/gelap, kondisi kosong, dan pemulihan permintaan. Tidak mengulang PWA fisik/Storage.
 - Checkpoint preflight histori independen: `78447f65677d727d889f0b78f02257841ee30c3e`.
+ 
+## Promosi 2fb2af5 ke staging privat
+ 
+Pemilik menyetujui arah desain untuk staging pada 20 Desember 2026 WIB. Sumber runtime aktif 100%: `2fb2af5540634efaf1b5f7d2537efbaad1e4fadd`, versi Worker `e86f8878-08c0-4fd8-875a-a76ad1cec38e`, deployment `d977b299-2691-4fa1-84b2-824871625c60`. [Buka dari HP](https://ayn-office-postgres-staging.adityaluthfifatih.workers.dev/?build=2fb2af5).
+ 
+- Artefak Worker aplikasi tidak berubah. Enam aset baru diunggah dengan MIME sesuai ekstensi; pengaman transport staging yang telah memperbaiki unduhan Android tetap dipakai. Uji offline dengan HTML build asli membuktikan respons sukses root mendapatkan `text/html`, bukan attachment, dan CSP tetap dipertahankan.
+- Sebelas binding tetap, Access pemilik/TOTP dan preview off diverifikasi sebelum promosi. Browser tanpa sesi mencapai login Cloudflare Access untuk staging baru. UAT terautentikasi di HP masih menunggu pemilik. Versi rollback langsung `964212c7-b55b-49eb-87c7-4c79381d60f8` tetap tersedia; tidak perlu mengulang drill rollback yang sudah dilakukan tanpa indikasi regresi.
+- Beranda dan stylesheet tetap byte-match Codex. Keuangan, Sekretariat, Persetujuan, dan Peta Wilayah dipastikan identik dengan modul yang sudah diuji serta tetap memakai tema bersama. Tidak ada redesign, edit API, migrasi ulang, pengaktifan provider nyata, Cron, atau perubahan production.
+- [Checklist tunggal](V1_OWNER_UAT.md). Google belum punya akun fixture terotorisasi/klien staging yang terverifikasi. Push nyata belum dikonfigurasi dan menunggu jendela perangkat. Scanner privat belum memiliki host Rp0 terverifikasi. Preflight histori masih sintetis; tidak ada izin atau bukti backup/restore histori nyata.

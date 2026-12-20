@@ -1,7 +1,7 @@
 # Satu checklist tindakan pemilik · AYN Office V1
 
 [Staging privat](https://ayn-office-postgres-staging.adityaluthfifatih.workers.dev/)
-tetap memakai Access dan TOTP. Checklist ini **bukan persetujuan production**.
+memakai Access dan TOTP. Checkpoint `2fb2af5` disetujui untuk staging saja dan sudah menjadi sumber rilis staging. Checklist ini **bukan persetujuan production**.
 Jangan kirim sandi, OTP, token, QR, nilai secret, dump, atau data asli.
 
 ## Sudah lulus, tidak perlu diulang
@@ -18,10 +18,7 @@ Jangan kirim sandi, OTP, token, QR, nilai secret, dump, atau data asli.
 
 ## Satu balasan persiapan (jawab yang sudah tersedia)
 
-1. **Desain:** tinjau [kelanjutan desain Codex](V1_CODEX_UI_CONTINUATION.md)
-   dan sebutkan versi yang disetujui atau bagian yang masih perlu revisi.
-   Logo gelap sudah sesuai menurut pemilik; persetujuan tersebut tidak
-   otomatis mencakup Beranda, Agenda, Tugas, atau production.
+1. **UAT desain di HP:** masuk ke staging sebagai pemilik, buka Beranda, Agenda, Tugas, Keuangan, Sekretariat, Persetujuan, dan Peta Wilayah. Pastikan halaman tidak mengunduh file dan logo gelap tetap sesuai. Beri hasil atau sebutkan bagian untuk revisi. Persetujuan arah staging bukan persetujuan desain final atau production.
 2. **Google / peran uji:** sebutkan alamat akun Google sintetis yang boleh
    diberi akses staging sementara, dan apakah ada klien OAuth staging
    terpisah. Identitas Google terverifikasi harus sama dengan Access dan
