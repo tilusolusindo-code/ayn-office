@@ -7,6 +7,7 @@ import type { FormEvent } from 'react'
 import { useOfficePage } from './office-page'
 import {exactSourceMetadata,sourceHistoryPath} from './document-provenance'
 import {findSavedDocumentText} from './document-text-search'
+import {compareDocumentVersions,exactVersion} from './document-version-diff'
 import type {DocumentSource} from './document-provenance'
 import { DeskState } from './desk-system'
 import { NativeSheet } from './native-ui'
@@ -260,7 +261,7 @@ function DocumentViewer({ endpoint,collectionEndpoint,version,onSelect,onClose,o
       <button className="files-text-button" type="button" aria-expanded={history} onClick={()=>setHistory(!history)}>Riwayat versi</button>
       {version!==undefined && <button type="button" onClick={()=>onSelect()}>Buka versi terkini</button>}
     </div>
-    {history && <History endpoint={endpoint+'/history'} onSelect={onSelect} />}
+    {history&&page&&!loading&&!error&&<History key={page.id+':'+page.version} endpoint={endpoint} document={page} onSelect={onSelect}/>}
     {loading && <DeskState kind="loading" title="Memuat dokumen"/>}
     {error && <DeskState kind="error" title="Detail dokumen belum dapat dimuat" detail={error} action="Coba lagi" onAction={refresh} />}
     {failure && <p role="alert">{failure}</p>}
@@ -337,18 +338,55 @@ function TemplateVersionMetadata({path,version}:{path:string;version:number}) {
   </div>
 }
 
-function History({ endpoint,onSelect }: {endpoint:string;onSelect:(version?:number)=>void}) {
+function History({endpoint,document,onSelect}:{endpoint:string;document:DocumentDetail;onSelect:(version?:number)=>void}) {
   const [before,setBefore] = useState<number>()
-  const {page,error,loading,refresh} = useOfficePage(endpoint+(before?'?before='+before:''),documentHistory)
+  const [compare,setCompare]=useState<number>()
+  const {page,error,loading,refresh} = useOfficePage(endpoint+'/history'+(before?'?before='+before:''),documentHistory)
   return <div>
     {error && <DeskState kind="error" title="Riwayat belum dapat dimuat" detail={error} action="Coba lagi" onAction={refresh}/>}
     {loading && <DeskState kind="loading" title="Memuat riwayat"/>}
     {page && !loading && <>
       {!page.entries.length&&<DeskState kind="empty" title="Belum ada riwayat versi."/>}
-      <ul className="files-history">{page.entries.map((entry)=><li key={entry.version}><button className="files-text-button" type="button" onClick={()=>onSelect(entry.version)}>
-        Versi {entry.version} · {entry.title}{entry.status==='final'?' · Final':''}
-      </button></li>)}</ul>
-      {page.next && <button type="button" onClick={()=>{setBefore(page.next!);refresh()}}>Versi lebih lama</button>}
+      <ul className="files-history">{page.entries.map((entry)=><li key={entry.version}>
+        <button className="files-text-button" type="button" onClick={()=>onSelect(entry.version)}>
+          Versi {entry.version} · {entry.title}{entry.status==='final'?' · Final':''}
+        </button>
+        {document.version!==entry.version&&<button className="files-text-button" type="button"
+          aria-expanded={compare===entry.version} onClick={()=>setCompare(compare===entry.version?undefined:entry.version)}>
+          {compare===entry.version?'Tutup perbandingan':'Bandingkan versi '+entry.version}
+        </button>}
+      </li>)}</ul>
+      {page.next && <button type="button" onClick={()=>{setCompare(undefined);setBefore(page.next!);refresh()}}>Versi lebih lama</button>}
     </>}
+    {compare!==undefined&&<VersionComparison key={compare} endpoint={endpoint} identity={document} first={document.version} second={compare}/>}
   </div>
+}
+
+function VersionComparison({endpoint,identity,first,second}:{
+  endpoint:string;identity:Pick<DocumentDetail,'id'|'kind'>;first:number;second:number
+}) {
+  const older=Math.min(first,second),newer=Math.max(first,second)
+  const a=useOfficePage(endpoint+'?version='+older,documentDetail)
+  const b=useOfficePage(endpoint+'?version='+newer,documentDetail)
+  if(a.loading||b.loading) return <DeskState kind="loading" title="Memeriksa kedua versi"/>
+  const old=a.error?undefined:exactVersion(a.page,identity,older)
+  const next=b.error?undefined:exactVersion(b.page,identity,newer)
+  if(!old||!next) return <DeskState kind="error" title="Kedua versi tidak dapat dibandingkan"
+    detail="Versi tidak tersedia atau tidak dapat diakses." action="Coba lagi" onAction={()=>{a.refresh();b.refresh()}}/>
+  const result=compareDocumentVersions(old.content,next.content)
+  if(!result) return <DeskState kind="empty" title="Isi versi melebihi batas perbandingan"/>
+  const {rows,added,removed,approximate}=result
+  return <section aria-label="Perbandingan versi dokumen">
+    <h5>Versi {older} ke versi {newer}</h5>
+    <p className="files-search-scope">Hanya isi tersimpan. Perubahan yang belum disimpan dan lampiran tidak ikut.</p>
+    {old.title!==next.title&&<p>Judul berubah: <del>{old.title}</del> → <ins>{next.title}</ins></p>}
+    {!added&&!removed&&<p>Isi kedua versi sama.</p>}
+    {Boolean(added||removed)&&<p role="status">{approximate?`Blok lama: ${removed} baris · blok baru: ${added} baris.`:`${added} baris ditambahkan, ${removed} baris dihapus.`}</p>}
+    {approximate&&<p className="files-search-scope">Perubahan panjang ditampilkan sebagai satu blok, bukan pencocokan baris terperinci.</p>}
+    {rows.length<added+removed&&<p className="files-search-scope">Menampilkan {rows.length} dari {added+removed} baris pada hasil.</p>}
+    {rows.length>0&&<ol aria-label="Perubahan isi versi">{rows.map(row=><li key={row.kind+row.line} className="desk-document-text">
+      <small>{approximate?(row.kind==='added'?'Blok baru':'Blok lama'):(row.kind==='added'?'Ditambahkan':'Dihapus')} · baris {row.line}</small>
+      <p>{row.kind==='added'?<ins>{row.text||'(baris kosong)'}</ins>:<del>{row.text||'(baris kosong)'}</del>}</p>
+    </li>)}</ol>}
+  </section>
 }
