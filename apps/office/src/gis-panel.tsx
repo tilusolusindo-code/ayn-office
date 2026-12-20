@@ -50,7 +50,7 @@ function GisEvents({ mandate,workspace,agendaAllowed }: { mandate:string;workspa
       ? <GisComparison mandate={mandate} workspace={workspace} today={today}/>
       : <GisSingleSource mandate={mandate} workspace={workspace} agendaAllowed={agendaAllowed} source={source} setSource={setSource} dates={dates} setDates={setDates} today={today}/>}
     {agendaAllowed&&<div className="gis-paging"><button type="button" aria-expanded={replay} onClick={()=>setReplay(value=>!value)}>{replay?'Tutup simulasi versi batas':'Bandingkan versi batas sintetis'}</button></div>}
-    {agendaAllowed&&replay&&<GisBoundaryReplay/>}
+    {agendaAllowed&&replay&&<GisBoundaryReplay fixtureWorkspace={workspace.startsWith('fixture-')}/>}
   </>
 }
 

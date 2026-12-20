@@ -1,5 +1,13 @@
 # Development Handoff
 
+## Completion Sprint · bukti C03/A05 dan integrasi `e73570c`
+
+Matriks Dot `e73570c` mencatat **48,5/85 poin**. C03 menampilkan cakupan aktivitas administratif sintetis pada wilayah rencana di GIS, termasuk area nol, lokasi di luar rencana, lokasi tak terpetakan dan periode tanpa penyebut. A05 membandingkan bukti tahunan sintetis menurut periode/wilayah dan menahan delta saat batas atau cakupan berbeda. Kedua panel memakai helper Dot yang disalin persis dan dibatasi pada fixture lokal. Empat GET bridge lama tetap terintegrasi. **17 uji unit/router dan 2 skenario Chromium melalui bridge Dot** lulus.
+
+C04 di `e73570c` masih helper internal. Clean install kandidat gagal typecheck karena `apps/api/src/campaign/fixture-reconciliation.ts` mengimpor `zod` sementara `@ayn/api` tidak mendeklarasikannya. Pengujian gabungan memakai tautan sementara ke paket workspace yang sudah tersedia. Tidak ada perubahan backend atau lockfile. Dot perlu memperbaiki dependensi sebelum replay kandidat dari checkout bersih.
+
+GIS resmi, mutasi kampanye, rekonsiliasi runtime, Annual Report lintas modul, penerbitan dan ekspor masih menunggu kontrak dan data yang sah. [Pemetaan kriteria](CODEX_FRONTEND_CRITERIA.md). Production **NO-GO**.
+
 ## Frontend independen · GIS dan penerapan filter Agenda
 
 Acuan Dot `1ced7be` mencatat 48/85 poin. **V3-10**: peta dan perbandingan Agenda/PORA dapat menerima rentang inklusif 1–32 hari WIB. Permintaan Agenda memakai batas akhir eksklusif yang sama dengan penyaringan PORA. Paginasi kembali ke awal saat rentang diterapkan. Filter wilayah juga membatasi baris komparasi. Perhitungan tetap pada halaman sumber yang dimuat.

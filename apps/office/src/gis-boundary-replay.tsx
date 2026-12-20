@@ -1,8 +1,10 @@
 import {poraRegions} from '@ayn/contracts'
-import {useEffect,useState} from 'react'
+import {lazy,Suspense,useEffect,useState} from 'react'
 import {replayVerifiedGeographicBoundaryFixtures} from '../../../packages/contracts/src/geographic-boundary-provenance'
 import {DeskSection,DeskState} from './desk-system'
 import {formatWib} from './wib-display'
+
+const GisActivityCoverage=import.meta.env.DEV&&import.meta.env.VITE_AYN_V3_FIXTURES==='true'?lazy(()=>import('./gis-activity-coverage')):null
 
 const source={synthetic:true,workspaceId:'ayn-boundary-fixture',datasetId:'kegiatan-sintetis',datasetVersion:'1'}
 const boundary={synthetic:true,workspaceId:source.workspaceId,datasetId:'batas-sintetis',crs:'EPSG:4326'}
@@ -50,9 +52,10 @@ function VersionSummary({projection,provenance}:{projection:Projection;provenanc
   </div>
 }
 
-export default function GisBoundaryReplay() {
+export default function GisBoundaryReplay({fixtureWorkspace=false}:{fixtureWorkspace?:boolean}) {
   const [year,setYear]=useState(2026)
   const [reversed,setReversed]=useState(false)
+  const [coverageOpen,setCoverageOpen]=useState(false)
   return <DeskSection title="Perbandingan versi batas sintetis" kicker="Latihan lokal">
     <p className="desk-page-description">Sumber {source.datasetId} versi {source.datasetVersion}. Dua versi batas diterapkan pada fakta yang sama dari tahun terpilih (WIB). Versi simulasi tidak berlaku sebagai batas resmi.</p>
     <div className="gis-paging gis-replay-controls">
@@ -62,6 +65,14 @@ export default function GisBoundaryReplay() {
       <button type="button" onClick={()=>setReversed(value=>!value)}>Tukar urutan versi</button>
     </div>
     <VerifiedReplay key={year+'-'+reversed} year={year} reversed={reversed}/>
+    {GisActivityCoverage&&fixtureWorkspace&&<details open={coverageOpen} onToggle={event=>setCoverageOpen(event.currentTarget.open)}>
+      <summary>Cakupan aktivitas pada wilayah rencana</summary>
+      {coverageOpen&&<Suspense fallback={<DeskState kind="loading" title="Memuat cakupan rencana…"/>}>
+        <section aria-label="Cakupan aktivitas sintetis">
+          <GisActivityCoverage key={year+'-'+reversed} year={year} before={packages[reversed?1:0]!} after={packages[reversed?0:1]!}/>
+        </section>
+      </Suspense>}
+    </details>}
   </DeskSection>
 }
 

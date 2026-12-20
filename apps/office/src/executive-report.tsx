@@ -19,6 +19,7 @@ import {OfficeIcon} from './office-icon'
 import './executive-report-polish.css'
 const rupiah=new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0})
 const ExecutiveSnapshotPanel=import.meta.env.DEV&&import.meta.env.VITE_AYN_V3_FIXTURES==='true'?lazy(()=>import('./executive-snapshot-panel')):null
+const ExecutiveEvidenceComparison=import.meta.env.DEV&&import.meta.env.VITE_AYN_V3_FIXTURES==='true'?lazy(()=>import('./executive-evidence-comparison')):null
 const firstReportDay='1000-01-01'
 const lastReportDay='9998-12-31'
 type QueryResult<T>={page?:T;loading:boolean;error:string;refresh:()=>void}
@@ -98,6 +99,9 @@ function WorkspaceReport({mandate,go,drill}:{mandate:AccessMandate;go:DeskNaviga
     <ExecutiveAgendaAnalytics workspaceId={mandate.workspaceId}/>
     {ExecutiveSnapshotPanel&&mandate.workspaceId.startsWith('fixture-')&&<Suspense fallback={<DeskState kind="loading" title="Memuat panel snapshot…"/>}>
       <ExecutiveSnapshotPanel workspace={mandate.workspaceId}/>
+    </Suspense>}
+    {ExecutiveEvidenceComparison&&mandate.workspaceId.startsWith('fixture-')&&<Suspense fallback={<DeskState kind="loading" title="Memuat perbandingan bukti…"/>}>
+      <ExecutiveEvidenceComparison/>
     </Suspense>}
     <DeskSection title="Tugas tim" kicker="Antrean mandat" action={<DeskLink to="team-office-title" go={go}>Sumber: Tugas</DeskLink>}>
       <Result what="tugas" result={tasks}>{page=>{
