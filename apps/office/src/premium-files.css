@@ -51,3 +51,10 @@
 .files-history {margin:0;padding:0;list-style:none}
 .files-history li+li {border-block-start:1px solid var(--desk-line)}
 .files-history button {text-align:start}
+
+/* Search on the currently authorized page only. */
+.files-list-search {display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;margin-block:4px 8px;min-inline-size:0}
+.files-page .files-search-field {display:flex;align-items:center;gap:7px;flex:1 1 16rem;min-inline-size:0;max-inline-size:28rem;padding-inline:10px;border-radius:10px;background:var(--desk-subtle);color:var(--desk-muted)}
+.files-search-field .files-glyph {inline-size:16px;block-size:16px;flex:none}
+.files-page .files-search-field input {min-inline-size:0;inline-size:100%;min-block-size:44px;padding:0;border:0;background:transparent;color:var(--desk-ink);font-size:1rem}
+.files-search-scope {color:var(--desk-muted);font-size:.78rem;margin-block:2px 5px}

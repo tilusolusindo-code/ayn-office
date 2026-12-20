@@ -5,7 +5,7 @@ import './desk-operations.css'
 import { NativeSheet } from './native-ui'
 import { poraEventCreate, poraEventsPage, poraEventUpdate, poraLocations, poraPath, poraProgramCreate, poraProgramsPage, poraProgramUpdate } from '@ayn/contracts'
 import type { PoraEventsPage, PoraProgramsPage, PoraStatus } from '@ayn/contracts'
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { mandateLabel } from './access-labels'
 import type { AccessMandate } from './access-labels'
@@ -20,6 +20,23 @@ const statuses: Record<PoraStatus, string> = { planned:'Direncanakan', active:'B
 const isOpen = (status: PoraStatus) => status === 'planned' || status === 'active'
 const managerRoles = ['owner','assistant']
 const eventRoles = ['event_lead','division_lead','member']
+const searchTerm = (value:string) => value.trim().toLocaleLowerCase('id-ID').replace(/\s+/g,' ')
+const matches = (query:string,...fields:(string|null|undefined)[]) =>
+  query.split(' ').every(word=>fields.some(field=>searchTerm(field??'').includes(word)))
+
+function PoraSearch({kind,value,onChange,visible,total}:{kind:'program'|'event';value:string;onChange:(value:string)=>void;visible:number;total:number}) {
+  const hint=useId()
+  const input=useRef<HTMLInputElement>(null)
+  const active=Boolean(searchTerm(value))
+  return <div className="native-ops-toolbar" role="search" aria-label={'Pencarian '+kind}>
+    <label>Cari {kind} pada halaman ini
+      <input ref={input} type="search" value={value} onChange={event=>onChange(event.target.value)}
+        placeholder={kind==='event'?'Nama atau lokasi':'Nama program'} aria-describedby={hint} />
+    </label>
+    {value&&<button type="button" onClick={()=>{onChange('');input.current?.focus()}}>Hapus pencarian {kind}</button>}
+    <p id={hint} className="agenda-caption" role="status">{active?visible+' dari '+total+' '+kind+' pada halaman ini.':'Pencarian hanya mencakup halaman ini.'}</p>
+  </div>
+}
 const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle:'medium',timeStyle:'short' })
 
 export function PoraPanel({ mandates,active }: { mandates: AccessMandate[];active:boolean }) {
@@ -42,12 +59,15 @@ function PoraWorkspace({ base,manager }: { base:string; manager:boolean }) {
 
 function Programs({ base }: { base:string }) {
   const [tab,setTab]=useState<'programs'|'events'>('programs')
+  const [query,setQuery]=useState('')
   const [creating,setCreating] = useState(false)
   const [after,setAfter] = useState<string>()
   const [selected,setSelected] = useState('')
   const [editing,setEditing] = useState('')
   const {page,loading,error,refresh} = useOfficePage(base + '/programs' + (after ? '?after=' + after : ''),poraProgramsPage)
   const program = page?.entries.find(({id}) => id === selected)
+  const term=searchTerm(query)
+  const visible=page?.entries.filter(item=>matches(term,item.name))??[]
   function move(cursor?: string) {
     setEditing(''); setSelected('')
     if (cursor === after) refresh()
@@ -68,12 +88,14 @@ function Programs({ base }: { base:string }) {
     {loading&&<DeskState kind="loading" title="Memuat program…"/>}
     {!loading && page && <>
       <PoraCounts kind="Program" entries={page.entries}/>
+      <PoraSearch kind="program" value={query} onChange={setQuery} visible={visible.length} total={page.entries.length}/>
       <NativeSheet open={creating} title="Buat program" onClose={()=>setCreating(false)}>
         <ProgramEditor endpoint={base + '/programs'} onSaved={() => {setCreating(false);move()}} />
       </NativeSheet>
       <ul className="agenda-list native-ops-list">
         {page.entries.length === 0 && <li><DeskState kind="empty" title="Belum ada program" detail="Buat program sebelum menjadwalkan event."/></li>}
-        {page.entries.map((item) => <li key={item.id} className="agenda-item" data-selected={selected===item.id}>
+        {page.entries.length>0&&visible.length===0&&<li><DeskState kind="empty" title="Tidak ada program yang cocok pada halaman ini."/></li>}
+        {visible.map((item) => <li key={item.id} className="agenda-item" data-selected={selected===item.id}>
           <div className="w-full">
             <button type="button" className="native-ops-row" aria-label={'Lihat event program: '+item.name} onClick={()=>{setSelected(item.id);setTab('events')}}>
               <span className="native-ops-icon"><OfficeIcon name="folder"/></span>
@@ -112,6 +134,7 @@ function PoraCounts({entries,kind}:{entries:ReadonlyArray<{status:PoraStatus}>;k
 }
 
 function Events({ base,program }: {base:string;program?:Program}) {
+  const [query,setQuery]=useState('')
   const [creating,setCreating] = useState(false)
   const [after,setAfter] = useState<string>()
   const [editing,setEditing] = useState('')
@@ -123,6 +146,8 @@ function Events({ base,program }: {base:string;program?:Program}) {
   if (after) params.set('after',after)
   const endpoint = base + '/events'
   const {page,loading,error,refresh} = useOfficePage(endpoint + '?' + params,poraEventsPage)
+  const term=searchTerm(query)
+  const visible=page?.entries.filter(item=>matches(term,item.name,item.programName,item.venue))??[]
   function move(cursor?: string) { setAfter(cursor); setEditing(''); setCommittee(''); setReport(''); setMap(''); refresh() }
   return <section className="pora-stream" aria-label="Event administratif">
     <div className="native-ops-toolbar">
@@ -139,6 +164,7 @@ function Events({ base,program }: {base:string;program?:Program}) {
     {loading&&<DeskState kind="loading" title="Memuat event…"/>}
     {!loading && page && <>
       <PoraCounts kind="Event" entries={page.entries}/>
+      <PoraSearch kind="event" value={query} onChange={setQuery} visible={visible.length} total={page.entries.length}/>
       <NativeSheet open={map==='all'} title="Peta kegiatan PORA" eyebrow="PORA Office" onClose={()=>setMap('')}>
         <Suspense fallback={<DeskState kind="loading" title="Memuat peta…"/>}><PoraMap events={page.entries}/></Suspense>
       </NativeSheet>
@@ -151,7 +177,8 @@ function Events({ base,program }: {base:string;program?:Program}) {
         : !program && <p>Pilih program untuk membuat event.</p>)}
       <ul className="agenda-list native-ops-list">
         {page.entries.length === 0 && <li><DeskState kind="empty" title="Belum ada event administratif pada cakupan ini."/></li>}
-        {page.entries.map((item) => <li key={item.id} className="agenda-item">
+        {page.entries.length>0&&visible.length===0&&<li><DeskState kind="empty" title="Tidak ada event yang cocok pada halaman ini."/></li>}
+        {visible.map((item) => <li key={item.id} className="agenda-item">
           <div className="w-full">
             <div className="native-ops-event-title"><span className="native-ops-icon"><OfficeIcon name="calendar"/></span>
               <div><h4 className="font-semibold">{item.name}</h4><p>{item.programName} · {statuses[item.status]}</p></div>

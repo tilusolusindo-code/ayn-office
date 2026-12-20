@@ -26,10 +26,24 @@ const glyphs = {
   refresh:'M20 10a8 8 0 1 0-1 7m1-13v6h-6',
   plus:'M12 5v14M5 12h14',
   chevron:'m9 6 6 6-6 6',
+  search:'m15 15 4 4M16 11a5 5 0 1 1-10 0 5 5 0 0 1 10 0z',
   lock:'M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 14v3',
 } as const
 export function FileGlyph({type}:{type:keyof typeof glyphs}) {
   return <svg className="files-glyph" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={glyphs[type]}/></svg>
+}
+
+export function archiveSearchKey(value:string) {
+  return value.normalize('NFKC').trim().toLocaleLowerCase('id')
+}
+
+export function ArchiveSearch({value,onChange,label}:{value:string;onChange:(value:string)=>void;label:string}) {
+  return <div className="files-list-search" role="search" aria-label={label}>
+    <label className="files-search-field"><FileGlyph type="search"/><span className="sr-only">{label}</span>
+      <input type="search" value={value} onChange={event=>onChange(event.target.value)} placeholder={label} maxLength={160}/>
+    </label>
+    <small className="files-search-scope">Hanya halaman ini</small>
+  </div>
 }
 
 export function DocumentsPanel({ endpoint }: { endpoint:string }) {
@@ -38,6 +52,7 @@ export function DocumentsPanel({ endpoint }: { endpoint:string }) {
   const [after,setAfter] = useState<string>()
   const [selection,setSelection] = useState<Selection>()
   const [newOpen,setNewOpen] = useState(false)
+  const [search,setSearch] = useState('')
   const params = new URLSearchParams({kind})
   if (after) params.set('after',after)
   const {page,error,loading,refresh} = useOfficePage(endpoint + '?' + params,documentList)
@@ -47,6 +62,10 @@ export function DocumentsPanel({ endpoint }: { endpoint:string }) {
     setAfter(next)
     refresh()
   }
+
+  const query=archiveSearchKey(search)
+  const entries=page?.entries.filter(entry=>!query||[entry.title,categories[entry.category]].some(value=>archiveSearchKey(value).includes(query)))??[]
+  const label=kind==='document'?'Cari dokumen':'Cari template'
 
   const detail=selection&&<DocumentViewer key={selection.id+':'+(selection.version??'latest')} endpoint={endpoint+'/'+selection.id}
     version={selection.version} onSelect={(version)=>setSelection({id:selection.id,version})}
@@ -60,17 +79,21 @@ export function DocumentsPanel({ endpoint }: { endpoint:string }) {
       </button>}
     </div>
     <div className="files-folder-strip" role="group" aria-label="Jenis arsip">
-      <button type="button" aria-pressed={kind==='document'} onClick={()=>{setKind('document');setNewOpen(false);navigate()}}><FileGlyph type="folder"/>Dokumen</button>
-      <button type="button" aria-pressed={kind==='template'} onClick={()=>{setKind('template');setNewOpen(false);navigate()}}><FileGlyph type="folder"/>Template</button>
+      <button type="button" aria-pressed={kind==='document'} onClick={()=>{setKind('document');setSearch('');setNewOpen(false);navigate()}}><FileGlyph type="folder"/>Dokumen</button>
+      <button type="button" aria-pressed={kind==='template'} onClick={()=>{setKind('template');setSearch('');setNewOpen(false);navigate()}}><FileGlyph type="folder"/>Template</button>
     </div>
     <div className="desk-document-layout" data-reading={Boolean(selection)}>
       <div className="files-list-pane">
         {error && <DeskState kind="error" title="Daftar arsip belum dapat dimuat" detail={error} action="Muat ulang" onAction={refresh} />}
         {loading && <DeskState kind="loading" title="Memuat daftar arsip"/>}
         {page && !loading && <>
-          {!page.entries.length && <DeskState kind="empty" title={kind==='document'?'Belum ada dokumen.':'Belum ada template.'} detail={kind==='document'?'Buat dokumen baru atau gunakan template.':'Simpan template untuk dokumen yang akan digunakan ulang.'} />}
-          {page.entries.length>0&&<ul className="files-rows" aria-label={kind==='document'?'Daftar dokumen':'Daftar template'}>
-            {page.entries.map((entry)=><li key={entry.id}><button type="button" className="files-row"
+          <ArchiveSearch label={label} value={search} onChange={setSearch}/>
+          {query&&entries.length>0&&<p className="files-search-scope" role="status">{entries.length} hasil di halaman ini.</p>}
+          {query&&entries.length===0&&<DeskState kind="empty" title="Tidak ada hasil di halaman ini"
+            detail={after||page.next?'Cek halaman lain atau ubah kata kunci.':'Coba kata kunci lain.'} action="Hapus pencarian" onAction={()=>setSearch('')}/>}
+          {!query&&!page.entries.length && <DeskState kind="empty" title={kind==='document'?'Belum ada dokumen.':'Belum ada template.'} detail={kind==='document'?'Buat dokumen baru atau gunakan template.':'Simpan template untuk dokumen yang akan digunakan ulang.'} />}
+          {entries.length>0&&<ul className="files-rows" aria-label={kind==='document'?'Daftar dokumen':'Daftar template'}>
+            {entries.map((entry)=><li key={entry.id}><button type="button" className="files-row"
               aria-label={'Buka '+entry.title} aria-pressed={selection?.id===entry.id} onClick={()=>setSelection({id:entry.id})}>
               <span className="files-thumbnail" data-kind={entry.confidentiality}><FileGlyph type={entry.confidentiality==='confidential'?'lock':'file'}/></span>
               <span className="files-row-copy"><strong>{entry.title}</strong><small>{categories[entry.category]} · Versi {entry.version}</small></span>

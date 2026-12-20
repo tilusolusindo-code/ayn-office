@@ -5,7 +5,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { mandateLabel } from './access-labels'
 import type { AccessMandate } from './access-labels'
-import { DocumentsPanel, FileGlyph } from './documents-panel'
+import { ArchiveSearch, archiveSearchKey, DocumentsPanel, FileGlyph } from './documents-panel'
 import { useOfficePage } from './office-page'
 import { NativeSheet, NativeState } from './native-ui'
 import './office-register.css'
@@ -42,6 +42,7 @@ export function SecretariatPanel({ mandates, active }: { mandates: AccessMandate
 function Register({ endpoint }: { endpoint:string }) {
   const [after,setAfter] = useState<string>()
   const [filter,setFilter] = useState<'all'|'incoming'|'outgoing'|'assigned'>('all')
+  const [search,setSearch]=useState('')
   const [draft,setDraft] = useState(()=>crypto.randomUUID())
   const [busy,setBusy] = useState(false)
   const [failure,setFailure] = useState('')
@@ -91,7 +92,9 @@ function Register({ endpoint }: { endpoint:string }) {
   const assigned = ordered.filter(letter=>letter.status==='assigned').length
   const letter=page?.entries.find(item=>item.id===detailId)
   const closeDetail=()=>{setDetailId('');setChange(undefined);setFailure('')}
-  const filtered = ordered.filter(item=>filter==='all'||(filter==='assigned'?item.status==='assigned':item.direction===filter))
+  const query=archiveSearchKey(search)
+  const filtered=ordered.filter(item=>(filter==='all'||(filter==='assigned'?item.status==='assigned':item.direction===filter))
+    &&(!query||[item.subject,item.reference,item.counterparty].some(value=>archiveSearchKey(value).includes(query))))
   return <div className="files-browse">
     <div className="files-toolbar">
       <h3>Ringkasan persuratan</h3>
@@ -110,7 +113,10 @@ function Register({ endpoint }: { endpoint:string }) {
             <FileGlyph type={group.icon}/><span>{group.label}</span><small>{group.count}</small>
           </button>)}
       </div>
-      {filtered.length===0 && <NativeState kind="empty" title={ordered.length?'Tidak ada surat pada filter ini':'Belum ada surat pada register ini'}
+      <ArchiveSearch label="Cari perihal atau nomor surat" value={search} onChange={setSearch}/>
+      {query&&filtered.length>0&&<p className="files-search-scope" role="status">{filtered.length} hasil di halaman ini.</p>}
+      {query&&filtered.length===0&&<NativeState kind="empty" title="Tidak ada hasil di halaman ini" description="Ubah pencarian, folder, atau cek halaman lain." action="Hapus pencarian" onAction={()=>setSearch('')}/>}
+      {!query&&filtered.length===0 && <NativeState kind="empty" title={ordered.length?'Tidak ada surat pada filter ini':'Belum ada surat pada register ini'}
         description={ordered.length?'Pilih folder lain untuk menampilkan surat.':'Catat surat masuk atau keluar untuk memulai.'} />}
       <ul className="files-rows" aria-label="Daftar surat">
         {filtered.map(item=><li key={item.id}><button type="button" className="files-row" onClick={()=>{setDetailId(item.id);setChange(undefined);setFailure('');setMessage('')}}>
