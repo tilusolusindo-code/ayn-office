@@ -234,3 +234,4 @@
 .header-actions a:hover { background:var(--office-soft); }
 .office-icon { flex:none; width:20px; height:20px; }
 [id$="-title"], #workspace-account { scroll-margin-block-start:75px; }
+#main-content, #workspace-main-content { scroll-margin-block-start:calc(56px + env(safe-area-inset-top)); }

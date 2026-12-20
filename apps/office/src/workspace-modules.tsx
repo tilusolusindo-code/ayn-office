@@ -183,7 +183,7 @@ export default function WorkspaceModules({session,focusOnMount,settings}:{sessio
           </div>
         })}
       </nav>
-      <div className="executive-main">
+      <div className="executive-main" id="workspace-main-content" tabIndex={-1}>
       {showBack&&<div className="polish-subnav" aria-label={activeLabel??'Ruang kerja'}>
         <button type="button" onClick={goBack}><OfficeIcon name="back"/>Kembali</button>
       </div>}
