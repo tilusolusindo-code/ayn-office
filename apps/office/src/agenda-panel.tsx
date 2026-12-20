@@ -30,7 +30,7 @@ const calendarMonthLabel = new Intl.DateTimeFormat('id-ID',{month:'long',day:'nu
 const briefDay = new Intl.DateTimeFormat('id-ID',{weekday:'short',timeZone:agendaZone})
 const agendaDate = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short',timeZone:agendaZone })
 
-export function AgendaPanel({ session }: { session: Session }) {
+export function AgendaPanel({ session, active }: { session: Session; active: boolean }) {
   const [selected, setSelected] = useState('')
   const [googleOpen,setGoogleOpen]=useState(hasGoogleReturn)
   const [importRevision, setImportRevision] = useState(0)
@@ -61,7 +61,7 @@ export function AgendaPanel({ session }: { session: Session }) {
           </label>
         )}
       </div>
-      <AgendaCalendar key={workspace} workspace={workspace} principal={office.principal} importRevision={importRevision} />
+      <AgendaCalendar key={workspace} workspace={workspace} principal={office.principal} importRevision={importRevision} active={active} />
       <details className="calendar-utility" open={googleOpen} onToggle={event=>setGoogleOpen(event.currentTarget.open)}>
         <summary><OfficeIcon name="calendar"/><span>Pengaturan Google Calendar</span><OfficeIcon name="arrow"/></summary>
         <GoogleCalendarPanel workspace={workspace} onConnected={setSelected} onImported={onImported} />
@@ -70,7 +70,7 @@ export function AgendaPanel({ session }: { session: Session }) {
   )
 }
 
-function AgendaCalendar({ workspace, principal, importRevision }: { workspace: string; principal: boolean; importRevision: number }) {
+function AgendaCalendar({ workspace, principal, importRevision, active }: { workspace: string; principal: boolean; importRevision: number; active: boolean }) {
   const [period,setPeriod]=useState<AgendaPeriod>('week')
   const [date,setDate]=useState(()=>dateInput(new Date()))
   const [sheet,setSheet]=useState<'new'|'filter'>()
@@ -78,6 +78,7 @@ function AgendaCalendar({ workspace, principal, importRevision }: { workspace: s
   const [visibility,setVisibility]=useState<'all'|'office'|'principal'>('all')
   const [refresh,setRefresh]=useState(0)
   const [briefingRevision,setBriefingRevision]=useState(0)
+  const [briefingOpen,setBriefingOpen]=useState(false)
   const [message,setMessage]=useState('')
   const {first,next,start,end}=agendaPeriod(date,period)
   const calendarTitle=period==='day'?calendarMonthLabel.format(start):month.format(agendaInstant(date+'T12:00'))
@@ -107,17 +108,27 @@ function AgendaCalendar({ workspace, principal, importRevision }: { workspace: s
     </div>
     {message&&<p className="slice-message" role="status">{message}</p>}
     {sheet==='filter'&&<WorkspaceDetail title="Filter agenda" onClose={()=>setSheet(undefined)}>
+      <form onSubmit={event=>{
+        event.preventDefault()
+        const values=new FormData(event.currentTarget)
+        const nextStatus=values.get('status')
+        const nextVisibility=values.get('visibility')
+        setDate(String(values.get('date')))
+        setStatus(nextStatus==='scheduled'||nextStatus==='cancelled'?nextStatus:'all')
+        setVisibility(nextVisibility==='office'||nextVisibility==='principal'?nextVisibility:'all')
+        setSheet(undefined)
+      }}>
       <div className="agenda-fields calendar-form-grid">
-        <label>Lompat ke tanggal<input aria-label="Tanggal agenda" type="date" min="1900-01-01" max="9998-12-31" value={date}
-          onChange={event=>{if (event.target.value&&event.target.validity.valid) setDate(event.target.value)}} /></label>
-        <label>Status<select value={status} onChange={event=>setStatus(event.target.value as typeof status)}>
+        <label>Lompat ke tanggal<input aria-label="Tanggal agenda" type="date" name="date" min="1900-01-01" max="9998-12-31" defaultValue={date} required /></label>
+        <label>Status<select name="status" defaultValue={status}>
           <option value="all">Semua status</option><option value="scheduled">Terjadwal</option><option value="cancelled">Dibatalkan</option>
         </select></label>
-        {principal&&<label>Akses<select value={visibility} onChange={event=>setVisibility(event.target.value as typeof visibility)}>
+        {principal&&<label>Akses<select name="visibility" defaultValue={visibility}>
           <option value="all">Semua agenda</option><option value="office">Ruang kerja</option><option value="principal">Pribadi</option>
         </select></label>}
       </div>
-      <button className="agenda-primary" type="button" onClick={()=>setSheet(undefined)}>Tampilkan agenda</button>
+      <button className="agenda-primary" type="submit">Tampilkan agenda</button>
+      </form>
     </WorkspaceDetail>}
     {sheet==='new'&&<WorkspaceDetail title="Agenda baru" onClose={()=>setSheet(undefined)}>
       <AgendaEditor date={date} workspace={workspace} principal={principal} onClose={()=>setSheet(undefined)}
@@ -127,8 +138,9 @@ function AgendaCalendar({ workspace, principal, importRevision }: { workspace: s
       from={start.toISOString()} to={end.toISOString()} first={first} next={next}
       period={period} date={date} chooseDate={setDate} status={status} visibility={visibility}
       onChanged={()=>setBriefingRevision(value=>value+1)} />
-    <details className="calendar-utility"><summary><OfficeIcon name="approval"/><span>Briefing hari ini</span><OfficeIcon name="arrow"/></summary>
-      <AgendaBriefing workspace={workspace} revision={refresh+briefingRevision+importRevision}/>
+    <details className="calendar-utility" open={briefingOpen} onToggle={event=>setBriefingOpen(event.currentTarget.open)}>
+      <summary><OfficeIcon name="approval"/><span>Briefing hari ini</span><OfficeIcon name="arrow"/></summary>
+      {active&&briefingOpen&&<AgendaBriefing workspace={workspace} revision={refresh+briefingRevision+importRevision}/>}
     </details>
   </>
 }

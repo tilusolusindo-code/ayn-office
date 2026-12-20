@@ -1,4 +1,4 @@
-import {ACCESS_NOTIFICATIONS_PATH,accessNotificationsPage,agendaPage,agendaPath,approvalPath,approvalsPage,
+import {ACCESS_NOTIFICATIONS_PATH,accessNotificationsPage,agendaBriefing,agendaPage,agendaPath,approvalPath,approvalsPage,
   financePage,financePath,poraEventsPage,poraPath,teamPath,teamTasksPage} from '@ayn/contracts'
 import {useEffect,useState} from 'react'
 import type {ReactNode,Ref} from 'react'
@@ -20,6 +20,7 @@ const dateTime=new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'sh
 const rupiah=new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0})
 type Page<T>={page?:T;loading:boolean;error:string;refresh:()=>void}
 type AgendaEntry=ReturnType<typeof agendaPage.parse>['entries'][number]
+type BriefingEntry=Pick<AgendaEntry,'id'|'title'|'startsAt'|'endsAt'|'hasConflict'>&Partial<Pick<AgendaEntry,'location'>>
 
 const clock=(iso:string)=>time.format(new Date(iso)).replace('.',':')
 
@@ -40,7 +41,7 @@ function Data<T>({result,what,children}:{result:Page<T>;what:string;children:(da
   return children(result.page)
 }
 
-function EventBriefing({entry,onNow,now,go}:{entry?:AgendaEntry;onNow:boolean;now:Date;go:DeskNavigate}){
+function EventBriefing({entry,onNow,now,go}:{entry?:BriefingEntry;onNow:boolean;now:Date;go:DeskNavigate}){
   const begun=entry?Date.parse(entry.startsAt)<=+now:false
   const carry=entry?dateInput(new Date(entry.startsAt))!==dateInput(now):false
   const timeValue=entry?(carry&&onNow?entry.endsAt:entry.startsAt):undefined
@@ -60,21 +61,38 @@ function EventBriefing({entry,onNow,now,go}:{entry?:AgendaEntry;onNow:boolean;no
   </>
 }
 
+function RemainingBriefing({endpoint,now,go}:{endpoint:string;now:Date;go:DeskNavigate}) {
+  const result=useOfficePage(endpoint,agendaBriefing)
+  if(result.error) return <DeskState kind="error" title="Agenda tersisa belum dapat dikonfirmasi"
+    detail="Linimasa hanya memuat halaman pertama." action="Coba lagi" onAction={result.refresh}/>
+  return <Data result={result} what="agenda tersisa">{briefing=>{
+    const entry=briefing.upcoming.find(item=>Date.parse(item.endsAt)>+now)
+    // If every returned agenda has since ended, the old batch can't confirm that the rest of the day is empty.
+    if(!entry&&briefing.upcoming.length>0) return <DeskState kind="empty" title="Perbarui briefing untuk agenda berikutnya"
+      action="Perbarui briefing" onAction={result.refresh}/>
+    return <EventBriefing entry={entry} onNow={Boolean(entry&&Date.parse(entry.startsAt)<=+now)} now={now} go={go}/>
+  }}</Data>
+}
+
 function DayBriefing({workspace,now,go,children}:{workspace:string;now:Date;go:DeskNavigate;children:ReactNode}) {
   const window=agendaPeriod(dateInput(now),'day')
-  const result=useOfficePage(agendaPath(workspace)+'?'+new URLSearchParams({from:window.start.toISOString(),to:window.end.toISOString()}),agendaPage)
+  const range=new URLSearchParams({from:window.start.toISOString(),to:window.end.toISOString()})
+  const path=agendaPath(workspace)
+  const result=useOfficePage(path+'?'+range,agendaPage)
   const entries=agendaDayEntries(result.page?.entries.filter(entry=>entry.status==='scheduled')??[],window.start,window.end)
   const live=entries.find(entry=>Date.parse(entry.startsAt)<=+now&&Date.parse(entry.endsAt)>+now)
   const next=entries.find(entry=>Date.parse(entry.startsAt)>+now)
   return <>
     <div className="desk-top-grid">
       <section className="desk-hero" aria-label="Briefing agenda">
-        <Data result={result} what="briefing">{()=> <EventBriefing now={now} entry={live??next} onNow={Boolean(live)} go={go}/>}</Data>
+        <Data result={result} what="briefing">{page=>!live&&!next&&page.next
+          ? <RemainingBriefing key={range.toString()} endpoint={path+'/briefing?'+range} now={now} go={go}/>
+          : <EventBriefing now={now} entry={live??next} onNow={Boolean(live)} go={go}/>}</Data>
       </section>
       {children}
     </div>
     <DeskSection title="Jadwal hari ini" kicker="Linimasa · WIB" className="desk-schedule" action={<DeskLink to="agenda-title" go={go}>Lihat semua</DeskLink>}>
-      <Data result={result} what="jadwal">{page=>entries.length?<ol className="desk-timeline">
+      <Data result={result} what="jadwal">{page=>entries.length?<><ol className="desk-timeline">
         {entries.slice(0,6).map(entry=>{
           const happened=Date.parse(entry.endsAt)<=+now
           const mark=entry.id===live?.id?'Berlangsung':entry.id===next?.id?'Berikutnya':entry.hasConflict?'Bentrok':null
@@ -87,7 +105,8 @@ function DayBriefing({workspace,now,go,children}:{workspace:string;now:Date;go:D
             </div>
           </li>
         })}
-      </ol>:<DeskState kind="empty" title="Tidak ada agenda aktif hari ini." detail={page.next?'Ringkasan hanya memuat halaman pertama.':undefined}/>}</Data>
+      </ol>{(page.next||entries.length>6)&&<p className="desk-queue-note">Sebagian agenda ditampilkan. Buka Agenda untuk jadwal lainnya.</p>}</>:<DeskState kind="empty"
+        title={page.next?'Belum ada agenda aktif pada halaman ini.':'Tidak ada agenda aktif hari ini.'}/>}</Data>
     </DeskSection>
   </>
 }

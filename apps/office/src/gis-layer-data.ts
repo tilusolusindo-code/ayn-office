@@ -1,19 +1,25 @@
-import { poraLocations } from "@ayn/contracts"
+import { agendaRange,poraLocations } from '@ayn/contracts'
 import type { AgendaEntry } from '@ayn/contracts'
 import { agendaPeriod, dateInput } from './agenda-period'
 import { agendaMapMarkers } from './agenda-map-locations'
 
-export function gisDayRange(value:string) {
+function civilDay(value:string) {
   if(!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
   const utc=new Date(value+'T12:00:00Z')
-  if(!Number.isFinite(+utc)||dateInput(utc)!==value) return null
-  const {start,end}=agendaPeriod(value,'day')
-  return {from:start.toISOString(),to:end.toISOString()}
+  return Number.isFinite(+utc)&&dateInput(utc)===value?agendaPeriod(value,'day'):null
 }
 
-export function gisActiveRange<T extends {startsAt:string;endsAt:string}>(rows:readonly T[],date:string) {
-  const range=gisDayRange(date)
-  if(!date||!range) return [...rows]
+export function gisDateRange(first:string,last=first) {
+  if(first>last) return null
+  const start=civilDay(first),end=civilDay(last)
+  if(!start||!end||!Number.isFinite(+start.start)||!Number.isFinite(+end.end)) return null
+  const range={from:start.start.toISOString(),to:end.end.toISOString()}
+  return agendaRange.safeParse(range).success?range:null
+}
+
+export function gisActiveRange<T extends {startsAt:string;endsAt:string}>(rows:readonly T[],first:string,last=first) {
+  const range=gisDateRange(first,last)
+  if(!range) return first?[]:[...rows]
   return rows.filter(row=>Date.parse(row.startsAt)<Date.parse(range.to)&&Date.parse(row.endsAt)>Date.parse(range.from))
 }
 
