@@ -1,5 +1,14 @@
 # Development Handoff
 
+## Codex · pengujian mobile Sekretariat dan Persetujuan
+
+Kandidat Codex terpisah memakai baseline `20c80a7`, lalu mengikuti `20e9c9a` yang membawa perubahan Calendar Dot di luar batch ini.
+
+- **V3-13 / V1-24:** pembaca Sekretariat bergerak dua arah dengan cursor riwayat versi yang sudah tersedia. Fokus pindah ke judul setelah versi terverifikasi ditampilkan dan kembali ke baris saat dialog mobile ditutup. PDF yang masih diminta dibatalkan saat pembaca ditutup atau versi/mandat berubah. Pembukaan ulang tetap dapat mengunduh PDF. Chromium desktop/mobile mencakup jawaban dokumen/versi yang salah, retry versi tepat, keyboard dan 320 px, serta alur PA → disposisi/arsip → finalisasi oleh Pimpinan dan unduhan.
+- **V3-08:** skenario mobile tertunda lulus pada Vite loopback → Hono → PGlite. Setelah respons pertama hilang, retry menghasilkan satu tugas, satu receipt dan satu audit sesuai konfirmasi reviewer. Jalur simulasi tetap di luar paket yang dapat dipromosikan. Bukti desktop sebelumnya tidak diulang.
+
+Bukti sintetis: enam skenario Chromium Sekretariat (tiga per viewport), satu mobile Persetujuan, typecheck, lint perubahan, build lokal, anggaran aset awal (100.235 B JS / 5.827 B CSS gzip) dan penjagaan pemisahan artefak Persetujuan lulus. Gunakan `playwright.preview.config.ts` untuk Sekretariat dan `AYN_APPROVAL_TASK_REHEARSAL=1` dengan `playwright.approval-rehearsal.config.ts --project=mobile` untuk Persetujuan. Matriks tetap **60,5/85 (71,18%)**, 49 selesai, 23 parsial, 13 terblokir. Tambahan bukti ini bernilai **+0 poin**. Retensi/scanner, pemasangan operasional alur Persetujuan, serta UAT fisik dan staging masih terbuka. Staging `3e206fe` tetap aktif. Production **NO-GO**.
+
 ## V1-05 · pratinjau acara seharian Google
 
 Pratinjau seharian merupakan hasil sementara dari halaman penarikan manual pada kalender sekunder yang dikunci. Menampilkan tanggal asal dengan akhir rentang eksklusif, tanpa mengubah tanggal menjadi jam. Tidak masuk kandidat impor, tidak menyimpan judul seharian, dan tidak ada kemampuan tulis acara Google seharian. Rentang invalid, acara privat/rahasia, berulang, campuran tanggal dan jam, serta event dengan penanda AYN ditahan. Outbox menolak pengubahan/penghapusan apabila event yang sebelumnya dijadwalkan berbentuk seharian. Provider tetap mock; OAuth, sinkronisasi langsung, Cron dan deployment tetap nonaktif. Uji: HTTP/Hono + D1 sintetis untuk pin, sesi, tanggal eksklusif dan penolakan impor; uji outbox mock membuktikan tidak ada PATCH/DELETE pada acara seharian; Chromium mobile lulus untuk penayangan tanggal dan pembersihan setelah 401. Build lokal dengan binding dummy dan anggaran aset awal lulus (100.234 B JS / 5.827 B CSS gzip).
