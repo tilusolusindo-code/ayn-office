@@ -1,5 +1,11 @@
 # Development Handoff
 
+## Staging privat · Agenda bulanan WIB
+
+[Staging](https://ayn-office-postgres-staging.adityaluthfifatih.workers.dev/?build=4bba853) aktif 100% dari `4bba8537af2a08317bfa7a8bb353dd62f71fa8c4`, Worker `1d0a76a0-db0e-4899-94da-4c4f68cbab2b`, deployment `2df83eac-8e77-42ff-8ecc-105420c3689c`. Rollback aplikasi ke `4c057ba5-2ce3-4f84-ae46-b1215e8dc7c2` (sumber `05d5fbb`); tidak mengembalikan basis data.
+
+Worker API identik SHA-256 `731b4e1656a7e0f8f5400ef8cf70f0d82481722b1c273d32da8c010e2442fc5c`. Uji artefak: startup JS 104.611 B/CSS 6.246 B gzip. Tujuh rute anonim (root, JS startup/workspace/laporan, manifest, SW, dan health) 302 ke Access yang sama; policy satu email/TOTP, preview nonaktif, Cron kosong dan 11 binding tetap. Bukti edge anonim tidak membuktikan sesi pemilik. UAT opsional terfokus: buka **Laporan Eksekutif → Agenda resmi → Periode agenda → Bulanan**, lihat pemisahan cakupan bila hasil dipaginasi; jangan ulang Storage/PWA. Label SHA di **Profil dan pengaturan → Keamanan dan bantuan**. Production tetap **NO-GO**.
+
 ## V3.3 · Agenda bulanan dari Laporan Eksekutif
 
 Mode Harian tetap default. Pilih Bulanan untuk tanggal yang dipilih; pakai API Agenda yang sama, selama maksimal satu bulan dan mandat pimpinan/PA yang sama. Hanya agenda aktif berlingkup kantor yang **dimulai** pada bulan WIB itu dihitung. Jika baru halaman awal, angka bukan total, dan tanpa baris yang cocok hasil parsial tertulis “Belum diketahui”. Tidak mengirim tindakan tulis, tidak memasukkan agenda pribadi dalam hitungan atau mengubah Beranda/desain V1. Bukan laporan lintas bulan atau Annual Executive Report.
