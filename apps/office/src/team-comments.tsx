@@ -1,3 +1,4 @@
+import {formatWib} from './wib-display'
 import {OfficeIcon} from './office-icon'
 import { teamCommentCreate, teamCommentsPage } from '@ayn/contracts'
 import type { TeamCommentsPage } from '@ayn/contracts'
@@ -5,7 +6,6 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { roleNames } from './access-labels'
 
-const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
 
 export function TaskComments({ taskPath, taskTitle, assignmentGeneration }: { taskPath: string; taskTitle: string; assignmentGeneration: number }) {
   const [open, setOpen] = useState(false)
@@ -103,7 +103,7 @@ function CommentThread({ endpoint, assignmentGeneration }: { endpoint: string; a
               {page.entries.map((comment) => (
                 <li key={comment.id} className="min-w-0 border-b border-office-line pb-2">
                   <h5 className="text-sm font-semibold break-words">{comment.authorEmail} · {roleNames[comment.authorRole]}</h5>
-                  <p><time dateTime={comment.createdAt}>{dateTime.format(new Date(comment.createdAt))}</time></p>
+                  <p><time dateTime={comment.createdAt}>{formatWib(comment.createdAt)}</time></p>
                   <p className="agenda-notes break-words">{comment.body}</p>
                 </li>
               ))}

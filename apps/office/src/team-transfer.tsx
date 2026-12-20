@@ -1,3 +1,4 @@
+import {formatWib} from './wib-display'
 import { teamTransferInput, teamTransferOptions } from '@ayn/contracts'
 import type { TeamTasksPage, TeamTransferOptions } from '@ayn/contracts'
 import { useEffect, useState } from 'react'
@@ -5,7 +6,6 @@ import type { FormEvent } from 'react'
 import { roleNames } from './access-labels'
 
 type Task = TeamTasksPage['entries'][number]
-const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
 const localDate = (iso: string) => {
   const date = new Date(iso)
   return new Date(date.valueOf() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
@@ -120,9 +120,9 @@ function TransferForm({ task, taskPath, busy, onResult }: {
               {options.entries.map((person) => <option key={person.mandateId} value={person.mandateId}>{person.email} · {roleNames[person.role]}</option>)}
             </select>
           </label>
-          {target && <p>Masa akses sampai {dateTime.format(new Date(target.expiresAt))}</p>}
+          {target && <p>Masa akses sampai {formatWib(target.expiresAt)}</p>}
           {options.next && <button type="button" disabled={busy || saving || loading} onClick={() => void more()}>Muat penerima lain</button>}
-          <label className="mt-3">Tenggat baru (waktu perangkat)
+          <label className="mt-3 task-deadline-field"><span>Tenggat baru (waktu perangkat)</span>
             <input type="datetime-local" name="dueAt" defaultValue={Date.parse(task.dueAt) > Date.now() ? localDate(task.dueAt) : ''}
               required disabled={busy || saving || loading} />
           </label>

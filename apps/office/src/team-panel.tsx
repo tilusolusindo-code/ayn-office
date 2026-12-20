@@ -1,6 +1,8 @@
+import {formatWib} from './wib-display'
 import {DeskState} from './desk-system'
 import './native-agenda-tasks.css'
 import './premium-planning.css'
+import './team-mobile.css'
 import { OfficeIcon } from './office-icon'
 import { teamMembersPage, teamPath, teamTaskCreate, teamTasksPage } from '@ayn/contracts'
 import type { TeamMembersPage, TeamTaskCreate, TeamTasksPage } from '@ayn/contracts'
@@ -22,7 +24,8 @@ import type { ChecklistMutation } from './team-checklist'
 type Task = TeamTasksPage['entries'][number]
 const labels = { assigned: 'Ditugaskan', in_progress: 'Dikerjakan', submitted: 'Menunggu pemeriksaan', completed: 'Selesai' }
 const managerRoles = new Set(['owner', 'assistant', 'event_lead', 'division_lead'])
-const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short',timeZone:agendaZone })
+const dueDay=new Intl.DateTimeFormat('id-ID',{day:'2-digit',month:'short',timeZone:agendaZone})
+const dueClock=new Intl.DateTimeFormat('id-ID',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:agendaZone})
 
 export type TaskInitialTarget={mandateId:string;itemId:string}
 
@@ -274,7 +277,7 @@ function TeamWorkspace({mandate,initialItemId}:{mandate:AccessMandate;initialIte
         {manager&&<button type="button" aria-pressed={view==='team'} onClick={()=>setView('team')}>Tim</button>}
       </div>
       <div className="queue-actions">
-        {manager&&Boolean(team?.entries.length)&&<button className="agenda-primary queue-main-action" type="button" onClick={()=>openComposer()}><OfficeIcon name="plus"/> Tugas baru</button>}
+        {manager&&Boolean(team?.entries.length)&&<button className="agenda-primary queue-main-action" type="button" onClick={()=>openComposer()}><OfficeIcon name="plus"/><span className="task-new-label">Tugas baru</span></button>}
       </div>
     </div>
     {loading&&<DeskState kind="loading" title="Memuat tugas…"/>}
@@ -306,14 +309,14 @@ function TeamWorkspace({mandate,initialItemId}:{mandate:AccessMandate;initialIte
                 <small><span className="queue-person">{task.assigneeEmail}</span><span className="queue-task-state">{labels[task.status]}</span></small>
                 {actionableOnly&&<small>{taskNextAction(task)}</small>}
               </span>
-              <span className="queue-record-end"><time dateTime={task.dueAt}>{dateTime.format(new Date(task.dueAt))} WIB</time>
+              <span className="queue-record-end"><time className="task-row-due" dateTime={task.dueAt} aria-label={formatWib(task.dueAt)}><span>{dueDay.format(new Date(task.dueAt))}</span><span>{dueClock.format(new Date(task.dueAt))} WIB</span></time>
                 {task.checklist.length>0&&<small>{complete}/{task.checklist.length} checklist</small>}
               </span>
             </button></li>
           })}</ul>
         </section>)}
         <div className="queue-footer">
-          <button className="queue-quiet queue-refresh" type="button" disabled={busy||loading} onClick={()=>reload(cursor)}><OfficeIcon name="refresh"/> Perbarui tugas</button>
+          <button className="queue-quiet queue-refresh" type="button" disabled={busy||loading} onClick={()=>reload(cursor)}><OfficeIcon name="refresh"/><span>Perbarui tugas</span></button>
           {cursor&&<button className="queue-quiet" type="button" disabled={loading} onClick={()=>{setSelected(undefined);reload()}}>Halaman awal</button>}
           {tasks?.next&&<button className="queue-quiet" type="button" disabled={loading} onClick={()=>{setSelected(undefined);reload(tasks.next)}}>Halaman tugas berikutnya</button>}
         </div>
@@ -321,7 +324,7 @@ function TeamWorkspace({mandate,initialItemId}:{mandate:AccessMandate;initialIte
       {selectedTask&&<WorkspaceDetail title={selectedTask.title} context="Detail tugas" inline={wide} onClose={()=>setSelected(undefined)}>
         <dl className="slice-detail-facts">
           <div><dt>Penanggung jawab</dt><dd className="queue-person">{selectedTask.assigneeEmail}</dd></div>
-          <div><dt>Tenggat · WIB</dt><dd>{dateTime.format(new Date(selectedTask.dueAt))}</dd></div>
+          <div><dt>Tenggat</dt><dd>{formatWib(selectedTask.dueAt)}</dd></div>
           <div><dt>Status</dt><dd>{labels[selectedTask.status]}{selectedTask.assignmentGeneration>1?
             ' · Dialihkan '+(selectedTask.assignmentGeneration-1)+' kali':''}</dd></div>
         </dl>
@@ -329,7 +332,7 @@ function TeamWorkspace({mandate,initialItemId}:{mandate:AccessMandate;initialIte
         {error&&<p role="alert">{error}</p>}
         {message&&<p role="status">{message}</p>}
         <div className="slice-action-group queue-detail-actions">
-          <button className="queue-quiet queue-refresh" type="button" disabled={busy||loading} onClick={()=>reload(cursor)}><OfficeIcon name="refresh"/> Perbarui detail</button>
+          <button className="queue-quiet queue-refresh" type="button" disabled={busy||loading} onClick={()=>reload(cursor)}><OfficeIcon name="refresh"/><span>Perbarui detail</span></button>
           {manager&&Boolean(team?.entries.length)&&!uncertainCreate&&<button className="queue-quiet" type="button" disabled={busy||loading}
             onClick={()=>openComposer(selectedTask)}><OfficeIcon name="plus"/> Buat tindak lanjut</button>}
           {selectedTask.allowedStatuses.map(status=><button type="button" className={selectedTask.status==='submitted'&&status!=='completed'?'queue-quiet queue-return':'agenda-primary'} key={status} disabled={busy||loading}
@@ -365,7 +368,7 @@ function TeamWorkspace({mandate,initialItemId}:{mandate:AccessMandate;initialIte
     {sheet==='members'&&<WorkspaceDetail title="Anggota langsung" onClose={()=>setSheet(undefined)}>
       <ul className="slice-directory">{team?.entries.map(person=><li key={person.mandateId}>
         <strong className="queue-person">{person.email}</strong><small>{[roleNames[person.role],person.eventName,person.divisionName].filter(Boolean).join(' · ')}</small>
-        <small>Masa akses sampai {dateTime.format(new Date(person.expiresAt))} WIB</small>
+        <small>Masa akses sampai {formatWib(person.expiresAt)}</small>
       </li>)}</ul>
       {team&&!team.entries.length&&<p className="slice-empty">Belum ada anggota aktif.</p>}
       {error&&<p role="alert">{error}</p>}
@@ -377,7 +380,7 @@ function TeamWorkspace({mandate,initialItemId}:{mandate:AccessMandate;initialIte
         <p><strong>{uncertainCreate.title}</strong></p>
         {error&&<p role="alert">{error}</p>}
         <button className="agenda-primary" type="button" disabled={busy||loading} onClick={()=>void sendTask(uncertainCreate,true)}>Coba ulang pengiriman</button>
-      </> : <form onSubmit={create}>
+      </> : <form className="task-composer" onSubmit={create}>
         {followUp&&<p>Periksa judul, pilih penerima, dan tentukan tenggat. Tugas ini tidak menyalin catatan, checklist, atau lampiran dari tugas asal.</p>}
         <div className="agenda-fields">
           <label>Anggota penerima<select name="assignee" required defaultValue="">
@@ -386,7 +389,7 @@ function TeamWorkspace({mandate,initialItemId}:{mandate:AccessMandate;initialIte
               {[person.email,roleNames[person.role],person.eventName,person.divisionName].filter(Boolean).join(' · ')}
             </option>)}
           </select></label>
-          <label>Tenggat (waktu perangkat)<input type="datetime-local" name="dueAt" required/></label>
+          <label className="task-deadline-field"><span>Tenggat (waktu perangkat)</span><input type="datetime-local" name="dueAt" required/></label>
           <label className="agenda-span">Judul tugas<input name="title" maxLength={160} required defaultValue={followUp?.title??''}/></label>
           <label className="agenda-span">Rincian tugas<textarea name="description" rows={3} maxLength={2000}/></label>
         </div>

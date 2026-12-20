@@ -6,7 +6,7 @@
 .desk-planning .calendar-navigation {margin:0;gap:8px;}
 .desk-planning .slice-calendar-surface,.desk-planning .slice-timeline,.desk-planning .task-inbox {min-width:0;background:var(--desk-surface);border:1px solid var(--desk-line);border-radius:var(--desk-radius);padding:clamp(10px,2vw,16px);}
 .desk-planning .calendar-day[aria-pressed="true"] {background:var(--desk-accent-soft);color:var(--desk-accent);box-shadow:inset 0 0 0 1px currentColor;}
-.desk-planning .calendar-day i {background:var(--desk-accent);}
+.desk-planning .calendar-day i[data-agenda=true] {background:var(--desk-accent);}
 .desk-planning .native-agenda-time {color:var(--desk-ink);}
 .desk-planning .native-agenda-time :is(small,.native-agenda-end),.desk-planning .slice-record small {color:var(--desk-muted);}
 .desk-planning .timeline-record,.desk-planning .task-group li+li {border-color:var(--desk-line);}

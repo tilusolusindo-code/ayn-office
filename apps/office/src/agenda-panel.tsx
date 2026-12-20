@@ -330,9 +330,11 @@ function CalendarGrid({first,next,period,selected,entries,notice,chooseDate}:{
     {days.map(key=>{
       const {start,end}=agendaPeriod(key,'day')
       const marked=agendaHasMarker(ranges,start,end)
-      return <button type="button" key={key} className="calendar-day" data-in-period={key>=first&&key<next}
+      const inPeriod=key>=first&&key<next
+      const hint=marked?', ada agenda':!inPeriod?', buka tanggal ini untuk memuat agenda':''
+      return <button type="button" key={key} className="calendar-day" data-date={key} data-in-period={inPeriod}
         aria-current={key===today?'date':undefined} aria-pressed={key===selected}
-        aria-label={fullDate.format(new Date(+start+12*3600000))+(marked?', ada agenda':'')} onClick={()=>chooseDate(key)}>
+        aria-label={fullDate.format(new Date(+start+12*3600000))+hint} onClick={()=>chooseDate(key)}>
         <span>{Number(key.slice(-2))}</span><i aria-hidden="true" data-agenda={marked}/>
       </button>
     })}

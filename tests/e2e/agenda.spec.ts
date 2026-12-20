@@ -1,3 +1,4 @@
+import { shiftDay } from '../../apps/office/src/agenda-period'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { startAgendaHarness } from '../support/agenda'
@@ -45,6 +46,14 @@ test('PA menjadwalkan, mengubah, dan membatalkan agenda tersimpan lewat browser'
     const selected=month.getByRole('button',{pressed:true})
     await expect(selected).toHaveAttribute('aria-label',/ada agenda/)
     await expect(selected).toHaveAttribute('aria-current','date')
+    const selectedDate=await selected.getAttribute('data-date')
+    expect(selectedDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    await expect(selected.locator('[data-agenda]')).toHaveAttribute('data-agenda','true')
+    const otherDay=month.locator('[data-date="'+shiftDay(selectedDate!,1)+'"]')
+    if(await otherDay.count()) await expect(otherDay.locator('[data-agenda]')).toHaveAttribute('data-agenda','false')
+    const outsideMonth=month.locator('[data-in-period=false]').first()
+    if(await outsideMonth.count()) await expect(outsideMonth).toHaveAccessibleName(/buka tanggal ini untuk memuat agenda/)
+
     await expect(record).toBeVisible()
     await expect.poll(async()=>(await selected.boundingBox())?.width??0).toBeGreaterThanOrEqual(44)
     await page.getByRole('button',{name:'Periode berikutnya'}).click()

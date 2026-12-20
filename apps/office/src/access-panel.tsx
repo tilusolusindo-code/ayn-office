@@ -11,6 +11,12 @@ import { clearPushDemoDevice } from './push-device-local'
 import { OfficeThemePicker } from './office-theme'
 import { WorkspaceBoundary } from './workspace-boundary'
 
+const stagingBuild = () => {
+  const value=document.querySelector<HTMLMetaElement>('meta[name=ayn-staging-build]')?.content??''
+  return /^[a-f0-9]{40}$/.test(value)?value.slice(0,7):''
+}
+
+
 const WorkspaceModules=lazy(()=>import('./workspace-modules'))
 const requestTimeout=12_000
 
@@ -190,6 +196,7 @@ export function AccessPanel({connectionProblem,retrying,retryConnection,onSessio
                   <SettingsRecord title="Pemasangan aplikasi" icon="download">{installation}</SettingsRecord>
                   <SettingsRecord title="Keamanan dan bantuan" icon="shield" color="neutral">
                     <p>Sesi aplikasi mengikuti akun Cloudflare Access yang diizinkan.</p>
+                    {stagingBuild()&&<p>Build staging: <code>{stagingBuild()}</code></p>}
                     <p className="access-message" aria-live="polite">{message}</p>
                     <div className="desk-session-actions">
                       {connectionProblem&&<button type="button" onClick={retryConnection} disabled={retrying}>Periksa koneksi</button>}

@@ -43,3 +43,14 @@
 .native-workspace[data-workbench] .desk-page-header :is(h1,h2),.workspace-content .money-header h2 { letter-spacing:-.033em; }
 .workspace-content .office-refresh-label { display:inline-flex; align-items:center; justify-content:center; gap:6px; }
 .workspace-content :is(.office-refresh-label,.files-icon-button) .office-icon { width:16px; height:16px; flex:none; }
+
+/* Programmatic heading focus remains for screen readers; only interactive
+   controls retain a visible keyboard ring, in a neutral high-contrast color. */
+.native-workspace[data-workbench] :is(h1,h2,h3)[tabindex="-1"]:focus { outline:none; }
+.native-workspace[data-workbench] .workspace-content :is(input,select,textarea,summary):focus { outline:2px solid var(--desk-ink); outline-offset:2px; }
+.native-workspace[data-workbench] .premium-settings .theme-options label:has(input:focus-visible) { outline-color:var(--desk-ink); }
+@media(max-width:739px) {
+ .native-workspace[data-workbench] :is(.desk-page-header h2,.queue-title h2,.money-header h2) { font-weight:650; }
+ .native-workspace[data-workbench] .desk-section-heading h2 { font-weight:635; }
+ .native-workspace[data-workbench] .workspace-detail .detail-heading h3 { font-weight:630; }
+}

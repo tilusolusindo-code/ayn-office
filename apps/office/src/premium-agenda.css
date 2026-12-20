@@ -30,6 +30,7 @@
 .calendar-native .calendar-day[aria-pressed=true] span { background:#a51925; color:#fff; font-weight:750; }
 .calendar-native .calendar-day:hover:not([aria-pressed=true]) span { background:var(--desk-subtle); }
 .calendar-native .calendar-day i { display:block; inline-size:4px; block-size:4px; margin-block-start:1px; border-radius:50%; background:transparent; }
+.calendar-native .calendar-day i[data-agenda=false] { visibility:hidden; background:transparent; }
 .calendar-native .calendar-day i[data-agenda=true] { background:var(--desk-accent); }
 .calendar-partial { font-size:.76rem; color:var(--desk-muted); margin-block-end:8px; }
 .calendar-timeline { min-inline-size:0; border-block-start:1px solid var(--desk-line); }
