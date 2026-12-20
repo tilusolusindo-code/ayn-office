@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Backup staging tanpa biaya · 20 Desember 2026 WIB
+
+[Prosedur dan bukti](STAGING_RP0_BACKUP_RESTORE.md): dua error dashboard berasal dari inspeksi katalog dan percobaan role pada latihan. Restore logis sintetis lulus (68 tabel, 115 kebijakan dan satu checksum objek). Backup sumber dan restore Storage aktual masih membutuhkan akses staging privat yang sah; receipt login runtime belum ada. Kandidat `b435310` belum dipromosikan; staging `3e206fe` dan production **NO-GO**.
+
 ## Staging privat · latihan cloud b435310
 
 [Catatan bukti cloud](STAGING_B435310_CLOUD_REHEARSAL.md): DDL 0038–0047 dan kontrol katalog lulus latihan transaksional di Supabase staging, semuanya di-rollback dan fingerprint baseline cocok. Empat endpoint anonim tetap di balik Access/TOTP. Kandidat lokal cocok dengan konfigurasi staging; promosi tertahan oleh backup/restore staging dan receipt login aplikasi sebenarnya. Build aktif tetap `3e206fe`; production **NO-GO**.
