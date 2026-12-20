@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Completion Sprint · pemeriksaan LPJ/RAB dan buku event PORA
+
+[A07](../apps/api/src/analytics/annual-pora-finance-fixture.ts): cohort event selesai berdasar mulai-tahun WIB dan cutoff LPJ sintetis. Owner meninjau kecocokan versi/waktu snapshot final terhadap RAB disetujui dan buku organisasi per event; PA hanya status LPJ tanpa angka keuangan. Tiga tes PGlite memakai migrasi asli dan RLS. Agregat kas tahunan sengaja tidak dihitung: snapshot satu event bukan buku berdasarkan tanggal posting, dan linkage transfer belum ada. Tidak ada perubahan sumber, penyimpanan ulang, API, audit lampiran, atau deployment. [Matriks](V1_V3_ACCEPTANCE_MATRIX.md) tetap **51,5/85 (61%)**; A07 parsial. Belum ada kandidat lengkap untuk regresi menyeluruh atau staging final. OAuth live, Secret, consent, UAT perangkat dan tindakan pemilik tetap ditunda. Production **NO-GO**.
+
 ## Completion Sprint · XLSX, konsep dokumen, dan konteks lokasi Campaign
 
 A08: XLSX dua sheet dari final Agenda yang sama dengan PDF. Otorisasi diperiksa ulang; tidak ada formula/link eksternal atau data mentah; file dibuka independen dengan OpenPyXL dan jumlah/sumber cocok, serta byte tetap saat data sumber berubah. Dua tes ekspor lulus; fflate dipin lewat pnpm. Belum ada audit download/route runtime, laporan lintas sumber atau UAT HP. V2-10: pencarian hierarki konsep atas metadata fixture (4 tes), bukan pencarian substring atau model; katalog, adapter izin server dan UI belum ada. C01: GET context lokasi PORA pada event persis (2 regresi helper + 2 tes HTTP), bukan link per entri atau klaim kunjungan. [Delta Codex](CODEX_FINAL_INTEGRATION_PIN.md#delta-revisi-codex-belum-diuji-browser) `f5f0b6e` direview; belum diuji browser bersama. [Matriks](V1_V3_ACCEPTANCE_MATRIX.md) **51,5/85 (61%)**, V2 **64%**. Belum ada deployment.
