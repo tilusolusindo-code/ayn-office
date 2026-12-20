@@ -1,5 +1,12 @@
 # Development Handoff
 
+## Completion Sprint · penerimaan kolaborasi manual V2-08
+
+**58/85 (68%)**. Uji native Worker/PGlite baru membuktikan alur komite PORA dua divisi: pimpinan event melihat roster berizin; ketua divisi mengirim undangan anggota dengan mandat yang diwarisi; penerima yang tepat membuat sesi dan hanya melihat lingkupnya. Divisi sejawat, event lain dan pemilihan mandat yang tidak sah ditolak; si penerbit dan tindakan tercatat di audit. Alur ini melengkapi bukti Tugas tim, keputusan manual dan disposisi Sekretariat. 1 tes Worker/PostgreSQL, lint dan typecheck lulus. V2-08 selesai lokal; perutean otomatis dan UAT staging lintas peran tetap terbuka.
+
+Tidak ada perubahan aplikasi, skema, staging, Cron atau production. Regresi gabungan kandidat aplikasi berjalan terpisah dan belum boleh disimpulkan lulus dari tes ini.
+
+
 ## Completion Sprint · kesiapan Push, fakta lokasi, dan koreksi UI/operator
 
 **57,5/85 (68%)**. V1-21 selesai untuk fondasi teknis lokal; uji native membuktikan bahwa respons 201/410 untuk langganan Push lama tidak menimpa status atau menghapus langganan pengganti, sementara 410 untuk langganan yang sama tetap membersihkannya. Uji nyata/provider dan perangkat V1-22 terbuka. G06 selesai pada cakupan ledger lokasi sintetis: riwayat append-only menyimpan wilayah dasar yang diketahui meski koordinat kosong; tidak menebak koordinat. Replay/watermark dan bukti lama tetap utuh. Writer lokal tidak boleh mengubah atau menghapus fakta.

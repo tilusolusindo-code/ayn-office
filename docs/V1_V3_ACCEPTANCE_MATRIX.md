@@ -1,18 +1,18 @@
 # Matriks penerimaan AYN Office V1–V3.3 · 85 kriteria
 
-**Cakupan bukti:** roadmap dasar `379bd72`; bukti lokal terbaru dari batch hardening di atas `b637795`, termasuk overlay frontend Codex yang dipertahankan. Kandidat yang aktif di staging privat tetap `3e206fe`; fitur lokal baru belum dipromosikan. Bukti browser/API lokal dan redirect anonim terverifikasi. UAT autentik PWA Android sebagai Pimpinan lulus pada cakupan yang dicatat; role/perangkat lain dan gerbang produksi tetap terpisah. Regresi menyeluruh masih terbuka; timeout lokal tidak dihitung sebagai lulus. Production **NO-GO**; pekerjaan sintetis tidak mengesahkan data nyata, konfigurasi penyedia, atau jadwal cloud.
+**Cakupan bukti:** roadmap dasar `379bd72`; bukti lokal terbaru dari batch penerimaan di atas `4a82b4e`, termasuk overlay frontend Codex yang dipertahankan. Kandidat yang aktif di staging privat tetap `3e206fe`; fitur lokal baru belum dipromosikan. Bukti browser/API lokal dan redirect anonim terverifikasi. UAT autentik PWA Android sebagai Pimpinan lulus pada cakupan yang dicatat; role/perangkat lain dan gerbang produksi tetap terpisah. Regresi menyeluruh masih terbuka; timeout lokal tidak dihitung sebagai lulus. Production **NO-GO**; pekerjaan sintetis tidak mengesahkan data nyata, konfigurasi penyedia, atau jadwal cloud.
 
 Satu baris berbobot satu. Selesai = 1; sebagian selesai/parsial = 0,5; belum dikerjakan/terblokir = 0; bulatkan ke persen terdekat. Nomor dua digit dan judul baseline dipertahankan dari laporan *AYN Office – Roadmap dan Bukti V1–V3* (acuan `f3449e5`); awalan versi membedakan nomor berulang. Judul V3.x di tabel baseline adalah nomenklatur lama, bukan ruang lingkup baru G/C/A. Skor ini ukuran penerimaan berbasis bukti, bukan kesiapan produksi.
 
 | Kelompok | Kriteria | Selesai | Parsial | Belum | Terblokir | Poin | Progres |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | V1 | 30 | 22 | 3 | 0 | 5 | 23,5 | 78% |
-| V2 | 14 | 8 | 3 | 0 | 3 | 9,5 | 68% |
+| V2 | 14 | 9 | 2 | 0 | 3 | 10 | 71% |
 | V3 | 17 | 7 | 4 | 0 | 6 | 9 | 53% |
 | V3.1 | 9 | 5 | 3 | 0 | 1 | 6,5 | 72% |
 | V3.2 | 4 | 3 | 1 | 0 | 0 | 3,5 | 88% |
 | V3.3 | 11 | 0 | 11 | 0 | 0 | 5,5 | 50% |
-| Total | 85 | 45 | 25 | 0 | 15 | 57,5 | 68% |
+| Total | 85 | 46 | 24 | 0 | 15 | 58 | 68% |
 
 
 ## Bukti yang ditambahkan setelah laporan baseline
@@ -74,7 +74,7 @@ Lihat [roadmap](V2_V3_PRODUCT_ROADMAP.md), [HANDOFF](HANDOFF.md), [kontrak Codex
 | V2-05 | V2.2 · Antrean tugas & tindak lanjut | Selesai | Perlu tindakan saya sesuai izin/transisi/checklist. Draf tindak lanjut hanya prefill judul; pilih penerima/tenggat, simpan eksplisit, retry ID/payload identik. Tidak ada tautan backend atau aksi otomatis. | 5a693f5; 698fcee; 4620310 |
 | V2-06 | V2.2 · Pelaporan terukur | Selesai | Agenda resmi hari WIB; jumlah tugas/persetujuan berdasar mandat/halaman; saldo kas server organisasi hanya untuk pimpinan. Sumber/waktu/batas angka terlihat. | 5a693f5; 4620310 |
 | V2-07 | V2.3 · Intelligent Document lokal | Selesai | Pencarian literal versi tersimpan, provenance versi template yang persis, dan compare dua versi dengan cek izin ulang, diff lokal terbatas. Tidak baca lampiran, kirim teks keluar, atau membuka izin baru. | 7019cfb; 2c71b79; e26c135 |
-| V2-08 | V2.3 · Kolaborasi lintas divisi | Sebagian selesai | Akses dan tindakan sumber tetap dibatasi mandat; tugas/agenda/PORA, disposisi dan audit sudah ada. Workflow Worker/PostgreSQL membuktikan ketua event mengoordinasikan dua divisi melalui mandat induk, termasuk checklist, keputusan, audit, dan isolasi. Validasi lintas dokumen/disposisi, UAT operator dan perutean cerdas tidak disimpulkan dari tes tugas. | V2_V3_PRODUCT_ROADMAP; PERMISSIONS |
+| V2-08 | V2.3 · Kolaborasi lintas divisi | Selesai untuk kolaborasi manual kandidat lokal | Worker/PostgreSQL membuktikan ketua event mengoordinasikan tugas dua divisi dengan mandat induk, checklist, keputusan dan audit. Undangan PORA eksplisit mewarisi mandat yang tepat; penerimaan menciptakan sesi dan anggota hanya dapat membaca lingkup sah, sementara divisi lain, event lain dan mandat palsu ditolak. Bukti disposisi Sekretariat owner→PA serta audit tetap berlaku. Ini tidak mengaktifkan perutean otomatis atau menggantikan UAT lintas peran staging. | postgres-cross-division-workflow.test.ts; postgres-pora-committee-handoff.test.ts; postgres-staging.integration predecessor |
 | V2-09 | V2.3 · OCR dan ekstraksi isi file | Terblokir | Tidak aktif dan bukan hasil dari fitur cari isi dokumen. Perlu keputusan mesin lokal Rp0, izin data, cakupan dokumen sintetis dan kontrol scanner untuk byte file. | V1_V3_MANUAL_GATES |
 | V2-10 | V2.3 · Pencarian semantik | Sebagian selesai | Retrieval konsep fixture memakai taksonomi terkontrol, keputusan exact-scope pada metadata, alasan relasi, serta parsial saat label belum ditinjau; tidak membaca teks file atau memakai model. GET fixture kini melihat hanya referensi metadata berversi dengan grant per dokumen dan mandat aktif; versi/label lama ditahan. Katalog operasional, API terpasang dan UI belum tersedia. Adapter tes proposal native membuktikan query label dari grant/versi aktif, penolakan lintas mandat, dan pencabutan grant tanpa menyalin isi/identitas bukti. Proposal belum dimigrasikan, tidak dihubungkan ke aplikasi, dan taksonomi/kebijakan nyata masih terbuka. | fixture-document-concepts.ts; HANDOFF |
 | V2-11 | V2.3 · Ringkasan, retensi, perutean | Terblokir | Ringkasan berbasis model, retensi otomatis, dan perutean cerdas belum tersedia. Perlu izin data, kebijakan retensi/legal hold dan review manusia. Disposisi manual tidak dihitung sebagai otomasi. | V2_V3_PRODUCT_ROADMAP; V1_V3_MANUAL_GATES |
