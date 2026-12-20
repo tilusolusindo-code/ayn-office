@@ -1,5 +1,9 @@
 # Development Handoff
 
+## V1 · bukti UAT fisik Android 20 Desember 2026
+
+UAT visual utama pada staging `04604c9` sebagian besar lulus dan desain V1 tetap dikunci. [Catatan bukti dan temuan](V1_ANDROID_UAT_2026-12-20.md) mencakup agenda sintetis berhasil, tombol Kembali hilang setelah buka ulang, serta pemeriksaan bar Android, penanda kalender WIB, penghitung Tugas, waktu Notifikasi, jarak kontrol Peta dan refresh. Scroll saat keyboard aktif dan UAT visual iPhone masih terbuka. Pemilik mengizinkan staging diperbarui setelah uji terfokus lulus; catatan lama untuk menahan versi hanya histori. Production NO-GO.
+
 ## V2/V3 · blueprint rinci dan increment operasional (belum dipromosikan)
 
 Roadmap 49d6fead32c8123a7756f2d78fb758c224958ea9 memisahkan V2 Intelligent Office, V3 Executive OS, fitur tersedia/parsial/belum, prioritas, dependensi, serta acceptance criteria; lihat [roadmap](V2_V3_PRODUCT_ROADMAP.md). Checkpoint 25151bbea4363176855edb8b942c22c02b439359 menambah ekspor `.ics` lokal hanya untuk agenda aktif ruang kerja, dan filter transaksi perlu tindakan berdasarkan izin yang dikembalikan API pada halaman aktif, tanpa mengubah saldo. Typecheck, lint terarah, 2 unit, dan 4 skenario browser desktop/mobile lulus; build lokal staging lolos anggaran UI (104.420 B JS dan 6.246 B CSS gzip) dengan API byte-identik. `pnpm qa:frontend-candidate` menggabungkan typecheck dan anggaran build lokal.

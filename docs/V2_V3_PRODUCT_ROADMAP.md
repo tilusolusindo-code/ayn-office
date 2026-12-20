@@ -1,6 +1,6 @@
 # AYN Office · Product blueprint dan roadmap V2/V3
 
-**Basis keputusan.** Pemilik mengunci desain V1 pada `3ceab00`, menerima increment `04604c9`, meminta V2/V3 dilanjutkan, dan sedang UAT Android pada build tersebut. Rencana percakapan sebelumnya menetapkan sasaran hari ini dan usulan **V2 Intelligent Office** / **V3 Executive OS**. Nama dan rumpun fitur usulan itu dipakai sebagai arah kerja, bukan klaim bahwa spesifikasi rinci pernah disahkan atau pekerjaan selesai. Roadmap operasional di bawah membedakan pekerjaan yang bisa diteruskan dari keputusan yang masih diperlukan. Syarat V1 tidak turun dan [checklist manual V1](V1_DESIGN_LOCK_RELEASE_CHECKLIST.md) tetap berlaku.
+**Basis keputusan.** Pemilik mengunci desain V1 pada `3ceab00`, menerima increment `04604c9`, meminta V2/V3 dilanjutkan, dan menerima checkpoint `25151bb`. UAT utama Android `04604c9` telah dicatat; desain V1 tetap dikunci. Rencana percakapan sebelumnya menetapkan sasaran hari ini dan usulan **V2 Intelligent Office** / **V3 Executive OS**. Nama dan rumpun fitur usulan itu dipakai sebagai arah kerja, bukan klaim bahwa spesifikasi rinci pernah disahkan atau pekerjaan selesai. Roadmap operasional di bawah membedakan pekerjaan yang bisa diteruskan dari keputusan yang masih diperlukan. Syarat V1 tidak turun dan [checklist manual V1](V1_DESIGN_LOCK_RELEASE_CHECKLIST.md) tetap berlaku.
 
 Prioritas: **P0** dikerjakan tanpa provider/hosting/data nyata; **P1** sesudah kontrak dan pengujian sintetis siap; **P2** tertahan persetujuan, kapasitas atau integrasi live. Status: **Ada** = tersedia dengan bukti disebutkan, bukan otomatis production; **Parsial** = fondasi/increment tersedia tetapi kriteria belum tertutup; **Belum** = fitur belum ada, atau gerbang live belum dijalankan.
 
@@ -28,8 +28,8 @@ Prioritas: **P0** dikerjakan tanpa provider/hosting/data nyata; **P1** sesudah k
 
 ## Urutan kerja hari ini
 
-1. Bekukan build Android `04604c9` selama pengguna UAT. Kembangkan P0 pada branch V2/V3, simpan checkpoint terpisah, dan jalankan pengujian terfokus tanpa mengulang suite backend lama.
-2. Setelah UAT selesai, kandidat berikutnya hanya boleh dipromosikan ke staging privat jika fixture, tes dan isolasi lulus. Temuan kolektif Android menjadi input regresi, bukan instruksi untuk redesign.
+1. Pertahankan bukti [UAT Android pada `04604c9`](V1_ANDROID_UAT_2026-12-20.md). Kembangkan P0 pada branch V2/V3, simpan checkpoint terpisah, dan jalankan pengujian terfokus tanpa mengulang suite backend lama.
+2. Kandidat berikutnya boleh dipromosikan ke staging privat jika fixture, tes dan isolasi lulus. Temuan kolektif Android menjadi input regresi, bukan instruksi untuk redesign.
 3. Lanjut P1 secara modular; jangan menyalakan P2 karena tenggat. [Go/no-go V1](V1_DESIGN_LOCK_RELEASE_CHECKLIST.md) menyimpan tindakan manual untuk Google Calendar, Push nyata, host scanner, histori dan production. Tidak ada credential di chat, layanan berbayar, migrasi nyata atau deployment production dalam mandat ini.
 
 **Scanner bukan integrasi Rekhastha.** Secure File Gateway Rekhastha adalah gateway akses/karantina dengan adapter klien opsional, bukan engine antivirus yang terbukti siap. Tidak dipakai sebagai scanner produksi AYN, tidak berbagi file/proyek/credential, dan Rekhastha tidak diubah. Rujuk [evaluasi terverifikasi](V2_V3_DELIVERY_TRACK.md#scanner-pembanding-rekhastha-baca-saja) dan [persiapan production](V2_PRODUCTION_PREPARATION.md).
