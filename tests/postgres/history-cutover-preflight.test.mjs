@@ -11,7 +11,7 @@ const restart=['sessions','google_calendar_connections','google_oauth_states','g
 const sha=c=>c.repeat(64)
 const fixture=()=>{
   const scope={digest:sha('1'),approvalDigest:sha('2'),watermark:sha('3'),manifestDigest:sha('4'),dispositionDigest:sha('5'),
-    freezeAt:'2026-01-01T00:01:00.000Z'}
+    freezeAt:'2026-01-01T00:01:00.000Z',googleProjection:'google-legacy-redacted-v1'}
   const bundle=(tables,environment,receipt,captureAt)=>({
     scopeDigest:scope.digest,watermark:scope.watermark,captureAt,environmentDigest:sha(environment),operationReceiptDigest:sha(receipt),
     tables:Object.fromEntries(tables.map(name=>[name,{rows:1,digest:sha('b')}])),archives:{},
@@ -21,15 +21,20 @@ const fixture=()=>{
   const restored=bundle(names,'8','9','2026-01-01T00:03:00.000Z')
   const shadow=bundle(names.filter(name=>!onlySource.has(name)),'a','b','2026-01-01T00:04:00.000Z')
   for (const name of [...restart,...google]) shadow.tables[name]={rows:0,digest:sha('c')}
-  for (const name of google) shadow.archives[name]={...source.tables[name]}
+  for (const name of google) {
+    source.archives[name]={rows:source.tables[name].rows,digest:sha('d')}
+    shadow.archives[name]={...source.archives[name]}
+  }
   const plan={baselineReleaseDigest:sha('c'),rollbackReviewDigest:sha('d'),forwardRecoveryReviewDigest:sha('e'),
     exclusiveWriter:true,beforeWrites:'restore-routing-to-old-writer',afterWrites:'stop-write-and-reconcile-before-routing'}
   scope.manifestDigest=digestCutoverManifest(source)
-  return {version:1,scope,source,restored,shadow,plan}
+  return {version:2,scope,source,restored,shadow,plan}
 }
 const inspect=e=>inspectHistoryCutoverEvidence(e)
-test('aligned evidence does not authorize production',()=>{
-  const result=inspect(fixture())
+test('a distinct redacted digest aligns without authorizing production',()=>{
+  const e=fixture()
+  assert.notEqual(e.source.tables.google_agenda_decisions.digest,e.source.archives.google_agenda_decisions.digest)
+  const result=inspect(e)
   assert.deepEqual(result,{status:'evidence-aligned-not-authorized',
     tables:{source:68,shadow:66,boundedOperational:4,archiveOnlyGoogle:6},blockers:[]})
 })
@@ -56,6 +61,34 @@ test('bounded replay, archive and restored attachment digest must independently 
   assert.ok(blockers.some(b=>b.code==='google-live-history-replayed'&&b.table==='google_calendar_audit'))
   assert.ok(blockers.some(b=>b.code==='google-archive-parity-failed'&&b.table==='google_calendar_audit'))
   assert.ok(blockers.some(b=>b.code==='restored-attachment-parity-failed'))
+})
+test('a projected digest does not substitute for the full source restore receipt',()=>{
+  const e=fixture()
+  const name='google_agenda_reviews'
+  e.restored.tables[name]={...e.source.archives[name]}
+  assert.deepEqual(inspect(e).blockers,[{code:'restored-table-parity-failed',table:name}])
+})
+test('the frozen manifest commits the projection and rejects missing or dropped source rows',()=>{
+  const e=fixture()
+  const name='google_agenda_decisions'
+  e.source.archives[name]={rows:0,digest:sha('e')}
+  e.shadow.archives[name]={...e.source.archives[name]}
+  const changed=inspect(e)
+  assert.deepEqual(changed.blockers,[
+    {code:'source-manifest-digest-mismatch'},
+    {code:'google-source-projection-count-or-metadata-invalid',table:name},
+  ])
+  delete e.source.archives[name]
+  e.scope.manifestDigest=digestCutoverManifest(e.source)
+  assert.ok(inspect(e).blockers.some(b=>b.code==='incomplete-or-unexpected-source-archive-projection'))
+})
+test('old receipts and an unreviewed projection are not accepted',()=>{
+  const old=fixture()
+  old.version=1
+  assert.deepEqual(inspect(old).blockers,[{code:'unsupported-evidence-version'}])
+  const unknown=fixture()
+  unknown.scope.googleProjection='unreviewed'
+  assert.deepEqual(inspect(unknown).blockers,[{code:'unreviewed-google-archive-projection'}])
 })
 test('failed historic restore and reversing a new writer are not treated as rollback success',()=>{
   const e=fixture()

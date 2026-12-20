@@ -40,8 +40,11 @@ lokal tidak membuktikan cadangan atau snapshot sistem nyata.
    versi memerlukan bukti otoritatif. Jika rusak atau tak tersedia, jangan
    menebak atau mengendurkan trigger. Arsipkan sesuai kebijakan bila
    disetujui dan **blokir** parity operasional, bukan mencentang lulus.
-4. Enam tabel histori Google pada saat ini **arsip privat saja**: verifikasi
-   jumlah/digest bukti terhadap sumber, jangan memulihkan grant OAuth,
+4. Enam tabel histori Google pada saat ini **arsip privat saja**. Secara
+   terpisah dari bukti restore seluruh tabel sumber, pembanding arsip memakai
+   jumlah dan digest proyeksi yang sudah disaring di sumber. Proyeksi ini
+   mempertahankan jumlah baris, termasuk baris dengan keluaran identik,
+   dan mengikuti [aturan arsip Google](GOOGLE_LEGACY_ARCHIVE.md). Jangan memulihkan grant OAuth,
    token, job atau antrean aktivitas ke tabel runtime. Untuk kebutuhan lain,
    perlukan keputusan eksplisit dan pengujian identitas serta consent; koneksi
    layanan nyata bukan fungsi alat ini. Delapan tabel sesi/koneksi/Push tetap
@@ -65,16 +68,24 @@ siapa yang menulisnya; pemilik wajib memeriksa bukti sumber/restore/watermark.
 
 `node database/postgres/history-cutover-preflight.mjs /path/to/local/evidence.json`
 
-Input adalah JSON lokal: `version:1`, `scope` (digest, approvalDigest,
+Input adalah JSON lokal: `version:2`, `scope` (digest, approvalDigest,
 manifestDigest, watermark, freezeAt UTC ISO dengan milidetik,
-dispositionDigest), bundel `source`, `restored`, dan `shadow` (scopeDigest,
+dispositionDigest, googleProjection: `google-legacy-redacted-v1`), bundel `source`, `restored`, dan `shadow` (scopeDigest,
 watermark, captureAt, environmentDigest, operationReceiptDigest, tables,
 attachments, archives); serta `plan`. Seluruh nilai digest/watermark adalah
 hex SHA-256. `manifestDigest` adalah `digestCutoverManifest(source)` dengan
 kunci diurutkan rekursif sebelum encoding JSON. Setiap tabel berisi
 `{rows,digest}`, setiap kategori lampiran `archive|finance|team` berisi
-`{objects,bytes,digest}`; hanya shadow memiliki `archives` untuk enam
-tabel Google dan memakai bentuk `{rows,digest}`. Nama environment tidak
+`{objects,bytes,digest}`. `source.tables` dan `restored.tables` memakai
+bukti tabel sumber lengkap yang setara secara semantik; `source.archives`
+berisi bukti proyeksi tersaring enam tabel Google pada watermark yang sama.
+Proyeksi tersebut terikat ke `manifestDigest` dan dibandingkan khusus dengan
+`shadow.archives`, keduanya memakai `{rows,digest}`. `restored.archives`
+tetap kosong dan tabel runtime Google di shadow tetap tanpa baris impor.
+Digest tabel lengkap tidak harus sama dengan digest proyeksi. Jangan memasukkan
+isi baris atau kredensial untuk menghasilkan bukti yang bisa dibagikan. Versi
+1 ditolak; buat ulang manifest dari bukti yang sah, jangan sekadar mengganti
+nomor versi. Nama environment tidak
 disertakan; gunakan digest fingerprint berbeda untuk sumber, restore dan
 shadow. `plan` mencatat baselineReleaseDigest, rollbackReviewDigest,
 forwardRecoveryReviewDigest, exclusiveWriter (true),

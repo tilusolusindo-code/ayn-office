@@ -6,6 +6,7 @@ import { auditHistoryInventory } from './history-inventory.mjs'
 
 const google=new Set(['agenda_google_sync','google_agenda_decisions','google_agenda_reviews',
   'google_calendar_audit','google_calendar_candidates','google_calendar_imports'])
+const googleProjection='google-legacy-redacted-v1'
 const bounded=new Set(['secretariat_letters','secretariat_letter_audit','team_task_checklist','team_checklist_audit'])
 const attachmentTypes=['archive','finance','team']
 const digest=/^[0-9a-f]{64}$/
@@ -14,7 +15,8 @@ const isStamp=s=>typeof s==='string'&&iso.test(s)&&Number.isFinite(Date.parse(s)
 const isCount=n=>Number.isSafeInteger(n)&&n>=0
 const isDigest=d=>typeof d==='string'&&digest.test(d)
 const isMap=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)
-const exact=(v,expected)=>isMap(v)&&Object.keys(v).sort().join(',')===[...expected].sort().join(',')
+const exact=(v,expected)=>isMap(v)&&Object.keys(v).length===[...expected].length
+  &&[...expected].every(key=>Object.hasOwn(v,key))
 const tableMeta=t=>exact(t,['rows','digest'])&&isCount(t.rows)&&isDigest(t.digest)
 const attachmentMeta=t=>exact(t,['objects','bytes','digest'])&&isCount(t.objects)&&isCount(t.bytes)&&isDigest(t.digest)
 const equalTable=(a,b)=>tableMeta(a)&&tableMeta(b)&&a.rows===b.rows&&a.digest===b.digest
@@ -31,9 +33,11 @@ export function inspectHistoryCutoverEvidence(e) {
   const blockers=[]
   const no=(code,table)=>{blockers.push(table?{code,table}:{code})}
   if (!exact(e,['version','scope','source','restored','shadow','plan'])) return {status:'blocked',blockers:[{code:'invalid-evidence-envelope'}]}
-  if (e.version!==1||!exact(e.scope,['digest','approvalDigest','manifestDigest','watermark','freezeAt','dispositionDigest'])
+  if (e.version!==2) return {status:'blocked',blockers:[{code:'unsupported-evidence-version'}]}
+  if (!exact(e.scope,['digest','approvalDigest','manifestDigest','watermark','freezeAt','dispositionDigest','googleProjection'])
     ||!['digest','approvalDigest','manifestDigest','watermark','dispositionDigest'].every(key=>isDigest(e.scope[key]))
     ||!isStamp(e.scope.freezeAt)) return {status:'blocked',blockers:[{code:'invalid-source-scope'}]}
+  if (e.scope.googleProjection!==googleProjection) return {status:'blocked',blockers:[{code:'unreviewed-google-archive-projection'}]}
   for (const [i,bundle] of [e.source,e.restored,e.shadow].entries()) {
     if (!exact(bundle,['scopeDigest','watermark','captureAt','environmentDigest','operationReceiptDigest','tables','attachments','archives'])
       ||!['scopeDigest','watermark','environmentDigest','operationReceiptDigest'].every(key=>isDigest(bundle[key]))||!isStamp(bundle.captureAt)
@@ -57,7 +61,8 @@ export function inspectHistoryCutoverEvidence(e) {
   const from=Object.keys(e.source.tables)
   const to=Object.keys(e.shadow.tables)
   if (Object.keys(e.restored.tables).length!==from.length||!from.every(name=>Object.hasOwn(e.restored.tables,name))) no('restore-inventory-mismatch')
-  if (Object.keys(e.source.archives).length||Object.keys(e.restored.archives).length) no('source-or-restore-archive-labels-invalid')
+  if (!exact(e.source.archives,google)) no('incomplete-or-unexpected-source-archive-projection')
+  if (Object.keys(e.restored.archives).length) no('restore-archive-labels-invalid')
   const ignored=new Set(Object.values(layout).flatMap(x=>x.simulatorOnly))
   const restarted=new Set(Object.values(layout).flatMap(x=>x.rebuildWithoutImport))
   for (const name of from) {
@@ -78,9 +83,12 @@ export function inspectHistoryCutoverEvidence(e) {
       continue
     }
     if (google.has(name)) {
-      // Review evidence can be kept but is never replayed to the live queue.
+      // The restore proves full source evidence. The archive separately proves
+      // a redacted, count-preserving projection in the frozen source manifest.
       if (target.rows!==0) no('google-live-history-replayed',name)
-      if (!equalTable(original,e.shadow.archives[name])) no('google-archive-parity-failed',name)
+      const projected=e.source.archives[name]
+      if (!tableMeta(original)||!tableMeta(projected)||projected.rows!==original.rows) no('google-source-projection-count-or-metadata-invalid',name)
+      if (!equalTable(projected,e.shadow.archives[name])) no('google-archive-parity-failed',name)
       continue
     }
     if (!equalTable(original,target)) no(bounded.has(name)?'bounded-replay-parity-failed':'shadow-table-parity-failed',name)
