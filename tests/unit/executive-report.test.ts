@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest'
-import {executiveReportMandates,reportAgenda,reportApprovals,reportBalance,reportScope,reportTasks} from '../../apps/office/src/executive-report-model'
+import {executiveReportMandates,reportAgenda,reportMonthAgenda,reportApprovals,reportBalance,reportScope,reportTasks} from '../../apps/office/src/executive-report-model'
 
 type Mandate=Parameters<typeof executiveReportMandates>[0][number]
 type AgendaEntry=Parameters<typeof reportAgenda>[0][number]
@@ -17,6 +17,16 @@ describe('executive report',()=>{
     const entries:AgendaEntry[]=[sample,{...sample,id:'two',visibility:'principal'},{...sample,id:'three',status:'cancelled'},
       {...sample,id:'four',endsAt:'2027-02-02T17:00:00Z'},{...sample,id:'five',startsAt:'2027-02-03T17:00:00Z',endsAt:'2027-02-03T18:00:00Z'}]
     expect(reportAgenda(entries,time('2027-02-02T17:00:00Z'),time('2027-02-03T17:00:00Z'))).toBe(1)
+  })
+  it('counts only active office starts in the selected WIB month, distinguishing known zero from no coverage',()=>{
+    const first={id:'first',startsAt:'2026-11-30T17:00:00Z',endsAt:'2026-11-30T18:00:00Z',status:'scheduled',visibility:'office'} as AgendaEntry
+    const entries=[first,{...first,id:'older',startsAt:'2026-11-30T16:59:59Z'},
+      {...first,id:'next',startsAt:'2026-12-31T17:00:00Z'},
+      {...first,id:'private',visibility:'principal' as const},
+      {...first,id:'cancelled',status:'cancelled' as const}]
+    expect(reportMonthAgenda(entries,'ws','2026-12',false)).toBe(1)
+    expect(reportMonthAgenda([],'ws','2026-12',false)).toBeNull()
+    expect(reportMonthAgenda([],'ws','2026-12',true)).toBe(0)
   })
   it('counts only allowed decisions and excludes completed tasks from overdue',()=>{
     expect(reportTasks([{status:'in_progress',dueAt:'2027-02-02T16:00:00Z'},

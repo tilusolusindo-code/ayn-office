@@ -1,5 +1,6 @@
 import type {AgendaEntry,ApprovalsPage,FinancePage,TeamTasksPage} from '@ayn/contracts'
 import {agendaDayEntries} from './agenda-period'
+import {annualFactCounts} from './annual-period'
 import type {AccessMandate} from './access-labels'
 
 export const executiveReportId='executive-report-title'
@@ -8,6 +9,17 @@ export function executiveReportMandates(mandates:readonly AccessMandate[]) {
 }
 export function reportAgenda(entries:readonly AgendaEntry[],start:Date,end:Date) {
   return agendaDayEntries(entries.filter(item=>item.status==='scheduled'&&item.visibility==='office'),start,end).length
+}
+export function reportMonthAgenda(
+  entries:readonly AgendaEntry[],workspaceId:string,monthKey:string,complete:boolean,
+) {
+  const year=Number(monthKey.slice(0,4))
+  const facts=entries.filter(item=>item.status==='scheduled'&&item.visibility==='office')
+    .map(item=>({workspaceId,id:item.id,source:'office_agenda',occurredAtMs:Date.parse(item.startsAt)}))
+  const month=annualFactCounts({
+    workspaceId,fromYear:year,throughYear:year,cadence:'month',completePeriodKeys:complete?[monthKey]:[],
+  },facts).find(item=>item.key===monthKey)
+  return month?.observedCount??null
 }
 export function reportTasks(entries:readonly Pick<TeamTasksPage['entries'][number],'status'|'dueAt'>[],asOf:Date) {
   return {open:entries.filter(item=>item.status!=='completed').length,

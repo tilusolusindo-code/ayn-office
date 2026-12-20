@@ -1,5 +1,11 @@
 # Development Handoff
 
+## V3.3 · Agenda bulanan dari Laporan Eksekutif
+
+Mode Harian tetap default. Pilih Bulanan untuk tanggal yang dipilih; pakai API Agenda yang sama, selama maksimal satu bulan dan mandat pimpinan/PA yang sama. Hanya agenda aktif berlingkup kantor yang **dimulai** pada bulan WIB itu dihitung. Jika baru halaman awal, angka bukan total, dan tanpa baris yang cocok hasil parsial tertulis “Belum diketahui”. Tidak mengirim tindakan tulis, tidak memasukkan agenda pribadi dalam hitungan atau mengubah Beranda/desain V1. Bukan laporan lintas bulan atau Annual Executive Report.
+
+Bukti sintetis: 5 unit model laporan, 2 browser mode bulanan dan 2 browser regresi detail persetujuan (desktop + seluler), lint, typecheck dan build/bujet UI lulus. Lihat [roadmap](V2_V3_PRODUCT_ROADMAP.md) dan [satu daftar gerbang manual](V1_V3_MANUAL_GATES.md). A03 tetap parsial. Tidak ada perubahan backend, provider, database, Cron, atau izin production.
+
 ## V3.3 · fondasi periode laporan WIB
 
 [Agregat periode](../apps/office/src/annual-period.ts) memakai waktu Agenda yang sudah ada. Membagi bulan, kuartal dan tahun pada batas WIB; hitung nol hanya jika kelengkapan periode dibuktikan oleh pemanggil, laporkan hitungan parsial atau nilai belum diketahui jika tidak. Menolak fakta duplikat atau workspace lain. Ini fungsi internal, bukan otorisasi server atau Annual Executive Report. A03 parsial; histori persisten, pengesahan, snapshot, dan jadwal tetap terbuka.
