@@ -27,9 +27,12 @@ export function annualCashRoutes(
     if(!actor)return context.json({error:{code:'unauthorized'}},401,headers)
     const mandate=delegationId.safeParse(context.req.param('mandateId'))
     const query=annualCashQuery.safeParse(context.req.query())
-    if(!mandate.success||!query.success||new URL(context.req.url).searchParams.size!==2)
+    if(!mandate.success||!query.success)
       return context.json({error:{code:'invalid_request'}},400,headers)
-    const result=await postgresAnnualCash(database(context.env,mandate.data),query.data.workspaceId,query.data.year)
+    const includeReconciliation=query.data.includeReconciliation==='yes'
+    if(new URL(context.req.url).searchParams.size!==(includeReconciliation?3:2))
+      return context.json({error:{code:'invalid_request'}},400,headers)
+    const result=await postgresAnnualCash(database(context.env,mandate.data),query.data.workspaceId,query.data.year,includeReconciliation)
     return result?context.json(annualCashResponse.parse(result),200,headers):context.json(missing,404,headers)
   })
   return router

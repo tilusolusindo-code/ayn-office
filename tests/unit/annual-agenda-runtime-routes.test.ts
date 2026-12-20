@@ -128,8 +128,8 @@ it('freezes native Agenda, requires separate review, and never finalizes an open
     const app=createPostgresStaging(verify,()=>({
       query:db.query.bind(db),transaction:db.transaction.bind(db),close:async()=>{},
     }))
-    const diff=(who:Actor,fromArtifactId:string,toArtifactId:string,enabled=true)=>app.fetch(
-      new Request(origin+annualAgendaComparisonPath('annual-office')+'?'+new URLSearchParams({mandateId:'annual-'+who,fromArtifactId,toArtifactId}),
+    const diff=(who:Actor,fromArtifactId:string,toArtifactId:string,enabled=true,extra='')=>app.fetch(
+      new Request(origin+annualAgendaComparisonPath('annual-office')+'?'+new URLSearchParams({mandateId:'annual-'+who,fromArtifactId,toArtifactId})+extra,
         {headers:{'Cf-Access-Jwt-Assertion':who,Cookie:sessionCookie+'='+hash(who)}}),
       {...env,AYN_HYPERDRIVE:{connectionString:'postgresql://fixture.invalid/staging'},
         ...(enabled?{ENABLE_POSTGRES_STAGING_V33:'true'}:{})},
@@ -141,6 +141,21 @@ it('freezes native Agenda, requires separate review, and never finalizes an open
     expect(baseline).toMatchObject({
       from:{total:1},to:{total:2},totalDelta:1,monthlyDelta:[1,0,0,0,0,0,0,0,0,0,0,0],
     })
+    expect(baseline).not.toHaveProperty('basis')
+    const withBasis=await diff('pa','older','closed',true,'&includeBasis=yes')
+    expect(withBasis.status).toBe(200)
+    const sealedBasis=annualAgendaComparisonResponse.parse(await withBasis.json())
+    expect(sealedBasis).toEqual({...baseline,basis:{
+      definitionVersion:'agenda-scheduled-wib-start-v1',
+      population:'same_workspace_scheduled_office_agenda_at_capture',cadence:'year',calendar:'Asia/Jakarta',
+      fromPeriod:{fromInclusive:(year-1)+'-01-01',toExclusive:year+'-01-01'},
+      toPeriod:{fromInclusive:year+'-01-01',toExclusive:(year+1)+'-01-01'},
+      sourceRecordVersions:'not_recorded',geographicBoundary:'not_applicable',lateDataPolicy:'final_not_recomputed',
+    }})
+    expect(annualAgendaComparisonResponse.safeParse({...sealedBasis,
+      basis:{...sealedBasis.basis,fromPeriod:sealedBasis.basis?.toPeriod}}).success).toBe(false)
+    expect((await diff('pa','older','closed',true,'&includeBasis=yes&includeBasis=yes')).status).toBe(400)
+    expect((await diff('pa','older','closed',true,'&includeBasis=no')).status).toBe(400)
     expect((await diff('owner','older','closed',false)).status).toBe(404)
     await db.exec('RESET ROLE')
     // A source row changes version across the WIB year boundary. Neither sealed year may be recalculated.
@@ -149,6 +164,8 @@ it('freezes native Agenda, requires separate review, and never finalizes an open
     [begin(year),begin(year)+3000000])
     await db.exec('SET ROLE ayn_staging_iam_agenda')
     expect(annualAgendaComparisonResponse.parse(await (await diff('owner','older','closed')).json())).toEqual(baseline)
+    expect(annualAgendaComparisonResponse.parse(await (await diff('owner','older','closed',true,'&includeBasis=yes')).json()))
+      .toEqual(sealedBasis)
     expect((await diff('owner','open','closed')).status).toBe(404)
     expect((await diff('outside','older','closed')).status).toBe(404)
     expect((await diff('owner','closed','closed')).status).toBe(400)

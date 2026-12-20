@@ -1,3 +1,5 @@
+import { z } from 'zod'
+
 const taxonomy = {
   version: 'fixture-taxonomy-v1',
   review: 'fixture-reviewed',
@@ -13,6 +15,23 @@ const taxonomy = {
   },
 } as const
 
+// Closed fixture vocabulary. Division values are synthetic labels, never mandate IDs.
+const facetFields = {
+  module: z.enum(['secretariat', 'finance', 'pora']),
+  division: z.enum(['fixture-division-secretariat', 'fixture-division-finance', 'fixture-division-pora']),
+  documentType: z.enum(['correspondence', 'activity-report', 'transfer-evidence', 'reconciliation']),
+  classification: z.enum(['office', 'confidential']),
+}
+export const fixtureConceptFacetKeys = ['module', 'division', 'documentType', 'classification'] as const
+const facetFilter = z.strictObject(facetFields).partial()
+const reviewedFacets = z.strictObject({
+  ...facetFields,
+  taxonomyVersion: z.literal(taxonomy.version),
+  review: z.literal(taxonomy.review),
+  documentVersion: z.int().min(1),
+})
+type FacetFilter = z.infer<typeof facetFilter>
+
 type Concept = keyof typeof taxonomy.parents
 type ActorScope = { subject: string; workspaceId: string; mandateId: string }
 type FixtureLabels = {
@@ -26,6 +45,7 @@ type DocumentRef = {
   workspaceId: string
   version: number
   labels: readonly FixtureLabels[]
+  facets?: unknown
 }
 type Reader = {
   // Implementations must enforce authorization AND filter rows before returning a catalog.
@@ -34,7 +54,7 @@ type Reader = {
     documents: readonly DocumentRef[]
   } | null>
 }
-type Query = { conceptId: string; includeNarrower: boolean; limit?: number }
+type Query = { conceptId: string; includeNarrower: boolean; limit?: number; facets?: unknown }
 type Match = { documentId: string; documentVersion: number; concept: Concept; relation: 'exact' | 'narrower'; distance: number }
 
 const fixtureId = (value: string) => typeof value === 'string' && value.startsWith('fixture-')
@@ -64,9 +84,10 @@ const compare = (a: Match, b: Match) => a.distance - b.distance
  */
 export async function searchFixtureDocumentConcepts(reader: Reader, scope: ActorScope, query: Query) {
   const limit = query.limit ?? 20
+  const selectedFacets = facetFilter.safeParse(query.facets === undefined ? {} : query.facets)
   if (!fixtureId(scope.subject) || !fixtureId(scope.workspaceId) || !fixtureId(scope.mandateId)
     || !concept(query.conceptId) || typeof query.includeNarrower !== 'boolean'
-    || !Number.isInteger(limit) || limit < 1 || limit > 20) return { status: 'invalid_request' } as const
+    || !selectedFacets.success || !Number.isInteger(limit) || limit < 1 || limit > 20) return { status: 'invalid_request' } as const
 
   const catalog = await reader.readAuthorizedMetadata(scope)
   if (!catalog || catalog.scope.subject !== scope.subject || catalog.scope.workspaceId !== scope.workspaceId
@@ -78,9 +99,21 @@ export async function searchFixtureDocumentConcepts(reader: Reader, scope: Actor
     || catalog.documents.some(document => !fixtureId(document.id) || document.workspaceId !== scope.workspaceId
       || !Number.isSafeInteger(document.version) || document.version < 1)) return { status: 'unavailable' } as const
 
+  const filters: FacetFilter = selectedFacets.data
+  const filtersPresent = fixtureConceptFacetKeys.some(key => filters[key] !== undefined)
   const matches: Match[] = []
   let unindexed = 0
   for (const document of catalog.documents) {
+    if (filtersPresent) {
+      const tags = reviewedFacets.safeParse(document.facets)
+      if (!tags.success || tags.data.documentVersion !== document.version) {
+        // An authorized document with no current reviewed tags might have matched.
+        // Report incomplete coverage without exposing its ID or unreviewed metadata.
+        unindexed += 1
+        continue
+      }
+      if (fixtureConceptFacetKeys.some(key => filters[key] !== undefined && filters[key] !== tags.data[key])) continue
+    }
     const labels = new Set<Concept>()
     for (const label of document.labels) {
       if (label.taxonomyVersion === taxonomy.version && label.review === taxonomy.review
@@ -103,7 +136,7 @@ export async function searchFixtureDocumentConcepts(reader: Reader, scope: Actor
   matches.sort(compare)
   return {
     status: 'ok', synthetic: true, taxonomyVersion: taxonomy.version,
-    concept: query.conceptId, matchCount: matches.length, matches: matches.slice(0, limit),
+    concept: query.conceptId, ...(filtersPresent ? { facets: filters } : {}), matchCount: matches.length, matches: matches.slice(0, limit),
     coverage: unindexed > 0 ? 'partial' : 'reviewed_fixture',
     unindexedDocumentCount: unindexed,
   } as const

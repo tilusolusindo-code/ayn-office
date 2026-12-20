@@ -20,6 +20,7 @@ import {formatWib} from './wib-display'
 import {OfficeIcon} from './office-icon'
 import './executive-report-polish.css'
 const rupiah=new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0})
+const OperationalKpiPanel=lazy(()=>import('./operational-kpi-panel'))
 const AnnualAgendaWorkflow=lazy(()=>import('./annual-agenda-workflow').then(module=>({default:module.AnnualAgendaWorkflow})))
 const ExecutiveSnapshotPanel=import.meta.env.DEV&&import.meta.env.VITE_AYN_V3_FIXTURES==='true'?lazy(()=>import('./executive-snapshot-panel')):null
 const ExecutiveEvidenceComparison=import.meta.env.DEV&&import.meta.env.VITE_AYN_V3_FIXTURES==='true'?lazy(()=>import('./executive-evidence-comparison')):null
@@ -122,6 +123,9 @@ function WorkspaceReport({mandate,go,drill}:{mandate:AccessMandate;go:DeskNaviga
       }</Result>}
     </DeskSection>
     <ExecutiveAgendaAnalytics workspaceId={mandate.workspaceId}/>
+    {!dateInvalid&&period.first>='2000-01-01'&&period.next<'2100-01-01'&&
+      <Suspense fallback={null}><OperationalKpiPanel workspaceId={mandate.workspaceId} mandateId={mandate.id}
+        from={period.first} toExclusive={period.next}/></Suspense>}
     <Suspense fallback={null}><AnnualAgendaWorkflow workspaceId={mandate.workspaceId} mandateId={mandate.id}/></Suspense>
     {ExecutiveSnapshotPanel&&mandate.workspaceId.startsWith('fixture-')&&<Suspense fallback={<DeskState kind="loading" title="Memuat panel snapshot…"/>}>
       <ExecutiveSnapshotPanel workspace={mandate.workspaceId}/>

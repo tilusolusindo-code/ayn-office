@@ -1,6 +1,6 @@
 import {Hono} from 'hono'
 import {workspaceId} from '../../../../packages/contracts/src/agenda'
-import {annualAgendaComparisonQuery,annualAgendaComparisonResponse} from '../../../../packages/contracts/src/annual-agenda-comparison'
+import {annualAgendaComparisonQuery,annualAgendaComparisonResponse,annualAgendaYearWindow} from '../../../../packages/contracts/src/annual-agenda-comparison'
 import {accessIdentityAuth,sessionId} from '../access/auth'
 import type {AccessEnv,AccessVerifier} from '../access/auth'
 import type {QueryClient,TransactionClient} from '../access/postgres-delegation'
@@ -29,8 +29,8 @@ export function annualAgendaComparisonRoutes(verify:AccessVerifier,database:(env
     const w=workspaceId.safeParse(c.req.param('workspaceId'))
     const params=new URL(c.req.url).searchParams
     const q=annualAgendaComparisonQuery.safeParse(Object.fromEntries(params))
-    if(!w.success||!q.success||params.size!==3)return c.json({error:{code:'invalid_request'}},400,headers)
-    const {mandateId,fromArtifactId,toArtifactId}=q.data
+    if(!w.success||!q.success||params.size!==(q.success&&q.data.includeBasis?4:3))return c.json({error:{code:'invalid_request'}},400,headers)
+    const {mandateId,fromArtifactId,toArtifactId,includeBasis}=q.data
     const db=scopePostgres(database(c.env),access.identity.subject,token,mandateId)
     const {rows}=await db.query<IdentityRow>(`
       SELECT d.artifact_id AS id,d.year,d.month_counts,d.captured_at,f.finalized_at
@@ -44,6 +44,14 @@ export function annualAgendaComparisonRoutes(verify:AccessVerifier,database:(env
     return c.json(annualAgendaComparisonResponse.parse({
       metric:'native_office_agenda_at_capture',timezone:'Asia/Jakarta',from,to,
       monthlyDelta:to.monthly.map((n,i)=>n-from.monthly[i]!),totalDelta:to.total-from.total,
+      ...(includeBasis?{basis:{
+        definitionVersion:'agenda-scheduled-wib-start-v1',
+        population:'same_workspace_scheduled_office_agenda_at_capture',
+        cadence:'year',calendar:'Asia/Jakarta',
+        fromPeriod:annualAgendaYearWindow(from.year),toPeriod:annualAgendaYearWindow(to.year),
+        sourceRecordVersions:'not_recorded',geographicBoundary:'not_applicable',
+        lateDataPolicy:'final_not_recomputed',
+      }}:{}),
       interpretation:'difference_in_archived_agenda_counts_not_performance_or_causal_impact',
     }),200,headers)
   })

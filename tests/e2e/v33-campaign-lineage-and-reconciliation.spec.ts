@@ -35,7 +35,7 @@ test('Workspace Campaign connects authorized reconciliation and entry source con
   await page.route('**/campaigns/'+campaign+'/area-coverage?*',route=>{
     areas++
     const params=new URL(route.request().url()).searchParams
-    expect(Object.fromEntries(params)).toEqual({from,toExclusive,includePlanComparison:'yes'})
+    expect(Object.fromEntries(params)).toEqual({from,toExclusive,includePlanComparison:'yes',includeRegisterEvidence:'yes'})
     return route.fulfill({json:runtimeCampaignAreaCoverage.parse({
       campaignId:campaign,timezone:'Asia/Jakarta',basis:'completed_entries_by_planned_start',
       metric:'current_linked_campaign_activity',source:'explicit_current_office_agenda_catalog',locationCatalog:'synthetic',
@@ -45,6 +45,11 @@ test('Workspace Campaign connects authorized reconciliation and entry source con
       plannedAreaComparison:{metric:'completed_register_entries_by_current_planned_area',status:'incomplete',
         eligiblePlanEntries:2,mappedPlanEntries:1,unmappedPlanEntries:1,sharedPlanEntries:0,
         plannedAreas:null,areasWithCompletion:null,areasWithoutCompletion:null,areas:null},
+      registerEvidence:{
+        plannedStart:{basis:'planned_start_wib',scheduled:2,open:0,completed:2,cancelled:0,inconsistent:0},
+        actualOccurrence:{basis:'recorded_completion_actual_wib',completedEntries:1,fromPlansOutsidePeriod:1,inconsistentEntries:0},
+        verifiedVisits:{basis:'no_independent_visit_evidence',entries:null},
+      },
       limitations:['current_mutable_agenda_location_not_historical_proof','no_inference_from_tasks_or_pora',
         'not_verified_visits_or_electoral_metrics'],
     })})
@@ -92,7 +97,11 @@ test('Workspace Campaign connects authorized reconciliation and entry source con
   const area=summary.getByRole('region',{name:'Cakupan lokasi kegiatan',exact:true})
   await area.getByRole('button',{name:'Lihat cakupan lokasi',exact:true}).click()
   await expect(area.getByText('Cakupan lokasi belum lengkap.')).toBeVisible()
-  await expect(area.locator('dd')).toHaveText(['2','1','1','Belum diketahui','2','1','0'])
+  await expect(area.getByRole('region',{name:'Status dan bukti register',exact:true}).locator('dd'))
+    .toHaveText(['2','0','2','0','0','1','1','Belum diketahui'])
+  await expect(area.getByText('Angkanya tidak dijumlahkan.',{exact:false})).toBeVisible()
+  await expect(area.getByText('Realisasi tercatat menurut tanggal aktual',{exact:true})).toBeVisible()
+  await expect(area.getByText('Kunjungan terverifikasi',{exact:true})).toBeVisible()
   await expect(area.getByText('Jumlah area rencana belum dapat dipastikan.')).toBeVisible()
   expect(areas).toBe(1)
   await register.getByRole('button',{name:'Buka sumber rekonsiliasi',exact:true}).first().click()

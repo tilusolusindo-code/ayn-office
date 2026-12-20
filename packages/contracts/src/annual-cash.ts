@@ -7,6 +7,7 @@ const workspaceKey=z.string().regex(/^[A-Za-z0-9_-]{1,100}$/)
 export const annualCashQuery=z.strictObject({
   year:z.string().regex(/^20[0-9]{2}$/).transform(Number).pipe(year),
   workspaceId:workspaceKey,
+  includeReconciliation:z.literal('yes').optional(),
 })
 
 const movement={income:integer,expense:integer,netMovement:signedInteger}
@@ -24,10 +25,23 @@ export const annualCashResponse=z.strictObject({
     posted:integer,external:integer,verifiedTransferPairs:integer,missingClassification:integer,invalidTransferLegs:integer,
     limitation:z.literal('does_not_attest_historical_snapshot_or_source_completeness'),
   }),
-}).refine(report=>(report.external!==null)===(report.coverage.state==='classified_current_postings'))
+  reconciliation:z.strictObject({
+    basis:z.literal('invalid_internal_transfer_legs_current_cohort'),
+    counterpartNotCurrent:integer,conflictingEvidence:integer,unsupportedShape:integer,
+  }).optional(),
+}).refine(report=>{
+  if((report.external!==null)!==(report.coverage.state==='classified_current_postings'))return false
+  if(!report.reconciliation)return true
+  const {counterpartNotCurrent,conflictingEvidence,unsupportedShape}=report.reconciliation
+  const expected=report.coverage.invalidTransferLegs
+  if(![counterpartNotCurrent,conflictingEvidence,unsupportedShape,expected]
+    .every(value=>integer.safeParse(value).success))return false
+  return BigInt(counterpartNotCurrent)+BigInt(conflictingEvidence)+BigInt(unsupportedShape)===BigInt(expected)
+})
 export type AnnualCashResponse=z.infer<typeof annualCashResponse>
 
-export function annualCashPath(mandateId:string,workspaceId:string,year:number) {
+export function annualCashPath(mandateId:string,workspaceId:string,year:number,includeReconciliation=false) {
   const query=new URLSearchParams({workspaceId,year:String(year)})
+  if(includeReconciliation)query.set('includeReconciliation','yes')
   return `/api/v1/finance/${encodeURIComponent(mandateId)}/annual-cash?${query}`
 }

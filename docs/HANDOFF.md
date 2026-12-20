@@ -1,5 +1,15 @@
 # Development Handoff
 
+## Batch data terukur dan bukti dari cd30170 · 20 Desember 2026 WIB
+
+Pemilik mendelegasikan keputusan reversible sesuai desain; lihat [backlog dan gerbang](V1_V3_ACCEPTANCE_BACKLOG_2026-12-20.md) dan [checklist eksternal](OWNER_MANUAL_RELEASE_CHECKLIST_2026-12-20.md). GPG dan Termux diparkir. **58,5/85 (69%)**, naik 0,5 di V2-09 dari terblokir ke parsial; 39 kriteria/26,5 poin tersisa. Staging aktif `3e206fe`, promosi dan production **NO-GO**.
+
+- **V2-09/V2-10**: Poppler/Tesseract membaca PDF dan raster sintetis yang dibangkitkan sendiri, menghasilkan teks sama dan jejak versi/hash. Tool menolak masukan eksternal; tidak ada pipeline dokumen privat. Retrieval konsep fixture menambah facet tetap modul, divisi, tipe dan klasifikasi setelah grant exact scope dan versi; tidak membuka tag lama/belum direview. Native mount, UI konsep, scanner dan dokumen nyata belum tersedia.
+- **C03/G09**: API/panel pilihan Campaign menampilkan rencana, selesai, dibatalkan, inkonsisten, lalu realisasi audit deduplikasi di tanggal WIB aktual. Status visit independen tetap null; tidak memakai pin Agenda sebagai bukti fisik. [Preflight GIS](OFFICIAL_GIS_BOUNDARY_PREFLIGHT.md) memvalidasi metadata rilis, jenis penerbit KPU/BIG, izin yang dinyatakan, hash byte dan GeoJSON lokal berlingkup review; tidak mengimpor/mengaktifkan batas atau membuka data individu. Izin/penerbit/topologi/hasil UAT aktual masih terbuka.
+- **A04/A05/A07**: KPI office baca-saja terukur dari enam sumber berizin dan tampil on-demand; jalur divisi tersendiri hanya Tugas event/divisi yang dicakup mandat. Angka tidak diketahui/ditolak tetap null. Perbandingan Agenda final mengungkap basis dan batas historis secara opt-in; tidak mengklaim geografi/versi sumber yang tidak ada. Rekonsiliasi kas menahan total eksternal bila pasangan tidak sebanding, bruto/audit/histori tidak ditimpa dan alasan tanpa ID bukti tersedia opt-in. Masing-masing tetap parsial; tidak ada data historis/keuangan aktual atau bukti lapangan yang ditarik.
+
+Verifikasi batch: **38 tes terarah** termasuk 4 Chromium desktop/mobile dan OCR dengan engine lokal aktual; 8 uji matriks/backlog. Typecheck penuh, lint delta, build offline profil staging sintetis, dan anggaran startup lulus: 114.790 B JS / 5.655 B CSS gzip (plafon 115.000 / 6.500; headroom JS 210 B). Pertahankan pemuatan lazy sebelum menambah entry. Bukti bukan regresi penuh final/tindakan cloud. Restore PG17, DDL/izin, ACL Storage terisolasi, receipt runtime v7 serta UAT kandidat masih terbuka.
+
 ## Batch fitur independen dari 4f4115a · 20 Desember 2026 WIB
 
 [Lajur sisa penerimaan dan keputusan produk](V1_V3_ACCEPTANCE_BACKLOG_2026-12-20.md) memetakan baseline 40 ID/27,5 poin. Setelah bukti A03, sisa 39 ID/27 poin; matriks **58/85 (68% dibulatkan)**, naik 0,5 tanpa klaim produksi. [Checklist pemilik](OWNER_MANUAL_RELEASE_CHECKLIST_2026-12-20.md) tetap dijalankan setelah pemicu, bukan permintaan Termux atau provider sekarang. Kandidat terpisah, staging aktif `3e206fe`, production **NO-GO**.

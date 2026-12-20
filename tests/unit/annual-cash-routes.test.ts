@@ -58,6 +58,38 @@ beforeAll(async()=>{
       ('bad-in','event',48,'income','2027-02-01','reconciled','general',NULL,'organization',NULL),
       ('bad-reviewer',NULL,50,'income','2027-02-01','approved','general',NULL,'organization',NULL)
     ) v(id,event_id,amount,direction,d,status,kind,paid,book,subject);
+    INSERT INTO ayn_office.access_events VALUES ('fixture-office','event','Event') ON CONFLICT DO NOTHING;
+    INSERT INTO ayn_office.access_divisions VALUES ('fixture-office','event','fixture-division','Division');
+    INSERT INTO ayn_office.finance_entries
+      (workspace_id,id,event_id,division_id,amount_idr,direction,occurred_on,memo,submitted_by,updated_by,status,note,updated_at)
+    SELECT 'fixture-office',id,event_id,division_id,amount,direction,posting::date,'Fixture review',
+      'treasurer-mandate','owner-mandate','reconciled','Reconciled fixture',1
+    FROM (VALUES
+      ('diag-date-out',NULL,NULL,50,'expense','2029-02-01'),
+      ('diag-date-in','event',NULL,50,'income','2029-02-02'),
+      ('diag-division-out','event','fixture-division',60,'expense','2029-02-01'),
+      ('diag-division-in',NULL,NULL,60,'income','2029-02-01'),
+      ('diag-evidence-out',NULL,NULL,70,'expense','2029-02-01'),
+      ('diag-evidence-in','event',NULL,70,'income','2029-02-01'),
+      ('diag-cross-out',NULL,NULL,80,'expense','2029-12-31'),
+      ('diag-cross-in','event',NULL,80,'income','2030-01-01'),
+      ('diag-good-out',NULL,NULL,90,'expense','2029-02-01'),
+      ('diag-good-in','event',NULL,90,'income','2029-02-01')
+    ) v(id,event_id,division_id,amount,direction,posting);
+    INSERT INTO ayn_office.finance_annual_cash_classifications
+    SELECT 'fixture-office',entry,1,'internal_transfer',counterpart,1,evidence,'owner-mandate',1000
+    FROM (VALUES
+      ('diag-date-out','diag-date-in','fixture-date'),
+      ('diag-date-in','diag-date-out','fixture-date'),
+      ('diag-division-out','diag-division-in','fixture-division'),
+      ('diag-division-in','diag-division-out','fixture-division'),
+      ('diag-evidence-out','diag-evidence-in','fixture-evidence-1'),
+      ('diag-evidence-in','diag-evidence-out','fixture-evidence-2'),
+      ('diag-cross-out','diag-cross-in','fixture-cross'),
+      ('diag-cross-in','diag-cross-out','fixture-cross'),
+      ('diag-good-out','diag-good-in','fixture-good'),
+      ('diag-good-in','diag-good-out','fixture-good')
+    ) v(entry,counterpart,evidence);
     INSERT INTO ayn_office.finance_entries
       (workspace_id,id,direction,amount_idr,occurred_on,memo,submitted_by,updated_by,status,updated_at)
       VALUES('fixture-other','foreign','income',12500,'2026-01-01','Private workspace','outsider-mandate','outsider-mandate','approved',1);
@@ -132,3 +164,26 @@ it('is default off, keeps exact scope and roles, and sanitizes errors',async()=>
   expect(failure.status).toBe(503)
   expect(await failure.json()).toEqual({error:{code:'unavailable'}})
 })
+
+it('holds external totals for unsupported pairs and exposes exact scoped reason counts only when requested',async()=>{
+  const year=2029,extra='&includeReconciliation=yes'
+  const response=await request({year,extra})
+  expect(response.status).toBe(200)
+  expect(response.headers.get('cache-control')).toContain('no-store')
+  const report=annualCashResponse.parse(await response.json())
+  expect(report).toMatchObject({
+    gross:{income:'270',expense:'350',netMovement:'-80'},external:null,
+    coverage:{posted:'9',external:'0',verifiedTransferPairs:'1',invalidTransferLegs:'7'},
+    reconciliation:{basis:'invalid_internal_transfer_legs_current_cohort',counterpartNotCurrent:'1',conflictingEvidence:'2',unsupportedShape:'4'},
+  })
+  expect(JSON.stringify(report)).not.toMatch(/diag-date|fixture-evidence|treasurer-mandate/)
+  const defaultReport=annualCashResponse.parse(await (await request({year})).json())
+  expect(defaultReport).not.toHaveProperty('reconciliation')
+  const next=annualCashResponse.parse(await (await request({year:2030,extra})).json())
+  expect(next).toMatchObject({external:null,coverage:{invalidTransferLegs:'1'},
+    reconciliation:{counterpartNotCurrent:'1',conflictingEvidence:'0',unsupportedShape:'0'}})
+  expect((await request({year,extra,who:'assistant'})).status).toBe(404)
+  expect((await request({year,extra:extra+extra})).status).toBe(400)
+  expect(annualCashResponse.safeParse({...report,reconciliation:{...report.reconciliation,
+    counterpartNotCurrent:'99'}}).success).toBe(false)
+},45000)

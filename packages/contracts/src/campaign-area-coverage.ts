@@ -32,7 +32,18 @@ const runtimePlannedAreaComparison=z.discriminatedUnion('status',[
     value.areasWithCompletion===value.areas.filter(x=>x.completedEntries>0).length&&
     value.areasWithCompletion+value.areasWithoutCompletion===value.plannedAreas
 })
-export const runtimeCampaignAreaCoverageQuery=period.safeExtend({kind:kind.optional(),includePlanComparison:z.literal('yes').optional()})
+const coverageEvidence=z.strictObject({
+  plannedStart:z.strictObject({
+    basis:z.literal('planned_start_wib'),scheduled:count,open:count,completed:count,cancelled:count,inconsistent:count,
+  }).refine(p=>p.scheduled===p.open+p.completed+p.cancelled+p.inconsistent),
+  actualOccurrence:z.strictObject({
+    basis:z.literal('recorded_completion_actual_wib'),completedEntries:count,
+    fromPlansOutsidePeriod:count,inconsistentEntries:count,
+  }).refine(a=>a.fromPlansOutsidePeriod<=a.completedEntries),
+  verifiedVisits:z.strictObject({basis:z.literal('no_independent_visit_evidence'),entries:z.null()}),
+})
+export const runtimeCampaignAreaCoverageQuery=period.safeExtend({kind:kind.optional(),
+  includePlanComparison:z.literal('yes').optional(),includeRegisterEvidence:z.literal('yes').optional()})
 export const runtimeCampaignAreaCoverage=z.strictObject({
   campaignId:runtimeCampaignId,
   timezone:z.literal('Asia/Jakarta'),
@@ -51,11 +62,15 @@ export const runtimeCampaignAreaCoverage=z.strictObject({
   sharedSourceEntries:count.nullable(),
   cells:z.tuple([cell,cell]).nullable(),
   plannedAreaComparison:runtimePlannedAreaComparison.nullable().optional(),
+  registerEvidence:coverageEvidence.nullable().optional(),
   limitations:z.tuple([z.literal('current_mutable_agenda_location_not_historical_proof'),
     z.literal('no_inference_from_tasks_or_pora'),z.literal('not_verified_visits_or_electoral_metrics')]),
 }).refine(result=>{
   const {state,completedEntries,attributedEntries,unattributedEntries,sharedSourceEntries,cells}=result
   const comparison=result.plannedAreaComparison
+  const planned=result.registerEvidence?.plannedStart
+  if(planned&&(state==='location_scope_unavailable'||planned.completed!==completedEntries||
+    (comparison&&comparison.eligiblePlanEntries!==planned.open+planned.completed)))return false
   if(comparison&&(comparison.eligiblePlanEntries<completedEntries||
     (comparison.status==='known'&&comparison.areas.reduce((sum,x)=>sum+x.completedEntries,0)!==completedEntries)))return false
   if(state==='location_scope_unavailable'||state==='register_evidence_inconsistent')

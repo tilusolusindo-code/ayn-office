@@ -64,6 +64,11 @@ beforeAll(async () => {
       ('fixture-office','fixture-old',3,2,'rekonsiliasi-kas','fixture-taxonomy-v1','fixture-pending'),
       ('fixture-office','fixture-other-mandate-only',1,1,'pertanggungjawaban-keuangan','fixture-taxonomy-v1','fixture-reviewed'),
       ('fixture-other','fixture-local',1,2,'pertanggungjawaban-keuangan','fixture-taxonomy-v1','fixture-reviewed');
+    INSERT INTO ayn_concept_fixture.document_facets VALUES
+      ('fixture-office','fixture-local',2,'fixture-taxonomy-v1','fixture-reviewed','finance','fixture-division-finance','transfer-evidence','confidential'),
+      ('fixture-office','fixture-old',1,'fixture-taxonomy-v1','fixture-reviewed','finance','fixture-division-finance','transfer-evidence','confidential'),
+      ('fixture-office','fixture-other-mandate-only',1,'fixture-taxonomy-v1','fixture-reviewed','finance','fixture-division-finance','transfer-evidence','office'),
+      ('fixture-other','fixture-local',2,'fixture-taxonomy-v1','fixture-reviewed','finance','fixture-division-finance','transfer-evidence','confidential');
     SET ROLE ayn_staging_iam_agenda;
   `)
   router = documentConceptFixtureRoutes(async assertion => {
@@ -117,4 +122,34 @@ it('does not serve outside development, accept free text/duplicate controls or e
   expect((await router.request(origin + '/api/v1/fixtures/workspaces/fixture-office/mandates/fixture-owner-mandate/document-concepts', {
     method: 'POST',
   }, env)).status).toBe(404)
+})
+
+it('applies governed facets only within the exact persisted workspace, mandate and current version', async () => {
+  const selected = query + '&module=finance&division=fixture-division-finance&documentType=transfer-evidence'
+  const owner = await request('owner', { query: selected + '&classification=confidential' })
+  expect(owner.status).toBe(200)
+  expect(owner.headers.get('Cache-Control')).toBe('no-store')
+  expect(await owner.json()).toEqual({
+    status: 'ok', synthetic: true, taxonomyVersion: 'fixture-taxonomy-v1',
+    concept: 'pertanggungjawaban-keuangan', matchCount: 1, coverage: 'partial', unindexedDocumentCount: 1,
+    facets: { module: 'finance', division: 'fixture-division-finance', documentType: 'transfer-evidence', classification: 'confidential' },
+    matches: [{
+      documentId: 'fixture-local', documentVersion: 2, concept: 'rekonsiliasi-kas', relation: 'narrower', distance: 1,
+    }],
+  })
+  expect(await (await request('assistant', { query: selected + '&classification=office' })).json())
+    .toMatchObject({ matchCount: 1, coverage: 'reviewed_fixture', matches: [{ documentId: 'fixture-other-mandate-only' }] })
+  expect(await (await request('assistant', { query: selected + '&classification=confidential' })).json())
+    .toMatchObject({ matchCount: 0, coverage: 'reviewed_fixture', matches: [] })
+  const denied = await request('owner', { workspace: 'fixture-other', query: selected })
+  expect(denied.status).toBe(404)
+  expect(await denied.json()).toEqual({ error: { code: 'not_found' } })
+  const ungranted = await request('other', { workspace: 'fixture-other', query: selected })
+  expect(await ungranted.json()).toMatchObject({ matchCount: 0, coverage: 'reviewed_fixture', matches: [] })
+  const revoked = await request('revoked', { query: selected })
+  expect(revoked.status).toBe(404)
+  for (const suffix of ['&module=pora', '&classification=office-private', '&division=real-id', '&documentType=free-text', '&classification=']) {
+    expect((await request('owner', { query: selected + suffix })).status).toBe(400)
+  }
+  await expect(db.query('UPDATE ayn_concept_fixture.document_facets SET classification=\'office\'')).rejects.toMatchObject({ code: '42501' })
 })

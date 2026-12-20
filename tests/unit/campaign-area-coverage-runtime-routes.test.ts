@@ -87,11 +87,20 @@ it('reads native authorized synthetic area counts and masks area cells for event
   expect(JSON.stringify(data)).not.toContain('Never published')
   const previousConsumer=await request(endpoint('owner-mandate')+period)
   expect(previousConsumer.status).toBe(200)
-  expect(await previousConsumer.json()).not.toHaveProperty('plannedAreaComparison')
-  const restricted=await request(endpoint('lead-mandate')+period+'&includePlanComparison=yes','lead')
+  const previous=await previousConsumer.json()
+  expect(previous).not.toHaveProperty('plannedAreaComparison')
+  expect(previous).not.toHaveProperty('registerEvidence')
+  const optedIn=await request(endpoint('owner-mandate')+period+'&includeRegisterEvidence=yes')
+  expect(optedIn.status).toBe(200)
+  expect(runtimeCampaignAreaCoverage.parse(await optedIn.json())).toMatchObject({registerEvidence:{
+    plannedStart:{scheduled:1,completed:1,cancelled:0},
+    actualOccurrence:{completedEntries:0,fromPlansOutsidePeriod:0},
+    verifiedVisits:{entries:null},
+  }})
+  const restricted=await request(endpoint('lead-mandate')+period+'&includePlanComparison=yes&includeRegisterEvidence=yes','lead')
   expect(restricted.status).toBe(200)
   expect(runtimeCampaignAreaCoverage.parse(await restricted.json())).toMatchObject({
-    state:'location_scope_unavailable',cells:null,attributedEntries:null,plannedAreaComparison:null,
+    state:'location_scope_unavailable',cells:null,attributedEntries:null,plannedAreaComparison:null,registerEvidence:null,
   })
 })
 
@@ -112,6 +121,7 @@ it('fails closed before repository access when feature is off or request is not 
     [await request(path+'&from=2026-01-04'),400],
     [await request(path+'&context=unknown'),400],
     [await request(path+'&includePlanComparison=no'),400],
+    [await request(path+'&includeRegisterEvidence=no'),400],
     [await request(path,'owner',{method:'POST',unavailable:true}),404],
     [await request(path,'owner',{unavailable:true}),503],
   ]

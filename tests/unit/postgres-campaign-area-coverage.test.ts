@@ -91,11 +91,49 @@ it('counts the C04 planned-start cohort once, suppresses duplicate or unresolved
   }})
 })
 
+it('separates mutually exclusive planned statuses, actual WIB completions and unknown verified visits',async()=>{
+  const optIn={includePlanComparison:'yes',includeRegisterEvidence:'yes'}
+  expect(await area('owner',{...range,...optIn})).toMatchObject({status:'ok',data:{
+    completedEntries:5,registerEvidence:{
+      plannedStart:{basis:'planned_start_wib',scheduled:7,open:1,completed:5,cancelled:1,inconsistent:0},
+      actualOccurrence:{basis:'recorded_completion_actual_wib',completedEntries:0,fromPlansOutsidePeriod:0,inconsistentEntries:0},
+      verifiedVisits:{basis:'no_independent_visit_evidence',entries:null},
+    },
+  }})
+  const actualRange={from:'2026-01-04',toExclusive:'2026-01-05',...optIn}
+  expect(await area('owner',actualRange)).toMatchObject({status:'ok',data:{
+    completedEntries:1,registerEvidence:{
+      plannedStart:{scheduled:1,open:0,completed:1,cancelled:0,inconsistent:0},
+      actualOccurrence:{completedEntries:6,fromPlansOutsidePeriod:5,inconsistentEntries:0},
+      verifiedVisits:{entries:null},
+    },
+  }})
+  // An exact audit retry (plus two reused Agenda links in the cohort) must
+  // not add any completion, even when requesting the visit-kind filter.
+  const retry=await postgresCampaignRegister(scoped()).command(office,campaign,{
+    action:'complete',entryId:id(201),requestId:id(401),expectedVersion:1,
+    occurredAt:'2026-01-04T03:00:00.000Z',evidenceCode:null,
+  })
+  expect(retry.status).toBe('replayed')
+  expect(await area('pa',{...actualRange,kind:'visit'})).toMatchObject({status:'ok',data:{
+    completedEntries:1,registerEvidence:{
+      actualOccurrence:{completedEntries:5,fromPlansOutsidePeriod:4,inconsistentEntries:0},
+      verifiedVisits:{entries:null},
+    },
+  }})
+  expect(await area('owner',{from:'2026-01-05',toExclusive:'2026-01-06',...optIn})).toMatchObject({status:'ok',data:{
+    registerEvidence:{plannedStart:{scheduled:0},actualOccurrence:{completedEntries:0},verifiedVisits:{entries:null}},
+  }})
+})
+
 it('withholds cells for an event-scoped reader and denies missing session or unrelated scope',async()=>{
   expect(await area('lead')).toMatchObject({status:'ok',data:{
     state:'location_scope_unavailable',completedEntries:5,attributedEntries:null,unattributedEntries:null,cells:null,
   }})
-  expect(await area('wrong')).toEqual({status:'not_found'})
+  expect(await area('lead',{...range,includeRegisterEvidence:'yes'})).toMatchObject({
+    status:'ok',data:{state:'location_scope_unavailable',registerEvidence:null},
+  })
+  expect(await area('wrong',{...range,includeRegisterEvidence:'yes'})).toEqual({status:'not_found'})
   expect(await area('other')).toEqual({status:'not_found'})
   expect(await area('owner',range,token('pa'))).toEqual({status:'not_found'})
   expect(await area('owner',range,token('owner'),other)).toEqual({status:'not_found'})
@@ -125,4 +163,9 @@ it('treats mutable linked locations as current, withdraws lost sources, and defi
   expect(await area('owner')).toMatchObject({status:'ok',data:{
     state:'register_evidence_inconsistent',completedEntries:4,attributedEntries:null,cells:null,
   }})
+  expect(await area('owner',{from:'2026-01-04',toExclusive:'2026-01-05',includeRegisterEvidence:'yes'}))
+    .toMatchObject({status:'ok',data:{registerEvidence:{
+      actualOccurrence:{completedEntries:5,fromPlansOutsidePeriod:4,inconsistentEntries:1},
+      verifiedVisits:{entries:null},
+    }}})
 })

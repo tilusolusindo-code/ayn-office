@@ -70,3 +70,37 @@ it('rejects ambiguous or oversized authorization catalogs without partial totals
       .toEqual({ status: 'unavailable' })
   }
 })
+
+it('filters by all reviewed current facets and withholds stale or pending facet tags', async () => {
+  const approved = {
+    module: 'finance', division: 'fixture-division-finance', documentType: 'transfer-evidence',
+    classification: 'office', documentVersion: 2, taxonomyVersion: 'fixture-taxonomy-v1',
+    review: 'fixture-reviewed',
+  }
+  const tags = (id: string, facets: unknown) => ({ ...doc(id, label('bukti-transfer')), facets })
+  const reader = { readAuthorizedMetadata: vi.fn(async () => ({ scope, documents: [
+    tags('eligible', approved),
+    tags('wrong-module', { ...approved, module: 'pora' }),
+    tags('wrong-division', { ...approved, division: 'fixture-division-pora' }),
+    tags('wrong-type', { ...approved, documentType: 'reconciliation' }),
+    tags('wrong-classification', { ...approved, classification: 'confidential' }),
+    tags('stale', { ...approved, documentVersion: 1 }),
+    tags('pending', { ...approved, review: 'fixture-pending' }),
+    tags('unreviewed-taxonomy', { ...approved, taxonomyVersion: 'fixture-taxonomy-v2' }),
+    tags('unknown-division', { ...approved, division: 'unregistered-division' }),
+    tags('missing', null),
+  ] })) }
+  const facets = { module: 'finance', division: 'fixture-division-finance',
+    documentType: 'transfer-evidence', classification: 'office' }
+  expect(await searchFixtureDocumentConcepts(reader, scope, { ...query, facets })).toEqual({
+    status: 'ok', synthetic: true, taxonomyVersion: 'fixture-taxonomy-v1', concept: query.conceptId,
+    facets, matchCount: 1, coverage: 'partial', unindexedDocumentCount: 5,
+    matches: [{ documentId: 'fixture-eligible', documentVersion: 2, concept: 'bukti-transfer', relation: 'narrower', distance: 1 }],
+  })
+  reader.readAuthorizedMetadata.mockClear()
+  for (const invalid of [{ classification: 'secret' }, { division: '' }, { body: 'private' }, null]) {
+    expect(await searchFixtureDocumentConcepts(reader, scope, { ...query, facets: invalid }))
+      .toEqual({ status: 'invalid_request' })
+  }
+  expect(reader.readAuthorizedMetadata).not.toHaveBeenCalled()
+})

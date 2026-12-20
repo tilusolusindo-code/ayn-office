@@ -1,5 +1,12 @@
 # Handoff Frontend–Backend · V1–V3.3
 
+## Delta data terukur dan bukti lokal
+
+- **KPI operasional:** dua GET kandidat pengembangan V3.3 `analytics/operational-kpis` (office) dan `analytics/division-operational-kpis` (mandat divisi terpilih). Interval WIB terbatas; seri Agenda/Tugas/PORA/register Campaign/Keuangan/Sekretariat terpisah dan tidak dijumlah. Divisi hanya cohort Tugas yang sah; Keuangan office hanya pemilik. Setiap metrik menyebut definisi versi/sumber dan membedakan `observed` (nol bisa terukur), `restricted` dan `unavailable` (null). Tidak ada detail lintas scope atau snapshot historis.
+- **Campaign:** evidence opt-in memisahkan status rencana dari realisasi audit berdasarkan waktu kejadian WIB; peristiwa dengan rencana di luar periode dilaporkan sebagai bagian, bukan dijumlah ulang. `verifiedVisits.entries=null` sampai ada bukti independen. Tidak menampilkan lokasi aktual berdasarkan katalog Agenda.
+- **Arsip Agenda:** `includeBasis=yes` menambah periode, versi definisi, scope dan dasar koreksi tanpa mengubah bentuk lama. Geografi dan versi rekaman sumber yang tidak ada tidak direka. **Annual Cash** `includeReconciliation=yes` memberi hitungan alasan agregat tanpa ID/nilai bukti; total eksternal tetap ditahan jika pasangan tidak sebanding.
+- **Konsep dokumen sintetis:** filter `module`, `division`, `documentType`, `classification` digabungkan setelah izin versi/mandat; tidak menambah grant. Jalur fixture tidak dipasang ke Worker aplikasi. Preflight GIS dan OCR sintetis hanya alat lokal, bukan binding baru.
+
 ## Delta opsional batch mandiri: observasi WIB dan kesinambungan mandat
 
 - Pada `annual-pora-coverage`, mode lama dan `periods=activity` tetap; `periods=observed` menambah seri Agenda kantor aktif dan metadata observasi/terlambat, terpisah dari aktivitas PORA dan tanpa angka kas baru. `checkedAt` adalah waktu membaca baris kini, bukan snapshot historis saat tutup tahun. Perubahan dapat menyegarkan tampilan kini, tidak menulis final. Panel cakupan memuat metadata hanya saat diminta, memakai design system yang sudah ada.

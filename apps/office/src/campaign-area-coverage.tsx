@@ -12,7 +12,7 @@ export function CampaignAreaCoverage(props:Props) {
   const id=useId()
   const [open,setOpen]=useState(false)
   const eligible=runtimeCampaignAreaCoverageQuery.safeParse({from,toExclusive,kind}).success
-  const params=new URLSearchParams({from,toExclusive,includePlanComparison:'yes'})
+  const params=new URLSearchParams({from,toExclusive,includePlanComparison:'yes',includeRegisterEvidence:'yes'})
   if(kind)params.set('kind',kind)
   const endpoint=runtimeCampaignReconciliationPath(workspaceId,mandateId,campaignId).replace(/\/reconciliation$/,'/area-coverage')+'?'+params
   return <DeskSection title="Cakupan lokasi kegiatan" kicker="Tautan Agenda · Katalog sintetis"
@@ -42,6 +42,7 @@ function CoverageData({endpoint,campaignId,from,toExclusive,kind}:{
     register_evidence_inconsistent:'Catatan sumber belum konsisten. Rincian lokasi tidak ditampilkan.',
   }
   const comparison=page.plannedAreaComparison
+  const evidence=page.registerEvidence
   return <>
     <p role="status" className="desk-page-description">{states[page.state]}</p>
     <dl className="desk-cash-ledger" aria-label="Cakupan lokasi register">
@@ -68,6 +69,23 @@ function CoverageData({endpoint,campaignId,from,toExclusive,kind}:{
             <dd>{area.completedEntries} selesai / {area.plannedEntries} rencana</dd></div>)}
         </dl>
       </>}
+    </section>}
+    {evidence&&<section aria-label="Status dan bukti register">
+      <h4>Status dan bukti register</h4>
+      <p className="desk-page-description">Tanggal mulai rencana dan tanggal aktual adalah dua cakupan WIB yang berbeda. Angkanya tidak dijumlahkan.</p>
+      <dl className="desk-cash-ledger">
+        <div><dt>Rencana tercatat pada periode</dt><dd>{evidence.plannedStart.scheduled}</dd></div>
+        <div><dt>Rencana masih terbuka</dt><dd>{evidence.plannedStart.open}</dd></div>
+        <div><dt>Rencana selesai</dt><dd>{evidence.plannedStart.completed}</dd></div>
+        <div><dt>Rencana batal</dt><dd>{evidence.plannedStart.cancelled}</dd></div>
+        <div><dt>Status rencana belum konsisten</dt><dd>{evidence.plannedStart.inconsistent}</dd></div>
+        <div><dt>Realisasi tercatat menurut tanggal aktual</dt><dd>{evidence.actualOccurrence.completedEntries}</dd></div>
+        <div><dt>Di antaranya, mulai rencana di luar periode</dt><dd>{evidence.actualOccurrence.fromPlansOutsidePeriod}</dd></div>
+        {evidence.actualOccurrence.inconsistentEntries>0&&
+          <div><dt>Catatan aktual belum konsisten (tidak dihitung)</dt><dd>{evidence.actualOccurrence.inconsistentEntries}</dd></div>}
+        <div><dt>Kunjungan terverifikasi</dt><dd>Belum diketahui</dd></div>
+      </dl>
+      <p className="desk-page-description">Register ini belum memiliki bukti kunjungan independen. Tautan lokasi rencana tidak membuktikan lokasi aktual.</p>
     </section>}
     <p className="desk-page-description">Lokasi tautan saat diperiksa: {formatWib(page.observedAt)}.</p>
   </>
