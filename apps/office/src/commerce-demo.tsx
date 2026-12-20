@@ -1,3 +1,4 @@
+import {OfficeIcon} from './office-icon'
 import {DeskState} from './desk-system'
 import {NativeSheet} from './native-ui'
 import { demoCatalog,demoCheckout,demoDashboard,demoGift } from '@ayn/contracts'

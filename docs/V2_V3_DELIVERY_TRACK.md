@@ -23,3 +23,5 @@ Patokan visual V1: `3ceab00`. Branch V1, Beranda, logo, permission, dan backend 
 
 ### Bukti increment
 Empat skenario browser terfokus lulus setelah locator formulir surat dibuat eksplisit: PORA dan Sekretariat pada desktop serta emulasi seluler. Tiga tes pemeriksa artefak production lulus. Build production sintetis lolos status offline tertutup, build staging lolos anggaran UI; Worker staging tetap byte-identik terhadap V1. Ini bukan verifikasi perangkat fisik, provider, histori nyata, atau deployment production.
+
+Koreksi lintas modul sebelum menutup staging: satu impor ikon penyegaran yang tertinggal pada Perdagangan Demo dipulihkan. Dua tes browser CMS/demo (desktop/mobile), TypeScript, dan build artefak production sintetis diperiksa ulang sesuai dampaknya; tidak ada perubahan perilaku data atau persetujuan transaksi. Jangan memilih versi sebelum koreksi ini untuk UAT perdagangan demo.
