@@ -10,7 +10,7 @@ import {scopePostgres} from '../postgres/request-scope'
 
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}
 type Db=QueryClient&TransactionClient
-type Capabilities={campaign:boolean;catalogGis:boolean;annualAgenda:boolean;annualCash:boolean}
+type Capabilities={campaign:boolean;campaignPlanSupersession:boolean;catalogGis:boolean;annualAgenda:boolean;annualCash:boolean}
 
 export function v33CapabilityRoutes(verify:AccessVerifier,database:(env:WorkerBindings)=>Db,
   enabled:(env:WorkerBindings)=>boolean=()=>false) {
@@ -32,6 +32,9 @@ export function v33CapabilityRoutes(verify:AccessVerifier,database:(env:WorkerBi
           OR (a.event_id IS NOT NULL AND a.role='event_lead'))
           AND to_regclass('ayn_office.campaign_registers') IS NOT NULL
           AND to_regclass('ayn_office.campaign_register_plans') IS NOT NULL) AS campaign,
+        (a.division_id IS NULL AND ((a.event_id IS NULL AND a.role IN ('owner','assistant'))
+          OR (a.event_id IS NOT NULL AND a.role='event_lead'))
+          AND to_regclass('ayn_office.campaign_register_supersessions') IS NOT NULL) AS "campaignPlanSupersession",
         (a.event_id IS NULL AND a.division_id IS NULL AND a.role IN ('owner','assistant')
           AND to_regprocedure('ayn_office.gis_catalog_activity_counts(text,text,text,bigint,bigint)') IS NOT NULL) AS "catalogGis",
         (a.event_id IS NULL AND a.division_id IS NULL AND a.role IN ('owner','assistant')

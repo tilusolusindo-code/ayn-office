@@ -2,7 +2,7 @@ import process from 'node:process'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
-import { auditHistoryInventory, legacyHistoryLayout, nativeHistoryLayout, nativeHistoryTables } from './history-inventory.mjs'
+import { auditHistoryInventory, legacyHistoryLayout, nativeHistoryTablesFor } from './history-inventory.mjs'
 
 const google=new Set(['agenda_google_sync','google_agenda_decisions','google_agenda_reviews',
   'google_calendar_audit','google_calendar_candidates','google_calendar_imports'])
@@ -37,7 +37,8 @@ export function inspectHistoryCutoverEvidence(e,{requiredTargetLayout}={}) {
   if (!exact(e,fields)) return {status:'blocked',blockers:[{code:'invalid-evidence-envelope'}]}
   if (e.version!==2&&e.version!==3) return {status:'blocked',blockers:[{code:'unsupported-evidence-version'}]}
   const targetLayout=e.version===3?e.targetLayout:legacyHistoryLayout
-  if ((e.version===3&&targetLayout!==nativeHistoryLayout)||(requiredTargetLayout!==undefined&&requiredTargetLayout!==targetLayout)) {
+  const targetNativeTables=nativeHistoryTablesFor(targetLayout)
+  if ((e.version===3&&!targetNativeTables.length)||(requiredTargetLayout!==undefined&&requiredTargetLayout!==targetLayout)) {
     return {status:'blocked',blockers:[{code:'unreviewed-or-unexpected-target-layout'}]}
   }
   if (!exact(e.scope,['digest','approvalDigest','manifestDigest','watermark','freezeAt','dispositionDigest','googleProjection'])
@@ -99,7 +100,7 @@ export function inspectHistoryCutoverEvidence(e,{requiredTargetLayout}={}) {
     }
     if (!equalTable(original,target)) no(bounded.has(name)?'bounded-replay-parity-failed':'shadow-table-parity-failed',name)
   }
-  if (targetLayout===nativeHistoryLayout) for (const name of nativeHistoryTables) {
+  for (const name of targetNativeTables) {
     const native=e.shadow.tables[name]
     if (!tableMeta(native)) no('invalid-native-shadow-table-metadata',name)
     else if (native.rows!==0) no('native-shadow-history-not-empty-preserve-separately',name)
@@ -117,7 +118,7 @@ export function inspectHistoryCutoverEvidence(e,{requiredTargetLayout}={}) {
 
   return {status:blockers.length?'blocked':'evidence-aligned-not-authorized',
     tables:{source:from.length,shadow:to.length,boundedOperational:bounded.size,archiveOnlyGoogle:google.size,
-      ...(targetLayout===nativeHistoryLayout?{nativeTargetOnly:nativeHistoryTables.length}:{})},
+      ...(targetNativeTables.length?{nativeTargetOnly:targetNativeTables.length}:{})},
     blockers}
 }
 

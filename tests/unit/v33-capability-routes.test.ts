@@ -9,7 +9,7 @@ import {v33CapabilitiesResponse} from '../../packages/contracts/src/v33-capabili
 const personas={owner:'1',pa:'2',lead:'3',cashier:'4',outside:'5'} as const
 type Actor=keyof typeof personas
 const raw=(actor:Actor)=>personas[actor].repeat(64)
-const masked={campaign:false,catalogGis:false,annualAgenda:false,annualCash:false}
+const masked={campaign:false,campaignPlanSupersession:false,catalogGis:false,annualAgenda:false,annualCash:false}
 const env={APP_MODE:'development',ACCESS_TEAM_DOMAIN:'caps-fixture.cloudflareaccess.com',ACCESS_AUDIENCE:'a'.repeat(64)}
 
 it('requires explicit release, current mandate and native ordered migrations before advertising runtime',async()=>{
@@ -47,13 +47,13 @@ it('requires explicit release, current mandate and native ordered migrations bef
     await db.exec('SET ROLE ayn_staging_iam_agenda')
     expect(await get('owner')).toEqual(masked)
     await db.exec('RESET ROLE')
-    const slice=names.filter(n=>Number(n.slice(0,4))>=38&&Number(n.slice(0,4))<=44)
-    expect(slice.map(n=>n.slice(0,4))).toEqual(['0038','0039','0040','0041','0042','0043','0044'])
+    const slice=names.filter(n=>Number(n.slice(0,4))>=38&&Number(n.slice(0,4))<=45)
+    expect(slice.map(n=>n.slice(0,4))).toEqual(['0038','0039','0040','0041','0042','0043','0044','0045'])
     for(const file of slice)await db.exec(await readFile(new URL(file,dir),'utf8'))
     await db.exec('SET ROLE ayn_staging_iam_agenda')
-    expect(await get('owner')).toEqual({campaign:true,catalogGis:true,annualAgenda:true,annualCash:true})
-    expect(await get('pa')).toEqual({campaign:true,catalogGis:true,annualAgenda:true,annualCash:false})
-    expect(await get('lead')).toEqual({...masked,campaign:true})
+    expect(await get('owner')).toEqual({campaign:true,campaignPlanSupersession:true,catalogGis:true,annualAgenda:true,annualCash:true})
+    expect(await get('pa')).toEqual({campaign:true,campaignPlanSupersession:true,catalogGis:true,annualAgenda:true,annualCash:false})
+    expect(await get('lead')).toEqual({...masked,campaign:true,campaignPlanSupersession:true})
     expect(await get('cashier')).toEqual({...masked,annualCash:true})
     expect((await req('outside')).status).toBe(404)
     expect((await req('pa','owner')).status).toBe(404)

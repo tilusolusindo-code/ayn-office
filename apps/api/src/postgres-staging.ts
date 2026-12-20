@@ -1,3 +1,5 @@
+import {campaignRuntimeSupersessionRoutes} from './campaign/runtime-supersession-routes'
+import {postgresCampaignSupersession} from './campaign/postgres-campaign-supersession'
 import {campaignRuntimeReconciliationRoutes} from './campaign/campaign-reconciliation-runtime-routes'
 import {campaignRuntimeSourceLinksRoutes} from './campaign/runtime-source-link-routes'
 import {postgresCampaignSourceLinks} from './campaign/postgres-campaign-source-links'
@@ -149,6 +151,8 @@ export function createPostgresStaging(
     app.route('/',annualAgendaComparisonRoutes(requestIdentity,database,enableV33))
     app.route('/',annualAgendaNativeDownloadRoutes(requestIdentity,database,enableV33))
     app.route('/',campaignRuntimeReconciliationRoutes(requestIdentity,database,enableV33))
+    app.route('/',campaignRuntimeSupersessionRoutes(requestIdentity,(env,_identity,_hash,mandate)=>
+      postgresCampaignSupersession(scopedDatabase(env,mandate)),enableV33))
     app.route('/',campaignRuntimeSourceLinksRoutes(requestIdentity,(env,_identity,_hash,mandate)=>
       postgresCampaignSourceLinks(scopedDatabase(env,mandate)),enableV33))
   }

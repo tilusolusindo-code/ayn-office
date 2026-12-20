@@ -95,15 +95,16 @@ di tes `history-cutover-preflight.test.mjs`.
 
 ### Shadow dengan migrasi PostgreSQL V3.3
 
-Untuk target penuh `0038–0044`, gunakan receipt `version:3` dengan
-`targetLayout:"postgres-v33-0038-0044"` dan jalankan:
+Untuk kandidat penuh `0038–0045`, gunakan receipt `version:3` dengan
+`targetLayout:"postgres-v33-0038-0045"` dan jalankan:
 
 ```sh
-AYN_HISTORY_EXPECTED_TARGET_LAYOUT=postgres-v33-0038-0044 node database/postgres/history-cutover-preflight.mjs /path/to/local/evidence.json
+AYN_HISTORY_EXPECTED_TARGET_LAYOUT=postgres-v33-0038-0045 node database/postgres/history-cutover-preflight.mjs /path/to/local/evidence.json
 ```
 
-Versi 2 tetap untuk layout legacy saja. Pada versi 3, sepuluh tabel PostgreSQL
-baru (Campaign register/rencana/audit/tautan, klasifikasi kas, dan Annual
+Versi 2 tetap untuk layout legacy saja. Layout lama `postgres-v33-0038-0044`
+dapat dibandingkan dengan receipt v3 tersendiri, tetapi tidak diterima saat
+operator mematok 0045. Pada 0045, sebelas tabel PostgreSQL baru (Campaign register/rencana/audit/tautan/supersession, klasifikasi kas, dan Annual
 draft/tinjauan/final/audit ekspor) wajib terdaftar **hanya** di `shadow.tables`,
 masing-masing `rows:0` dan `digest:digestCutoverManifest([])`. Ambil bukti
 jumlah melalui otoritas pemeriksaan yang dapat melihat inventaris penuh pada

@@ -30,7 +30,7 @@ const source={
 const isoNow='2026-12-20T08:00:00.000Z'
 const now=Date.parse(isoNow)
 const receipt=()=>({
-  version:2,sourceCommit:source.sourceCommit,observedAt:isoNow,migrations:{...source.migrations},
+  version:3,sourceCommit:source.sourceCommit,observedAt:isoNow,migrations:{...source.migrations},
   migrationOrder:[...stagingV33MigrationNames],
   target:{
     environment:'private-staging',worker:'ayn-office-postgres-staging',hyperdriveId:'150d76123c9341019f239602b89a05c0',
@@ -38,7 +38,7 @@ const receipt=()=>({
   },
   controls:{catalogProbeReadOnly:true,noProductionChanges:true,noHistoricalOrRealDataImport:true,noRoleEscalation:true,cashClassificationPublishDisabled:true},
   capabilities:{campaignRegister:true,annualCashClassification:true,gisCatalogActivityCounts:true,annualAgendaLifecycle:true,
-    campaignSourceLinks:true,annualAgendaDownloadAudit:true,annualCashClassificationPreview:true},
+    campaignSourceLinks:true,annualAgendaDownloadAudit:true,annualCashClassificationPreview:true,campaignPlanSupersession:true},
 })
 const verify=(candidate=config(),data=receipt(),trustedSource=source)=>verifyStagingV33Artifact(candidate,access,trustedSource,data,now)
 
@@ -74,9 +74,10 @@ test('rejects forged variants, stale receipts, replaced SQL checksums, missing f
   for(const [changes,reason] of [
     [{dataDump:'never-read-contents'},'invalid-migration-receipt'],
     [{version:1},'invalid-migration-receipt'],
+    [{version:2},'invalid-migration-receipt'],
     [{migrationOrder:[...base.migrationOrder].reverse()},'migration-order-mismatch'],
     [{migrationOrder:base.migrationOrder.slice(0,-1)},'migration-order-mismatch'],
-    [{migrationOrder:[...base.migrationOrder,'0045_unreviewed.sql']},'migration-order-mismatch'],
+    [{migrationOrder:[...base.migrationOrder,'0046_unreviewed.sql']},'migration-order-mismatch'],
     [{observedAt:'2026-12-19T07:59:59.999Z'},'migration-receipt-stale-or-invalid'],
     [{observedAt:'2026-12-20T08:00:00.001Z'},'migration-receipt-stale-or-invalid'],
     [{sourceCommit:'b'.repeat(40)},'migration-source-commit-mismatch'],
@@ -88,6 +89,7 @@ test('rejects forged variants, stale receipts, replaced SQL checksums, missing f
     [{controls:{...base.controls,cashClassificationPublishDisabled:false}},'capability-or-safety-evidence-incomplete'],
     [{capabilities:{...base.capabilities,annualCashClassificationPreview:false}},'capability-or-safety-evidence-incomplete'],
     [{capabilities:{...base.capabilities,annualAgendaDownloadAudit:false}},'capability-or-safety-evidence-incomplete'],
+    [{capabilities:{...base.capabilities,campaignPlanSupersession:false}},'capability-or-safety-evidence-incomplete'],
     [{capabilities:{...base.capabilities,campaignSourceLinks:false}},'capability-or-safety-evidence-incomplete'],
     [{capabilities:{...base.capabilities,cashProofVerified:true}},'capability-or-safety-evidence-incomplete'],
   ]) assert.ok(verify(config(),{...base,...changes}).checks.includes(reason),reason)

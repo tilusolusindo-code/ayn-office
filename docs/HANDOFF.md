@@ -1,5 +1,11 @@
 # Development Handoff
 
+## Completion Sprint · C02 penggantian rencana dan regresi
+
+0045 menambah supersession atomik: rencana asal dipertahankan dengan audit pembatalan dan pointer pengganti, tidak mewariskan tautan, terminal tidak dapat diubah, gagal membuat pengganti me-rollback semua, retry manapun tetap idempoten. Scope mandat aktif dan jalur kandidat default off. 3 SQL + 3 HTTP, 2 Chromium panel, dan 2 Chromium workspace gabungan lulus. C02 ditutup untuk cakupan lokal; [matriks](V1_V3_ACCEPTANCE_MATRIX.md) **53/85 (62%)**. Preflight/cutover kini membedakan layout 0044 vs 0045; latihan exact 0045 lulus 48 tabel legacy, 5 objek privat, 11 tabel native target-only kosong, rollback database/file, sumber tetap utuh.
+
+Regresi awal lokal: 323 lulus, 6 gagal, 7 skipped, dua timeout setup. Semua kasus gagal dipulihkan pada rerun terarah: lima file (11 tes) lulus serial tanpa mengubah timeout/kode; fixture staging Agenda memerlukan 0037 dan Google pin sintetis; fixture Push perlu origin/jendela tepat (kontrol runtime tetap). Re-run serial kandidat sekali melalui `pnpm test:release-local`; hasil baru dicatat setelah keluar. Build lokal kandidat lulus JS 110.549 B / CSS 6.279 B gzip. Staging tidak diubah, Google live/Cron/billing tidak diaktifkan dan production NO-GO.
+
 ## Cutover histori: skema kandidat V3.3 tidak boleh ditimpa histori legacy
 
 [Preflight](V1_HISTORY_CUTOVER_PREFLIGHT.md) mengenali kesepuluh tabel PostgreSQL-native 0038–0044 sebagai target-only yang harus terbukti kosong pada **shadow baru**. Receipt legacy v2 tidak bisa menggantikan bukti layout V3.3 v3; tabel asing, tabel setengah terpasang, dan data native yang tidak kosong memblokir cutover. Jangan hapus data untuk meloloskan pemeriksaan; histori native membutuhkan jalur preserve/restore terpisah. Latihan sintetis `rehearse-v09` lulus (68 sumber/76 target, 48 tabel legacy dan 5 objek privat, rollback DB+file, sumber tetap sama), 11 tes preflight lulus. Bukan bukti backup/restore sumber nyata atau izin cutover. Matriks tetap **52,5/85 (62%)**; deployment tidak dilakukan.

@@ -9,7 +9,7 @@ import {hashToken} from '../../apps/api/src/access/repository'
 import {googleClient} from '../../apps/api/src/google/client'
 import {createPostgresStaging} from '../../apps/api/src/postgres-staging'
 import type {PostgresStagingBindings} from '../../apps/api/src/postgres-staging'
-import {googleFixture,ownedCalendar} from '../support/google'
+import {googleFixture,ownedCalendar,sharedCalendar} from '../support/google'
 
 const origin = 'https://office-preview.example.invalid'
 const team = 'ayn-test.cloudflareaccess.com'
@@ -34,7 +34,7 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
       '0016_team_collaboration',
       '0018_pora_report_metadata','0020_administrative_approvals','0022_staging_request_scope','0023_staging_pora_scoped',
       '0024_staging_approvals_scoped','0025_staging_team_scoped','0026_finance_cash_ledger','0027_finance_budgets','0028_pora_finance_snapshot',
-      '0029_finance_reimbursements','0030_finance_proofs','0031_secretariat_letters','0032_secretariat_documents','0033_archive_attachments','0034_cms_editorial','0035_commerce_demo','0036_push_queue']) {
+      '0029_finance_reimbursements','0030_finance_proofs','0031_secretariat_letters','0032_secretariat_documents','0033_archive_attachments','0034_cms_editorial','0035_commerce_demo','0036_push_queue','0037_agenda_catalog_location']) {
       await db.exec(await readFile(new URL('../../database/postgres/'+name+'.sql',import.meta.url),'utf8'))
     }
     const invite='a'.repeat(64), outsideInvite='b'.repeat(64), now=Math.floor(Date.now()/1000)
@@ -54,7 +54,8 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     const keys=createLocalJWKSet({keys:[{...await exportJWK(pair.publicKey),kid:'test'}]})
     const close=vi.fn(async()=>{})
     const connect=vi.fn(()=>({query:db.query.bind(db),transaction:db.transaction.bind(db),close}))
-    const google=googleFixture(origin,'owner','owner@example.invalid')
+    const pinnedCalendar={...ownedCalendar,id:'fixture-staging-uat@group.calendar.google.com'}
+    const google=googleFixture(origin,'owner','owner@example.invalid',pinnedCalendar)
     const storageBindings={ATTACHMENT_PROVIDER:'supabase',SUPABASE_PROJECT_REF:'abcdefghijklmnopqrst',
       SUPABASE_STORAGE_SECRET_KEY:'sb_secret_fixture'}
     const objects=new Map<string,ArrayBuffer>()
@@ -82,7 +83,8 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
       .setAudience(aud).setIssuedAt().setExpirationTime('5m').sign(pair.privateKey)
     const owner=await assertion('owner'),evil=await assertion('other'),incorrect=await assertion('owner','b'.repeat(64))
     let cookie=''
-    const send=(path:string,{token=owner,method='GET',body,from=origin,bindings={...env,...google.bindings,...storageBindings}}:{
+    const send=(path:string,{token=owner,method='GET',body,from=origin,bindings={...env,...google.bindings,...storageBindings,
+      ENABLE_POSTGRES_STAGING_GOOGLE:'true',GOOGLE_ALLOWED_CALENDAR_ID:pinnedCalendar.id}}:{
       token?:string;method?:string;body?:unknown;from?:string;bindings?:PostgresStagingBindings
     }={})=>worker.fetch(new Request(origin+path,{method,headers:{
       Origin:from,'Cf-Access-Jwt-Assertion':token,Cookie:cookie,
@@ -392,7 +394,8 @@ it('runs invite, session, delegation, inbox, agenda and Google HTTP flows using 
     const consent=google.consent('staging',(await kickoff.json() as {url:string}).url)
     expect((await send(GOOGLE_COMPLETE_PATH,{method:'POST',body:consent})).status).toBe(200)
     expect((await send(GOOGLE_COMPLETE_PATH,{method:'POST',body:consent})).status).toBe(400)
-    expect((await send(calendar+'/calendar',{method:'PUT',body:{id:ownedCalendar.id}})).status).toBe(200)
+    expect((await send(calendar+'/calendar',{method:'PUT',body:{id:sharedCalendar.id}})).status).toBe(404)
+    expect((await send(calendar+'/calendar',{method:'PUT',body:{id:pinnedCalendar.id}})).status).toBe(200)
     const sync=await send(agenda+'/'+data.id+'/google',{method:'POST',body:{consent:true,meet:true}})
     expect(sync.status).toBe(200)
     expect(await sync.json()).toMatchObject({sync:{state:'synced',meet:'pending'}})

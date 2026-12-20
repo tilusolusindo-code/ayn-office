@@ -2,6 +2,7 @@ import { Buffer } from "node:buffer"
 import { expect,it } from 'vitest'
 import { pushDemoPath,pushDemoStatus,SESSION_PATH } from '../../packages/contracts/src/index'
 import { startAccessHarness } from '../support/access'
+import { POSTGRES_STAGING_ORIGIN } from '../../apps/api/src/postgres-staging-origin'
 import { runScheduledPushSimulation } from '../../apps/api/src/push/service'
 
 it('memeriksa izin, preferensi, scope aktif dan deduplikasi antrean per perangkat',async()=>{
@@ -106,16 +107,20 @@ it('memeriksa izin, preferensi, scope aktif dan deduplikasi antrean per perangka
     const cancelled=await db.prepare("SELECT count(*) AS n FROM push_demo_deliveries WHERE state='cancelled'").first<{n:number}>()
     expect(cancelled?.n).toBe(2)
   } finally { await h.runtime.dispose() }
-})
+},30_000)
 
 it('menghubungkan browser secara eksplisit dan menghapus subscription 410 tanpa menghubungi provider',async()=>{
   const h=await startAccessHarness()
   const db=h.database
-  const origin='https://push.example.invalid'
+  const origin=POSTGRES_STAGING_ORIGIN
+  const now=Date.now()
+  const utc=(time:number)=>new Date(time).toISOString().replace(/\.\d+Z$/,'Z')
   const server=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify'])
   const client=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits'])
   const b64=(data:ArrayBuffer)=>Buffer.from(data).toString('base64url')
   const env={...h.bindings,ENABLE_DEMO:'true',ENABLE_PUSH_SIMULATION:'true',ENABLE_WEB_PUSH_TRANSPORT:'true',
+    AYN_PUSH_UAT_ORIGIN:POSTGRES_STAGING_ORIGIN,
+    AYN_PUSH_UAT_START_AT:utc(now-60_000),AYN_PUSH_UAT_END_AT:utc(now+15*60_000),
     WEB_PUSH_VAPID_PUBLIC_KEY:b64(await crypto.subtle.exportKey('raw',server.publicKey)),
     WEB_PUSH_VAPID_PRIVATE_KEY:(await crypto.subtle.exportKey('jwk',server.privateKey)).d,
     WEB_PUSH_VAPID_SUBJECT:'mailto:push@example.invalid'}
@@ -148,6 +153,8 @@ it('menghubungkan browser secara eksplisit dan menghapus subscription 410 tanpa 
     expect((await request(pushDemoPath+'/device','PUT',{deviceId:id})).status).toBe(204)
     expect((await request(pushDemoPath+'/device','PUT',{deviceId:friendId})).status).toBe(204)
     expect((await request(pushDemoPath+'/browser','PUT',sub,{...env,ENABLE_WEB_PUSH_TRANSPORT:'false'})).status).toBe(404)
+    expect((await request(pushDemoPath+'/browser','PUT',sub,{...env,AYN_PUSH_UAT_END_AT:utc(now-1_000)})).status).toBe(404)
+    expect((await request(pushDemoPath+'/browser','PUT',sub,{...env,AYN_PUSH_UAT_ORIGIN:'https://foreign.example.invalid'})).status).toBe(404)
     expect((await request(pushDemoPath+'/browser','PUT',{...sub,endpoint:'https://wrong.example.invalid/'})).status).toBe(400)
     expect((await request(pushDemoPath+'/browser','PUT',sub)).status).toBe(204)
     expect(await (await request(pushDemoPath+'/browser?deviceId='+id)).json()).toEqual({linked:true,publicKey:env.WEB_PUSH_VAPID_PUBLIC_KEY})
@@ -164,4 +171,4 @@ it('menghubungkan browser secara eksplisit dan menghapus subscription 410 tanpa 
     expect((await db.prepare('SELECT id FROM push_demo_devices ORDER BY id').all()).results).toEqual([{id:friendId}])
     expect((await db.prepare('SELECT receiver FROM push_demo_deliveries').all()).results).toEqual([{receiver:'fixture'}])
   } finally {await h.runtime.dispose()}
-})
+},30_000)

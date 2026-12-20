@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
+    "test:release-local": "vitest run --no-file-parallelism --maxWorkers=1",
     "test:e2e": "playwright test",
     "db:migrate:local": "node database/local.mjs migrate",
     "db:invite:local": "node database/local.mjs invite-owner",

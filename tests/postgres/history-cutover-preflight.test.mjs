@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { auditHistoryInventory, inspectSyntheticInventory, nativeHistoryLayout, nativeHistoryTables } from '../../database/postgres/history-inventory.mjs'
+import { auditHistoryInventory, inspectSyntheticInventory, nativeHistoryLayout, nativeHistoryTables, nativeSupersessionHistoryLayout, nativeSupersessionHistoryTables } from '../../database/postgres/history-inventory.mjs'
 import { digestCutoverManifest, inspectHistoryCutoverEvidence } from '../../database/postgres/history-cutover-preflight.mjs'
 
 const names=["workspaces", "identities", "mandates", "invitations", "sessions", "access_events", "access_divisions", "access_audit", "access_notifications", "agenda_entries", "agenda_audit", "agenda_google_sync", "google_agenda_decisions", "google_agenda_reviews", "google_calendar_audit", "google_calendar_candidates", "google_calendar_connections", "google_calendar_imports", "google_calendar_pull", "google_oauth_states", "team_tasks", "team_task_attachments", "team_task_attachment_audit", "team_task_audit", "team_task_checklist", "team_checklist_audit", "team_task_comments", "team_task_comment_audit", "team_task_comment_notifications", "team_task_notifications", "team_task_transfers", "approval_audit", "approval_notifications", "approval_requests", "pora_division_audit", "pora_event_access_closures", "pora_event_audit", "pora_event_report_audit", "pora_event_reports", "pora_events", "pora_program_audit", "pora_programs", "pora_report_exports", "pora_report_finance_snapshots", "finance_budget_audit", "finance_budget_exports", "finance_budget_lines", "finance_entries", "finance_entry_audit", "finance_export_audit", "finance_proof_reads", "finance_proofs", "archive_attachment_reads", "archive_attachments", "secretariat_document_exports", "secretariat_document_versions", "secretariat_letter_audit", "secretariat_letters", "cms_draft_revisions", "cms_snapshot_exports", "commerce_demo_gifts", "commerce_demo_orders", "push_browser_subscriptions", "push_demo_deliveries", "push_demo_devices", "push_demo_preferences", "demo_operator_audit", "demo_seed_registry"]
@@ -110,11 +110,12 @@ test('unknown table, absent tables or invalid evidence are blocked without echoi
   assert.doesNotMatch(output,/unknown-must-not-appear/)
 })
 
-const nativeFixture=()=>{
+const nativeFixture=(layout=nativeHistoryLayout)=>{
   const e=fixture()
   e.version=3
-  e.targetLayout=nativeHistoryLayout
-  for(const name of nativeHistoryTables)e.shadow.tables[name]={rows:0,digest:digestCutoverManifest([])}
+  e.targetLayout=layout
+  const tables=layout===nativeSupersessionHistoryLayout?nativeSupersessionHistoryTables:nativeHistoryTables
+  for(const name of tables)e.shadow.tables[name]={rows:0,digest:digestCutoverManifest([])}
   return e
 }
 test('only the complete reviewed PostgreSQL-only inventory may be added to a fresh V33 shadow',()=>{
@@ -155,7 +156,7 @@ test('nonempty native history or unsupported empty claims require separate prese
     /Invalid rehearsal coverage/)
 })
 test('synthetic inventory reads counts for every reviewed native table but never any data rows',async()=>{
-  const e=nativeFixture()
+  const e=nativeFixture(nativeSupersessionHistoryLayout)
   const source={prepare:()=>({all:()=>names.map(name=>({name}))})}
   const inspected=new Set()
   let nonempty
@@ -167,9 +168,24 @@ test('synthetic inventory reads counts for every reviewed native table but never
     return {rows:[{count:match[1]===nonempty?1:0}]}
   }}
   const result=await inspectSyntheticInventory(source,target,{agenda_entries:1})
-  assert.deepEqual(result.targetOnlyNative,nativeHistoryTables)
-  assert.ok(nativeHistoryTables.every(name=>inspected.has(name)))
+  assert.deepEqual(result.targetOnlyNative,nativeSupersessionHistoryTables)
+  assert.ok(nativeSupersessionHistoryTables.every(name=>inspected.has(name)))
   assert.equal(result.verified,1)
-  nonempty='campaign_register_audit'
-  await assert.rejects(()=>inspectSyntheticInventory(source,target,{agenda_entries:1}),/preserve separately: campaign_register_audit/)
+  nonempty='campaign_register_supersessions'
+  await assert.rejects(()=>inspectSyntheticInventory(source,target,{agenda_entries:1}),/preserve separately: campaign_register_supersessions/)
+})
+
+test('0045 inventory explicitly adds an empty append-only supersession table and is not interchangeable with 0044',()=>{
+  const e=nativeFixture(nativeSupersessionHistoryLayout)
+  assert.deepEqual(inspectHistoryCutoverEvidence(e,{requiredTargetLayout:nativeSupersessionHistoryLayout}),{
+    status:'evidence-aligned-not-authorized',
+    tables:{source:68,shadow:77,boundedOperational:4,archiveOnlyGoogle:6,nativeTargetOnly:11},blockers:[],
+  })
+  assert.deepEqual(inspectHistoryCutoverEvidence(nativeFixture(),{requiredTargetLayout:nativeSupersessionHistoryLayout}).blockers,
+    [{code:'unreviewed-or-unexpected-target-layout'}])
+  assert.deepEqual(inspect({...e,targetLayout:nativeHistoryLayout}).blockers,[{code:'unreviewed-table-inventory'}])
+  e.shadow.tables.campaign_register_supersessions={rows:1,digest:sha('d')}
+  assert.deepEqual(inspect(e).blockers,[{code:'native-shadow-history-not-empty-preserve-separately',table:'campaign_register_supersessions'}])
+  delete e.shadow.tables.campaign_register_supersessions
+  assert.deepEqual(inspect(e).blockers,[{code:'unreviewed-table-inventory'}])
 })

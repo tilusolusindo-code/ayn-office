@@ -11,7 +11,7 @@ const calendarResponse = (calendar: typeof ownedCalendar | typeof sharedCalendar
   id: calendar.id, summary: calendar.name, timeZone: calendar.timeZone, accessRole,
 })
 
-export function googleFixture(origin: string, user = 'assistant', email = testEmail(user)) {
+export function googleFixture(origin: string, user = 'assistant', email = testEmail(user), calendar = ownedCalendar) {
   const challenges = new Map<string, string>()
   const completed: string[] = []
   const revoked: string[] = []
@@ -59,20 +59,20 @@ export function googleFixture(origin: string, user = 'assistant', email = testEm
     if (url.origin === 'https://www.googleapis.com' && url.pathname.startsWith('/calendar/v3/users/me/calendarList')
       && request.headers.get('Authorization') === 'Bearer refreshed') {
       const id = decodeURIComponent(url.pathname.split('/').at(-1) ?? '')
-      if (id === ownedCalendar.id) return Response.json(calendarResponse(ownedCalendar, 'owner'))
+      if (id === calendar.id) return Response.json(calendarResponse(calendar, 'owner'))
       if (id === sharedCalendar.id) return Response.json(calendarResponse(sharedCalendar, 'writer'))
       if (id !== 'calendarList' || url.searchParams.get('minAccessRole') !== 'owner') return new Response(null, { status: 404 })
       if (url.searchParams.get('pageToken') === 'page-two') return Response.json({ items: [] })
       return Response.json({
-        items: [calendarResponse(ownedCalendar, 'owner'), calendarResponse(sharedCalendar, 'writer')],
+        items: [calendarResponse(calendar, 'owner'), calendarResponse(sharedCalendar, 'writer')],
         nextPageToken: 'page-two',
       })
     }
     if (url.origin === 'https://www.googleapis.com' && url.pathname.startsWith('/calendar/v3/calendars/')
       && request.headers.get('Authorization') === 'Bearer refreshed') {
       if (offlineEvents) return new Response(null, { status: 503 })
-      const [, calendar, resource, eventId] = url.pathname.split('/').slice(3)
-      if (decodeURIComponent(calendar ?? '') !== ownedCalendar.id || resource !== 'events') {
+      const [, calendarPath, resource, eventId] = url.pathname.split('/').slice(3)
+      if (decodeURIComponent(calendarPath ?? '') !== calendar.id || resource !== 'events') {
         return new Response(null, { status: 404 })
       }
       if (request.method === 'GET' && !eventId) {

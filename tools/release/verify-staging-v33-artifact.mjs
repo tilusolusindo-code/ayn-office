@@ -15,6 +15,7 @@ export const stagingV33MigrationNames=Object.freeze([
   '0042_campaign_source_links.sql',
   '0043_annual_agenda_download_audit.sql',
   '0044_annual_cash_classification_preview.sql',
+  '0045_campaign_plan_supersession.sql',
 ])
 const stage=Object.freeze({
   environment:'private-staging',
@@ -24,7 +25,7 @@ const stage=Object.freeze({
   applicationRole:'ayn_staging_iam_agenda',
 })
 const capabilities=Object.freeze(['campaignRegister','annualCashClassification','gisCatalogActivityCounts','annualAgendaLifecycle',
-  'campaignSourceLinks','annualAgendaDownloadAudit','annualCashClassificationPreview'])
+  'campaignSourceLinks','annualAgendaDownloadAudit','annualCashClassificationPreview','campaignPlanSupersession'])
 const controls=Object.freeze(['catalogProbeReadOnly','noProductionChanges','noHistoricalOrRealDataImport','noRoleEscalation',
   'cashClassificationPublishDisabled'])
 const expectedReceiptFields=['version','sourceCommit','observedAt','target','migrationOrder','migrations','capabilities','controls']
@@ -54,7 +55,7 @@ export function verifyStagingV33Artifact(config,expectedAccess,expectedSource,re
   }:config
   checks.push(...verifyStagingBaselineArtifact(baseline,expectedAccess).checks)
 
-  if (!exact(receipt,expectedReceiptFields)||receipt.version!==2) {
+  if (!exact(receipt,expectedReceiptFields)||receipt.version!==3) {
     return {status:'blocked',checks:[...checks,'invalid-migration-receipt']}
   }
   if (!exact(expectedSource,['sourceCommit','migrations'])||!code(expectedSource.sourceCommit,40)

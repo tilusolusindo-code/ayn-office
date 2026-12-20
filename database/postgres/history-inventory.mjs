@@ -19,17 +19,24 @@ const reviewed = Object.fromEntries(Object.entries(scope).flatMap(([domain,names
 const sourceOnly = new Set(scope.simulator)
 export const legacyHistoryLayout='legacy-d1-postgres-v1'
 export const nativeHistoryLayout='postgres-v33-0038-0044'
+export const nativeSupersessionHistoryLayout='postgres-v33-0038-0045'
 // These are new PostgreSQL runtime history, never present in a D1 snapshot.
 // An independently used PostgreSQL target must be backed up/reconciled separately;
 // its native rows cannot be excluded by relabeling or deleted to pass this gate.
 export const nativeHistoryTables=Object.freeze(tokenize(`campaign_registers campaign_register_plans campaign_register_audit
   finance_annual_cash_classifications annual_agenda_drafts annual_agenda_review_requests annual_agenda_reviews annual_agenda_finals
   campaign_register_source_links annual_agenda_download_audit`))
+export const nativeSupersessionHistoryTables=Object.freeze([...nativeHistoryTables,'campaign_register_supersessions'])
+export function nativeHistoryTablesFor(targetLayout) {
+  if (targetLayout===nativeHistoryLayout) return nativeHistoryTables
+  if (targetLayout===nativeSupersessionHistoryLayout) return nativeSupersessionHistoryTables
+  return []
+}
 const restartOnly = new Set(tokenize('sessions google_calendar_connections google_oauth_states google_calendar_pull push_browser_subscriptions push_demo_deliveries push_demo_devices push_demo_preferences'))
 
 export function auditHistoryInventory(sourceTables,targetTables,coverage,{targetLayout=legacyHistoryLayout}={}) {
-  assert.ok([legacyHistoryLayout,nativeHistoryLayout].includes(targetLayout),'Unknown target history layout')
-  const expectedNative=targetLayout===nativeHistoryLayout?nativeHistoryTables:[]
+  assert.ok([legacyHistoryLayout,nativeHistoryLayout,nativeSupersessionHistoryLayout].includes(targetLayout),'Unknown target history layout')
+  const expectedNative=nativeHistoryTablesFor(targetLayout)
   const from=new Set(sourceTables)
   const to=new Set(targetTables)
   const exercised=Object.keys(coverage)
@@ -62,7 +69,8 @@ export async function inspectSyntheticInventory(source,target,coverage) {
   const sqlite=source.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT GLOB 'sqlite_*'").all()
   const pg=(await target.query("SELECT table_name AS name FROM information_schema.tables WHERE table_schema='ayn_office' AND table_type='BASE TABLE'")).rows
   const targetTables=pg.map(x=>x.name)
-  const targetLayout=nativeHistoryTables.some(name=>targetTables.includes(name))?nativeHistoryLayout:legacyHistoryLayout
+  const targetLayout=targetTables.includes('campaign_register_supersessions')?nativeSupersessionHistoryLayout
+    :nativeHistoryTables.some(name=>targetTables.includes(name))?nativeHistoryLayout:legacyHistoryLayout
   const result=auditHistoryInventory(sqlite.map(x=>x.name),targetTables,coverage,{targetLayout})
   // These tables may contain reusable credentials, sessions or consent state. Check emptiness only.
   for(const name of restartOnly) {

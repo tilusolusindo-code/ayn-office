@@ -10,9 +10,9 @@ Satu baris berbobot satu. Selesai = 1; sebagian selesai/parsial = 0,5; belum dik
 | V2 | 14 | 7 | 4 | 0 | 3 | 9 | 64% |
 | V3 | 17 | 7 | 4 | 0 | 6 | 9 | 53% |
 | V3.1 | 9 | 0 | 8 | 0 | 1 | 4 | 44% |
-| V3.2 | 4 | 1 | 3 | 0 | 0 | 2,5 | 63% |
+| V3.2 | 4 | 2 | 2 | 0 | 0 | 3 | 75% |
 | V3.3 | 11 | 0 | 11 | 0 | 0 | 5,5 | 50% |
-| Total | 85 | 35 | 35 | 0 | 15 | 52,5 | 62% |
+| Total | 85 | 36 | 34 | 0 | 15 | 53 | 62% |
 
 
 ## Bukti yang ditambahkan setelah laporan baseline
@@ -123,7 +123,7 @@ Lihat [roadmap](V2_V3_PRODUCT_ROADMAP.md), [HANDOFF](HANDOFF.md), [kontrak Codex
 | ID | Kriteria penerimaan | Status, skor, dan bukti |
 | --- | --- | --- |
 | C01 | Ruang kampanye sintetis punya register kegiatan/kunjungan, periode dan status terpisah. Menautkan ke Agenda/Tugas/lokasi yang diizinkan tanpa copy data privat; kampanye tidak otomatis membuat kegiatan PORA. | Parsial, 0,5: register/mandat GET lokal teruji dengan fixture PostgreSQL, scope dan pagination. GET konteks lokasi kampanye dari PORA teruji dengan RLS dan relasi event persis. GET per-entri tersedia untuk tautan eksplisit Agenda kantor/Tugas dengan izin sumber diperiksa ulang. 0042/HTTP/UI menambah asosiasi native append-only Agenda kantor/Tugas dengan irisan izin yang diperiksa ulang. Belum ada lineage lokasi tiap kunjungan, data nyata, atau UAT staging. |
-| C02 | Petugas berizin mencatat rencana, realisasi dan bukti kunjungan nonpersonal. Perubahan status/mandat, hasil edit dan retry tercatat; pengulangan submit tidak menggandakan kunjungan. | Parsial, 0,5: transaksi fixture lokal mencatat realisasi/audit append-only dengan mandat efektif. Retry identik tidak menulis ulang; konflik payload/aktor ditolak. POST fixture dan proyeksi register sebelum filter teruji di bridge. Pembuatan rencana, pembatalan dan realisasi diuji pada kandidat native PostgreSQL 0038 dengan audit, idempotensi dan penolakan keputusan terminal yang bertentangan; perubahan nonterminal lanjutan, tautan sumber operasional dan UAT belum diverifikasi. |
+| C02 | Petugas berizin mencatat rencana, realisasi dan bukti kunjungan nonpersonal. Perubahan status/mandat, hasil edit dan retry tercatat; pengulangan submit tidak menggandakan kunjungan. | Selesai untuk fungsi lokal: role/sesi/mandat native memeriksa pembuatan rencana, realisasi, bukti nonpersonal dan pembatalan. Penggantian rencana terbuka 0045 menyimpan versi asal dan audit, menolak terminal, rollback bila pengganti gagal, dan retry tidak menggandakan. PostgreSQL/Hono dan Chromium desktop/mobile lulus. Belum staging/UAT fisik. |
 | C03 | Peta menampilkan jumlah kegiatan per area/periode dan, jika heatmap diaktifkan, intensitas **kegiatan**, bukan elektabilitas. Cakupan/pemerataan kunjungan menampilkan penyebut yang eksplisit (wilayah dalam rencana yang sebanding), yang dikunjungi, nol kunjungan serta data tanpa lokasi. Filter periode/regresi total diuji dengan fixture V3.1. | Parsial, 0,5: helper offline mengukur area rencana yang punya aktivitas sintetis tercatat, dengan periode dan paket batas ber-checksum, nol dan alasan tidak terpetakan. Bukan kunjungan terverifikasi; API, tampilan dan data operasional belum tersedia. |
 | C04 | Pengelola dapat merekonsiliasi rencana vs realisasi dari ringkasan ke sumber berizin; jumlah berbeda atau data belum lengkap ditandai; tidak ada aksi otomatis atau pembukaan data lintas kampanye/mandat. | Selesai untuk fungsi lokal: UI dan GET PostgreSQL native menyediakan ringkasan cohort WIB tanpa batas halaman serta drill sumber entri eksplisit. Mandat diverifikasi, data belum konsisten tidak dihitung sebagai realisasi, nol sah dibedakan dari ditolak. PGlite dan Chromium desktop/mobile lulus; bukan staging/UAT fisik. |
 

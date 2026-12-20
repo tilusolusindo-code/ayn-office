@@ -1,3 +1,4 @@
+import {CampaignRuntimeSupersession} from './campaign-runtime-supersession'
 import {CampaignRuntimeSourceLinks} from './campaign-runtime-source-links'
 import {CampaignReconciliationPanel} from './campaign-reconciliation-panel'
 import {
@@ -30,16 +31,18 @@ const stamp=(text:string)=>{
 }
 const prefix=(m:AccessMandate)=>'/api/v1/workspaces/'+encodeURIComponent(m.workspaceId)+'/mandates/'+encodeURIComponent(m.id)+'/campaigns'
 
-export function CampaignRuntimePanel({mandate,enabled}:{mandate:AccessMandate;enabled:boolean}) {
+export function CampaignRuntimePanel({mandate,enabled,supportsPlanSupersession=false}:{
+  mandate:AccessMandate;enabled:boolean;supportsPlanSupersession?:boolean;
+}) {
   const allowed=mandate.divisionId===null&&((mandate.eventId===null&&(mandate.role==='owner'||mandate.role==='assistant'))||
     (mandate.eventId!==null&&mandate.role==='event_lead'))
   if(!enabled||!allowed)return null
-  return <RuntimeCampaignScope key={mandate.workspaceId+'/'+mandate.id} mandate={mandate}/>
+  return <RuntimeCampaignScope key={mandate.workspaceId+'/'+mandate.id} mandate={mandate} supportsPlanSupersession={supportsPlanSupersession}/>
 }
 
 export default CampaignRuntimePanel
 
-function RuntimeCampaignScope({mandate}:{mandate:AccessMandate}) {
+function RuntimeCampaignScope({mandate,supportsPlanSupersession}:{mandate:AccessMandate;supportsPlanSupersession:boolean}) {
   const [campaignId,setCampaignId]=useState('')
   const [search,setSearch]=useState<Search>()
   const [message,setMessage]=useState<{text:string;error:boolean}>()
@@ -189,12 +192,12 @@ function RuntimeCampaignScope({mandate}:{mandate:AccessMandate}) {
       }}>Periksa register tanpa mengulang</button>}
     </aside>}
     {search&&<RuntimeCampaignEntries key={search.revision} scope={search} mandate={mandate} root={root}
-      disabled={!!pending} stageCommand={validateCommand}/>}
+      disabled={!!pending} stageCommand={validateCommand} supportsPlanSupersession={supportsPlanSupersession}/>}
   </DeskSection>
 }
 
-function RuntimeCampaignEntries({scope,mandate,root,disabled,stageCommand}:{
-  scope:Search;mandate:AccessMandate;root:string;disabled:boolean
+function RuntimeCampaignEntries({scope,mandate,root,disabled,stageCommand,supportsPlanSupersession}:{
+  scope:Search;mandate:AccessMandate;root:string;disabled:boolean;supportsPlanSupersession:boolean
   stageCommand:(campaignId:string,input:unknown,summary:string)=>void
 }) {
   const [cursors,setCursors]=useState<NonNullable<CampaignPage['next']>[]>([])
@@ -257,6 +260,8 @@ function RuntimeCampaignEntries({scope,mandate,root,disabled,stageCommand}:{
             <CampaignReconciliationPanel workspaceId={mandate.workspaceId} mandateId={mandate.id} campaignId={campaignId}
               from={filter.from} toExclusive={filter.toExclusive} kind={filter.kind} entryId={entry.id}/>
           </>}
+          {!disabled&&supportsPlanSupersession&&<CampaignRuntimeSupersession workspaceId={mandate.workspaceId} mandateId={mandate.id}
+            campaignId={campaignId} entry={entry} canEdit={entry.status==='planned'} onSaved={result.refresh}/>}
           {entry.status==='planned'&&<details>
             <summary>Kelola rencana</summary>
             <form aria-label={'Realisasi '+entry.title} onSubmit={event=>complete(event,entry)}>
