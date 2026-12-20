@@ -26,6 +26,8 @@ test('metadata probe distinguishes old staging, actual limited catalog shape, an
     await db.exec('CREATE ROLE ayn_app_staging LOGIN INHERIT; GRANT ayn_staging_iam_agenda TO ayn_app_staging')
     const old=(await db.query(probe)).rows[0]
     assert.equal(old.direct_staging_role,false)
+    assert.equal(old.runtime_effective_user,old.runtime_session_user)
+    assert.notEqual(old.runtime_session_user,'ayn_app_staging')
     assert.equal(old.shape_matches,false)
     assert.equal(old.relations.gis_catalog_observations,false)
     assert.equal(old.available.gisCatalogActivityCounts,false)
@@ -35,6 +37,9 @@ test('metadata probe distinguishes old staging, actual limited catalog shape, an
     assert.equal(writeTx.shape_matches,false)
     const exact=await readRestricted()
     assert.equal(exact.direct_staging_role,false,'SET ROLE is deliberately not an authenticated staging login')
+    assert.equal(exact.runtime_effective_user,'ayn_app_staging')
+    assert.equal(exact.runtime_session_user,old.runtime_session_user)
+    assert.notEqual(exact.runtime_session_user,exact.runtime_effective_user)
     assert.equal(exact.shape_matches,false)
     assert.equal(exact.read_only_transaction,true)
     assert.equal(exact.immutable_relations,true)

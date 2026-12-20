@@ -75,7 +75,9 @@ WITH expected_relations(name) AS (
       FROM resolved_relations WHERE name='campaign_entry_catalog_bindings'
     ),false) AS campaign_binding_no_direct_insert
 )
-SELECT 'catalog-check-only-not-release-authorization' AS scope, flags.*, governance.*, functions.*,
+SELECT 'catalog-check-only-not-release-authorization' AS scope,
+  session_user::text AS runtime_session_user, current_user::text AS runtime_effective_user,
+  flags.*, governance.*, functions.*,
   direct_staging_role AND read_only_transaction AND immutable_relations AND all_executable
     AND cash_classification_read_only AND audit_bounded_insert AND gis_observation_bounded_insert AND campaign_binding_no_direct_insert AS shape_matches
 FROM flags CROSS JOIN governance CROSS JOIN functions;

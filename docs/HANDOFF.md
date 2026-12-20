@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Pembagian Codex/Dot dan gerbang staging v6 · 20 Desember 2026 WIB
+
+[Handoff promosi](STAGING_PROMOTION_HANDOFF.md): Codex menangani backup aktual PostgreSQL/Storage dan restore terisolasi di branch tersendiri. Dot mengunci receipt v6 pada dua identitas PostgreSQL yang teramati (`session_user`, `current_user`) dan membedakan login aplikasi dari grup grant NOLOGIN. Delapan tes perubahan lulus; tidak mengulang suite aplikasi atau backup. Artefak `b435310` tidak berubah. Promosi tetap menunggu bukti restore aktual dan probe autentik; staging `3e206fe`, production **NO-GO**.
+
 ## Backup staging tanpa biaya · 20 Desember 2026 WIB
 
 [Prosedur dan bukti](STAGING_RP0_BACKUP_RESTORE.md): dua error dashboard berasal dari inspeksi katalog dan percobaan role pada latihan. Restore logis sintetis lulus (68 tabel, 115 kebijakan dan satu checksum objek). Backup sumber dan restore Storage aktual masih membutuhkan akses staging privat yang sah; receipt login runtime belum ada. Kandidat `b435310` belum dipromosikan; staging `3e206fe` dan production **NO-GO**.

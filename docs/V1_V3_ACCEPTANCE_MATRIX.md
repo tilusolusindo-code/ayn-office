@@ -1,6 +1,6 @@
 # Matriks penerimaan AYN Office V1–V3.3 · 85 kriteria
 
-**Cakupan bukti:** roadmap dasar `379bd72`; bukti lokal terbaru dari batch penerimaan di atas `4a82b4e`, termasuk overlay frontend Codex yang dipertahankan. Kandidat yang aktif di staging privat tetap `3e206fe`; fitur lokal baru belum dipromosikan. Bukti browser/API lokal dan redirect anonim terverifikasi. UAT autentik PWA Android sebagai Pimpinan lulus pada cakupan yang dicatat; role/perangkat lain dan gerbang produksi tetap terpisah. Regresi menyeluruh masih terbuka; timeout lokal tidak dihitung sebagai lulus. Production **NO-GO**; pekerjaan sintetis tidak mengesahkan data nyata, konfigurasi penyedia, atau jadwal cloud.
+**Cakupan bukti:** roadmap dasar `379bd72`; bukti lokal terbaru dari batch penerimaan di atas `4a82b4e`, termasuk overlay frontend Codex yang dipertahankan. Kandidat yang aktif di staging privat tetap `3e206fe`; fitur lokal baru belum dipromosikan. Bukti browser/API lokal dan redirect anonim terverifikasi. UAT autentik PWA Android sebagai Pimpinan lulus pada cakupan yang dicatat; role/perangkat lain dan gerbang produksi tetap terpisah. Regresi kandidat lokal mencakup 125 file/384 skenario dalam beberapa bagian dan dua kegagalan awal ditutup lewat uji ulang terarah; bukan satu run hijau pada SHA final. Regresi kandidat terpromosi dan UAT lintas peran masih terbuka; timeout tidak dihitung sebagai lulus. Production **NO-GO**; pekerjaan sintetis tidak mengesahkan data nyata, konfigurasi penyedia, atau jadwal cloud.
 
 Satu baris berbobot satu. Selesai = 1; sebagian selesai/parsial = 0,5; belum dikerjakan/terblokir = 0; bulatkan ke persen terdekat. Nomor dua digit dan judul baseline dipertahankan dari laporan *AYN Office – Roadmap dan Bukti V1–V3* (acuan `f3449e5`); awalan versi membedakan nomor berulang. Judul V3.x di tabel baseline adalah nomenklatur lama, bukan ruang lingkup baru G/C/A. Skor ini ukuran penerimaan berbasis bukti, bukan kesiapan produksi.
 
@@ -16,6 +16,8 @@ Satu baris berbobot satu. Selesai = 1; sebagian selesai/parsial = 0,5; belum dik
 
 
 ## Bukti yang ditambahkan setelah laporan baseline
+
+- [Gerbang staging v6](STAGING_PROMOTION_HANDOFF.md): 8/8 uji probe dan pemeriksa artefak di lokal. Login asli dibedakan dari grup grant dan `SET ROLE` tidak boleh menjadi receipt. Ini memperjelas bukti untuk V1-26, V3-04 dan V3-17; tidak menaikkan skor atau menutup V3-05. Backup/restore aktual ditangani Codex di branch terpisah; tidak ada perubahan cloud.
 
 - [UAT pemilik 11.05 WIB](V1_V3_PHYSICAL_UAT_2026-12-20.md#uat-android-pwa--analytics-agenda-1105-wib): 20 Desember 2026, 11.05 WIB: pemilik menguji PWA Android sambil login dengan mandat Pimpinan pada UAT kandidat staging `3e206fe` (label build di HP tidak dilaporkan terpisah). Laporan Eksekutif tampil; harian 20 Desember = 2, bulanan Desember = 2, kuartal IV = 2, tahunan 2026 = 2. Dark mode dan filter periode berfungsi. Ini bukti positif fisik atas skenario/pengguna tersebut; bukan uji iPhone, mandat PA/lintas workspace, pesan gagal, jumlah bucket, fokus keyboard, atau hasil snapshot terjadwal.
 

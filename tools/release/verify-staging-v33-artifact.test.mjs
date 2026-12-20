@@ -31,11 +31,12 @@ const source={
 const isoNow='2026-12-20T08:00:00.000Z'
 const now=Date.parse(isoNow)
 const receipt=()=>({
-  version:5,sourceCommit:source.sourceCommit,observedAt:isoNow,migrations:{...source.migrations},
+  version:6,sourceCommit:source.sourceCommit,observedAt:isoNow,migrations:{...source.migrations},
   migrationOrder:[...stagingV33MigrationNames],
   target:{
     environment:'private-staging',worker:'ayn-office-postgres-staging',hyperdriveId:'150d76123c9341019f239602b89a05c0',
-    supabaseProject:'nscbitmsewmixfcojaka',applicationRole:'ayn_staging_iam_agenda',
+    supabaseProject:'nscbitmsewmixfcojaka',grantRole:'ayn_staging_iam_agenda',
+    runtimeSessionUser:'ayn_app_staging',runtimeEffectiveUser:'ayn_app_staging',
   },
   controls:{catalogProbeReadOnly:true,noProductionChanges:true,noHistoricalOrRealDataImport:true,noRoleEscalation:true,cashClassificationPublishDisabled:true,gisCatalogObservationCaptureDisabled:true,campaignEntryCatalogBindingDisabled:true},
   capabilities:{campaignRegister:true,annualCashClassification:true,gisCatalogActivityCounts:true,annualAgendaLifecycle:true,
@@ -62,8 +63,26 @@ test('optional V33 mode still rejects provider/fixture/preview/Cron drift and wr
   }
   assert.ok(verify({...config(),triggers:{crons:['* * * * *']},previewUrls:true}).checks.includes('unexpected-config-fields'))
   const good=receipt()
-  for(const badTarget of [{environment:'production'},{applicationRole:'postgres'},{hyperdriveId:'a'.repeat(32)},{supabaseProject:'other'}]) {
+  for(const badTarget of [{environment:'production'},{grantRole:'postgres'},{hyperdriveId:'a'.repeat(32)},{supabaseProject:'other'}]) {
     assert.ok(verify(config(),{...good,target:{...good.target,...badTarget}}).checks.includes('migration-target-or-role-mismatch'))
+  }
+})
+
+test('requires separately recorded authenticated and effective PostgreSQL identities',()=>{
+  const data=receipt()
+  const unbound={...data.target}
+  delete unbound.runtimeSessionUser
+  delete unbound.runtimeEffectiveUser
+  assert.ok(verify(config(),{...data,target:unbound}).checks.includes('migration-target-or-role-mismatch'))
+  for(const [session,effective] of [
+    ['postgres','ayn_app_staging'],
+    ['ayn_app_staging','ayn_staging_iam_agenda'],
+    ['ayn_push_staging_login','ayn_push_staging_login'],
+    ['ayn_staging_iam_agenda','ayn_staging_iam_agenda'],
+  ]) {
+    assert.deepEqual(verify(config(),{...data,target:{...data.target,runtimeSessionUser:session,runtimeEffectiveUser:effective}}),{
+      status:'blocked',checks:['migration-target-or-role-mismatch'],
+    })
   }
 })
 
@@ -96,6 +115,7 @@ test('rejects forged variants, stale receipts, replaced SQL checksums, missing f
     [{capabilities:{...base.capabilities,campaignEntryCatalogBindingSchemaAndGrants:false}},'capability-or-safety-evidence-incomplete'],
     [{controls:{...base.controls,campaignEntryCatalogBindingDisabled:false}},'capability-or-safety-evidence-incomplete'],
     [{version:4},'invalid-migration-receipt'],
+    [{version:5},'invalid-migration-receipt'],
     [{capabilities:{...base.capabilities,campaignSourceLinks:false}},'capability-or-safety-evidence-incomplete'],
     [{capabilities:{...base.capabilities,cashProofVerified:true}},'capability-or-safety-evidence-incomplete'],
   ]) assert.ok(verify(config(),{...base,...changes}).checks.includes(reason),reason)

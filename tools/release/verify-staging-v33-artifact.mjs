@@ -26,7 +26,9 @@ const stage=Object.freeze({
   worker:'ayn-office-postgres-staging',
   hyperdriveId:'150d76123c9341019f239602b89a05c0',
   supabaseProject:'nscbitmsewmixfcojaka',
-  applicationRole:'ayn_staging_iam_agenda',
+  grantRole:'ayn_staging_iam_agenda',
+  runtimeSessionUser:'ayn_app_staging',
+  runtimeEffectiveUser:'ayn_app_staging',
 })
 const capabilities=Object.freeze(['campaignRegister','annualCashClassification','gisCatalogActivityCounts','annualAgendaLifecycle',
   'campaignSourceLinks','annualAgendaDownloadAudit','annualCashClassificationPreview','campaignPlanSupersession','gisCatalogObservationSchemaAndGrants','campaignEntryCatalogBindingSchemaAndGrants'])
@@ -41,7 +43,7 @@ const maxAgeMs=24*60*60*1000
 
 /**
  * Offline check for an optional V3.3 candidate. Input must be obtained from a
- * separately verified staging role/read-only catalog probe and reviewed source.
+ * separately verified direct staging login/read-only catalog probe and reviewed source.
  * A structurally matching receipt is not proof that migrations ran in Cloudflare
  * or PostgreSQL, that a receipt is authentic, or that deployment is authorized.
  * Cash classification preview is read-only; this receipt cannot verify a bank
@@ -62,7 +64,7 @@ export function verifyStagingV33Artifact(config,expectedAccess,expectedSource,re
   }:config
   checks.push(...verifyStagingBaselineArtifact(baseline,expectedAccess).checks)
 
-  if (!exact(receipt,expectedReceiptFields)||receipt.version!==5) {
+  if (!exact(receipt,expectedReceiptFields)||receipt.version!==6) {
     return {status:'blocked',checks:[...checks,'invalid-migration-receipt']}
   }
   if (!exact(expectedSource,['sourceCommit','migrations'])||!code(expectedSource.sourceCommit,40)
