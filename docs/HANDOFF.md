@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Staging terkini · `7019cfb`
+
+Aplikasi privat 100% pada `b8d42230-086a-4373-9257-da7d5b597db7`, deployment `21c494bf-9c28-4fe9-87d1-0f915d18e43e`. Tujuh rute anonim meminta Access; TOTP, binding, batas biaya dan isolasi tetap. [Bukti, rollback staging, dan retest HP](V2_V3_STAGING_UAT_2026-12-20.md). [Acceptance criteria](V2_V3_PRODUCT_ROADMAP.md) menandai milestone parsial dan yang belum tersedia. Production NO-GO.
+
 ## V3 · penelusuran sumber dokumen
 
 Detail dokumen kini dapat memeriksa metadata versi template asli dengan tindakan eksplisit. API riwayat yang sudah ada memeriksa mandat, workspace dan kerahasiaan. Hanya judul, versi dan tanggal yang terbukti persis dimuat; saat ditolak atau tidak ditemukan, UI tidak menampilkan versi pengganti atau isi template. 3 tes unit dan 2 browser sintetis lulus; tidak mengulang Storage. Ini melengkapi sebagian jejak Digital Secretariat, bukan pengganti antivirus, OCR, ataupun bukti pengamanan unggahan production.
