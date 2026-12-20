@@ -85,3 +85,5 @@ export * from './campaign-reconciliation-runtime'
 export * from './annual-agenda-download'
 export * from './annual-agenda-comparison'
 export * from './campaign-runtime-supersession'
+
+export * from './annual-pora-coverage'

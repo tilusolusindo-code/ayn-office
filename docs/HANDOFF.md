@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Completion Sprint · cakupan tahunan LPJ PORA native
+
+A07: `GET …/analytics/annual-pora-coverage?mandateId=…&year=…` terpasang pada profil development opt-in V3.3; tidak memerlukan migrasi baru. Pimpinan melihat LPJ final vs buku kini dan selisih RAB/buku per kegiatan. PA hanya melihat status dan jumlah. Tahun berdasarkan mulai WIB dan masa pengamatan server; cohort status saat ini bukan replay as-of. Tidak menerbitkan saldo kas, menulis histori, atau menambahkan aktivasi jadwal. Panel on-demand memakai desain kandidat. PGlite/HTTP 3 tes termasuk Worker sebenarnya dan flag off, 3 regresi fixture, Chromium desktop/mobile 2/2; typecheck/build, budget awal 110.938 B JS / 6.279 B CSS gzip. A07 tetap parsial dan matriks **53/85 (62%)**. Staging belum diubah dan production tetap NO-GO.
+
 ## Completion Sprint · C02 penggantian rencana dan regresi
 
 0045 menambah supersession atomik: rencana asal dipertahankan dengan audit pembatalan dan pointer pengganti, tidak mewariskan tautan, terminal tidak dapat diubah, gagal membuat pengganti me-rollback semua, retry manapun tetap idempoten. Scope mandat aktif dan jalur kandidat default off. 3 SQL + 3 HTTP, 2 Chromium panel, dan 2 Chromium workspace gabungan lulus. C02 ditutup untuk cakupan lokal; [matriks](V1_V3_ACCEPTANCE_MATRIX.md) **53/85 (62%)**. Preflight/cutover kini membedakan layout 0044 vs 0045; latihan exact 0045 lulus 48 tabel legacy, 5 objek privat, 11 tabel native target-only kosong, rollback database/file, sumber tetap utuh.

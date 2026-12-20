@@ -1,3 +1,4 @@
+import {AnnualPoraCoverage} from './annual-pora-coverage'
 import {
   annualAgendaArtifactCommand,annualAgendaArtifactPath,annualAgendaRuntimeListPath,
   annualAgendaRuntimeListResponse,annualAgendaYear,
@@ -87,7 +88,7 @@ function AnnualAgendaScope({workspaceId,mandateId}:{workspaceId:string;mandateId
 
   if(result.status===404)return null
   const page=result.page
-  return <DeskSection title={title} kicker="Agenda kantor · WIB">
+  return <><DeskSection title={title} kicker="Agenda kantor · WIB">
     <p className="desk-page-description" id={captureHint}>Angka berasal dari Agenda kantor terjadwal, menurut tanggal mulai WIB, pada saat tangkapan. Tangkapan tidak berubah setelah disimpan; bukan bukti kelengkapan histori, Agenda pribadi, atau laporan seluruh modul.</p>
     {notice&&<p className="desk-page-description" role={notice.kind}>{notice.message}</p>}
     {result.loading?<DeskState kind="loading" title="Memuat arsip tahunan Agenda…"/>
@@ -154,4 +155,6 @@ function AnnualAgendaScope({workspaceId,mandateId}:{workspaceId:string;mandateId
       </div>
     </WorkspaceDetail>}
   </DeskSection>
+    {page&&!result.loading&&!result.error&&<AnnualPoraCoverage workspaceId={workspaceId} mandateId={mandateId}/>}
+  </>
 }

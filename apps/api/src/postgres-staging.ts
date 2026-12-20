@@ -10,6 +10,7 @@ import {campaignRuntimeRoutes} from './campaign/runtime-routes'
 import {postgresCampaignRegister} from './campaign/postgres-campaign-register'
 import {catalogGisRoutes} from './gis/catalog-gis-routes'
 import {annualCashRoutes} from './analytics/annual-cash-routes'
+import {annualPoraCoverageRoutes} from './analytics/annual-pora-coverage-routes'
 import {annualAgendaRuntimeRoutes} from './analytics/annual-agenda-runtime-routes'
 import {executiveBriefingRoutes} from './analytics/executive-briefing-routes'
 import {productionEnvironment, type PostgresProductionBindings} from './postgres-production-policy'
@@ -147,6 +148,7 @@ export function createPostgresStaging(
       postgresCampaignRegister(scopedDatabase(env,mandate)),enableV33))
     app.route('/',catalogGisRoutes(requestIdentity,database,enableV33))
     app.route('/',annualCashRoutes(requestIdentity,scopedDatabase,enableV33))
+    app.route('/',annualPoraCoverageRoutes(requestIdentity,database,enableV33))
     app.route('/',annualAgendaRuntimeRoutes(requestIdentity,database,enableV33))
     app.route('/',annualAgendaComparisonRoutes(requestIdentity,database,enableV33))
     app.route('/',annualAgendaNativeDownloadRoutes(requestIdentity,database,enableV33))

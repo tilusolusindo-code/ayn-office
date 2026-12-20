@@ -1,0 +1,44 @@
+import {expect,test} from '@playwright/test'
+import {annualAgendaRuntimeListPath} from '../../packages/contracts/src/annual-agenda-runtime'
+import {annualPoraCoveragePath} from '../../packages/contracts/src/annual-pora-coverage'
+
+test('requests scoped annual PORA coverage on demand and distinguishes LPJ values from the current book',async({page},info)=>{
+  if(info.project.name==='mobile')await page.setViewportSize({width:320,height:720})
+  const workbook={approvedBudget:'10000',acceptedIncome:'50',acceptedExpense:'5',reconciledExpense:'5'}
+  const path=new URL(annualPoraCoveragePath('ui-visual','ui-owner',2024),'http://localhost').pathname
+  let calls=0
+  await page.route(url=>url.pathname===annualAgendaRuntimeListPath('ui-visual'),route=>route.fulfill({json:{entries:[],hasMore:false,role:'owner'}}))
+  await page.route(url=>url.pathname===path,route=>{
+    calls++
+    const params=new URL(route.request().url()).searchParams
+    expect(params.get('mandateId')).toBe('ui-owner')
+    const year=Number(params.get('year'))
+    return route.fulfill({json:{
+      year,timezone:'Asia/Jakarta',from:year+'-01-01',toExclusive:(year+1)+'-01-01',
+      census:'current_completed_event_start_wib',coverage:year===2024?'lpj_incomplete':'no_eligible_events',
+      counts:year===2024?{completedEvents:2,finalLpj:1,unverifiedLpj:1}:{completedEvents:0,finalLpj:0,unverifiedLpj:0},
+      events:year===2024?[{eventId:'pora-1',eventName:'Pelatihan sintetis',programId:'Latihan',lpj:'final',reportVersion:3,finance:{
+        state:'differs_from_current_book',frozen:workbook,observed:{...workbook,acceptedExpense:'7'},
+        deltas:['acceptedExpense'],capturedAt:'2024-12-30T05:00:00.000Z',
+      }}]:[],
+      annualCash:{state:'withheld',reason:'event_snapshots_not_annual_books_and_transfer_provenance_missing'},
+    }})
+  })
+  await page.goto('/#executive-report-title')
+  await page.getByRole('button',{name:'Masuk',exact:true}).click()
+  const panel=page.getByRole('region',{name:'Cakupan LPJ tahunan PORA'})
+  await expect(panel).toBeVisible()
+  expect(calls).toBe(0)
+  await panel.getByRole('button',{name:'Lihat cakupan LPJ'}).click()
+  await expect(panel.getByText('Tidak ada kegiatan selesai pada periode ini.')).toBeVisible()
+  await panel.getByLabel('Tahun LPJ PORA').fill('2024')
+  await panel.getByRole('button',{name:'Tampilkan cakupan'}).click()
+  await expect(panel.getByText('Sebagian kegiatan belum memiliki LPJ final terverifikasi.')).toBeVisible()
+  await panel.getByText('Pelatihan sintetis · LPJ final',{exact:true}).click()
+  await expect(panel.getByText('LPJ final berbeda dari buku kini.')).toBeVisible()
+  await expect(panel.getByText(/Rp\s*7 · Buku kini/)).toBeVisible()
+  await expect(panel.getByText('Kas tahunan tidak ditampilkan sampai bukti transfer terverifikasi.')).toBeVisible()
+  await panel.getByRole('button',{name:'Tutup cakupan LPJ'}).click()
+  await expect(panel.getByLabel('Tahun LPJ PORA')).toHaveCount(0)
+  expect(calls).toBe(2)
+})
