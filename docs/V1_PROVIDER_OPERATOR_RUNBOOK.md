@@ -1,5 +1,7 @@
 # Runbook operator: satu sesi UAT Google Calendar dan Web Push
 
+> **Mandat Completion Sprint:** live, Secret dan consent ditunda sampai UAT final. Cron dilarang; contoh Cron/tick berikut adalah referensi bersyarat lama, **bukan instruksi operasional yang berlaku**. Untuk Google, ikuti [pemeriksaan izin dan pembersihan UAT](GOOGLE_UAT_CLEANUP.md) serta gunakan satu aksi manual setelah kandidat dan risiko disetujui. Akun pribadi belum disetujui.
+
 **Status: persiapan, bukan persetujuan aktivasi.** Tidak ada perubahan cloud
 yang dilakukan dengan runbook ini. Jangan ulangi instalasi PWA Android/iPhone
 atau uji Storage yang sudah lulus. Tidak menyentuh production, Rekhastha,

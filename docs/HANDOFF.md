@@ -1,5 +1,13 @@
 # Development Handoff
 
+## Completion Sprint · GIS registry dan pin Codex
+
+G01/G02: [registry Dapil sintetis](../apps/api/src/gis/fixture-boundary-registry.ts) menyimpan versi dan transisi proposal → review terpisah → publish/arsip owner secara append-only. Scope workspace/mandat/sesi, seleksi multi-batas dan akses versi lama serta penolakan lintas workspace lulus 2 tes PGlite. Fakta lokasi tidak diubah; tidak ada data atau promosi resmi, mandat per Dapil, route Worker maupun UI. [Matriks](V1_V3_ACCEPTANCE_MATRIX.md): **49,5/85 (58%)**, V3.1 **39%**. [Pin integrasi Codex](CODEX_FINAL_INTEGRATION_PIN.md) mencatat 26 blob frontend/tes dari `2b8cea0`; jangan ulang patch backend identik. Belum ada regresi kandidat akhir atau promosi staging.
+
+## Completion Sprint · Google offline sampai UAT final
+
+Pemilik menunda akun sintetis baru, Secret, consent dan live. Jangan ubah proyek, klien, kalender AYN OFFICE UAT, Cron, billing atau staging untuk pengecualian ini. Pekerjaan kode lokal tidak terblokir. [Runbook izin dan pembersihan](GOOGLE_UAT_CLEANUP.md) membatasi uji ke ID kalender/fixture yang dicatat, pencabutan grant dan rollback; akun pribadi hanya setelah persetujuan terpisah. V1-06 tetap terblokir/live ditunda; bukan syarat menahan batch backend lain.
+
 ## C04 · rekonsiliasi rencana vs realisasi fixture
 
 [Helper baca-saja](../apps/api/src/campaign/fixture-reconciliation.ts) menghitung cohort **mulai rencana WIB** per mandat/kampanye, tanpa batas halaman register. Sumber yang cocok dapat ditelusuri tanpa identitas, alamat, bukti mentah atau URL; konflik versi menahan tanggal realisasi dan diberi status parsial, bukan dihitung selesai. Empat tes PGlite terfokus lulus, termasuk 24 baris rencana, batas hari WIB, isolasi kampanye/workspace/event/sesi dan tidak ada mutasi sumber. C04 menjadi parsial: belum ada API/runtime/UI atau verifikasi histori/sumber operasional. [Matriks](V1_V3_ACCEPTANCE_MATRIX.md): 48,5/85 (57%); V3.2 50%. Kontrak GET Codex, staging dan konfigurasi cloud tidak diubah.
