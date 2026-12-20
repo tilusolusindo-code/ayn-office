@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Jalur pengembangan tanpa restore aktual · 20 Desember 2026 WIB
+
+Branch kandidat terpisah dari aplikasi aktif. [Checklist tunggal pemilik](OWNER_MANUAL_RELEASE_CHECKLIST_2026-12-20.md) menetapkan urutan berdasarkan kesiapan; tidak ada permintaan manual saat ini. Audit GPG berada di branch ops, tidak mengubah kandidat, staging atau source. Matriks dihitung ulang dari baris: **57,5/85 (68%)**, bukan status rilis. Selisih dari angka lama hanya rekonsiliasi ringkasan V3.1; tidak ada bukti yang dibatalkan atau status kriteria yang ditingkatkan. `node tools/release/verify-acceptance-matrix.mjs` memeriksa 85 ID/bobot/ringkasan; 5 uji alat lulus. Staging aktif `3e206fe`; promosi, migrasi dan production **NO-GO**.
+
 ## Integrasi PR #1 dan gerbang 0048 · 20 Desember 2026 WIB
 
 [Kandidat dan rencana rollback](STAGING_PR1_0048_RELEASE.md): empat koreksi audit Codex dipertahankan. Lint penuh, typecheck, build staging lokal, anggaran UI dan 16 uji validasi tambahan lulus; tidak mengulang 25 tes Codex. Receipt v7 kini meminta migrasi 0038–0048 dan segel LPJ yang diperiksa dari login runtime asli. Backup aktual dan UAT belum lulus; Worker aktif `3e206fe`, production **NO-GO**.

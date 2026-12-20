@@ -9,11 +9,13 @@ Satu baris berbobot satu. Selesai = 1; sebagian selesai/parsial = 0,5; belum dik
 | V1 | 30 | 22 | 3 | 0 | 5 | 23,5 | 78% |
 | V2 | 14 | 9 | 2 | 0 | 3 | 10 | 71% |
 | V3 | 17 | 7 | 4 | 0 | 6 | 9 | 53% |
-| V3.1 | 9 | 5 | 3 | 0 | 1 | 6,5 | 72% |
+| V3.1 | 9 | 3 | 5 | 0 | 1 | 5,5 | 61% |
 | V3.2 | 4 | 3 | 1 | 0 | 0 | 3,5 | 88% |
 | V3.3 | 11 | 1 | 10 | 0 | 0 | 6 | 55% |
-| Total | 85 | 47 | 23 | 0 | 15 | 58,5 | 69% |
+| Total | 85 | 45 | 25 | 0 | 15 | 57,5 | 68% |
 
+
+**Koreksi ringkasan:** hitung ulang dari 85 baris, tanpa mengubah status kriteria. V3.1 memiliki tiga selesai (G03/G04/G06), lima parsial (G01/G02/G05/G07/G08), dan satu terblokir (G09). Angka historis 58,5/85 (69%) di handoff sebelumnya tidak cocok dengan baris ini. Angka 57,5/85 (68%) adalah koreksi pencatatan, bukan regresi fitur atau kesiapan rilis. Verifikasi aritmetika: `node tools/release/verify-acceptance-matrix.mjs`.
 
 ## Bukti yang ditambahkan setelah laporan baseline
 

@@ -2,6 +2,8 @@
 
 **20 Desember 2026 WIB · [matriks 85](V1_V3_ACCEPTANCE_MATRIX.md).** Estimasi di bawah adalah waktu kerja setelah prasyarat siap, bukan SLA vendor atau janji penutupan hari ini. **Tidak ada langkah di sini yang mengizinkan Cron cloud, layanan berbayar, data nyata, perubahan Rekhastha, atau production.** Jangan kirim sandi, TOTP, OAuth/VAPID Secret, DSN, URL bertoken, data pemilih, dokumen mentah, atau dump lewat chat/Git.
 
+**Untuk urutan dan pemicu terbaru, gunakan [checklist manual konsolidasi](OWNER_MANUAL_RELEASE_CHECKLIST_2026-12-20.md).** Bagian historis “Bisa dilakukan sekarang” di bawah merupakan referensi langkah, bukan instruksi memulai UAT/backup/provider sekarang.
+
 ## Sudah diperiksa Dot — tidak perlu Anda ulang
 
 - [Staging privat `3e206fe`](https://ayn-office-postgres-staging.adityaluthfifatih.workers.dev/?build=3e206fe) terverifikasi 100%; Worker `37eb32ba-88ad-4673-8d69-a65da42c99e3`, deployment `8ed3945e-0fd8-4368-a44d-2b918b419063`. Access tetap satu akun pemilik + TOTP, preview mati, **0 Cron**, 11 binding, dan Hyperdrive HTTP/runner terpisah. Tidak ada binding/flag Google atau Web Push nyata di versi aktif; simulasi Push saja.
