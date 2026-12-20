@@ -20,6 +20,7 @@ export const stagingV33MigrationNames=Object.freeze([
   '0045_campaign_plan_supersession.sql',
   '0046_gis_catalog_observations.sql',
   '0047_campaign_entry_catalog_bindings.sql',
+  '0048_pora_report_finalized_at_ms.sql',
 ])
 const stage=Object.freeze({
   environment:'private-staging',
@@ -31,7 +32,7 @@ const stage=Object.freeze({
   runtimeEffectiveUser:'ayn_app_staging',
 })
 const capabilities=Object.freeze(['campaignRegister','annualCashClassification','gisCatalogActivityCounts','annualAgendaLifecycle',
-  'campaignSourceLinks','annualAgendaDownloadAudit','annualCashClassificationPreview','campaignPlanSupersession','gisCatalogObservationSchemaAndGrants','campaignEntryCatalogBindingSchemaAndGrants'])
+  'campaignSourceLinks','annualAgendaDownloadAudit','annualCashClassificationPreview','campaignPlanSupersession','gisCatalogObservationSchemaAndGrants','campaignEntryCatalogBindingSchemaAndGrants','poraReportFinalizationSeal'])
 const controls=Object.freeze(['catalogProbeReadOnly','noProductionChanges','noHistoricalOrRealDataImport','noRoleEscalation',
   'cashClassificationPublishDisabled','gisCatalogObservationCaptureDisabled','campaignEntryCatalogBindingDisabled'])
 const expectedReceiptFields=['version','sourceCommit','observedAt','target','migrationOrder','migrations','capabilities','controls']
@@ -64,7 +65,7 @@ export function verifyStagingV33Artifact(config,expectedAccess,expectedSource,re
   }:config
   checks.push(...verifyStagingBaselineArtifact(baseline,expectedAccess).checks)
 
-  if (!exact(receipt,expectedReceiptFields)||receipt.version!==6) {
+  if (!exact(receipt,expectedReceiptFields)||receipt.version!==7) {
     return {status:'blocked',checks:[...checks,'invalid-migration-receipt']}
   }
   if (!exact(expectedSource,['sourceCommit','migrations'])||!code(expectedSource.sourceCommit,40)

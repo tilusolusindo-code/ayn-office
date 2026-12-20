@@ -19,6 +19,10 @@ Pemilik mengonfirmasi Session Pooler `aws-1-ap-southeast-1.pooler.supabase.com:5
 
 **Tidak perlu mengecek ulang menu Connect.** Tes berikutnya cukup dari terminal yang tepercaya di Android (tanpa kredensial). Jangan mengunduh Storage untuk paket backup sampai rute database berhasil agar keduanya bisa diambil selama jendela yang sama.
 
+## Konfirmasi Android · 17.27 WIB
+
+Pemilik sudah menguji dan mendapat **TCP OK** untuk Session Pooler 5432. Jangan ulang tes TCP awal. Termux Google Play 2026.10.09 belum memiliki OpenSSL dan verifikasi repositori gagal. Pastikan waktu Android benar, gunakan repositori bawaan distribusi APK yang resmi; bila kegagalan APT bertahan, selamatkan data privat lalu pindah ke Termux resmi F-Droid jika dapat. Jangan mencampur keturunan APK/keyring, mengubah verifikasi tanda tangan atau sertifikat. Klien yang disiapkan adalah PostgreSQL 17 Debian Trixie via PRoot; lanjutkan hanya setelah TLS hostname lulus dan masukkan sandi melalui prompt. [Dokumentasi instalasi Termux](https://github.com/termux/termux-app#installation) · [Klien 17 Debian](https://packages.debian.org/trixie/postgresql-client-17) · [TLS Supabase](https://supabase.com/docs/guides/database/psql). Backup aktual tetap belum tersedia.
+
 ## Langkah operator dari Android
 
 1. Buka [proyek AYN Office](https://supabase.com/dashboard/project/nscbitmsewmixfcojaka) di browser sendiri, **Connect → Session pooler**. Siapkan **host dan port saja** untuk tes; bukan password, DSN lengkap, token atau API key. Jika meneruskan informasi ke Dot, cukup host/port yang ditampilkan.

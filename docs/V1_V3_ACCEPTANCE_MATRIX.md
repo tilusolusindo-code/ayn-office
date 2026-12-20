@@ -17,6 +17,8 @@ Satu baris berbobot satu. Selesai = 1; sebagian selesai/parsial = 0,5; belum dik
 
 ## Bukti yang ditambahkan setelah laporan baseline
 
+- [PR #1 dan rencana migrasi 0048](STAGING_PR1_0048_RELEASE.md) memperbaiki inklusi LPJ berakhir sah (A03/A06), akses arsip Agenda historis (A05/A06/A08), retry tangkapan dan tahun cakupan LPJ (A07). Ini bukti sintetis pada kandidat integrasi, bukan UAT/perubahan skor, restore aktual, atau promosi runtime.
+
 - [Gerbang staging v6](STAGING_PROMOTION_HANDOFF.md): 8/8 uji probe dan pemeriksa artefak di lokal. Login asli dibedakan dari grup grant dan `SET ROLE` tidak boleh menjadi receipt. Ini memperjelas bukti untuk V1-26, V3-04 dan V3-17; tidak menaikkan skor atau menutup V3-05. Backup/restore aktual ditangani Codex di branch terpisah; tidak ada perubahan cloud.
 
 - [UAT pemilik 11.05 WIB](V1_V3_PHYSICAL_UAT_2026-12-20.md#uat-android-pwa--analytics-agenda-1105-wib): 20 Desember 2026, 11.05 WIB: pemilik menguji PWA Android sambil login dengan mandat Pimpinan pada UAT kandidat staging `3e206fe` (label build di HP tidak dilaporkan terpisah). Laporan Eksekutif tampil; harian 20 Desember = 2, bulanan Desember = 2, kuartal IV = 2, tahunan 2026 = 2. Dark mode dan filter periode berfungsi. Ini bukti positif fisik atas skenario/pengguna tersebut; bukan uji iPhone, mandat PA/lintas workspace, pesan gagal, jumlah bucket, fokus keyboard, atau hasil snapshot terjadwal.

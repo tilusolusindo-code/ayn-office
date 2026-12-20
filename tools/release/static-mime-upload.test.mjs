@@ -12,9 +12,9 @@ test('fresh MIME-keyed uploads declare browser-compatible types and preserve byt
     '/brand/signature.webp':'image/webp','/icons/ayn-192.png':'image/png'}
   for(const [path,mime] of Object.entries(paths)){
     const entry=staticUploadEntry(path,sample)
-    const form=new FormData()
+    const form=new globalThis.FormData()
     form.append(entry.hash,staticUploadPart(entry),entry.hash)
-    const decoded=await new Response(form).formData()
+    const decoded=await new globalThis.Response(form).formData()
     const part=decoded.get(entry.hash)
     assert.equal(part.type,mime)
     assert.deepEqual(Buffer.from(await part.text(),'base64'),sample)

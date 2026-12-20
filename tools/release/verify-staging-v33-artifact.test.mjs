@@ -31,7 +31,7 @@ const source={
 const isoNow='2026-12-20T08:00:00.000Z'
 const now=Date.parse(isoNow)
 const receipt=()=>({
-  version:6,sourceCommit:source.sourceCommit,observedAt:isoNow,migrations:{...source.migrations},
+  version:7,sourceCommit:source.sourceCommit,observedAt:isoNow,migrations:{...source.migrations},
   migrationOrder:[...stagingV33MigrationNames],
   target:{
     environment:'private-staging',worker:'ayn-office-postgres-staging',hyperdriveId:'150d76123c9341019f239602b89a05c0',
@@ -40,7 +40,7 @@ const receipt=()=>({
   },
   controls:{catalogProbeReadOnly:true,noProductionChanges:true,noHistoricalOrRealDataImport:true,noRoleEscalation:true,cashClassificationPublishDisabled:true,gisCatalogObservationCaptureDisabled:true,campaignEntryCatalogBindingDisabled:true},
   capabilities:{campaignRegister:true,annualCashClassification:true,gisCatalogActivityCounts:true,annualAgendaLifecycle:true,
-    campaignSourceLinks:true,annualAgendaDownloadAudit:true,annualCashClassificationPreview:true,campaignPlanSupersession:true,gisCatalogObservationSchemaAndGrants:true,campaignEntryCatalogBindingSchemaAndGrants:true},
+    campaignSourceLinks:true,annualAgendaDownloadAudit:true,annualCashClassificationPreview:true,campaignPlanSupersession:true,gisCatalogObservationSchemaAndGrants:true,campaignEntryCatalogBindingSchemaAndGrants:true,poraReportFinalizationSeal:true},
 })
 const verify=(candidate=config(),data=receipt(),trustedSource=source)=>verifyStagingV33Artifact(candidate,access,trustedSource,data,now)
 
@@ -116,6 +116,8 @@ test('rejects forged variants, stale receipts, replaced SQL checksums, missing f
     [{controls:{...base.controls,campaignEntryCatalogBindingDisabled:false}},'capability-or-safety-evidence-incomplete'],
     [{version:4},'invalid-migration-receipt'],
     [{version:5},'invalid-migration-receipt'],
+    [{version:6},'invalid-migration-receipt'],
+    [{capabilities:{...base.capabilities,poraReportFinalizationSeal:false}},'capability-or-safety-evidence-incomplete'],
     [{capabilities:{...base.capabilities,campaignSourceLinks:false}},'capability-or-safety-evidence-incomplete'],
     [{capabilities:{...base.capabilities,cashProofVerified:true}},'capability-or-safety-evidence-incomplete'],
   ]) assert.ok(verify(config(),{...base,...changes}).checks.includes(reason),reason)

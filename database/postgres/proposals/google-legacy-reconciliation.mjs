@@ -45,7 +45,7 @@ function validate(archive) {
 
 export async function reconcileSyntheticGoogleArchive(archive,target) {
   // Keep one immutable-to-the-caller snapshot across asynchronous queries.
-  const snapshot=structuredClone(archive)
+  const snapshot=globalThis.structuredClone(archive)
   validate(snapshot)
   const {workspaceId,counts,records}=snapshot
   const subjects=[...new Set(Object.values(records).flat().map(

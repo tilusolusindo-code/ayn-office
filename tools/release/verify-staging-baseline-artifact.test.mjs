@@ -60,8 +60,8 @@ test('CLI emits only codes and never echoes inspected values or input paths',asy
     const data = fixture()
     data.env.SUPABASE_STORAGE_SECRET_KEY.value = marker
     await writeFile(path,JSON.stringify(data))
-    const cli = fileURLToPath(new URL('./verify-staging-baseline-artifact.mjs',import.meta.url))
-    const result = spawnSync(process.execPath,[cli,path],{encoding:'utf8',env:{
+    const cli = fileURLToPath(new globalThis.URL('./verify-staging-baseline-artifact.mjs',import.meta.url))
+    const result = spawnSync(globalThis.process.execPath,[cli,path],{encoding:'utf8',env:{
       AYN_VERIFIED_STAGING_ACCESS_TEAM_DOMAIN:access.teamDomain,
       AYN_VERIFIED_STAGING_ACCESS_AUDIENCE:access.audience,
     }})

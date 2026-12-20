@@ -1,4 +1,7 @@
 // Offline only. Never accepts a database URL or accesses staging.
+import { Buffer } from 'node:buffer';
+import console from 'node:console';
+import process from 'node:process';
 import assert from 'node:assert/strict';
 import { readFile, writeFile, mkdir, mkdtemp, readdir, copyFile, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';

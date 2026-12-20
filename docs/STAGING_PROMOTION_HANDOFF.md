@@ -1,6 +1,6 @@
 # Persiapan promosi staging privat · Dot dan Codex
 
-**Keputusan saat ini: HOLD staging kandidat, production NO-GO.** Build terakhir yang terverifikasi menerima trafik adalah `3e206fe`; kandidat aplikasi tetap `b43531074b714c1400f4434e2933edf19af4743d` sampai ada perubahan kode aplikasi. Perubahan tool pemeriksaan rilis ini tidak mengubah Worker, artefak, DDL, data, akses, atau binding.
+**Keputusan saat ini: HOLD staging kandidat, production NO-GO.** Kandidat setelah PR #1 memakai [urutan 0038–0048 dan receipt v7](STAGING_PR1_0048_RELEASE.md). Bagian di bawah merekam persiapan sebelumnya untuk `b435310`/v6; jangan mengambil pin historis untuk build PR #1. Build terakhir yang terverifikasi menerima trafik adalah `3e206fe`; kandidat aplikasi tetap `b43531074b714c1400f4434e2933edf19af4743d` sampai ada perubahan kode aplikasi. Perubahan tool pemeriksaan rilis ini tidak mengubah Worker, artefak, DDL, data, akses, atau binding.
 
 Uji terfokus lokal: **8/8 lulus** pada Node test dan PGlite, termasuk penolakan receipt lama, role runner, grup NOLOGIN, dan sesi administrator yang hanya mengganti role. Tidak mengulang regresi aplikasi, latihan backup, atau UAT.
 

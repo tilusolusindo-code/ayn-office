@@ -6,8 +6,8 @@ const origin='https://ayn-office-staging.example.invalid'
 const manifest=['/index.html','/assets/app-unit.js','/sw.js','/manifest.webmanifest']
 const incorrect={'content-type':'application/octet-stream','content-disposition':'attachment', 'content-security-policy':"default-src 'self'",'cache-control':'no-store','x-content-type-options':'nosniff'}
 const own=async (url,{status=200,given=incorrect,request}={})=>{
-  const handler=wrapStagingAssets({fetch:async req=>new Response(req.method==='HEAD'||status===302?null:'fixture',{status,headers:given})},manifest,origin)
-  return handler.fetch(new Request(url,request),{}, {})
+  const handler=wrapStagingAssets({fetch:async req=>new globalThis.Response(req.method==='HEAD'||status===302?null:'fixture',{status,headers:given})},manifest,origin)
+  return handler.fetch(new globalThis.Request(url,request),{}, {})
 }
 test('serves root HTML and typed assets inline without dropping security headers',async()=>{
   for(const [path,mime] of Object.entries({'/':'text/html; charset=utf-8','/index.html':'text/html; charset=utf-8','/assets/app-unit.js':'application/javascript; charset=utf-8','/manifest.webmanifest':'application/manifest+json','/sw.js':'application/javascript; charset=utf-8'})){

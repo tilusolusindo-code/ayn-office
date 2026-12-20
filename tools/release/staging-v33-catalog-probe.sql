@@ -37,6 +37,25 @@ WITH expected_relations(name) AS (
   SELECT jsonb_object_agg(key,COALESCE(pg_catalog.has_function_privilege(current_user,fn,'EXECUTE'),false) ORDER BY key) AS available,
     COALESCE(bool_and(COALESCE(pg_catalog.has_function_privilege(current_user,fn,'EXECUTE'),false)),false) AS all_executable
   FROM (SELECT key,pg_catalog.to_regprocedure(signature) AS fn FROM required_functions) f
+), pora_seal AS (
+  SELECT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_class c
+    JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+    JOIN pg_catalog.pg_attribute a ON a.attrelid=c.oid
+    JOIN pg_catalog.pg_trigger t ON t.tgrelid=c.oid
+    JOIN pg_catalog.pg_proc f ON f.oid=t.tgfoid
+    JOIN pg_catalog.pg_constraint k ON k.conrelid=c.oid AND a.attnum=ANY(k.conkey)
+    WHERE n.nspname='ayn_office' AND c.relname='pora_event_reports' AND c.relrowsecurity
+      AND a.attname='finalized_at_ms' AND a.atttypid='pg_catalog.int8'::regtype
+      AND NOT a.attisdropped AND NOT a.attnotnull
+      AND k.conname='pora_event_reports_check' AND k.contype='c' AND k.convalidated
+      AND t.tgname='stamp_pora_report_finalization' AND t.tgenabled IN ('O','A')
+      AND t.tgtype=19 AND NOT t.tgisinternal
+      AND f.oid=pg_catalog.to_regprocedure('ayn_office.stamp_pora_report_finalization()')
+      AND NOT f.prosecdef AND NOT pg_catalog.has_function_privilege(current_user,f.oid,'EXECUTE')
+      AND pg_catalog.has_column_privilege(current_user,c.oid,a.attnum,'SELECT')
+      AND NOT pg_catalog.has_column_privilege(current_user,c.oid,a.attnum,'UPDATE')
+  ) AS pora_report_finalization_seal
 ), flags AS (
   SELECT
     current_user='ayn_app_staging' AND session_user=current_user AND EXISTS(
@@ -77,7 +96,7 @@ WITH expected_relations(name) AS (
 )
 SELECT 'catalog-check-only-not-release-authorization' AS scope,
   session_user::text AS runtime_session_user, current_user::text AS runtime_effective_user,
-  flags.*, governance.*, functions.*,
+  flags.*, governance.*, functions.*, pora_seal.*,
   direct_staging_role AND read_only_transaction AND immutable_relations AND all_executable
-    AND cash_classification_read_only AND audit_bounded_insert AND gis_observation_bounded_insert AND campaign_binding_no_direct_insert AS shape_matches
-FROM flags CROSS JOIN governance CROSS JOIN functions;
+    AND cash_classification_read_only AND audit_bounded_insert AND gis_observation_bounded_insert AND campaign_binding_no_direct_insert AND pora_report_finalization_seal AS shape_matches
+FROM flags CROSS JOIN governance CROSS JOIN functions CROSS JOIN pora_seal;

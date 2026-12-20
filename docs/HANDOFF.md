@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Integrasi PR #1 dan gerbang 0048 · 20 Desember 2026 WIB
+
+[Kandidat dan rencana rollback](STAGING_PR1_0048_RELEASE.md): empat koreksi audit Codex dipertahankan. Lint penuh, typecheck, build staging lokal, anggaran UI dan 16 uji validasi tambahan lulus; tidak mengulang 25 tes Codex. Receipt v7 kini meminta migrasi 0038–0048 dan segel LPJ yang diperiksa dari login runtime asli. Backup aktual dan UAT belum lulus; Worker aktif `3e206fe`, production **NO-GO**.
+
 ## Koreksi audit V3.3 untuk review Dot
 
 Branch `fix/v33-audit-followups` dari integrasi `3724564`. A03/A06: runtime menolak finalisasi LPJ sebelum akhir kegiatan, menyegel waktu PostgreSQL dalam milidetik, dan memeriksa versi serta detik snapshot keuangan. Migrasi [0048](../database/postgres/0048_pora_report_finalized_at_ms.sql) menambah kolom nullable dan trigger. Baris historis tetap memakai presisi sebelumnya tanpa backfill. A05/A06/A08: paginasi opt-in, filter tahun/status, pemilihan arsip final lintas halaman, dan penanganan retry capture dengan ID tetap. Tahun hasil cakupan LPJ selalu terlihat. [Kontrak](CODEX_FRONTEND_API_HANDOFF.md#koreksi-audit-arsip-agenda-dan-finalisasi-lpj).
