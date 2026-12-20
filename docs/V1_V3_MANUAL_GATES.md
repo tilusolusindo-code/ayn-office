@@ -1,5 +1,7 @@
 # AYN Office V1–V3.3 · daftar tindakan manual
 
+**Gunakan [runbook pemilik/operator terbaru](docs/OWNER_ACTION_RUNBOOK_V1_V3_3.md)** untuk langkah, URL, konfigurasi, bukti dan estimasi per ID. Tabel ini tetap ringkasan gerbang, bukan permintaan mengulang pemeriksaan yang selesai atau izin aktivasi.
+
 Ini daftar keputusan/pengujian yang belum bisa dibuktikan secara mandiri. UAT Analytics Agenda autentik di PWA Android sebagai Pimpinan telah lulus pada cakupan yang dicatat; jangan ulangi tanpa regresi. Fokus keyboard, iPhone terkait kandidat terbaru, serta role/isolasi lain belum dibuktikan oleh UAT itu. Bukan permintaan untuk membuka production. Jangan kirim password, OTP, OAuth secret, VAPID private key, token, dokumen asli, atau dump di chat.
 
 | Prioritas | Yang dibutuhkan | Bukti agar lulus |

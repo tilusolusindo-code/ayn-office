@@ -125,7 +125,7 @@ Pertahankan jalur operasional kampanye terpisah dari PORA dan agenda privat. Spe
 | A02 | Evaluasi dampak mengaitkan indikator dengan baseline, target, metode, sumber/bukti dan reviewer. Keluaran kegiatan tidak disebut dampak tanpa metodologi; nilai tidak tersedia dibedakan dari nol. | Belum, 0: LPJ naratif per event adalah fondasi, belum menyediakan model evaluasi dampak. |
 | A03 | Statistik bulanan, kuartalan dan tahunan cocok dengan rincian fixture; periode WIB, definisi, coverage, data terlambat, dan aturan pembetulan terlihat. | Parsial, 0,5: agregat lokal bulan/kuartal/tahun dan cakupan eksplisit; Laporan Eksekutif memakai API Agenda berizin untuk satu bulan WIB. Backend Agenda kantor kini menghasilkan 12/4/1 bucket WIB dari satu tahun PostgreSQL (fixture teruji, belum staging). Tampilan kuartal/tahun sudah dipromosikan pada staging `3e206fe`. UAT PWA Android Pimpinan lulus untuk konsistensi periode dan dark mode. Agregasi lintas modul, snapshot cloud, role/perangkat lain dan kebijakan koreksi belum ditutup. |
 | A04 | Evaluasi organisasi dan divisi menggunakan indikator terdefinisi dalam mandat yang berlaku. Hasil agregat dapat ditelusuri tanpa membuka detail divisi bagi pihak tanpa hak. | Belum, 0 |
-| A05 | Bandingkan periode dan wilayah berdasar definisi, cakupan dan versi geografis yang tercatat. Jika dasar berbeda, tandai tidak sebanding atau hitung ulang transparan; jangan campur statistik elektoral dengan kinerja organisasi. | Belum, 0 |
+| A05 | Bandingkan periode dan wilayah berdasar definisi, cakupan dan versi geografis yang tercatat. Jika dasar berbeda, tandai tidak sebanding atau hitung ulang transparan; jangan campur statistik elektoral dengan kinerja organisasi. | Parsial, 0,5: pembanding fixture hanya menghitung delta jika definisi metrik, satuan, cadence WIB, cakupan/watermark dan versi/checksum batas cocok. Tidak membuat proyeksi resmi, endpoint, atau tampilan. |
 | A06 | Annual Executive Report menampilkan ringkasan, definisi, sumber dan keterbatasan. Hasil tahunan mempunyai draf, tinjauan eksplisit dan snapshot final yang tidak ditimpa oleh data terlambat; ikuti mandat pimpinan/PA. | Parsial, 0,5: laporan eksekutif berizin tersedia, bukan laporan tahunan berversi. |
 | A07 | Laporan tahunan PORA dan pertanggungjawaban keuangan menjumlahkan kegiatan/LPJ yang relevan, merekonsiliasi buku kas/RAB dan bukti; batasi rincian keuangan per mandat dan hindari hitung ganda transfer. | Parsial, 0,5: LPJ/snapshot keuangan per event tersedia; konsolidasi/rekonsiliasi tahunan belum ada. |
 | A08 | Ekspor **PDF dan Excel (.xlsx)** dari snapshot dan izin yang sama; totals, tahun, sumber dan redaksi konsisten; aman membuka sel yang berasal dari input pengguna. Uji file secara offline dan di HP. | Parsial, 0,5: PDF LPJ berizin tersedia; belum ada kedua format laporan tahunan. |
@@ -139,8 +139,8 @@ Pertahankan jalur operasional kampanye terpisah dari PORA dan agenda privat. Spe
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | V3.1 GIS & Electoral Intelligence | 9 | 0 | 5 | 3 | 1 | 2,5/9 (**28%**) |
 | V3.2 Campaign Operations | 4 | 0 | 3 | 1 | 0 | 1,5/4 (**38%**) |
-| V3.3 Organizational Performance & Annual Report | 11 | 0 | 8 | 3 | 0 | 4/11 (**36%**) |
-| Total ekstensi | **24** | **0** | **16** | **7** | **1** | 8/24 (**33%**) |
+| V3.3 Organizational Performance & Annual Report | 11 | 0 | 9 | 2 | 0 | 4,5/11 (**41%**) |
+| Total ekstensi | **24** | **0** | **17** | **6** | **1** | 8,5/24 (**35%**) |
 
 ### Urutan berdasarkan dependensi
 

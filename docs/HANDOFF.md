@@ -1,5 +1,11 @@
 # Development Handoff
 
+## Persiapan pemilik dan pemeriksaan staging · 20 Desember WIB
+
+[Runbook lengkap pemilik/operator](docs/OWNER_ACTION_RUNBOOK_V1_V3_3.md) memisahkan tindakan sekarang (UAT delta, persiapan akun/kalender, perangkat, scope, host dan keputusan) dari tindakan menunggu backend/otorisasi. Pemeriksaan baca-saja: `3e206fe` tetap 100%, Access satu owner + TOTP, preview mati, Cron kosong, Google/Push live tidak terpasang, Hyperdrive terpisah; proyek Supabase Free sehat dan bucket `ayn-office-private` nonpublik. Tidak ada konfigurasi cloud yang perlu atau aman diubah dalam mandat saat ini.
+
+A05: [pembanding sintetis](../packages/contracts/src/fixture-performance-comparison.ts) menahan delta bila dasar definisi, satuan, cakupan, periode WIB atau versi batas tidak sebanding; nol terverifikasi tetap angka, data kurang tidak dipaksa nol. Lima tes terfokus, lint dan typecheck lulus. A05 parsial (tanpa proyeksi berizin/runtime dan tanpa bukti data resmi). [Matriks](V1_V3_ACCEPTANCE_MATRIX.md) **48/85 poin (56%)** dan V3.3 **41%**. Tim dapat lanjut tanpa menunggu pemilik. Tidak ada perubahan frontend, Rekhastha, Cron, paket, atau production. Production **NO-GO**.
+
 ## Kandidat staging privat d040fde · QA lulus (belum dipromosikan)
 
 [Branch integrasi terpisah](https://github.com/tilusolusindo-code/ayn-office/blob/4927624d790a7db92434a5a48814884d73c94578/docs/STAGING_CANDIDATE_D040FDE.md) menyimpan `4927624d790a7db92434a5a48814884d73c94578` dengan backend `0be09f2` dan blob frontend/tes Codex yang dipin persis ke `d040fde`, tanpa cherry-pick Analytics ulang. C03 offline `172dd2c` ada pada backend sesudahnya dan tidak terhubung ke runtime kandidat. Empat tes Chromium Analytics/GIS desktop dan mobile, typecheck, lint, build staging, serta budget 106.409 B JS / 6.269 B CSS lulus. Manifest output memberi 11 binding dan tanpa Cron/preview; tidak ada upload/promosi atau smoke edge kandidat ini. Staging tetap `3e206fe`. Sebelum promosi, pastikan pilihan pin terhadap HEAD Codex yang bergerak dan cek Access/binding/tag/rollback. Production **NO-GO**.

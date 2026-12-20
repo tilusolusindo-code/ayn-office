@@ -11,8 +11,8 @@ Satu baris berbobot satu. Selesai = 1; sebagian selesai/parsial = 0,5; belum dik
 | V3 | 17 | 6 | 5 | 0 | 6 | 8,5 | 50% |
 | V3.1 | 9 | 0 | 5 | 3 | 1 | 2,5 | 28% |
 | V3.2 | 4 | 0 | 3 | 1 | 0 | 1,5 | 38% |
-| V3.3 | 11 | 0 | 8 | 3 | 0 | 4 | 36% |
-| Total | 85 | 33 | 29 | 8 | 15 | 47,5 | 56% |
+| V3.3 | 11 | 0 | 9 | 2 | 0 | 4,5 | 41% |
+| Total | 85 | 33 | 30 | 7 | 15 | 48 | 56% |
 
 
 ## Bukti yang ditambahkan setelah laporan baseline
@@ -135,7 +135,7 @@ Lihat [roadmap](V2_V3_PRODUCT_ROADMAP.md), [HANDOFF](HANDOFF.md), [kontrak Codex
 | A02 | Evaluasi dampak mengaitkan indikator dengan baseline, target, metode, sumber/bukti dan reviewer. Keluaran kegiatan tidak disebut dampak tanpa metodologi; nilai tidak tersedia dibedakan dari nol. | Belum, 0: LPJ naratif per event adalah fondasi, belum menyediakan model evaluasi dampak. |
 | A03 | Statistik bulanan, kuartalan dan tahunan cocok dengan rincian fixture; periode WIB, definisi, coverage, data terlambat, dan aturan pembetulan terlihat. | Parsial, 0,5: agregat lokal bulan/kuartal/tahun dan cakupan eksplisit; Laporan Eksekutif memakai API Agenda berizin untuk satu bulan WIB. Backend Agenda kantor menghasilkan 12/4/1 bucket WIB dari satu tahun PostgreSQL pada kandidat terpadu `3e206fe`; UAT PWA Android Pimpinan lulus untuk konsistensi harian/bulanan/kuartalan/tahunan, tema gelap, dan filter periode; agregasi lintas modul, snapshot terbit di runtime, dan kebijakan koreksi tetap terbuka. |
 | A04 | Evaluasi organisasi dan divisi menggunakan indikator terdefinisi dalam mandat yang berlaku. Hasil agregat dapat ditelusuri tanpa membuka detail divisi bagi pihak tanpa hak. | Belum, 0 |
-| A05 | Bandingkan periode dan wilayah berdasar definisi, cakupan dan versi geografis yang tercatat. Jika dasar berbeda, tandai tidak sebanding atau hitung ulang transparan; jangan campur statistik elektoral dengan kinerja organisasi. | Belum, 0 |
+| A05 | Bandingkan periode dan wilayah berdasar definisi, cakupan dan versi geografis yang tercatat. Jika dasar berbeda, tandai tidak sebanding atau hitung ulang transparan; jangan campur statistik elektoral dengan kinerja organisasi. | Parsial, 0,5: pembanding fixture hanya menghitung delta jika definisi metrik, satuan, cadence WIB, cakupan/watermark dan versi/checksum batas cocok. Tidak membuat proyeksi resmi, endpoint, atau tampilan. |
 | A06 | Annual Executive Report menampilkan ringkasan, definisi, sumber dan keterbatasan. Hasil tahunan mempunyai draf, tinjauan eksplisit dan snapshot final yang tidak ditimpa oleh data terlambat; ikuti mandat pimpinan/PA. | Parsial, 0,5: laporan eksekutif berizin tersedia, bukan laporan tahunan berversi. |
 | A07 | Laporan tahunan PORA dan pertanggungjawaban keuangan menjumlahkan kegiatan/LPJ yang relevan, merekonsiliasi buku kas/RAB dan bukti; batasi rincian keuangan per mandat dan hindari hitung ganda transfer. | Parsial, 0,5: LPJ/snapshot keuangan per event tersedia; konsolidasi/rekonsiliasi tahunan belum ada. |
 | A08 | Ekspor **PDF dan Excel (.xlsx)** dari snapshot dan izin yang sama; totals, tahun, sumber dan redaksi konsisten; aman membuka sel yang berasal dari input pengguna. Uji file secara offline dan di HP. | Parsial, 0,5: PDF LPJ berizin tersedia; belum ada kedua format laporan tahunan. |
