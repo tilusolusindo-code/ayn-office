@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { delegationId } from './delegation'
+import { teamTaskCreate } from './team'
 
 const instant = z.iso.datetime({ precision: 3 })
 const version = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
@@ -42,3 +43,13 @@ export type ApprovalCreate = z.infer<typeof approvalCreate>
 export type ApprovalDecision = z.infer<typeof approvalDecision>
 export type ApprovalQuery = z.infer<typeof approvalQuery>
 export type ApprovalsPage = z.infer<typeof approvalsPage>
+
+
+const followUpSourceVersion=z.int().min(1).max(2_147_483_647)
+export const approvalTaskFollowUpCommand=teamTaskCreate.omit({assigneeMandateId:true,description:true}).extend({
+  sourceVersion:followUpSourceVersion,confirm:z.literal(true),
+})
+export const approvalTaskFollowUpStatus=z.strictObject({
+  state:z.enum(['ready','created']),sourceVersion:followUpSourceVersion,
+})
+export const approvalTaskFollowUpPath=(mandate:string,id:string)=>approvalPath(mandate)+'/'+encodeURIComponent(id)+'/task-follow-up'

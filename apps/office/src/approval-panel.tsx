@@ -1,6 +1,6 @@
 import {DeskState} from './desk-system'
 import './desk-operations.css'
-import { approvalCreate, approvalDecision, approvalPath, approvalsPage } from '@ayn/contracts'
+import { approvalCreate, approvalDecision, approvalPath, approvalsPage, approvalTaskFollowUpPath, approvalTaskFollowUpStatus } from '@ayn/contracts'
 import type { ApprovalCreate, ApprovalDecision, ApprovalsPage } from '@ayn/contracts'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -9,6 +9,8 @@ import type { AccessMandate } from './access-labels'
 import type {ExecutiveTarget} from './executive-queue'
 import { OfficeIcon } from './office-icon'
 import { NativeSheet } from './native-ui'
+import {ApprovalTaskForm} from './approval-task-form'
+import {useOfficePage} from './office-page'
 import './approval-polish.css'
 import './premium-planning.css'
 
@@ -229,6 +231,8 @@ function ApprovalWorkspace({ mandateId,initialItem }: { mandateId: string;initia
                   {detail.status === 'pending' && !detail.reviewAvailable && (
                     <p className="approval-state">Mandat pemeriksa tidak lagi berlaku. Tarik pengajuan sebelum membuat yang baru.</p>
                   )}
+                  {!FixtureFollowUp&&detail.status==='approved'&&detail.reviewAvailable&&detail.requesterMandateId!==mandateId&&
+                    <NativeApprovalTask key={detail.id+':'+detail.version} item={detail} mandateId={mandateId}/>}
                   {FixtureFollowUp && detail.status==='approved' && detail.reviewAvailable &&
                     location.origin.startsWith('http://127.0.0.1:') &&
                     document.querySelector('meta[name="ayn-local-approval-follow-up"]')?.getAttribute('content')===mandateId &&
@@ -284,4 +288,13 @@ function DecisionForm({ item, busy, decide }: {
       <button type="submit" className="agenda-primary" disabled={busy || !action}>Simpan keputusan</button>
     </form>
   )
+}
+
+
+function NativeApprovalTask({item,mandateId}:{item:Entry;mandateId:string}) {
+  const path=approvalTaskFollowUpPath(mandateId,item.id)
+  const result=useOfficePage(path,approvalTaskFollowUpStatus)
+  if(result.loading||result.error||result.page?.sourceVersion!==item.version)return null
+  if(result.page.state==='created')return <p role="status">Tugas tindak lanjut sudah tercatat untuk pengaju.</p>
+  return <ApprovalTaskForm item={item} path={path}/>
 }
