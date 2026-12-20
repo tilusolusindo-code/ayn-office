@@ -1,9 +1,10 @@
 import {
-  API_V1, GOOGLE_COMPLETE_PATH, googleAgendaDecision, googleCalendarPage, googleCalendarSelection, googleImportQuery, googleImportSelection, googleOAuthComplete, workspaceId,
+  API_V1, GOOGLE_COMPLETE_PATH, googleAgendaDecision, googleCalendarId, googleCalendarInstant, googleCalendarPage, googleCalendarSelection, googleImportQuery, googleImportSelection, googleOAuthComplete, workspaceId,
 } from '@ayn/contracts'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
+import { z } from 'zod'
 import { accessIdentityAuth, requireD1, sameOrigin } from '../access/auth'
 import type {AccessIdentity} from '../access/identity'
 import type {WorkerBindings} from '../env'
@@ -15,11 +16,13 @@ import { googleTokenVault } from './crypto'
 import { googleRepository } from './repository'
 import { googleImportRepository } from './import-repository'
 import { pullGoogleCalendar } from './import-service'
+import { TimedOccurrenceError } from './recurrence'
 
 type GoogleEnv = AccessEnv & {
   Variables: { access: NonNullable<Awaited<ReturnType<ReturnType<typeof accessIdentityAuth>['session']>>>; workspace: string }
 }
 const base = `${API_V1}/workspaces/:workspaceId/integrations/google`
+const recurringPreviewInput = z.strictObject({ seriesId: googleCalendarId, from: googleCalendarInstant, toExclusive: googleCalendarInstant })
 const refreshBinding = (subject: string, workspace: string) => ['google-refresh', subject, workspace] as const
 
 interface GoogleRepositories {
@@ -36,6 +39,7 @@ export function googleRoutes(
   verifyAccess: AccessVerifier = createAccessVerifier(),
   request: typeof fetch = fetch,
   repositories:GoogleRepositories = d1Repositories,
+  features: { timedRecurrencePreview?: boolean } = {},
 ) {
   const router = new Hono<GoogleEnv>()
   const { session } = accessIdentityAuth(verifyAccess)
@@ -71,6 +75,12 @@ export function googleRoutes(
   })
 
   router.onError((error, context) => {
+    if (error instanceof TimedOccurrenceError) {
+      if (error.reason === 'invalid_window') return context.json({ error: { code: 'invalid_request' } }, 400)
+      if (error.reason === 'calendar_not_pinned' || error.reason === 'series_not_available') {
+        return context.json({ error: { code: 'not_found' } }, 404)
+      }
+    }
     if (error instanceof GoogleProviderError) {
       if (error.reason === 'reauthentication') return context.json({ error: { code: 'google_reauth' } }, 409)
       if (error.reason === 'access_denied') return context.json({ error: { code: 'forbidden' } }, 403)
@@ -215,6 +225,39 @@ export function googleRoutes(
       return context.json({ error: { code: 'rate_limited' } }, 429)
     }
     return context.json(result)
+  })
+
+  if (features.timedRecurrencePreview === true) router.post(`${base}/changes/recurring-preview`, origin, authorized, workspaceParam, json, limit, async (context) => {
+    context.header('Cache-Control', 'no-store')
+    const { access: { identity, idHash }, workspace } = context.var
+    const input = recurringPreviewInput.safeParse(await context.req.json().catch(() => null))
+    if (!input.success) return context.json({ error: { code: 'invalid_request' } }, 400)
+    const settings = googleSettings(context.env, new URL(context.req.url).origin)
+    if (!settings?.allowedCalendarId) return context.json({ error: { code: 'not_found' } }, 404)
+    const repository = repositories.connection(context.env, identity, idHash)
+    const grant = await repository.grant(workspace)
+    if (!grant || grant.calendar_id !== settings.allowedCalendarId || grant.google_email !== identity.email) {
+      return context.json({ error: { code: 'not_found' } }, 404)
+    }
+    const assertCurrentGrant = async () => {
+      const current = await repository.grant(workspace)
+      if (!current || current.calendar_id !== grant.calendar_id || current.sync_generation !== grant.sync_generation
+        || current.google_subject !== grant.google_subject || current.google_email !== grant.google_email
+        || current.refresh_sealed !== grant.refresh_sealed) throw new TimedOccurrenceError('series_not_available')
+    }
+    const vault = await googleTokenVault(settings.tokenKey)
+    const refresh = await vault.open(grant.refresh_sealed, refreshBinding(identity.subject, workspace))
+    const result = await googleClient(settings, request).timedOccurrences(refresh, grant.calendar_id, input.data, assertCurrentGrant)
+    const ordered = [...result.occurrences].sort((a, b) => a.originalStartAt.localeCompare(b.originalStartAt))
+    const occurrences = await Promise.all(ordered.map(async (item) => {
+      const id = await hashToken(JSON.stringify(['calendar-preview-v1', workspace, identity.subject, grant.google_subject, grant.sync_generation, item.key]))
+      const base = { id, originalStartAt: item.originalStartAt }
+      return item.status === 'cancelled' ? { ...base, status: item.status } : {
+        ...base, status: item.status, title: item.title, startsAt: item.startsAt, endsAt: item.endsAt,
+      }
+    }))
+    await assertCurrentGrant()
+    return context.json({ occurrences, complete: result.complete })
   })
 
   router.post(`${base}/changes/import`, origin, authorized, workspaceParam, json, limit, async (context) => {

@@ -19,6 +19,10 @@ export type StagedChange =
     fingerprint: string; link: string | null; echo: boolean
   }
 
+export type AllDaySourceChange =
+  | { id: string; kind: 'hide' }
+  | { id: string; kind: 'date'; etag: string; title: string; startDate: string; endDateExclusive: string }
+
 const withGrant = workspaceAgendaActor + `, grant AS (
   SELECT g.* FROM google_calendar_connections AS g JOIN actor ON actor.subject = g.subject
   WHERE g.workspace_id = ?4 AND g.revoking = 0 AND g.calendar_id IS NOT NULL
@@ -102,7 +106,9 @@ export function googleImportRepository(db: D1Database, identity: AccessIdentity,
       `).bind(...actor).first<{ seconds: number }>()
     },
 
-    async stage(lease: string, epoch: number, changes: StagedChange[], nextPage: string | null, nextSync: string | null) {
+    async stage(lease: string, epoch: number, changes: StagedChange[], nextPage: string | null, nextSync: string | null, dateChanges?: readonly AllDaySourceChange[]) {
+      // D1 receives no durable date candidates; this is the shared pull interface.
+      void dateChanges
       const changesJson = JSON.stringify(changes)
       const staging = changes.length ? [
         query(`

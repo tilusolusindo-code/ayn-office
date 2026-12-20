@@ -1,5 +1,13 @@
 # Handoff Frontend–Backend · V1–V3.3
 
+## Integrasi backend Calendar setelah `f130fde`
+
+- **Acara seharian:** pada konstruktor PostgreSQL loopback opt-in, `POST /changes/pull?previewAllDay=yes` mengalir dari provider yang dipin ke kandidat seharian dalam transaksi yang sama dengan pembaruan cursor. Hanya sesi, workspace, kalender, generation dan lease yang valid. Pencabutan/reseleksi di tengah fetch menahan halaman dan cursor. Acara privat, perubahan ke jam, pembatalan, atau pull tanpa opt-in membatalkan kandidat lama jika sumber itu muncul; tidak pernah menghapus salinan historis. Proposal menahan satu sumber agar tidak menjadi salinan timed dan date-only sekaligus. API persetujuan dan baca memakai tanggal sipil asli; kode default tidak memasangnya di cloud.
+- **Acara berulang:** adapter sekarang dipasang pada `POST /changes/recurring-preview` dengan opt-in konstruktor, nonaktif secara default. Hanya sesi kantor dengan koneksi dan pin yang cocok; grant diperiksa ulang sebelum hasil ditampilkan. ID kejadian yang dipindah tetap sama, hasil terpotong dinyatakan, dan seri tidak ditulis.
+- **Kepemilikan:** Dot mengubah core Calendar, proposal PostgreSQL, kontrak, dan tes backend. Tidak ada perubahan pada `apps/office`, tes browser, branch Codex, konfigurasi cloud, atau modul independen Codex. Rute date-only tetap khusus konstruktor development loopback dan proposal tidak ikut ledger migrasi. Jangan aktifkan provider atau promosi staging dari perubahan ini.
+
+Untuk rehearsal, `POST /api/v1/workspaces/:workspaceId/integrations/google/changes/recurring-preview` menerima `{seriesId,from,toExclusive}` (rentang timestamp sampai 32 hari, Origin sama). `seriesId` hanya dari fixture/rujukan administratif yang sah; belum ada UI discovery. Respons `no-store` `{complete,occurrences}`; tiap item punya `id` lokal yang bukan ID impor/provider dan `originalStartAt`. Status `confirmed` membawa `title`, `startsAt`, `endsAt`; `cancelled` hanya membawa identitas dan status. UI tidak boleh menganggap hasil parsial atau ID yang tidak muncul sebagai pembatalan. Tidak ada impor seri atau perubahan Google.
+
 ## Calendar · pembagian kerja Dot / Codex, 20 Desember 2026
 
 - **Dot memiliki** SQL, adapter/provider, rute server, kontrak pada `packages/contracts/src/google-all-day-import.ts` dan pengujian unit/integrasi HTTP/DB. **Codex memiliki** `apps/office/**`, integrasi state UI, pengujian Playwright/browser, dan bukti UAT visual. Jangan cherry-pick frontend pada branch Dot atau mengaktifkan rute dari UI. Koordinasi status melalui dokumen ini dan commit, bukan merge otomatis ke main.

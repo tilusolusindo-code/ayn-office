@@ -2,7 +2,7 @@ import type { GoogleAgendaDecision, GoogleAgendaReview, GoogleImportCandidate, G
 import type { AccessIdentity } from '../access/identity'
 import type { QueryClient, TransactionClient } from '../access/postgres-delegation'
 import { postgresAgendaActor } from '../agenda/postgres-agenda'
-import type { googleImportRepository, PullState, StagedChange } from './import-repository'
+import type { AllDaySourceChange, googleImportRepository, PullState, StagedChange } from './import-repository'
 
 const withGrant = postgresAgendaActor + `, google_grant AS (
   SELECT g.* FROM ayn_office.google_calendar_connections AS g JOIN actor ON actor.subject = g.subject
@@ -70,7 +70,7 @@ type CandidateRow = {event_id:string; etag:string; title:string; starts_at:numbe
 type ReviewRow = {agenda_id:string; revision:string; change:'update'|'cancel'; title:string; starts_at:number; ends_at:number;
   version:number; status:'scheduled'|'cancelled'; local_title:string; local_start:number; local_end:number}
 
-export function postgresGoogleImport(db:QueryClient & TransactionClient, identity:AccessIdentity, idHash:string, workspace:string, calendarPin?: string):
+export function postgresGoogleImport(db:QueryClient & TransactionClient, identity:AccessIdentity, idHash:string, workspace:string, calendarPin?: string, collectAllDay=false):
 ReturnType<typeof googleImportRepository> {
   const actor = [idHash,identity.subject,identity.email,workspace,calendarPin??null]
   function query<Row>(client:QueryClient, statement:string, args:Params = actor) {
@@ -101,12 +101,18 @@ ReturnType<typeof googleImportRepository> {
         FROM google_grant AS g LEFT JOIN ayn_office.google_calendar_pull AS p ON p.subject = g.subject`)
     },
 
-    async stage(lease:string,epoch:number,changes:StagedChange[],nextPage:string|null,nextSync:string|null) {
+    async stage(lease:string,epoch:number,changes:StagedChange[],nextPage:string|null,nextSync:string|null,dateChanges?:readonly AllDaySourceChange[]) {
       const leaseArgs = [...actor,lease]
       const args = [...leaseArgs,JSON.stringify(changes)]
       try {
         return await db.transaction(async tx=>{
           if (!await lockPull(tx,'WHERE p.lease=$6 AND p.lease_until>ayn_office.epoch_seconds() AND p.epoch=$7',[...leaseArgs,epoch])) return false
+          if (collectAllDay && calendarPin && dateChanges?.length) {
+            const staged = await tx.query<{ok:boolean}>(
+              'SELECT ayn_office.google_all_day_stage_page($1,$2,$3,$4,$5,$6,$7::bigint,$8::jsonb) AS ok',
+              [...leaseArgs,epoch,JSON.stringify(dateChanges)])
+            if (!staged.rows[0]?.ok) throw expiredPage
+          }
           if (changes.length) {
             await query(tx,`
           DELETE FROM ayn_office.google_calendar_candidates WHERE subject = $2 AND ${leased}
@@ -232,26 +238,32 @@ ReturnType<typeof googleImportRepository> {
     },
 
     async importEvent(id:string,etag:string,agendaId:string) {
-      return db.transaction(async tx=>{
-        // Serialize cursor updates and import consumption for the selected calendar.
-        if (await lockPull(tx)) {
-          const imported = await first<{agenda_id:string}>(tx,`
-        INSERT INTO ayn_office.google_calendar_imports(workspace_id, google_subject, calendar_id, event_id, agenda_id, imported_by, imported_at, source_etag)
-        SELECT $4, g.google_subject, g.calendar_id, c.event_id, $8, g.subject, ayn_office.epoch_seconds(), c.etag
-        FROM ${selectedPull} ${current}
-        WHERE c.event_id = $6 AND c.etag = $7 AND c.ends_at > ayn_office.epoch_seconds() * 1000
-          AND NOT EXISTS (SELECT 1 FROM ayn_office.agenda_google_sync AS s
-            WHERE s.remote_id = c.event_id AND s.calendar_id = g.calendar_id AND s.google_subject = g.google_subject)
-        ON CONFLICT(workspace_id, google_subject, calendar_id, event_id) DO NOTHING
-        RETURNING agenda_id`,[...actor,id,etag,agendaId])
-          if (imported) return {agendaId:imported.agenda_id,created:true}
-        }
-        const existing = await first<{agenda_id:string}>(tx,`
-        SELECT i.agenda_id FROM google_grant AS g JOIN ayn_office.google_calendar_imports AS i
-          ON i.workspace_id = g.workspace_id AND i.google_subject = g.google_subject AND i.calendar_id = g.calendar_id
-        WHERE i.event_id = $6`,[...actor,id])
-        return existing ? {agendaId:existing.agenda_id,created:false} : null
-      })
+      try {
+        return await db.transaction(async tx=>{
+          // Serialize cursor updates and import consumption for the selected calendar.
+          if (await lockPull(tx)) {
+            const imported = await first<{agenda_id:string}>(tx,`
+          INSERT INTO ayn_office.google_calendar_imports(workspace_id, google_subject, calendar_id, event_id, agenda_id, imported_by, imported_at, source_etag)
+          SELECT $4, g.google_subject, g.calendar_id, c.event_id, $8, g.subject, ayn_office.epoch_seconds(), c.etag
+          FROM ${selectedPull} ${current}
+          WHERE c.event_id = $6 AND c.etag = $7 AND c.ends_at > ayn_office.epoch_seconds() * 1000
+            AND NOT EXISTS (SELECT 1 FROM ayn_office.agenda_google_sync AS s
+              WHERE s.remote_id = c.event_id AND s.calendar_id = g.calendar_id AND s.google_subject = g.google_subject)
+          ON CONFLICT(workspace_id, google_subject, calendar_id, event_id) DO NOTHING
+          RETURNING agenda_id`,[...actor,id,etag,agendaId])
+            if (imported) return {agendaId:imported.agenda_id,created:true}
+          }
+          const existing = await first<{agenda_id:string}>(tx,`
+          SELECT i.agenda_id FROM google_grant AS g JOIN ayn_office.google_calendar_imports AS i
+            ON i.workspace_id = g.workspace_id AND i.google_subject = g.google_subject AND i.calendar_id = g.calendar_id
+          WHERE i.event_id = $6`,[...actor,id])
+          return existing ? {agendaId:existing.agenda_id,created:false} : null
+        })
+      } catch (error) {
+        const pg=error as {code?:unknown;constraint?:unknown;constraint_name?:unknown}|null
+        if (pg?.code==='23514' && (pg.constraint??pg.constraint_name)==='ayn_google_calendar_shape_conflict') return null
+        throw error
+      }
     },
 
     async decide(input:GoogleAgendaDecision) {

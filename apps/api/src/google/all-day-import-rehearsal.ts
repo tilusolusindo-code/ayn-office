@@ -19,7 +19,7 @@ type RouteEnv=AccessEnv & {Variables:{actor:{workspace:string;email:string;subje
 
 // Kept out of index.ts, Worker manifests and the migration ledger. Requires a dedicated
 // disposable database login with the rehearsal role alone, never staging credentials.
-export function googleAllDayImportRehearsal(verify:AccessVerifier,db:QueryClient & TransactionClient,pin:string){
+export function googleAllDayImportRehearsal(verify:AccessVerifier,database:(env:AccessEnv['Bindings'])=>QueryClient & TransactionClient,calendarPin:(env:AccessEnv['Bindings'])=>string|undefined){
   const routes=new Hono<RouteEnv>()
   const {session}=accessIdentityAuth(verify)
   routes.onError((_error,c)=>c.json({error:{code:'unavailable'}},503,{'Cache-Control':'no-store'}))
@@ -27,7 +27,7 @@ export function googleAllDayImportRehearsal(verify:AccessVerifier,db:QueryClient
     c.header('Cache-Control','no-store')
     const request=new URL(c.req.url)
     if(c.env.APP_MODE!=='development'||request.protocol!=='http:'
-      || !['localhost','127.0.0.1','[::1]'].includes(request.hostname) || !validGoogleCalendarPin(pin))
+      || !['localhost','127.0.0.1','[::1]'].includes(request.hostname) || !validGoogleCalendarPin(calendarPin(c.env)))
       return c.json({error:{code:'not_found'}},404)
     if(c.req.method==='POST'&&!sameOrigin(c))return c.json({error:{code:'forbidden'}},403)
     const auth=await session(c)
@@ -46,11 +46,11 @@ export function googleAllDayImportRehearsal(verify:AccessVerifier,db:QueryClient
     const filter=googleDayCandidateQuery.safeParse(getParams(c.req.url))
     if(!filter.success)return c.json({error:{code:'invalid_request'}},400)
     const {workspace,email,subject,token}=c.var.actor
-    const result=await scopePostgres(db,subject,token,filter.data.mandateId).query<{permitted:boolean;rows:Candidate[]}>(
+    const result=await scopePostgres(database(c.env),subject,token,filter.data.mandateId).query<{permitted:boolean;rows:Candidate[]}>(
       `SELECT ayn_office.google_all_day_has_access($1,$2) AS permitted,
       COALESCE((SELECT jsonb_agg(to_jsonb(q) ORDER BY q."startDate",q.id)
         FROM (SELECT ${columns},revision::text FROM ayn_office.google_all_day_read_candidates($1,$2,$3)) q),'[]') AS rows`,
-      [workspace,email,pin])
+      [workspace,email,calendarPin(c.env)??null])
     const row=result.rows[0]
     if(!row?.permitted)return c.json({error:{code:'not_found'}},404)
     return c.json(googleDayCandidatePage.parse({entries:row.rows.slice(0,40),truncated:row.rows.length>40}))
@@ -60,7 +60,7 @@ export function googleAllDayImportRehearsal(verify:AccessVerifier,db:QueryClient
     if(!filter.success)return c.json({error:{code:'invalid_request'}},400)
     const {workspace,email,subject,token}=c.var.actor
     const {mandateId,startDate,endDateExclusive}=filter.data
-    const result=await scopePostgres(db,subject,token,mandateId).query<{permitted:boolean;rows:Entry[]}>(
+    const result=await scopePostgres(database(c.env),subject,token,mandateId).query<{permitted:boolean;rows:Entry[]}>(
       `SELECT ayn_office.google_all_day_has_access($1,$2) AS permitted,
       COALESCE((SELECT jsonb_agg(to_jsonb(q) ORDER BY q."startDate",q.id)
         FROM (SELECT ${columns} FROM ayn_office.google_all_day_read_office($1,$2,$3::date,$4::date)) q),'[]') AS rows`,
@@ -77,10 +77,10 @@ export function googleAllDayImportRehearsal(verify:AccessVerifier,db:QueryClient
     const {workspace,email,subject,token}=c.var.actor
     const {mandateId,candidateId,revision}=accepted.data
     // Parse inside the transaction so a broken response shape does not commit an unseen event.
-    const result=await scopePostgres(db,subject,token,mandateId).transaction(async tx=>{
+    const result=await scopePostgres(database(c.env),subject,token,mandateId).transaction(async tx=>{
       const {rows:[row]}=await tx.query<Entry & {result:'created'|'existing'|'conflict'}>(
         `SELECT result,${columns} FROM ayn_office.google_all_day_accept($1,$2,$3,$4::uuid,$5::uuid)`,
-        [workspace,email,pin,candidateId,revision])
+        [workspace,email,calendarPin(c.env)??null,candidateId,revision])
       if(!row)return {status:404} as const
       if(row.result==='conflict')return {status:409} as const
       if(row.result!=='created'&&row.result!=='existing')throw new Error('Unrecognized import result')

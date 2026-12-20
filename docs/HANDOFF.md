@@ -1,5 +1,13 @@
 # Development Handoff
 
+## Integrasi backend Calendar setelah `f130fde`
+
+- **Acara seharian:** pada konstruktor PostgreSQL loopback opt-in, `POST /changes/pull?previewAllDay=yes` mengalir dari provider yang dipin ke kandidat seharian dalam transaksi yang sama dengan pembaruan cursor. Hanya sesi, workspace, kalender, generation dan lease yang valid. Pencabutan/reseleksi di tengah fetch menahan halaman dan cursor. Acara privat, perubahan ke jam, pembatalan, atau pull tanpa opt-in membatalkan kandidat lama jika sumber itu muncul; tidak pernah menghapus salinan historis. Proposal menahan satu sumber agar tidak menjadi salinan timed dan date-only sekaligus. API persetujuan dan baca memakai tanggal sipil asli; kode default tidak memasangnya di cloud.
+- **Acara berulang:** adapter sekarang dipasang pada `POST /changes/recurring-preview` dengan opt-in konstruktor, nonaktif secara default. Hanya sesi kantor dengan koneksi dan pin yang cocok; grant diperiksa ulang sebelum hasil ditampilkan. ID kejadian yang dipindah tetap sama, hasil terpotong dinyatakan, dan seri tidak ditulis.
+- **Kepemilikan:** Dot mengubah core Calendar, proposal PostgreSQL, kontrak, dan tes backend. Tidak ada perubahan pada `apps/office`, tes browser, branch Codex, konfigurasi cloud, atau modul independen Codex. Rute date-only tetap khusus konstruktor development loopback dan proposal tidak ikut ledger migrasi. Jangan aktifkan provider atau promosi staging dari perubahan ini.
+
+**Bukti:** uji HTTP native PostgreSQL dari provider sintetis sampai salinan tersimpan, pergeseran jenis dua arah, pembatalan dan reseleksi pasca-fetch lulus; uji role/consent PGlite dan uji route recurrence D1 sintetis lulus; lint dan hitungan matriks lulus. Uji lama delta D1 yang diminta sebagai regresi tambahan mencapai batas waktu runner; tidak diklaim lulus. Matriks tetap 60,5/85 karena UAT/aktivasi nyata, sinkronisasi otomatis, dan perluasan recurrence di luar cakupan uji belum diverifikasi. Production **NO-GO**.
+
 ## V1-05 · impor seharian permanen, rehearsal PostgreSQL
 
 Backend menyimpan judul dan rentang tanggal asli (`date`, akhir eksklusif) hanya setelah konfirmasi eksplisit candidate+revision. Salinan lokal tetap dapat dibaca oleh mandat kantor yang sah setelah putus koneksi Google. Retry tidak menggandakan entri; versi sumber lama, penulisan langsung oleh role uji, dan lintas workspace ditolak. Data penerimaan tersimpan bersama entri; sumber tidak diubah. API belum tersambung ke ingest provider dan belum dipasang pada Worker. 

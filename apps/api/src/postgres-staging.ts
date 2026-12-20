@@ -65,6 +65,7 @@ import {googleSettings} from './google/client'
 import {runAgendaSyncBatch} from './sync/service'
 import {POSTGRES_STAGING_ORIGIN} from './postgres-staging-origin'
 import {postgresGoogle} from './google/postgres-oauth'
+import {googleAllDayImportRehearsal} from './google/all-day-import-rehearsal'
 import {postgresGoogleImport} from './google/postgres-import'
 import {agendaSyncRoutes} from './sync/routes'
 import {postgresAgendaSyncAccess,postgresAgendaSyncJobs} from './sync/postgres-outbox'
@@ -102,10 +103,10 @@ export function createPostgresStaging(
   googleFetch:typeof fetch = fetch,
   storageFetch?:typeof fetch,
   profile:'development'|'production'='development',
-  localFeatures:{gisFixtureReads?:boolean}={},
+  localFeatures:{gisFixtureReads?:boolean;googleAllDayImports?:boolean;googleTimedRecurrence?:boolean}={},
 ) {
   // Internal maps attach runtime objects to the binding snapshot of one request only.
-  const requests = new WeakMap<WorkerBindings,{client:Client;sessionToken?:string;identity:NonNullable<Awaited<ReturnType<typeof verify>>>}>()
+  const requests = new WeakMap<WorkerBindings,{client:Client;requestURL:URL;sessionToken?:string;identity:NonNullable<Awaited<ReturnType<typeof verify>>>}>()
   function database(env:WorkerBindings) {
     const client = requests.get(env)?.client
     if (!client) throw new Error('PostgreSQL request binding is required')
@@ -175,10 +176,16 @@ export function createPostgresStaging(
     app.route('/',campaignRuntimeSourceLinksRoutes(requestIdentity,(env,_identity,_hash,mandate)=>
       postgresCampaignSourceLinks(scopedDatabase(env,mandate)),enableV33))
   }
+  const allDayEnabled=profile==='development'&&localFeatures.googleAllDayImports===true
+  if(allDayEnabled)app.route('/',googleAllDayImportRehearsal(requestIdentity,database,env=>env.GOOGLE_ALLOWED_CALENDAR_ID))
   app.route('/',googleRoutes(requestIdentity,googleFetch,{
     connection:(env,identity,hash)=>postgresGoogle(database(env),identity,hash),
-    imports:(env,identity,hash,workspace,calendarPin)=>postgresGoogleImport(database(env),identity,hash,workspace,calendarPin),
-  }))
+    imports:(env,identity,hash,workspace,calendarPin)=>{
+      const url=requests.get(env)?.requestURL
+      const collect=allDayEnabled&&url?.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(url.hostname)
+      return postgresGoogleImport(database(env),identity,hash,workspace,calendarPin,collect)
+    },
+  },{timedRecurrencePreview:profile==='development'&&localFeatures.googleTimedRecurrence===true}))
   app.route('/',agendaSyncRoutes(requestIdentity,googleFetch,{
     access:(env,identity,hash,workspace)=>postgresAgendaSyncAccess(database(env),identity,hash,workspace),
     jobs:env=>postgresAgendaSyncJobs(database(env)),
@@ -257,7 +264,7 @@ export function createPostgresStaging(
           return new Response(asset.body,{status:asset.status,statusText:asset.statusText,headers})
         }
         client = connect(env.AYN_HYPERDRIVE)
-        requests.set(bindings,{client,identity})
+        requests.set(bindings,{client,identity,requestURL:new URL(request.url)})
         return await app.fetch(request,bindings,context)
       } catch {
         return unavailable()

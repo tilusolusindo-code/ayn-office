@@ -24,7 +24,7 @@ it('persists a consented date-only entry once, leaves the source immutable, and 
   try {
     for(const name of ['0001_iam_foundation','0003_iam_lifecycle','0005_agenda','0006_google_oauth',
       '0007_agenda_google_outbox','0008_google_reconciliation','0009_staging_iam_agenda_role',
-      '0022_staging_request_scope','proposals/google_all_day_permanent']){
+      '0010_staging_google_role','0022_staging_request_scope','proposals/google_all_day_permanent']){
       await db.exec(await readFile(new URL('../../database/postgres/'+name+'.sql',import.meta.url),'utf8'))
     }
     await db.query("INSERT INTO ayn_office.workspaces VALUES($1,'Fixture day office'),($2,'Other fixture')",[workspace,outsider])
@@ -40,6 +40,8 @@ it('persists a consented date-only entry once, leaves the source immutable, and 
       refresh_sealed,calendar_id,calendar_name,sync_generation,created_at)
       VALUES('owner',$1,'fixture-google-subject','synthetic@example.invalid','never-used',$2,'Synthetic','gen-one',1)`,
       [workspace,calendar])
+    await db.query(`INSERT INTO ayn_office.google_calendar_pull(subject,calendar_id,generation)
+      VALUES('owner',$1,'gen-one')`,[calendar])
     await db.query(`INSERT INTO ayn_office.google_all_day_candidates(id,revision,workspace_id,subject,google_subject,
       calendar_id,generation,event_id,title,starts_on,ends_before)
       VALUES($1,$2,$3,'owner','fixture-google-subject',$4,'gen-one','raw-private-provider-event',
@@ -55,7 +57,7 @@ it('persists a consented date-only entry once, leaves the source immutable, and 
     await expect(db.query('SELECT * FROM ayn_office.google_calendar_connections')).rejects.toMatchObject({code:'42501'})
     await expect(db.query('DELETE FROM ayn_office.google_all_day_office_entries')).rejects.toMatchObject({code:'42501'})
     const router=googleAllDayImportRehearsal(async value=>['owner','pa','foreign'].includes(value??'')
-      ?{subject:value!,email:email(value!),expiresAt:now+3600}:undefined,db,calendar)
+      ?{subject:value!,email:email(value!),expiresAt:now+3600}:undefined,()=>db,()=>calendar)
     const cmd={mandateId:mandate('owner'),candidateId:candidate,revision,consent:true}
     const req=(path:string,who='owner',options:{workspace?:string;body?:unknown;origin?:string;mode?:string}={})=>
       router.request((options.origin??origin)+'/api/v1/workspaces/'+(options.workspace??workspace)+'/integrations/google/all-day/'+path,{

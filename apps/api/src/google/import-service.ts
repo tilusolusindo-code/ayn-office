@@ -1,11 +1,11 @@
 import type { GoogleAllDayPreview } from '@ayn/contracts'
-import { googleAllDayPreview, googleCalendarInstant, googleEventEtag, googleImportCandidate } from '@ayn/contracts'
+import { googleAllDayPreview, googleCalendarId, googleCalendarInstant, googleEventEtag, googleImportCandidate } from '@ayn/contracts'
 import { opaqueToken } from '../access/repository'
 import { googleClient, GoogleProviderError, GoogleSyncCursorExpired } from './client'
 import type { GoogleEventChange, GoogleSettings } from './client'
 import { googleTokenVault } from './crypto'
 import { agendaFingerprint, isTimedAgendaShape, supportedAgendaShape } from './agenda-fingerprint'
-import type { googleImportRepository, StagedChange } from './import-repository'
+import type { AllDaySourceChange, googleImportRepository, StagedChange } from './import-repository'
 
 
 async function stage(items: GoogleEventChange[]) {
@@ -51,26 +51,34 @@ async function stage(items: GoogleEventChange[]) {
 }
 
 // Calendar dates have no time or timezone conversion. The end date is exclusive.
-function allDayPage(items: GoogleEventChange[]) {
-  const preview = new Map<string, GoogleAllDayPreview>()
+function allDayChanges(items: GoogleEventChange[], includeDates: boolean) {
+  const changes = new Map<string, AllDaySourceChange>()
   for (const item of items) {
-    if (!item.id) continue
-    preview.delete(item.id)
-    if (item.status !== 'confirmed' || !supportedAgendaShape(item)
+    const id = googleCalendarId.safeParse(item.id)
+    if (!id.success) continue
+    changes.set(id.data, { id: id.data, kind: 'hide' })
+    const etag = googleEventEtag.safeParse(item.etag)
+    if (!includeDates || item.status !== 'confirmed' || !supportedAgendaShape(item)
       || (item.visibility !== undefined && !['default', 'public'].includes(item.visibility))
       || (item.eventType !== undefined && item.eventType !== 'default')
       || (item.recurrence !== undefined && (!Array.isArray(item.recurrence) || item.recurrence.length !== 0))
       || item.recurringEventId !== undefined
       || item.start?.dateTime !== undefined || item.end?.dateTime !== undefined
       || item.extendedProperties?.private?.aynLink !== undefined
-      || !googleEventEtag.safeParse(item.etag).success) continue
+      || item.extendedProperties?.private?.aynFingerprint !== undefined
+      || !etag.success) continue
     const parsed = googleAllDayPreview.safeParse({
       title: typeof item.summary === 'string' ? item.summary.trim() : null,
       startDate: item.start?.date, endDateExclusive: item.end?.date,
     })
-    if (parsed.success) preview.set(item.id, parsed.data)
+    if (parsed.success && !parsed.data.startDate.startsWith('0000') && !parsed.data.endDateExclusive.startsWith('0000'))
+      changes.set(id.data, { id: id.data, kind: 'date', etag: etag.data, ...parsed.data })
   }
-  return [...preview.values()].sort((a, b) => a.startDate.localeCompare(b.startDate)
+  return [...changes.values()]
+}
+
+function allDayPage(changes: AllDaySourceChange[]): GoogleAllDayPreview[] {
+  return changes.flatMap(row=>row.kind==='date' ? [{title:row.title,startDate:row.startDate,endDateExclusive:row.endDateExclusive}] : []).sort((a, b) => a.startDate.localeCompare(b.startDate)
     || a.endDateExclusive.localeCompare(b.endDateExclusive) || a.title.localeCompare(b.title, 'id'))
 }
 
@@ -90,11 +98,12 @@ export async function pullGoogleCalendar(
     const refresh = await vault.open(cursor.refresh_sealed, ['google-refresh', identity.subject, identity.workspace])
     const previewEnabled = includeAllDay && settings.allowedCalendarId === cursor.calendar_id
     const page = await googleClient(settings, request).changes(refresh, cursor.calendar_id, cursor)
-    if (!await repository.stage(lease, cursor.epoch, await stage(page.items), page.nextPage, page.nextSync)) {
+    const dateChanges = settings.allowedCalendarId === cursor.calendar_id ? allDayChanges(page.items, previewEnabled) : []
+    if (!await repository.stage(lease, cursor.epoch, await stage(page.items), page.nextPage, page.nextSync, dateChanges)) {
       return { status: 'hidden' } as const
     }
     return { status: page.nextPage ? 'more' : 'current',
-      ...(previewEnabled ? { allDayPreview: allDayPage(page.items) } : {}),
+      ...(previewEnabled ? { allDayPreview: allDayPage(dateChanges) } : {}),
     } as const
   } catch (error) {
     if (error instanceof GoogleSyncCursorExpired) {

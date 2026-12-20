@@ -3,6 +3,7 @@ import type { WorkerBindings } from '../env'
 import { POSTGRES_STAGING_ORIGIN } from '../postgres-staging-origin'
 import { pkceChallenge } from './crypto'
 import { validGoogleCalendarPin } from './calendar-pin'
+import { readTimedGoogleOccurrences } from './recurrence'
 
 export const googleRequestTimeoutMs = 7_000
 
@@ -190,6 +191,26 @@ export function googleClient(settings: GoogleSettings, request: typeof fetch) {
     },
 
     getOwned,
+
+    async timedOccurrences(refresh: string, calendar: string, window: {
+      seriesId: string; from: string; toExclusive: string
+    }, assertCurrentGrant: () => Promise<void>) {
+      requirePermittedCalendar(calendar)
+      if (!pin || !validGoogleCalendarPin(pin)) throw new GoogleProviderError('access_denied')
+      let access: string | undefined
+      return readTimedGoogleOccurrences({ ...window, pinnedSecondaryCalendarId: pin, connectionCalendarId: calendar }, async url => {
+        await assertCurrentGrant()
+        if (access === undefined) {
+          if (!await getOwned(refresh, calendar)) return undefined
+          await assertCurrentGrant()
+          access = await refreshAccess(refresh)
+        }
+        const response = await send(url.href, { method: 'GET', ...bearer(access) })
+        if (response.status === 403 || response.status === 404 || response.status === 410) return undefined
+        if (!response.ok) throw new GoogleProviderError('unavailable')
+        return response.json().catch(() => null)
+      })
+    },
 
     async events(refresh: string, calendar: string) {
       requirePermittedCalendar(calendar)
