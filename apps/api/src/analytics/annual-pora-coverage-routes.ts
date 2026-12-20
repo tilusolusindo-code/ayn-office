@@ -33,7 +33,7 @@ export function annualPoraCoverageRoutes(
     const db=scopePostgres(database(c.env),access.identity.subject,token,query.data.mandateId)
     const {year,afterStartMs,afterId}=query.data
     const cursor=afterStartMs!==undefined&&afterId!==undefined?{afterStartMs,afterId}:undefined
-    const result=await postgresAnnualPoraCoverage(db,scope.data,year,now(),access.identity.email,cursor,query.data.evidence==='finance',query.data.periods==='activity')
+    const result=await postgresAnnualPoraCoverage(db,scope.data,year,now(),access.identity.email,cursor,query.data.evidence==='finance',query.data.periods==='activity',query.data.periods==='observed')
     return result?c.json(annualPoraCoverageResponse.parse(result),200,headers):c.json(missing,404,headers)
   })
   return app

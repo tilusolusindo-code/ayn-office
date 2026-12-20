@@ -47,20 +47,47 @@ const projection=z.strictObject({
   boundary,total:count,mapped:count,
   byArea:z.array(z.strictObject({
     areaId:id,counts:z.strictObject({pora:count,office_agenda:count,campaign:count}),
-  })).max(64),
+  })).min(1).max(64),
   unmatched:z.strictObject({missing:count,outside:count,edge:count,overlap:count}),
-})
+}).refine(({byArea,mapped,total,unmatched})=>
+  new Set(byArea.map(area=>area.areaId)).size===byArea.length&&
+  byArea.reduce((n,area)=>n+Object.values(area.counts).reduce((sum,c)=>sum+c,0),0)===mapped&&
+  mapped+Object.values(unmatched).reduce((n,c)=>n+c,0)===total)
+export const versionedGisReplayDefinition='fixture-activity-boundary-replay-v1' as const
 export const versionedGisReplayResponse=z.strictObject({
   requestId:versionedGisChecksum,processedAt:instant,
   payload:z.strictObject({
     synthetic:z.literal(true),kind:z.literal('recorded_activity'),period,timezone:z.literal('Asia/Jakarta'),
     source:z.strictObject({datasetId:id,datasetVersion:id}),factsCutoff:instant,
-    definition:z.literal('fixture-activity-boundary-replay-v1'),
+    definition:z.literal(versionedGisReplayDefinition),
     before:projection,after:projection,provenance:z.strictObject({before:provenance,after:provenance}),
     addedAreaIds:z.array(id).max(64),removedAreaIds:z.array(id).max(64),
     changed:z.strictObject({movedBetweenAreas:count,gainedArea:count,lostArea:count,unmappedReasonChanged:count}),
   }),
+}).refine(({payload:{before,after,addedAreaIds,removedAreaIds,changed}})=>{
+  const expected=versionedGisAreaDelta(before.byArea.map(area=>area.areaId),after.byArea.map(area=>area.areaId))
+  return before.total===after.total&&
+    (['addedAreaIds','removedAreaIds'] as const).every((key,index)=>{
+      const actual=index===0?addedAreaIds:removedAreaIds
+      return actual.length===expected[key].length&&actual.every((area,i)=>area===expected[key][i])
+    })&&
+    before.mapped+changed.gainedArea===after.mapped+changed.lostArea&&
+    changed.movedBetweenAreas+changed.lostArea<=before.mapped&&
+    changed.movedBetweenAreas+changed.gainedArea<=after.mapped&&
+    changed.unmappedReasonChanged<=Math.min(before.total-before.mapped,after.total-after.mapped)
 })
+type ReplayPayload=z.infer<typeof versionedGisReplayResponse>['payload']
+/** A deterministic receipt identity, not a signature or proof of source custody. */
+export async function versionedGisReplayRequestId(workspaceId:string,payload:ReplayPayload) {
+  const {definition,period,factsCutoff,before,after,provenance}=payload
+  const {datasetId:beforeDataset,boundaryVersion:beforeVersion}=before.boundary
+  const {datasetId:afterDataset,boundaryVersion:afterVersion}=after.boundary
+  const key=[workspaceId,definition,period.from,period.toExclusive,factsCutoff,
+    [beforeDataset,beforeVersion,provenance.before.checksumSha256],
+    [afterDataset,afterVersion,provenance.after.checksumSha256]]
+  const checksum=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(key)))
+  return Array.from(new Uint8Array(checksum),byte=>byte.toString(16).padStart(2,'0')).join('')
+}
 export const versionedGisAggregateLayer=z.enum(['registered_electors','polling_places','population'])
 const screenedCell=z.discriminatedUnion('state',[
   z.strictObject({areaId:id,state:z.literal('provided'),count:z.int().min(10).max(1_000_000_000)}),

@@ -20,3 +20,9 @@ Header respons `no-store`, `nosniff`, `noindex`. ID dapat dipilih dari inventari
 Ambil ID dari inventaris, isi parameter sebelum/sesudah sendiri, lalu tambahkan `includeAreaDelta=yes` pada rute `boundary-pair`. Bidang baru `areaDelta` berisi `addedAreaIds` dan `removedAreaIds` yang diurutkan; membalik urutan pilihan menukar arah selisih. ID yang sama bukan versi berbeda, dan mode delta menolak dataset yang berbeda karena tidak ada bukti hubungan penerbit. Tanpa opt-in, bentuk respons lama tetap persis.
 
 Selisih area adalah perubahan keanggotaan ID, bukan perubahan luas atau bentuk geometri. Untuk hitungan aktivitas tak terpetakan gunakan receipt replay tersimpan dari pasangan dan periode yang sama. GET tidak membuat replay, mengubah fakta, atau memperlakukan batas sintetis sebagai batas resmi.
+
+## G05: memeriksa integritas receipt yang sudah tersimpan
+
+`GET /replays/:requestId` memeriksa kesesuaian periode dengan kolom inventaris serta menghitung ulang **identitas receipt**, bukan isi replay. Identitas menggunakan tuple historis yang sama dengan penyimpanan: workspace, definisi, periode WIB, cutoff, dan pasangan versi/checksum batas yang berurutan. Pembaca menolak receipt yang tidak cocok dan payload dengan jumlah, sel area, atau perubahan pemetaan yang bertentangan. Ini bukan tanda tangan, verifikasi penerbit, atau pembuktian ulang terhadap fakta mentah.
+
+Role runtime tetap tidak dapat membaca `fact_hash` atau ledger lokasi dan tidak dapat menulis receipt. POST operator tetap terpisah dari Worker; akses tulis atau eksekusi replay via Worker **belum** ditutup pada G05. Uji lokal mencakup receipt sah, proyeksi salah, receipt yang tertukar, periode yang berbeda dari inventaris, serta penolakan akses ledger/hash.

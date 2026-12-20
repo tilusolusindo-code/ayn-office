@@ -1,5 +1,7 @@
 import {z} from 'zod'
 import {replayVerifiedGeographicBoundaryFixtures} from '../../../../packages/contracts/src/geographic-boundary-provenance'
+import {versionedGisReplayDefinition as definition,versionedGisReplayRequestId}
+  from '../../../../packages/contracts/src/versioned-gis-fixture'
 import type {QueryClient} from '../access/postgres-delegation'
 import {fixtureBoundaryRegistry} from './fixture-boundary-registry'
 import {fixtureLocationLedger} from './fixture-location-ledger'
@@ -18,7 +20,6 @@ const request=z.strictObject({
   const days=(Date.parse(toExclusive)-Date.parse(from))/86_400_000
   return days>0&&days<=366*5
 })
-const definition='fixture-activity-boundary-replay-v1' as const
 const unavailable={status:'not_available'} as const
 const invalid={status:'invalid_request'} as const
 const digest=async(value:unknown)=>Array.from(new Uint8Array(await crypto.subtle.digest(
@@ -65,9 +66,7 @@ export async function persistFixtureGeographicReplay(db:QueryClient,actor:Actor,
     timezone:replay.timezone,source:replay.source,factsCutoff:asOf,definition,
     before:replay.before,after:replay.after,provenance,
     addedAreaIds:replay.addedAreaIds,removedAreaIds:replay.removedAreaIds,changed:replay.changed}
-  const requestId=await digest([actor.workspaceId,definition,from,toExclusive,asOf,
-    [prior.boundary.datasetId,prior.boundary.boundaryVersion,prior.checksumSha256],
-    [next.boundary.datasetId,next.boundary.boundaryVersion,next.checksumSha256]])
+  const requestId=await versionedGisReplayRequestId(actor.workspaceId,payload)
   const scope=[actor.idHash,actor.identity.subject,actor.identity.email,actor.mandateId,actor.workspaceId,requestId]
   const {rows:[inserted]}=await db.query<Row<typeof payload>>(`${replayScope}
     INSERT INTO ayn_gis_fixture.geographic_replay_snapshots

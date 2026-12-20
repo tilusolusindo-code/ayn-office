@@ -131,7 +131,13 @@ it('serves the live successor state through the PostgreSQL delegation route with
       email:next.email,expectedExpiresAt:new Date((expiresAt+200)*1000).toISOString(),
     })
     if(!transfer)throw new Error('Missing synthetic handover')
+    expect(await repo.handoverContinuity(transfer.id,true)).toMatchObject({
+      state:'awaiting_acceptance',transition:{acceptedAt:null,
+        predecessor:{mandateId:'fixture-original',state:'active',expiresAt:transfer.membershipExpiresAt}},
+    })
     expect(await postgresInvitationAcceptance(pg)(next,transfer.token)).toBe(true)
+    const audit=await pg.query('SELECT action,target_id FROM ayn_office.access_audit ORDER BY id')
+    expect(audit.rows).toContainEqual({action:'mandate.handover.accepted',target_id:transfer.id})
     await pg.exec('SET ROLE ayn_staging_iam_agenda')
     const router=delegationRoutes(async assertion=>assertion===owner.subject?owner:undefined,
       (_env,identity,idHash,mandate)=>{
@@ -150,8 +156,26 @@ it('serves the live successor state through the PostgreSQL delegation route with
     const result=await response.json()
     expect(result).toMatchObject({invitationId:transfer.id,state:'accepted_active',activeUntil:transfer.membershipExpiresAt})
     expect(JSON.stringify(result)).not.toContain('@example.invalid')
-    expect((await router.request(path('fixture-other-root'),{headers},env)).status).toBe(404)
+    expect(result).not.toHaveProperty('transition')
+    const optIn=path('fixture-root')+'?includePredecessor=yes'
+    const withPredecessor=await router.request(optIn,{headers},env)
+    expect(withPredecessor.status).toBe(200)
+    expect(withPredecessor.headers.get('Cache-Control')).toBe('no-store')
+    const transition=await withPredecessor.json()
+    expect(transition).toMatchObject({state:'accepted_active',transition:{acceptedAt:expect.any(String),
+      predecessor:{mandateId:'fixture-original',state:'replaced',expiresAt:transfer.membershipExpiresAt},
+    }})
+    expect(JSON.stringify(transition)).not.toContain('@example.invalid')
+    expect(JSON.stringify(transition)).not.toContain(transfer.token)
+    expect((await router.request(path('fixture-other-root')+'?includePredecessor=yes',{headers},env)).status).toBe(404)
     expect((await router.request(path('fixture-root')+'?identity=1',{headers},env)).status).toBe(400)
-    expect((await router.request(path('fixture-root'),undefined,env)).status).toBe(401)
+    expect((await router.request(optIn+'&includePredecessor=yes',{headers},env)).status).toBe(400)
+    expect((await router.request(optIn,undefined,env)).status).toBe(401)
+    await pg.exec('RESET ROLE')
+    expect((await pg.query('SELECT action,target_id FROM ayn_office.access_audit ORDER BY id')).rows).toEqual(audit.rows)
+    expect(await repo.revokeMandate(transfer.id)).toBe(true)
+    expect(await repo.handoverContinuity(transfer.id,true)).toMatchObject({
+      state:'accepted_inactive',activeUntil:null,transition:{predecessor:{state:'replaced'}},
+    })
   } finally {await pg.close()}
-},25000)
+},40000)

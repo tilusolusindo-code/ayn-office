@@ -1,4 +1,4 @@
-import type {AnnualPoraActivityCount,AnnualPoraCoverageCursor} from '../../../../packages/contracts/src/annual-pora-coverage'
+import type {AnnualOfficeObservedCount,AnnualPoraActivityCount,AnnualPoraCoverageCursor} from '../../../../packages/contracts/src/annual-pora-coverage'
 import type { QueryClient } from '../access/postgres-delegation'
 
 type Money = { approvedBudget: string; acceptedIncome: string; acceptedExpense: string; reconciledExpense: string }
@@ -6,7 +6,8 @@ type Snapshot = Money & { version: number; capturedAtSeconds: number }
 type Row = {
   role: 'owner' | 'assistant'
   completed:number;final:number;has_more:boolean
-  month_activity:{month:number;completed:number;final:number}[]|null
+  month_activity:{month:number;completed:number;final:number;late:number}[]|null
+  agenda_activity:{month:number;total:number;added:number;edited:number;unknown:number}[]|null
   finance_evidence:{exactSnapshots:number;missingSnapshots:number;mismatchedSnapshots:number;frozenApprovedBudgetIdr:string|null}|null
   events: {
     id: string
@@ -59,10 +60,25 @@ SELECT a.role,totals.completed,totals.final,
     SELECT COALESCE(jsonb_agg(m ORDER BY m.month),'[]'::jsonb)
     FROM (
       SELECT extract(month from to_timestamp(c.starts_at_ms/1000.0) AT TIME ZONE 'Asia/Jakarta')::int AS month,
-        count(*)::int AS completed,count(*) FILTER (WHERE c.verified_final)::int AS final
+        count(*)::int AS completed,count(*) FILTER (WHERE c.verified_final)::int AS final,
+        count(*) FILTER (WHERE c.verified_final AND c.report_at_ms>=$3)::int AS late
       FROM cohort c GROUP BY 1
     ) m
   ) END AS month_activity,
+  CASE WHEN $11::boolean THEN (
+    SELECT COALESCE(jsonb_agg(m ORDER BY m.month),'[]'::jsonb) FROM (
+      SELECT extract(month from to_timestamp(e.starts_at/1000.0) AT TIME ZONE 'Asia/Jakarta')::int AS month,
+        count(*)::int AS total,
+        count(*) FILTER (WHERE known.ok AND e.created_at>=($3::bigint/1000))::int AS added,
+        count(*) FILTER (WHERE known.ok AND e.created_at<($3::bigint/1000)
+          AND e.updated_at>=($3::bigint/1000) AND e.version>1)::int AS edited,
+        count(*) FILTER (WHERE NOT known.ok)::int AS unknown
+      FROM ayn_office.agenda_entries e
+      CROSS JOIN LATERAL (SELECT e.created_at<=e.updated_at AND e.updated_at<=$4 AS ok) known
+      WHERE e.workspace_id=a.workspace_id AND e.visibility='office' AND e.status='scheduled'
+        AND e.starts_at>=$2 AND e.starts_at<$3 GROUP BY 1
+    ) m
+  ) END AS agenda_activity,
   CASE WHEN $9::boolean AND a.role='owner' THEN (
     SELECT jsonb_build_object('exactSnapshots',s.exact,'missingSnapshots',s.missing,
       'mismatchedSnapshots',totals.final-s.exact-s.missing,
@@ -114,12 +130,12 @@ const dateWib=(date:string)=>Date.parse(date+'T00:00:00+07:00')
  * trusted cutoff gates frozen LPJ evidence, not current event eligibility
  * or the current observed book. This is never an as-of reconstruction. */
 export async function postgresAnnualPoraCoverage(
-  db: QueryClient, workspace: string, year: number, checkedAtMs: number, identityEmail?:string,cursor?:AnnualPoraCoverageCursor,includeFinanceEvidence=false,includeActivityPeriods=false,
+  db: QueryClient, workspace: string, year: number, checkedAtMs: number, identityEmail?:string,cursor?:AnnualPoraCoverageCursor,includeFinanceEvidence=false,includeActivityPeriods=false,includeObservation=false,
 ) {
   if (!/^[A-Za-z0-9_-]{1,100}$/.test(workspace) || !Number.isInteger(year) || year<2000 || year>2098
     || !Number.isSafeInteger(checkedAtMs) || checkedAtMs<0 || checkedAtMs>8_640_000_000_000_000) return null
   const from=year+'-01-01', toExclusive=(year+1)+'-01-01'
-  const { rows }=await db.query<Row>(sql,[workspace,dateWib(from),dateWib(toExclusive),Math.floor(checkedAtMs/1000),identityEmail??null,checkedAtMs,cursor?.afterStartMs??null,cursor?.afterId??null,includeFinanceEvidence?'true':'false',includeActivityPeriods?'true':'false'])
+  const { rows }=await db.query<Row>(sql,[workspace,dateWib(from),dateWib(toExclusive),Math.floor(checkedAtMs/1000),identityEmail??null,checkedAtMs,cursor?.afterStartMs??null,cursor?.afterId??null,includeFinanceEvidence?'true':'false',includeActivityPeriods||includeObservation?'true':'false',includeObservation?'true':'false'])
   const row=rows[0]
   if (!row) return null
   const events=row.events.map(e=>{
@@ -148,6 +164,27 @@ export async function postgresAnnualPoraCoverage(
   const quarterly=monthly&&Array.from({length:4},(_,i)=>monthly.slice(i*3,i*3+3).reduce((a,v)=>({
     completedEvents:a.completedEvents+v.completedEvents,finalLpj:a.finalLpj+v.finalLpj,unverifiedLpj:a.unverifiedLpj+v.unverifiedLpj,
   }),{completedEvents:0,finalLpj:0,unverifiedLpj:0}))
+  const observed=row.agenda_activity===null?undefined:Array.from({length:12},(_,i):AnnualOfficeObservedCount=>{
+    const a=row.agenda_activity?.find(m=>m.month===i+1)
+    return {officeAgenda:a?.total??0,agendaAddedAfterYearClose:a?.added??0,agendaEditedAfterYearClose:a?.edited??0,
+      agendaTimingUnknown:a?.unknown??0,lpjFinalizedAfterYearClose:row.month_activity?.find(m=>m.month===i+1)?.late??0}
+  })
+  const addObserved=(v:AnnualOfficeObservedCount,b:AnnualOfficeObservedCount):AnnualOfficeObservedCount=>({
+    officeAgenda:v.officeAgenda+b.officeAgenda,
+    agendaAddedAfterYearClose:v.agendaAddedAfterYearClose+b.agendaAddedAfterYearClose,
+    agendaEditedAfterYearClose:v.agendaEditedAfterYearClose+b.agendaEditedAfterYearClose,
+    agendaTimingUnknown:v.agendaTimingUnknown+b.agendaTimingUnknown,
+    lpjFinalizedAfterYearClose:v.lpjFinalizedAfterYearClose+b.lpjFinalizedAfterYearClose,
+  })
+  const observation=observed?{
+    kind:'current_rows_not_historical_snapshot',checkedAt:new Date(checkedAtMs).toISOString(),
+    yearClosesAt:new Date(dateWib(toExclusive)).toISOString(),
+    period:checkedAtMs<dateWib(toExclusive)?'open':'closed',agendaBasis:'scheduled_office_starts_wib',
+    lpjBasis:'verified_lpj_at_observation_attributed_to_event_start_wib',
+    corrections:'current_changes_may_refresh_this_view_never_rewrite_sealed_archives',
+    monthly:observed,quarterly:Array.from({length:4},(_,i)=>observed.slice(3*i,3*i+3).reduce(addObserved)),
+    annual:observed.reduce(addObserved),
+  } as const:undefined
   const last=row.events.at(-1)
   const next=row.has_more&&last?{afterStartMs:last.startMs,afterId:last.id}:null
   return {
@@ -155,7 +192,7 @@ export async function postgresAnnualPoraCoverage(
     coverage:checkedAtMs<dateWib(toExclusive)?'period_open'
       :!completed?'no_eligible_events':final===completed?'all_lpj_final':'lpj_incomplete',
     counts:{ completedEvents:completed, finalLpj:final, unverifiedLpj:completed-final },
-    events,next,...(monthly&&quarterly?{periodCounts:{monthly,quarterly}}:{}),...(includeFinanceEvidence?{financeEvidence:row.finance_evidence}:{}),
+    events,next,...(observation?{observation}:{}),...(monthly&&quarterly?{periodCounts:{monthly,quarterly}}:{}),...(includeFinanceEvidence?{financeEvidence:row.finance_evidence}:{}),
     annualCash: row.role==='owner' ? { state:'withheld',reason:'event_snapshots_not_annual_books_and_transfer_provenance_missing' } : null,
   } as const
 }

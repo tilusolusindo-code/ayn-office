@@ -10,17 +10,39 @@ const expiry = z.iso.datetime({ precision: 3 }).refine((value) => {
 
 export const delegationPath = (mandate: string) => `/api/v1/access/delegation/${encodeURIComponent(mandate)}`
 
-export const delegatedHandoverContinuityPath = (mandate: string, invitation: string) =>
-  delegationPath(mandate) + '/invitations/' + encodeURIComponent(invitation) + '/continuity'
+export const delegatedHandoverContinuityPath = (mandate: string, invitation: string, includePredecessor = false) =>
+  delegationPath(mandate) + '/invitations/' + encodeURIComponent(invitation) + '/continuity' +
+  (includePredecessor ? '?includePredecessor=yes' : '')
+
+export const delegatedHandoverContinuityQuery = z.strictObject({
+  includePredecessor: z.literal('yes').optional(),
+})
+
+const predecessorEvidence = z.strictObject({
+  acceptedAt: expiry.nullable(),
+  predecessor: z.strictObject({
+    mandateId: delegationId,
+    state: z.enum(['active', 'inactive', 'replaced']),
+    expiresAt: expiry,
+  }).nullable(),
+})
 
 export const delegatedHandoverContinuity = z.strictObject({
   invitationId: delegationId,
   state: z.enum(['awaiting_acceptance', 'closed', 'accepted_active', 'accepted_inactive']),
   observedAt: expiry,
   activeUntil: expiry.nullable(),
-}).refine(({ state, observedAt, activeUntil }) => state === 'accepted_active'
-  ? activeUntil !== null && activeUntil > observedAt
-  : activeUntil === null)
+  transition: predecessorEvidence.optional(),
+}).refine(({ state, observedAt, activeUntil, transition }) => {
+  if (state === 'accepted_active' ? activeUntil === null || activeUntil <= observedAt : activeUntil !== null) return false
+  if (!transition) return true
+  const accepted = state === 'accepted_active' || state === 'accepted_inactive'
+  if (accepted ? transition.acceptedAt === null || transition.acceptedAt > observedAt : transition.acceptedAt !== null) return false
+  const prior = transition.predecessor
+  return prior === null ||
+    (prior.state === 'active' ? prior.expiresAt > observedAt :
+      prior.state !== 'replaced' || (transition.acceptedAt !== null && transition.acceptedAt < prior.expiresAt))
+})
 
 export const delegationScopesQuery = z.strictObject({ after: delegationId.optional() })
 

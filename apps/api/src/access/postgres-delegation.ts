@@ -128,13 +128,22 @@ export function postgresDelegation(db:TransactionClient & QueryClient,identity:A
       return {entries,next:last?{at:last.issuedAt,id:last.id}:null}
     },
 
-    // Current successor; an accepted invitation alone never implies active access.
-    async handoverContinuity(invitationId: string): Promise<DelegatedHandoverContinuity | null> {
+    // Historical predecessor is read only on explicit opt-in; it grants no current access.
+    async handoverContinuity(invitationId: string, includePredecessor=false): Promise<DelegatedHandoverContinuity | null> {
       const row = await first<{
         id: string; state: DelegatedHandoverContinuity['state']; observed_at: number | string;
-        active_until: number | string | null;
+        active_until: number | string | null; accepted_at: number | string | null;
+        previous_id: string | null; previous_until: number | string | null;
+        previous_state: 'active' | 'inactive' | 'replaced';
       }>(`
-        SELECT i.id,${now} AS observed_at,valid.expires_at AS active_until,
+        SELECT i.id,${now} AS observed_at,valid.expires_at AS active_until,i.accepted_at,
+          previous.id AS previous_id,previous.expires_at AS previous_until,
+          CASE
+            WHEN previous_active.id IS NOT NULL THEN 'active'
+            WHEN i.accepted_at IS NOT NULL AND previous.revoked_at=i.accepted_at
+              AND previous.starts_at<=i.accepted_at AND previous.expires_at>i.accepted_at THEN 'replaced'
+            ELSE 'inactive'
+          END AS previous_state,
           CASE WHEN i.accepted_at IS NOT NULL THEN
             CASE WHEN valid.id IS NULL THEN 'accepted_inactive' ELSE 'accepted_active' END
           WHEN i.revoked_at IS NULL AND i.expires_at>${now} AND EXISTS
@@ -145,9 +154,20 @@ export function postgresDelegation(db:TransactionClient & QueryClient,identity:A
           AND valid.subject=i.accepted_subject AND valid.parent_id=i.parent_id AND valid.workspace_id=i.workspace_id
           AND valid.role=i.role AND valid.event_id IS NOT DISTINCT FROM i.event_id
           AND valid.division_id IS NOT DISTINCT FROM i.division_id AND valid.starts_at=i.accepted_at
-        WHERE i.id=$5 AND i.replaces_mandate_id IS NOT NULL`,[invitationId])
+        LEFT JOIN ayn_office.mandates previous ON $6::integer=1 AND previous.id=i.replaces_mandate_id
+          AND previous.parent_id=p.id AND previous.workspace_id=p.workspace_id AND previous.role=i.role
+          AND previous.event_id IS NOT DISTINCT FROM i.event_id
+          AND previous.division_id IS NOT DISTINCT FROM i.division_id
+        LEFT JOIN ayn_office.active_mandates previous_active ON previous_active.id=previous.id
+        WHERE i.id=$5 AND i.replaces_mandate_id IS NOT NULL`,[invitationId,Number(includePredecessor)])
       return row ? { invitationId: row.id, state: row.state, observedAt: utc(row.observed_at),
-        activeUntil: row.active_until === null ? null : utc(row.active_until) } : null
+        activeUntil: row.active_until === null ? null : utc(row.active_until),
+        ...(includePredecessor ? {transition:{
+          acceptedAt:row.accepted_at===null ? null : utc(row.accepted_at),
+          predecessor:row.previous_id===null || row.previous_until===null ? null :
+            {mandateId:row.previous_id,state:row.previous_state,expiresAt:utc(row.previous_until)},
+        }} : {}),
+      } : null
     },
 
     async listMandates(after?:string,includeSummary=false):Promise<DelegatedMandateList|null> {

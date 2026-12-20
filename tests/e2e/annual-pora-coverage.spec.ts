@@ -13,13 +13,21 @@ test('requests scoped annual PORA coverage on demand and distinguishes LPJ value
     const params=new URL(route.request().url()).searchParams
     expect(params.get('mandateId')).toBe('ui-owner')
     expect(params.get('evidence')).toBe('finance')
-    expect(params.get('periods')).toBe('activity')
+    expect(['activity','observed']).toContain(params.get('periods'))
     const year=Number(params.get('year'))
     const after=params.get('afterId')
     if(after)expect(params.get('afterStartMs')).toBe('1732932000000')
     const empty={completedEvents:0,finalLpj:0,unverifiedLpj:0}
     const periodActivity=year===2024?{completedEvents:25,finalLpj:1,unverifiedLpj:24}:empty
+    const observed=params.get('periods')==='observed'
+    const zero={officeAgenda:0,agendaAddedAfterYearClose:0,agendaEditedAfterYearClose:0,agendaTimingUnknown:0,lpjFinalizedAfterYearClose:0}
+    const late={...zero,officeAgenda:4,agendaAddedAfterYearClose:1,lpjFinalizedAfterYearClose:1}
     return route.fulfill({json:{
+      ...(observed?{observation:{kind:'current_rows_not_historical_snapshot',checkedAt:'2025-01-02T00:00:00.000Z',
+        yearClosesAt:'2024-12-31T17:00:00.000Z',period:'closed',agendaBasis:'scheduled_office_starts_wib',
+        lpjBasis:'verified_lpj_at_observation_attributed_to_event_start_wib',
+        corrections:'current_changes_may_refresh_this_view_never_rewrite_sealed_archives',
+        monthly:[late,...Array(11).fill(zero)],quarterly:[late,zero,zero,zero],annual:late}}:{}),
       year,timezone:'Asia/Jakarta',from:year+'-01-01',toExclusive:(year+1)+'-01-01',
       census:'current_completed_event_start_wib',coverage:year===2024?'lpj_incomplete':'no_eligible_events',
       counts:year===2024?{completedEvents:25,finalLpj:1,unverifiedLpj:24}:{completedEvents:0,finalLpj:0,unverifiedLpj:0},
@@ -62,7 +70,14 @@ test('requests scoped annual PORA coverage on demand and distinguishes LPJ value
   await expect(panel.getByText('Pelatihan sintetis · LPJ final',{exact:true})).toHaveCount(0)
   await panel.getByRole('button',{name:'Sebelumnya'}).click()
   await expect(panel.getByText('Pelatihan sintetis · LPJ final',{exact:true})).toBeVisible()
+  await expect(panel.getByText('Dasar angka dan perubahan · 2024 (WIB)')).toHaveCount(0)
+  await panel.getByRole('button',{name:'Lihat dasar angka dan perubahan'}).click()
+  await expect(panel.getByText('Dasar angka dan perubahan · 2024 (WIB)')).toBeVisible()
+  await expect(panel.getByText(/ditambahkan setelah tutup tahun: 1/)).toBeVisible()
+  await expect(panel.getByText(/Arsip final yang tersegel tidak dihitung ulang/)).toBeVisible()
+  await panel.getByText('Per kuartal (WIB)',{exact:true}).click()
+  await expect(panel.getByText(/LPJ final setelah tutup tahun: 1/).first()).toBeVisible()
   await panel.getByRole('button',{name:'Tutup cakupan LPJ'}).click()
   await expect(panel.getByLabel('Tahun LPJ PORA')).toHaveCount(0)
-  expect(calls).toBe(4)
+  expect(calls).toBe(5)
 })

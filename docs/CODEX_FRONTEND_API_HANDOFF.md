@@ -1,5 +1,11 @@
 # Handoff Frontend–Backend · V1–V3.3
 
+## Delta opsional batch mandiri: observasi WIB dan kesinambungan mandat
+
+- Pada `annual-pora-coverage`, mode lama dan `periods=activity` tetap; `periods=observed` menambah seri Agenda kantor aktif dan metadata observasi/terlambat, terpisah dari aktivitas PORA dan tanpa angka kas baru. `checkedAt` adalah waktu membaca baris kini, bukan snapshot historis saat tutup tahun. Perubahan dapat menyegarkan tampilan kini, tidak menulis final. Panel cakupan memuat metadata hanya saat diminta, memakai design system yang sudah ada.
+- Rute baca kesinambungan undangan `?includePredecessor=yes` menambah `transition.acceptedAt` dan predecessor (`mandateId`, `state`, `expiresAt`) hanya pada grant induk/workspace/role/event/divisi yang cocok. `replaced` berpijak pada waktu pencabutan yang cocok dengan penerimaan; bukan bukti penerus tetap berwenang. Tanpa opt-in, bentuk lama tidak berubah; tidak menyediakan PII/token atau audit mentah.
+- GET receipt GIS fixture kini gagal tertutup untuk identitas/proyeksi yang tidak konsisten; tidak menambah POST atau grant. Delta kalender sintetis menolak token eksplisit dengan tipe salah; retry tidak mengganti cursor dari halaman yang tidak valid. Tidak ada provider live atau perubahan binding.
+
 ## Pembagian branch
 
 - Backend: `feat/v2-v3-staging` dari `6e76122`. Dot mengelola domain API, kontrak, GIS/Analytics, database, Worker, dan staging.

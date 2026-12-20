@@ -12,7 +12,7 @@ import {fixtureAreaAggregateReleases} from '../../apps/api/src/gis/fixture-area-
 import {createPostgresGisLocal} from '../../apps/api/src/postgres-gis-local'
 import {createPostgresStaging} from '../../apps/api/src/postgres-staging'
 import {versionedGisFixtureRoutes} from '../../apps/api/src/gis/versioned-gis-fixture-routes'
-import {versionedGisAggregateResponse,versionedGisFixtureIndex,versionedGisPairResponse,versionedGisPath,versionedGisReplayResponse} from '../../packages/contracts/src/versioned-gis-fixture'
+import {versionedGisAggregateResponse,versionedGisFixtureIndex,versionedGisPairResponse,versionedGisPath,versionedGisReplayRequestId,versionedGisReplayResponse} from '../../packages/contracts/src/versioned-gis-fixture'
 
 let db:PGlite
 let requestId:string
@@ -297,3 +297,68 @@ it('serves the persisted index, pair, replay and screened release through the lo
   expect((await db.query('SELECT * FROM ayn_gis_fixture.geographic_replay_snapshots ORDER BY request_id')).rows).toEqual(savedReplays.rows)
   expect((await readAggregateRows()).rows).toEqual(beforeTransforms.rows)
 },20_000)
+
+it('withholds substituted or inconsistent replay receipts at the read-only scoped Worker',async()=>{
+  await db.exec('RESET ROLE')
+  const {rows:[fixture]}=await db.query<{payload:unknown}>(`
+    SELECT payload FROM ayn_gis_fixture.geographic_replay_snapshots WHERE request_id=$1`,[requestId])
+  const receipt=versionedGisReplayResponse.parse({
+    requestId,processedAt:'2027-01-06T00:00:00.000Z',payload:fixture?.payload,
+  })
+  const original=receipt.payload
+  // Assert backwards compatibility with the original persisted tuple.
+  const oldId=createHash('sha256').update(JSON.stringify([
+    workspaceId,original.definition,input.from,input.toExclusive,cutoff,
+    [before.datasetId,before.versionId,original.provenance.before.checksumSha256],
+    [after.datasetId,after.versionId,original.provenance.after.checksumSha256],
+  ])).digest('hex')
+  expect(requestId).toBe(oldId)
+  expect(await versionedGisReplayRequestId(workspaceId,original)).toBe(oldId)
+
+  // An out-of-band fixture row can be malformed even while SQL constraints hold.
+  const copied='e'.repeat(64)
+  const differentCutoff={...original,factsCutoff:'2027-01-03T18:00:00.000Z'}
+  const wrongPeriodId=await versionedGisReplayRequestId(workspaceId,differentCutoff)
+  const impossible={...original,before:{...original.before,mapped:0}}
+  const impossibleDelta={...original,addedAreaIds:[]}
+  const duplicateArea={...original,after:{...original.after,byArea:[
+    ...original.after.byArea,{areaId:'fixture-east',counts:{pora:0,office_agenda:0,campaign:0}},
+  ]}}
+  for(const malformedPayload of [impossible,impossibleDelta,duplicateArea,
+    {...original,changed:{...original.changed,lostArea:1}}]){
+    expect(versionedGisReplayResponse.safeParse({...receipt,payload:malformedPayload}).success).toBe(false)
+  }
+  const corrupt='d'.repeat(64)
+  for(const [id,from,payload] of [
+    [copied,input.from,original],
+    [wrongPeriodId,'2026-12-31',differentCutoff],
+    [corrupt,input.from,impossible],
+  ] as const){
+    await db.query(`INSERT INTO ayn_gis_fixture.geographic_replay_snapshots
+      (workspace_id,request_id,from_wib,until_wib,facts_cutoff,definition,fact_hash,payload)
+      SELECT workspace_id,$2,$3::date,until_wib,$4::timestamptz,definition,fact_hash,$5::jsonb
+      FROM ayn_gis_fixture.geographic_replay_snapshots WHERE request_id=$1`,
+    [requestId,id,from,payload.factsCutoff,JSON.stringify(payload)])
+  }
+  await db.exec('SET ROLE ayn_staging_iam_agenda')
+  await expect(db.query('SELECT fact_hash FROM ayn_gis_fixture.geographic_replay_snapshots'))
+    .rejects.toMatchObject({code:'42501'})
+  await expect(db.query('SELECT workspace_id FROM ayn_gis_fixture.location_facts'))
+    .rejects.toMatchObject({code:'42501'})
+  const verify=async(subject?:string)=>subject===owner?actor(owner).identity:undefined
+  const connect=()=>({query:db.query.bind(db),transaction:db.transaction.bind(db),close:async()=>{}})
+  const local=createPostgresGisLocal(createPostgresStaging(verify,connect,undefined,undefined,'development',{gisFixtureReads:true}))
+  const fetchReplay=(id:string)=>local.fetch(new Request('http://127.0.0.1:4173'+base+'/replays/'+id,{headers:{
+    'Cf-Access-Jwt-Assertion':owner,Cookie:sessionCookie+'='+token(owner),
+  }}),{...env,AYN_HYPERDRIVE:{connectionString:'isolated-fixture'}})
+  for(const id of [copied,wrongPeriodId,corrupt]){
+    const response=await fetchReplay(id)
+    expect(response.status).toBe(404)
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
+    expect(await response.json()).toEqual({error:{code:'not_found'}})
+  }
+  const valid=await fetchReplay(requestId)
+  expect(valid.status).toBe(200)
+  expect(versionedGisReplayResponse.parse(await valid.json()).payload).toEqual(original)
+  await db.exec('RESET ROLE')
+})

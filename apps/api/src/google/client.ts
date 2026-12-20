@@ -215,11 +215,19 @@ export function googleClient(settings: GoogleSettings, request: typeof fetch) {
       const response = await send(url.href, bearer(access))
       if (response.status === 410 && (cursor.sync_token || cursor.page_token)) throw new GoogleSyncCursorExpired()
       if (!response.ok) throw new GoogleProviderError('unavailable')
-      const page = await response.json() as { items?: unknown; nextPageToken?: unknown; nextSyncToken?: unknown }
+      const payload: unknown = await response.json().catch(() => null)
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new GoogleProviderError('unavailable')
+      const page = payload as { items?: unknown; nextPageToken?: unknown; nextSyncToken?: unknown }
       if ((page.items !== undefined && !Array.isArray(page.items)) || (Array.isArray(page.items) && page.items.length > 40)) {
         throw new GoogleProviderError('unavailable')
       }
       const validToken = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 4096
+      // A malformed explicit cursor is not an omitted cursor. Never finalize an
+      // ambiguous page: that could advance the sync token past unread changes.
+      if ((page.nextPageToken !== undefined && !validToken(page.nextPageToken))
+        || (page.nextSyncToken !== undefined && !validToken(page.nextSyncToken))) {
+        throw new GoogleProviderError('unavailable')
+      }
       const nextPage = validToken(page.nextPageToken) ? page.nextPageToken : null
       const nextSync = validToken(page.nextSyncToken) ? page.nextSyncToken : null
       if ((nextPage === null) === (nextSync === null)

@@ -2,7 +2,7 @@ import {Hono} from 'hono'
 import type {Context} from 'hono'
 import {
   versionedGisAggregateLayer,versionedGisAggregateResponse,versionedGisAreaDelta,versionedGisChecksum,versionedGisFixtureId,versionedGisFixtureIndex,
-  versionedGisPairQuery,versionedGisPairResponse,versionedGisReplayResponse,
+  versionedGisPairQuery,versionedGisPairResponse,versionedGisReplayRequestId,versionedGisReplayResponse,
 } from '../../../../packages/contracts/src/versioned-gis-fixture'
 import {accessIdentityAuth} from '../access/auth'
 import type {AccessEnv,AccessVerifier} from '../access/auth'
@@ -13,7 +13,7 @@ import {fixtureBoundaryRegistry} from './fixture-boundary-registry'
 
 const base='/api/v1/workspaces/:workspaceId/gis/fixture/:mandateId'
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow'}
-type ReplayRow={processed_ms:number;payload:unknown}
+type ReplayRow={processed_ms:number;from_wib:string;until_wib:string;payload:unknown}
 type IndexRow={boundaries:unknown[];replays:unknown[]}
 const actorSql=`
   SELECT m.workspace_id FROM ayn_office.sessions session
@@ -40,7 +40,8 @@ const indexSql=`
       WHERE workspace_id=a.workspace_id ORDER BY processed_at DESC,request_id LIMIT 17) r
   ),'[]'::jsonb) AS replays FROM actor a`
 const replaySql=`
-  SELECT s.payload,floor(extract(epoch from s.processed_at)*1000)::double precision AS processed_ms
+  SELECT s.payload,to_char(s.from_wib,'YYYY-MM-DD') AS from_wib,to_char(s.until_wib,'YYYY-MM-DD') AS until_wib,
+    floor(extract(epoch from s.processed_at)*1000)::double precision AS processed_ms
   FROM ayn_office.sessions session JOIN ayn_office.identities i ON session.subject=i.subject
   JOIN ayn_office.active_mandates m ON m.subject=i.subject
   JOIN ayn_gis_fixture.geographic_replay_snapshots s ON s.workspace_id=m.workspace_id AND s.request_id=$6
@@ -118,9 +119,16 @@ export function versionedGisFixtureRoutes(verify:AccessVerifier,db:ReadClient,lo
       actor.idHash,actor.identity.subject,actor.identity.email,actor.mandateId,actor.workspaceId,id.data,
     ])
     if(!row)return notFound(c)
-    return c.json(versionedGisReplayResponse.parse({
+    const replay=versionedGisReplayResponse.safeParse({
       requestId:id.data,processedAt:new Date(row.processed_ms).toISOString(),payload:row.payload,
-    }),200,headers)
+    })
+    if(!replay.success)return notFound(c)
+    const {payload}=replay.data
+    // Bind the addressed receipt to its own scope, without reading the source
+    // ledger or the private fact hash. Also reject disagreement with index metadata.
+    if(payload.period.from!==row.from_wib||payload.period.toExclusive!==row.until_wib||
+      await versionedGisReplayRequestId(actor.workspaceId,payload)!==id.data)return notFound(c)
+    return c.json(replay.data,200,headers)
   })
   app.get(base+'/area-aggregates/:layer/:releaseId',async c=>{
     const actor=await scope(c)

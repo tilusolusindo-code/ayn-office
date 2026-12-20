@@ -335,3 +335,64 @@ it('seals LPJ only after the event ends and uses the exact seal for annual evide
   expect(after.financeEvidence!.exactSnapshots).toBe(before.financeEvidence!.exactSnapshots+1)
   expect(after.events.find(e=>e.eventId===upcoming)).toMatchObject({lpj:'event_not_ended_at_cutoff'})
 })
+
+it('reconciles independent scoped Agenda and LPJ observation periods and distinguishes late changes after year close',async()=>{
+  const starts=(d:string)=>Date.parse(d+'T00:00:00+07:00')
+  const year=2023,first=starts('2023-01-01'),april=starts('2023-04-01'),close=starts('2024-01-01')
+  const at=Math.max(Date.now(),close+86_400_000)+60_000, before=close-1000
+  await db.exec('RESET ROLE')
+  try {
+    await db.query(`
+      INSERT INTO ayn_office.agenda_entries (workspace_id,id,owner_subject,visibility,title,location,notes,starts_at,ends_at,status,version,created_at,updated_at,updated_by)
+      SELECT w,id,'native-owner',visibility,'Synthetic title','','',start_ms,start_ms+1,status,version,c_time,u_time,'native-owner'
+      FROM (VALUES
+        ('native-office','observed-first','office',$1::bigint,'scheduled',1,1::bigint,1::bigint),
+        ('native-office','observed-added','office',$1::bigint,'scheduled',1,$3::bigint/1000,$3::bigint/1000),
+        ('native-office','observed-edited','office',$2::bigint,'scheduled',2,1,$3::bigint/1000),
+        ('native-office','observed-unknown','office',$3::bigint-1,'scheduled',2,1,$4::bigint/1000+1),
+        ('native-office','observed-excluded-before','office',$1::bigint-1,'scheduled',1,1,1),
+        ('native-office','observed-excluded-after','office',$3::bigint,'scheduled',1,1,1),
+        ('native-office','observed-private','principal',$1::bigint,'scheduled',1,1,1),
+        ('native-office','observed-cancelled','office',$1::bigint,'cancelled',1,1,1),
+        ('native-other','observed-foreign','office',$1::bigint,'scheduled',1,1,1)
+      ) fixture(w,id,visibility,start_ms,status,version,c_time,u_time)`,[first,april,close,at])
+    await db.query(`INSERT INTO ayn_office.pora_events(workspace_id,id,program_id,name,description,venue,
+      starts_at_ms,ends_at_ms,status,created_by_mandate_id,updated_by_mandate_id,created_at,updated_at)
+      SELECT 'native-office',id,'native-program','Synthetic Event','','',ms,ms+1,'completed','native-owner-mandate','native-owner-mandate',1,1
+      FROM (VALUES ('observed-pora-first',$1::bigint),('observed-pora-last',$2::bigint-1)) f(id,ms)`,[first,close])
+    await db.query(`INSERT INTO ayn_office.pora_event_reports
+      (workspace_id,event_id,results,evaluation,follow_up,author_mandate_id,updated_by,updated_at)
+      VALUES ('native-office','observed-pora-last','Synthetic','Synthetic','Synthetic','native-assistant-mandate','native-assistant-mandate',1)`)
+    await db.query(`UPDATE ayn_office.pora_event_reports SET status='final',version=2,updated_by='native-owner-mandate'
+      WHERE workspace_id='native-office' AND event_id='observed-pora-last'`)
+  } finally { await db.exec('SET ROLE ayn_staging_iam_agenda') }
+
+  const observed=await decode(await request({actor:assistant,year,at,extra:'&periods=observed'}))
+  expect(observed.counts).toEqual({completedEvents:2,finalLpj:1,unverifiedLpj:1})
+  expect(observed.events.map(e=>[e.eventId,e.lpj])).toEqual([['observed-pora-first','missing'],['observed-pora-last','final']])
+  expect(observed.observation).toMatchObject({
+    checkedAt:new Date(at).toISOString(),yearClosesAt:new Date(close).toISOString(),period:'closed',
+    kind:'current_rows_not_historical_snapshot',
+    corrections:'current_changes_may_refresh_this_view_never_rewrite_sealed_archives',
+    annual:{officeAgenda:4,agendaAddedAfterYearClose:1,agendaEditedAfterYearClose:1,agendaTimingUnknown:1,lpjFinalizedAfterYearClose:1},
+  })
+  const o=observed.observation!
+  expect(o.monthly[0]).toMatchObject({officeAgenda:2,agendaAddedAfterYearClose:1})
+  expect(o.quarterly.map(b=>b.officeAgenda)).toEqual([2,1,0,1])
+  expect(o.monthly[3]).toMatchObject({agendaEditedAfterYearClose:1})
+  expect(o.monthly[11]).toMatchObject({agendaTimingUnknown:1,lpjFinalizedAfterYearClose:1})
+  expect(observed.periodCounts?.monthly[11]).toMatchObject({completedEvents:1,finalLpj:1})
+  expect(JSON.stringify(o)).not.toMatch(/Synthetic title|observed-first|observed-private|acceptedExpense/)
+  expect(annualPoraCoverageResponse.safeParse({...observed,observation:{...o,
+    quarterly:[{...o.quarterly[0],officeAgenda:1},{...o.quarterly[1],officeAgenda:2},...o.quarterly.slice(2)],
+  }}).success).toBe(false)
+
+  const open=await decode(await request({actor:assistant,year,at:before,extra:'&periods=observed'}))
+  expect(open.observation).toMatchObject({period:'open',annual:{officeAgenda:4,agendaAddedAfterYearClose:0,
+    agendaEditedAfterYearClose:0,agendaTimingUnknown:3,lpjFinalizedAfterYearClose:0}})
+  expect(open.events.find(e=>e.eventId==='observed-pora-last')).toMatchObject({lpj:'event_not_ended_at_cutoff'})
+  const compatibility=await decode(await request({actor:assistant,year,at,extra:'&periods=activity'}))
+  expect(compatibility.observation).toBeUndefined()
+  expect(compatibility.periodCounts).toEqual(observed.periodCounts)
+  expect((await request({actor:other,year,at,extra:'&periods=observed'})).status).toBe(404)
+})

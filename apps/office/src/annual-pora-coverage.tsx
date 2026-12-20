@@ -1,5 +1,5 @@
 import {annualPoraCoveragePath,annualPoraCoverageResponse} from '@ayn/contracts'
-import type {AnnualPoraActivityCount,AnnualPoraCoverageCursor} from '@ayn/contracts'
+import type {AnnualOfficeObservedCount,AnnualPoraActivityCount,AnnualPoraCoverageCursor} from '@ayn/contracts'
 import {useState} from 'react'
 import {dateInput} from './agenda-period'
 import {DeskSection,DeskState} from './desk-system'
@@ -35,8 +35,9 @@ function Coverage({workspaceId,mandateId}:{workspaceId:string;mandateId:string})
   const [year,setYear]=useState(current)
   const [draft,setDraft]=useState(String(current))
   const [history,setHistory]=useState<(AnnualPoraCoverageCursor|undefined)[]>([undefined])
+  const [observe,setObserve]=useState(false)
   const index=history.length-1
-  const result=useOfficePage(annualPoraCoveragePath(workspaceId,mandateId,year,history[index],true,true),annualPoraCoverageResponse)
+  const result=useOfficePage(annualPoraCoveragePath(workspaceId,mandateId,year,history[index],true,observe?'observed':true),annualPoraCoverageResponse)
   const page=result.loading?undefined:result.page
   return <>
     <form className="agenda-actions" onSubmit={event=>{
@@ -50,6 +51,8 @@ function Coverage({workspaceId,mandateId}:{workspaceId:string;mandateId:string})
       <label>Tahun LPJ PORA<input name="year" type="number" min="2000" max={current} step="1" required value={draft} onChange={event=>setDraft(event.target.value)}/></label>
       <button type="submit" className="native-secondary">Tampilkan cakupan</button>
     </form>
+    <button type="button" className="native-secondary" aria-expanded={observe}
+      onClick={()=>setObserve(value=>!value)}>{observe?'Sembunyikan dasar angka':'Lihat dasar angka dan perubahan'}</button>
     {index>0&&<button type="button" className="native-secondary" onClick={()=>setHistory([undefined])}>Ke awal daftar</button>}
     {result.loading?<DeskState kind="loading" title="Memuat cakupan LPJ…"/>:
       !page?<DeskState kind="error" title="Cakupan LPJ belum tersedia" detail={result.error} action="Coba lagi" onAction={result.refresh}/>:
@@ -62,9 +65,18 @@ function Coverage({workspaceId,mandateId}:{workspaceId:string;mandateId:string})
           <div><dt>Belum terverifikasi</dt><dd>{page.counts.unverifiedLpj}</dd></div>
         </dl>
         {page.periodCounts&&<>
-          <PeriodTable rows={page.periodCounts.quarterly} labels={quarters} label="Per kuartal (WIB)"/>
-          <PeriodTable rows={page.periodCounts.monthly} labels={months} label="Per bulan (WIB)"/>
+          <PeriodTable rows={page.periodCounts.quarterly} observation={page.observation?.quarterly} labels={quarters} label="Per kuartal (WIB)"/>
+          <PeriodTable rows={page.periodCounts.monthly} observation={page.observation?.monthly} labels={months} label="Per bulan (WIB)"/>
         </>}
+        {page.observation&&<details open>
+          <summary>Dasar angka dan perubahan · {page.year} (WIB)</summary>
+          <p className="desk-page-description">Diperiksa <time dateTime={page.observation.checkedAt}>{
+            new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'})
+              .format(new Date(page.observation.checkedAt))}</time> WIB · {page.observation.period==='open'?'periode masih berjalan':'periode sudah ditutup'}.</p>
+          <p className="desk-page-description">Agenda kantor aktif dan kegiatan PORA selesai dihitung menurut waktu mulai WIB. Keduanya terpisah; angka berasal dari data kini, bukan keadaan historis saat tahun ditutup.</p>
+          <p className="desk-page-description">Agenda kantor: {page.observation.annual.officeAgenda} · ditambahkan setelah tutup tahun: {page.observation.annual.agendaAddedAfterYearClose} · disunting setelah tutup tahun: {page.observation.annual.agendaEditedAfterYearClose} · waktu pencatatan belum dapat dipastikan: {page.observation.annual.agendaTimingUnknown}. LPJ terverifikasi yang final setelah tutup tahun: {page.observation.annual.lpjFinalizedAfterYearClose}.</p>
+          <p className="desk-page-description">Perubahan hanya memengaruhi tampilan kini. Arsip final yang tersegel tidak dihitung ulang.</p>
+        </details>}
         {page.financeEvidence&&<div>
           <p className="desk-page-description">Bukti keuangan LPJ se-tahun: {page.financeEvidence.exactSnapshots} cocok dengan versi final · {page.financeEvidence.missingSnapshots} belum tersedia · {page.financeEvidence.mismatchedSnapshots} tidak cocok.</p>
           {page.financeEvidence.frozenApprovedBudgetIdr===null?
@@ -98,11 +110,17 @@ function Coverage({workspaceId,mandateId}:{workspaceId:string;mandateId:string})
   </>
 }
 
-function PeriodTable({rows,labels,label}:{rows:readonly AnnualPoraActivityCount[];labels:readonly string[];label:string}) {
+function PeriodTable({rows,labels,label,observation}:{rows:readonly AnnualPoraActivityCount[];labels:readonly string[];label:string;
+  observation?:readonly AnnualOfficeObservedCount[]|undefined}) {
   return <details>
     <summary>{label}</summary>
     <ul className="desk-worklist">
-      {rows.map((row,i)=><li key={labels[i]}><p>{labels[i]} · {row.completedEvents} kegiatan selesai · {row.finalLpj} LPJ final · {row.unverifiedLpj} belum final</p></li>)}
+      {rows.map((row,i)=>{
+        const seen=observation?.[i]
+        return <li key={labels[i]}><p>{labels[i]} · {row.completedEvents} kegiatan selesai · {row.finalLpj} LPJ final · {row.unverifiedLpj} belum final</p>
+          {seen&&<p className="desk-page-description">Agenda kantor: {seen.officeAgenda} · tambahan setelah tutup tahun: {seen.agendaAddedAfterYearClose} · suntingan: {seen.agendaEditedAfterYearClose} · waktu tidak pasti: {seen.agendaTimingUnknown} · LPJ final setelah tutup tahun: {seen.lpjFinalizedAfterYearClose}.</p>}
+        </li>
+      })}
     </ul>
   </details>
 }

@@ -1,5 +1,16 @@
 # Development Handoff
 
+## Batch fitur independen dari 4f4115a · 20 Desember 2026 WIB
+
+[Lajur sisa penerimaan dan keputusan produk](V1_V3_ACCEPTANCE_BACKLOG_2026-12-20.md) memetakan baseline 40 ID/27,5 poin. Setelah bukti A03, sisa 39 ID/27 poin; matriks **58/85 (68% dibulatkan)**, naik 0,5 tanpa klaim produksi. [Checklist pemilik](OWNER_MANUAL_RELEASE_CHECKLIST_2026-12-20.md) tetap dijalankan setelah pemicu, bukan permintaan Termux atau provider sekarang. Kandidat terpisah, staging aktif `3e206fe`, production **NO-GO**.
+
+- **A03 (selesai dalam lingkup fixture tertulis):** endpoint opt-in `periods=observed` dan panel cakupan yang sudah ada merekonsiliasi detail Agenda kantor aktif dan PORA/LPJ menurut WIB (12, 4, 1), tanpa mencampur seri atau nominal. Menampilkan definisi, cakupan, waktu pemeriksaan, data telat setelah tutup tahun, keterbatasan waktu, dan kebijakan pembetulan tanpa menulis arsip. 1 PGlite/Hono + 2 Chromium desktop/mobile lulus. Bukan publikasi historis lintas sumber atau jadwal 03.00/06.00.
+- **V3-07:** kelanjutan mandat opt-in menyajikan state predecessor exact-scope dan waktu penerimaan; tidak membuka identitas/token, tidak memberi akses, dan tidak mengubah bentuk lama atau audit saat dibaca. 1 tes restricted-role PGlite/Hono lulus. Ringkasan organisasi penuh dan UAT belum ditutup.
+- **G05:** GET loopback mengikat receipt ke workspace, pasangan versi/checksum berurutan, periode/cutoff dan definisi; menolak proyeksi/receipt tertukar tanpa membuka ledger atau fact hash. 10 tes terarah lulus. POST tidak dipasang; sesuai standar jalur Worker hanya baca. Tidak ada perluasan grant.
+- **V1-05:** halaman delta Google mock menolak cursor eksplisit rusak/ambigu, tidak menyimpan perubahan prematur, dan mengulang dari cursor tepat pada kalender yang dipatok; 6 tes terarah lulus. Tidak ada Google live dan statusnya tetap parsial.
+
+Integrasi satu batch: 20 tes fitur terarah, 8 tes alat matriks/backlog, lint delta, typecheck penuh, build offline profil staging dan anggaran startup lulus (114.329 B JS / 5.655 B CSS gzip, plafon 115.000 / 6.500). Bukti bukan satu run regresi final/UAT actual. Tidak ada migrasi, upload/deploy, perubahan Rekhastha, akses provider atau biaya baru. Restore PG17, verifikasi DDL/ACL, Storage terisolasi dan receipt v7 tetap menahan promosi.
+
 ## Jalur pengembangan tanpa restore aktual · 20 Desember 2026 WIB
 
 Kandidat kerja terpisah; staging aktif tetap `3e206fe` dan production **NO-GO**. [Checklist tunggal pemilik](OWNER_MANUAL_RELEASE_CHECKLIST_2026-12-20.md) menetapkan pemicu mulai; tidak ada tindakan sekarang. Backup terenkripsi sudah ada, tetapi PG17/DDL, ACL Storage aktual dan receipt login runtime v7 masih terbuka. Tidak ada perubahan cloud, provider, migrasi, desain ataupun Rekhastha.

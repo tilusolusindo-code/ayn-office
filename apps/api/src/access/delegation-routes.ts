@@ -1,4 +1,4 @@
-import { API_V1, delegatedHandoverContinuity, delegatedInvitationCreate, delegatedInvitationsQuery, delegatedMandateHandover, delegatedMandateRenewal, delegationId, delegationScopesQuery } from '@ayn/contracts'
+import { API_V1, delegatedHandoverContinuity, delegatedHandoverContinuityQuery, delegatedInvitationCreate, delegatedInvitationsQuery, delegatedMandateHandover, delegatedMandateRenewal, delegationId, delegationScopesQuery } from '@ayn/contracts'
 import type { DelegatedHandoverContinuity } from '@ayn/contracts'
 import { Hono } from 'hono'
 import { z } from 'zod'
@@ -14,7 +14,7 @@ import { delegationRepository } from './delegation-repository'
 type LegacyDelegationRepository = ReturnType<typeof delegationRepository>
 type DelegationRepository = Omit<LegacyDelegationRepository,'listMandates'> & {
   listMandates(after?:string, includeSummary?:boolean): ReturnType<LegacyDelegationRepository['listMandates']>
-  handoverContinuity?(id: string): Promise<DelegatedHandoverContinuity | null>
+  handoverContinuity?(id: string, includePredecessor?: boolean): Promise<DelegatedHandoverContinuity | null>
 }
 type DelegationEnv = AccessEnv & { Variables: { delegation: DelegationRepository } }
 const base = `${API_V1}/access/delegation/:mandateId`
@@ -88,10 +88,12 @@ export function delegationRoutes(
     await next()
   }, authorize, async (context) => {
     const invitation = delegationId.safeParse(context.req.param('invitationId'))
-    if (!invitation.success || new URL(context.req.url).searchParams.size) {
+    const params = new URL(context.req.url).searchParams
+    const query = delegatedHandoverContinuityQuery.safeParse(context.req.query())
+    if (!invitation.success || !query.success || params.getAll('includePredecessor').length > 1) {
       return context.json({ error: { code: 'invalid_request' } }, 400)
     }
-    const result = await context.var.delegation.handoverContinuity?.(invitation.data)
+    const result = await context.var.delegation.handoverContinuity?.(invitation.data, query.data.includePredecessor === 'yes')
     return result ? context.json(delegatedHandoverContinuity.parse(result))
       : context.json({ error: { code: 'not_found' } }, 404)
   })

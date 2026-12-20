@@ -34,7 +34,7 @@ function metrics(counts) {
   return [size, ...fields.map(key => counts[key]), points, Math.round(100 * points / size)];
 }
 
-export function verifyAcceptanceMatrix(document) {
+function analyzeAcceptanceMatrix(document) {
   const expected = new Map();
   const counts = new Map(groups.map(([name]) => [name, newCounts()]));
   counts.set('Total', newCounts());
@@ -42,6 +42,7 @@ export function verifyAcceptanceMatrix(document) {
     for (let row = 1; row <= size; row += 1) expected.set(prefix + number(row), group);
   }
   const found = new Set();
+  const criteria = new Map();
   const headers = new Map();
   for (const line of document.split(/\r?\n/)) {
     if (!line.startsWith('|')) continue;
@@ -59,6 +60,7 @@ export function verifyAcceptanceMatrix(document) {
     let kind;
     try { kind = classify(status ?? ''); } catch (error) { throw new Error(id + ': ' + error.message); }
     found.add(id);
+    criteria.set(id, kind);
     counts.get(group)[kind] += 1;
     counts.get('Total')[kind] += 1;
   }
@@ -77,16 +79,63 @@ export function verifyAcceptanceMatrix(document) {
       throw new Error('Ringkasan tidak cocok: ' + group + '; dari baris: ' + expectedRow.join(' / '));
     }
   }
-  return Object.fromEntries(Array.from(counts, ([group, count]) => [group, metrics(count)]));
+  return { groups: Object.fromEntries(Array.from(counts, ([group, count]) => [group, metrics(count)])), criteria };
+}
+
+
+export function verifyAcceptanceMatrix(document) {
+  return analyzeAcceptanceMatrix(document).groups;
+}
+
+const backlogLanes = [
+  'Mandiri sasaran', 'Campuran', 'Keputusan produk', 'Gerbang operator', 'UAT eksternal',
+];
+
+export function verifyAcceptanceBacklog(document, backlog) {
+  const { criteria, groups } = analyzeAcceptanceMatrix(document);
+  const remaining = new Map(Array.from(criteria)
+    .filter(([, status]) => status !== 'full')
+    .map(([id, status]) => [id, status === 'partial' ? 0.5 : 1]));
+  const actual = new Map();
+  const lanes = new Map(backlogLanes.map(lane => [lane, { criteria: 0, points: 0 }]));
+  let points = 0;
+  for (const line of backlog.split(/\r?\n/)) {
+    if (!line.startsWith('|')) continue;
+    const [id, priority, weight, impact, lane, dependency] =
+      line.split(/(?<!\\)\|/).slice(1, -1).map(clean);
+    if (!/^(?:V\d+(?:\.\d+)?-\d+|[GCA]\d+)$/.test(id ?? '')) continue;
+    if (!remaining.has(id)) throw new Error('ID bukan kriteria tersisa: ' + id);
+    if (actual.has(id)) throw new Error('ID backlog duplikat: ' + id);
+    if (!/^P[012]$/.test(priority ?? '') || !impact || !lanes.has(lane) || !dependency) {
+      throw new Error('Peta dampak/dependensi belum lengkap: ' + id);
+    }
+    if (!/^(0[.,]5|1)$/.test(weight ?? '') || Number(weight.replace(',', '.')) !== remaining.get(id)) {
+      throw new Error('Bobot backlog tidak cocok: ' + id);
+    }
+    const current = lanes.get(lane);
+    current.criteria += 1;
+    current.points += remaining.get(id);
+    actual.set(id, true);
+    points += remaining.get(id);
+  }
+  const missing = Array.from(remaining.keys()).filter(id => !actual.has(id));
+  if (missing.length) throw new Error('ID backlog belum dipetakan: ' + missing.join(', '));
+  if (points !== groups.Total[0] - groups.Total[5]) throw new Error('Jumlah poin tersisa tidak cocok');
+  return { criteria: actual.size, points, lanes: Object.fromEntries(lanes) };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const path = process.argv[2] ?? new URL('../../docs/V1_V3_ACCEPTANCE_MATRIX.md', import.meta.url);
-    const { Total: [total, full, partial, open, blocked, points, percent] } =
-      verifyAcceptanceMatrix(readFileSync(path, 'utf8'));
+    const document = readFileSync(path, 'utf8');
+    const { Total: [total, full, partial, open, blocked, points, percent] } = verifyAcceptanceMatrix(document);
     process.stdout.write(total + ' kriteria; ' + full + ' selesai, ' + partial + ' parsial, ' + open +
       ' belum, ' + blocked + ' terblokir; ' + points + '/' + total + ' (' + percent + '%)\n');
+    if (!process.argv[2] || process.argv[3]) {
+      const backlog = process.argv[3] ?? new URL('../../docs/V1_V3_ACCEPTANCE_BACKLOG_2026-12-20.md', import.meta.url);
+      const remaining = verifyAcceptanceBacklog(document, readFileSync(backlog, 'utf8'));
+      process.stdout.write(remaining.criteria + ' ID tersisa dipetakan; ' + remaining.points + ' poin.\n');
+    }
   } catch (error) {
     process.stderr.write(error.message + '\n');
     process.exitCode = 1;
