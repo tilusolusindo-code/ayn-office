@@ -93,6 +93,29 @@ beforeWrites (`restore-routing-to-old-writer`), dan afterWrites
 (`stop-write-and-reconcile-before-routing`). Bentuk lengkap sintetis ada
 di tes `history-cutover-preflight.test.mjs`.
 
+### Shadow dengan migrasi PostgreSQL V3.3
+
+Untuk target penuh `0038–0044`, gunakan receipt `version:3` dengan
+`targetLayout:"postgres-v33-0038-0044"` dan jalankan:
+
+```sh
+AYN_HISTORY_EXPECTED_TARGET_LAYOUT=postgres-v33-0038-0044 node database/postgres/history-cutover-preflight.mjs /path/to/local/evidence.json
+```
+
+Versi 2 tetap untuk layout legacy saja. Pada versi 3, sepuluh tabel PostgreSQL
+baru (Campaign register/rencana/audit/tautan, klasifikasi kas, dan Annual
+draft/tinjauan/final/audit ekspor) wajib terdaftar **hanya** di `shadow.tables`,
+masing-masing `rows:0` dan `digest:digestCutoverManifest([])`. Ambil bukti
+jumlah melalui otoritas pemeriksaan yang dapat melihat inventaris penuh pada
+shadow terisolasi; hitungan terfilter oleh role aplikasi bukan bukti tabel
+kosong. Tabel tersebut bukan input restore D1 atau kriteria parity hasil impor.
+
+Bila target sudah memiliki histori native, gate shadow baru harus **terblokir**.
+Pertahankan data dan buktikan backup/restore PostgreSQL native serta rekonsiliasi
+terpisah; jangan hapus, truncate, abaikan, atau mengganti label sumber untuk
+membuat bukti lulus. Tabel baru yang belum diperiksa atau layout parsial
+juga terblokir.
+
 Exit 2 berarti terblokir. Exit 0 dan `evidence-aligned-not-authorized`
 berarti metadata yang diberikan selaras, **bukan** backup benar-benar
 dijalankan, approval valid, atau production siap. Alat hanya membaca satu

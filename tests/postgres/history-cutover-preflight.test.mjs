@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { auditHistoryInventory, inspectSyntheticInventory, nativeHistoryLayout, nativeHistoryTables } from '../../database/postgres/history-inventory.mjs'
 import { digestCutoverManifest, inspectHistoryCutoverEvidence } from '../../database/postgres/history-cutover-preflight.mjs'
 
 const names=["workspaces", "identities", "mandates", "invitations", "sessions", "access_events", "access_divisions", "access_audit", "access_notifications", "agenda_entries", "agenda_audit", "agenda_google_sync", "google_agenda_decisions", "google_agenda_reviews", "google_calendar_audit", "google_calendar_candidates", "google_calendar_connections", "google_calendar_imports", "google_calendar_pull", "google_oauth_states", "team_tasks", "team_task_attachments", "team_task_attachment_audit", "team_task_audit", "team_task_checklist", "team_checklist_audit", "team_task_comments", "team_task_comment_audit", "team_task_comment_notifications", "team_task_notifications", "team_task_transfers", "approval_audit", "approval_notifications", "approval_requests", "pora_division_audit", "pora_event_access_closures", "pora_event_audit", "pora_event_report_audit", "pora_event_reports", "pora_events", "pora_program_audit", "pora_programs", "pora_report_exports", "pora_report_finance_snapshots", "finance_budget_audit", "finance_budget_exports", "finance_budget_lines", "finance_entries", "finance_entry_audit", "finance_export_audit", "finance_proof_reads", "finance_proofs", "archive_attachment_reads", "archive_attachments", "secretariat_document_exports", "secretariat_document_versions", "secretariat_letter_audit", "secretariat_letters", "cms_draft_revisions", "cms_snapshot_exports", "commerce_demo_gifts", "commerce_demo_orders", "push_browser_subscriptions", "push_demo_deliveries", "push_demo_devices", "push_demo_preferences", "demo_operator_audit", "demo_seed_registry"]
@@ -107,4 +108,68 @@ test('unknown table, absent tables or invalid evidence are blocked without echoi
   const output=JSON.stringify(inspect(e))
   assert.match(output,/invalid-evidence-envelope/)
   assert.doesNotMatch(output,/unknown-must-not-appear/)
+})
+
+const nativeFixture=()=>{
+  const e=fixture()
+  e.version=3
+  e.targetLayout=nativeHistoryLayout
+  for(const name of nativeHistoryTables)e.shadow.tables[name]={rows:0,digest:digestCutoverManifest([])}
+  return e
+}
+test('only the complete reviewed PostgreSQL-only inventory may be added to a fresh V33 shadow',()=>{
+  const e=nativeFixture()
+  const result=inspectHistoryCutoverEvidence(e,{requiredTargetLayout:nativeHistoryLayout})
+  assert.deepEqual(result,{status:'evidence-aligned-not-authorized',
+    tables:{source:68,shadow:76,boundedOperational:4,archiveOnlyGoogle:6,nativeTargetOnly:10},blockers:[]})
+  assert.deepEqual(inspectHistoryCutoverEvidence(fixture(),{requiredTargetLayout:nativeHistoryLayout}).blockers,
+    [{code:'unreviewed-or-unexpected-target-layout'}])
+  const omitted=nativeFixture()
+  delete omitted.shadow.tables.annual_agenda_download_audit
+  assert.deepEqual(inspect(omitted).blockers,[{code:'unreviewed-table-inventory'}])
+  const unexpected=nativeFixture()
+  unexpected.shadow.tables.unreviewed_module={rows:0,digest:digestCutoverManifest([])}
+  assert.deepEqual(inspect(unexpected).blockers,[{code:'unreviewed-table-inventory'}])
+  const foreignSource=nativeFixture()
+  foreignSource.source.tables.campaign_registers={rows:0,digest:digestCutoverManifest([])}
+  foreignSource.scope.manifestDigest=digestCutoverManifest(foreignSource.source)
+  assert.deepEqual(inspect(foreignSource).blockers,[{code:'unreviewed-table-inventory'}])
+  const invalidRestore=nativeFixture()
+  invalidRestore.restored.tables.campaign_registers={rows:0,digest:digestCutoverManifest([])}
+  assert.deepEqual(inspect(invalidRestore).blockers,[{code:'restore-inventory-mismatch'}])
+  const legacyWithNative=fixture()
+  legacyWithNative.shadow.tables.campaign_registers={rows:0,digest:digestCutoverManifest([])}
+  assert.deepEqual(inspect(legacyWithNative).blockers,[{code:'unreviewed-table-inventory'}])
+})
+test('nonempty native history or unsupported empty claims require separate preservation, not truncation',()=>{
+  const e=nativeFixture()
+  e.shadow.tables.annual_agenda_finals={rows:1,digest:sha('a')}
+  e.shadow.tables.campaign_register_audit={rows:0,digest:sha('b')}
+  e.shadow.tables.finance_annual_cash_classifications={rows:0,digest:'missing'}
+  assert.deepEqual(inspect(e).blockers,[
+    {code:'native-shadow-empty-digest-mismatch',table:'campaign_register_audit'},
+    {code:'invalid-native-shadow-table-metadata',table:'finance_annual_cash_classifications'},
+    {code:'native-shadow-history-not-empty-preserve-separately',table:'annual_agenda_finals'},
+  ])
+  assert.throws(()=>auditHistoryInventory(names,Object.keys(e.shadow.tables),{annual_agenda_finals:1},{targetLayout:nativeHistoryLayout}),
+    /Invalid rehearsal coverage/)
+})
+test('synthetic inventory reads counts for every reviewed native table but never any data rows',async()=>{
+  const e=nativeFixture()
+  const source={prepare:()=>({all:()=>names.map(name=>({name}))})}
+  const inspected=new Set()
+  let nonempty
+  const target={query:async sql=>{
+    if(sql.startsWith('SELECT table_name AS name'))return {rows:Object.keys(e.shadow.tables).map(name=>({name}))}
+    const match=/^SELECT COUNT\(\*\)::int AS count FROM ayn_office\.([a-z_]+)$/.exec(sql)
+    assert.ok(match)
+    inspected.add(match[1])
+    return {rows:[{count:match[1]===nonempty?1:0}]}
+  }}
+  const result=await inspectSyntheticInventory(source,target,{agenda_entries:1})
+  assert.deepEqual(result.targetOnlyNative,nativeHistoryTables)
+  assert.ok(nativeHistoryTables.every(name=>inspected.has(name)))
+  assert.equal(result.verified,1)
+  nonempty='campaign_register_audit'
+  await assert.rejects(()=>inspectSyntheticInventory(source,target,{agenda_entries:1}),/preserve separately: campaign_register_audit/)
 })

@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Cutover histori: skema kandidat V3.3 tidak boleh ditimpa histori legacy
+
+[Preflight](V1_HISTORY_CUTOVER_PREFLIGHT.md) mengenali kesepuluh tabel PostgreSQL-native 0038–0044 sebagai target-only yang harus terbukti kosong pada **shadow baru**. Receipt legacy v2 tidak bisa menggantikan bukti layout V3.3 v3; tabel asing, tabel setengah terpasang, dan data native yang tidak kosong memblokir cutover. Jangan hapus data untuk meloloskan pemeriksaan; histori native membutuhkan jalur preserve/restore terpisah. Latihan sintetis `rehearse-v09` lulus (68 sumber/76 target, 48 tabel legacy dan 5 objek privat, rollback DB+file, sumber tetap sama), 11 tes preflight lulus. Bukan bukti backup/restore sumber nyata atau izin cutover. Matriks tetap **52,5/85 (62%)**; deployment tidak dilakukan.
+
 ## Completion Sprint · rekonsiliasi, tautan, ekspor, dan perbandingan native
 
 0042/HTTP/UI: tautan per entri Agenda kantor/Tugas append-only, owner berizin pada kedua sisi; perubahan scope menyembunyikan pointer tanpa menghapus audit. C04: cohort WIB tanpa batas halaman dan drill sumber entri berizin, konflik tidak menjadi realisasi/angka palsu. 2 Chromium gabungan lulus; [matriks](V1_V3_ACCEPTANCE_MATRIX.md) **52,5/85 (62%)**. 0043 PDF/XLSX final Agenda dengan audit sebelum byte dan renderer PDF dipisahkan dari startup. Dua arsip final bisa dibandingkan tanpa klaim dampak; 4 tes browser Annual gabungan lulus. V3-07 status penerus kini terlihat saat diminta (2 Chromium). 0044 hanya preview struktur dan bukti sisi pengeluaran, tanpa publish klasifikasi. Preflight V3.3 v2 meliputi 0038–0044. [Kandidat](V33_RUNTIME_INTEGRATION.md) build synthetic-only 110.422 B JS / 6.279 B CSS gzip, 9 binding; provider/fixture/Cron/preview absen. Regresi unit menyeluruh masih diverifikasi. Tidak ada deploy/Akses Cloudflare/migrasi cloud; production **NO-GO**.

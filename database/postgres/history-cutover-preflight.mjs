@@ -2,7 +2,7 @@ import process from 'node:process'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
-import { auditHistoryInventory } from './history-inventory.mjs'
+import { auditHistoryInventory, legacyHistoryLayout, nativeHistoryLayout, nativeHistoryTables } from './history-inventory.mjs'
 
 const google=new Set(['agenda_google_sync','google_agenda_decisions','google_agenda_reviews',
   'google_calendar_audit','google_calendar_candidates','google_calendar_imports'])
@@ -29,11 +29,17 @@ export const digestCutoverManifest=v=>createHash('sha256').update(canonical(v)).
 
 // This is an offline evidence comparison, not a go-live decision or a
 // signature/authorization verifier. Reject malformed input without echoing it.
-export function inspectHistoryCutoverEvidence(e) {
+export function inspectHistoryCutoverEvidence(e,{requiredTargetLayout}={}) {
   const blockers=[]
   const no=(code,table)=>{blockers.push(table?{code,table}:{code})}
-  if (!exact(e,['version','scope','source','restored','shadow','plan'])) return {status:'blocked',blockers:[{code:'invalid-evidence-envelope'}]}
-  if (e.version!==2) return {status:'blocked',blockers:[{code:'unsupported-evidence-version'}]}
+  const fields=['version','scope','source','restored','shadow','plan']
+  if (e?.version===3) fields.push('targetLayout')
+  if (!exact(e,fields)) return {status:'blocked',blockers:[{code:'invalid-evidence-envelope'}]}
+  if (e.version!==2&&e.version!==3) return {status:'blocked',blockers:[{code:'unsupported-evidence-version'}]}
+  const targetLayout=e.version===3?e.targetLayout:legacyHistoryLayout
+  if ((e.version===3&&targetLayout!==nativeHistoryLayout)||(requiredTargetLayout!==undefined&&requiredTargetLayout!==targetLayout)) {
+    return {status:'blocked',blockers:[{code:'unreviewed-or-unexpected-target-layout'}]}
+  }
   if (!exact(e.scope,['digest','approvalDigest','manifestDigest','watermark','freezeAt','dispositionDigest','googleProjection'])
     ||!['digest','approvalDigest','manifestDigest','watermark','dispositionDigest'].every(key=>isDigest(e.scope[key]))
     ||!isStamp(e.scope.freezeAt)) return {status:'blocked',blockers:[{code:'invalid-source-scope'}]}
@@ -54,7 +60,7 @@ export function inspectHistoryCutoverEvidence(e) {
 
   let layout
   try {
-    layout=auditHistoryInventory(Object.keys(e.source.tables),Object.keys(e.shadow.tables),{}).domains
+    layout=auditHistoryInventory(Object.keys(e.source.tables),Object.keys(e.shadow.tables),{},{targetLayout}).domains
   } catch {
     return {status:'blocked',blockers:[...blockers,{code:'unreviewed-table-inventory'}]}
   }
@@ -93,6 +99,12 @@ export function inspectHistoryCutoverEvidence(e) {
     }
     if (!equalTable(original,target)) no(bounded.has(name)?'bounded-replay-parity-failed':'shadow-table-parity-failed',name)
   }
+  if (targetLayout===nativeHistoryLayout) for (const name of nativeHistoryTables) {
+    const native=e.shadow.tables[name]
+    if (!tableMeta(native)) no('invalid-native-shadow-table-metadata',name)
+    else if (native.rows!==0) no('native-shadow-history-not-empty-preserve-separately',name)
+    else if (native.digest!==digestCutoverManifest([])) no('native-shadow-empty-digest-mismatch',name)
+  }
   if (!exact(e.shadow.archives,google)) no('unexpected-or-incomplete-archive-disposition')
   for (const kind of attachmentTypes) {
     if (!equalAttachments(e.source.attachments[kind],e.restored.attachments[kind])) no('restored-attachment-parity-failed')
@@ -104,7 +116,8 @@ export function inspectHistoryCutoverEvidence(e) {
     ||e.plan.afterWrites!=='stop-write-and-reconcile-before-routing') no('unsafe-or-unreviewed-write-direction')
 
   return {status:blockers.length?'blocked':'evidence-aligned-not-authorized',
-    tables:{source:from.length,shadow:to.length,boundedOperational:bounded.size,archiveOnlyGoogle:google.size},
+    tables:{source:from.length,shadow:to.length,boundedOperational:bounded.size,archiveOnlyGoogle:google.size,
+      ...(targetLayout===nativeHistoryLayout?{nativeTargetOnly:nativeHistoryTables.length}:{})},
     blockers}
 }
 
@@ -112,7 +125,7 @@ if (process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url) {
   try {
     if (process.argv.length!==3) throw Error('one local file required')
     const evidence=JSON.parse(await readFile(process.argv[2],'utf8'))
-    const result=inspectHistoryCutoverEvidence(evidence)
+    const result=inspectHistoryCutoverEvidence(evidence,{requiredTargetLayout:process.env.AYN_HISTORY_EXPECTED_TARGET_LAYOUT})
     process.stdout.write(JSON.stringify(result,null,2)+'\n')
     if (result.status==='blocked') process.exitCode=2
   } catch {
