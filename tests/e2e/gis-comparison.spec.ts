@@ -1,7 +1,7 @@
 import { expect,test } from '@playwright/test'
 import { startExecutiveFixture } from '../support/executive-fixture'
 
-test('perbandingan GIS menunjukkan cakupan halaman dan memisahkan sumber di detail lokasi',async({page})=>{
+test('GIS memisahkan sumber pada peta dan membandingkan versi batas dengan fixture lokal',async({page},info)=>{
   const harness=await startExecutiveFixture()
   const assertion=await harness.assertion('ui-owner')
   try {
@@ -23,5 +23,22 @@ test('perbandingan GIS menunjukkan cakupan halaman dan memisahkan sumber di deta
     await expect(detail.getByText(/PORA · Koordinasi wilayah Utara/)).toBeVisible()
     await expect(detail.getByText(/Agenda kantor · Rapat koordinasi pimpinan/)).toBeVisible()
     await expect(detail.getByText(/Catatan simulasi/)).toHaveCount(0)
+    await detail.getByRole('button',{name:'Tutup panel'}).click()
+
+    if(info.project.name==='mobile') {
+      await page.setViewportSize({width:320,height:720})
+      await page.emulateMedia({colorScheme:'dark'})
+    }
+    await page.getByRole('button',{name:'Bandingkan versi batas sintetis'}).click()
+    const replay=page.getByRole('region',{name:'Perbandingan versi batas sintetis'})
+    await expect(replay.getByRole('status')).toContainText('2026 WIB · V1 → V2 · 1 pindah wilayah, 1 kehilangan padanan')
+    await expect(replay.getByText('Wilayah ditambah · Timur')).toBeVisible()
+    await expect(replay.getByText(/Di garis batas 1/)).toBeVisible()
+    await replay.getByRole('button',{name:'Tukar urutan versi'}).click()
+    await expect(replay.getByRole('status')).toContainText('V2 → V1 · 1 pindah wilayah, 0 kehilangan padanan, 1 mendapat padanan')
+    await expect(replay.getByText('Wilayah dihapus · Timur')).toBeVisible()
+    await replay.getByLabel('Tahun simulasi').selectOption('2027')
+    await expect(replay.getByText('0 dari 1 kegiatan terpetakan')).toHaveCount(2)
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1)
   } finally {await harness.runtime.dispose()}
 })

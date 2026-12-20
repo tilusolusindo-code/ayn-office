@@ -1,5 +1,6 @@
 import { HEALTH_PATH, healthResponse } from '@ayn/contracts'
 import { useEffect, useState } from 'react'
+import type { MouseEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { officeDefaults } from '../../../configs/defaults'
 import { AccessPanel } from './access-panel'
@@ -47,9 +48,17 @@ function App() {
     setAttempt((previous) => previous + 1)
   }
 
+  function skipToContent(event: MouseEvent<HTMLAnchorElement>) {
+    const destination = document.getElementById(event.currentTarget.hash.slice(1)) ?? document.getElementById('main-content')
+    if (!destination) return
+    event.preventDefault()
+    destination.focus({ preventScroll: true })
+    destination.scrollIntoView({ block: 'start', behavior: 'instant' })
+  }
+
   return (
     <div className="office-shell">
-      <a className="skip-link" href="#main-content">Langsung ke konten</a>
+      <a className="skip-link" href={signedIn ? '#workspace-main-content' : '#main-content'} onClick={skipToContent}>Langsung ke konten</a>
       <svg className="office-ink-filter" width="0" height="0" aria-hidden="true" focusable="false">
         <defs>
           <filter id="office-brand-dark-ink" colorInterpolationFilters="sRGB">

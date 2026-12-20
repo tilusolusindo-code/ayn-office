@@ -113,3 +113,9 @@
 .gis-coverage caption { text-align:start; color:var(--office-muted); padding-block:.35rem; }
 .gis-coverage :is(th,td) { padding:.35rem .2rem; border-block-end:1px solid var(--office-line); text-align:end; }
 .gis-coverage th:first-child { text-align:start; }
+
+.gis-replay-controls { align-items:end; margin-block:12px; }
+.gis-replay-controls label { display:grid; gap:4px; min-inline-size:0; }
+.gis-replay-controls select { min-block-size:44px; font-size:1rem; }
+.gis-replay-results { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(16rem,100%),1fr)); gap:8px 24px; margin-block:12px; }
+.gis-replay-results > div { min-inline-size:0; padding-block:8px; border-block-start:1px solid var(--desk-line); }
