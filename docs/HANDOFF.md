@@ -1,5 +1,15 @@
 # Development Handoff
 
+## Arah produk V3.1–V3.3 · 20 Desember 2026
+
+[Product Blueprint](PRODUCT_BLUEPRINT.md#arah-produk-v31v33) dan [roadmap](V2_V3_PRODUCT_ROADMAP.md#ekstensi-v3--arah-produk-20-desember-2026) merekam perubahan arah; baseline tetap 61 dan empat nama milestone V3 lama mempunyai alias B-V3.x. Pada checkpoint audit `f3449e51`, skor baseline **V1 75%, V2 61%, V3 50%**. Ekstensi terpisah: **GIS & Electoral Intelligence 1/9 (11%)**, **Campaign Operations 0/4 (0%)**, **Organizational Performance & Annual Report 1,5/11 (14%)**. Nilai parsial tidak berarti tahapan baru sudah dieksekusi end-to-end.
+
+Gunakan kembali katalog dan UI peta Agenda/PORA, ringkasan eksekutif berbasis mandat, LPJ per event dengan PDF, buku kas/RAB dan audit yang sudah ada. Belum ada sumber resmi Dapil berversi, heatmap kampanye, agregat multi-tahun, laporan tahunan PDF/Excel, atau job 03.00/06.00 WIB yang tervalidasi. Pisahkan fakta lokasi/administrasi, proyeksi kegiatan dan statistik elektoral; pergeseran batas tidak mengubah histori sumber. Aktivitas bukan metrik dukungan atau peluang menang.
+
+Berikutnya: kontrak fakta/provenance dan fixture batas berversi, paralel dengan definisi indikator, snapshot laporan dan increment baseline independen. Lalu register kampanye sintetis, layer/cakupan dan konsolidasi tahunan; uji dua versi batas, dua tahun WIB, RBAC, retry dan rekonsiliasi sebelum promosi. Dataset resmi, akses dan metodologi harus tervalidasi sebelum penggunaan data nyata. Horizon 2026 fondasi, 2027 histori/evaluasi, 2028 laporan pimpinan dan konfigurasi resmi, 2029 operasi terintegrasi. V4–V6 ditunda.
+
+Ini checkpoint dokumentasi saja: desain V1 `3ceab00` tetap, staging aplikasi tetap `05d5fbb`, tidak ada aktivasi Cron, perubahan UI/API/DB, perubahan gerbang manual atau deployment. Production **NO-GO**.
+
 ## Staging · koreksi UAT fisik `05d5fbb`
 
 [Staging privat](https://ayn-office-postgres-staging.adityaluthfifatih.workers.dev/?build=05d5fbb) aktif 100% dari `05d5fbb5da05bd5287816ca1397e2d2a579d0658` (Worker `4c057ba5-2ce3-4f84-ae46-b1215e8dc7c2`, deployment `d01da860-780f-4dcd-a044-c477f6c746f3`, rollback aplikasi `068345d6-4d86-4915-bc30-b55a23503051` dari `4620310`). Tujuh rute edge tetap 302 ke Access. Kebijakan satu akun + TOTP, preview off, Cron kosong dan sebelas binding sesuai, API byte-identik. Label **Profil dan pengaturan → Keamanan dan bantuan → Build staging** berasal dari SHA yang disisipkan pada HTML saat packaging oleh `stampStagingBuild`, bukan query URL.
