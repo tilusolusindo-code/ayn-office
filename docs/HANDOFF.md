@@ -1,5 +1,9 @@
 # Development Handoff
 
+## UAT fisik Android dan iPhone 11 · 20 Desember, 09.40 WIB
+
+[Bukti pemilik dan identifikasi build](V1_V3_PHYSICAL_UAT_2026-12-20.md). Android: scroll dengan keyboard, penghitung Tugas saya dan waktu Notifikasi lulus; bar OS dan kalender staging tetap terbuka. iPhone: safe area/dark mode, peta komparatif, laporan, draf dan drill-down lulus; temuan visual perangkat ditangani terarah. Tidak mengulang aksi simpan atau keputusan. Production NO-GO.
+
 ## Staging privat · tindak lanjut dan koordinasi `4620310`
 
 [Staging](https://ayn-office-postgres-staging.adityaluthfifatih.workers.dev/?build=4620310) aktif 100% pada Worker `068345d6-4d86-4915-bc30-b55a23503051`, deployment `a3ba87fc-46ed-4fb9-8c8c-4cb4590ad285`. Rollback aplikasi staging saja: `b8d42230-086a-4373-9257-da7d5b597db7` dari `7019cfb`; tidak mengembalikan skema/data. Access satu akun + TOTP, binding dan secret tetap, preview nonaktif, Cron kosong. Tujuh rute anonim diarahkan 302 ke Access; bukan bukti sesi cloud setelah login. Uji terfokus: 12 unit dan 10 browser, startup 104.523 B JS/6.246 B CSS gzip, API byte-identik. [Blocker manual terpadu](V1_V3_MANUAL_GATES.md). Desain V1 tidak diubah; Production NO-GO.
