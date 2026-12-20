@@ -14,6 +14,7 @@ export function executiveSnapshotFixtureRoutes(verify:AccessVerifier,database:(e
   router.onError((_error,context)=>context.json({error:{code:'unavailable'}},503,{'Cache-Control':'no-store'}))
   for(const status of [false,true])router.get(path+(status?'/status':''),async context=>{
     context.header('Cache-Control','no-store')
+    if(context.env.APP_MODE!=='development')return context.json({error:{code:'not_found'}},404)
     const actor=await session(context)
     if(!actor)return context.json({error:{code:'unauthorized'}},401)
     const scope=workspaceId.safeParse(context.req.param('workspaceId'))

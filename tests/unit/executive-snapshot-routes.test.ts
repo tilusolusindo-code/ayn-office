@@ -17,9 +17,9 @@ const env={APP_MODE:'development',ACCESS_TEAM_DOMAIN:'ayn-test.cloudflareaccess.
 let db:PGlite
 
 function request({
-  scope='fixture-office',actor='owner',session=actor,at=clock.reportAtMs+1,status=true,query='date=2027-01-01&metricVersion=v1',
+  mode='development',scope='fixture-office',actor='owner',session=actor,at=clock.reportAtMs+1,status=true,query='date=2027-01-01&metricVersion=v1',
 }:{
-  scope?:string; actor?:Actor|null;session?:Actor|null;at?:number;status?:boolean;query?:string
+  mode?:string;scope?:string; actor?:Actor|null;session?:Actor|null;at?:number;status?:boolean;query?:string
 }={}){
   const app=executiveSnapshotFixtureRoutes(
     async subject=>subject&&Object.hasOwn(identities,subject)?{subject,email:subject+'@example.invalid',expiresAt:authExpiry}:undefined,
@@ -28,7 +28,7 @@ function request({
   const headers=new Headers()
   if(actor)headers.set('Cf-Access-Jwt-Assertion',actor)
   if(session)headers.set('Cookie',sessionCookie+'='+token(session))
-  return app.request(origin+(status?executiveSnapshotStatusPath(scope):executiveSnapshotPath(scope))+'?'+query,{headers},env)
+  return app.request(origin+(status?executiveSnapshotStatusPath(scope):executiveSnapshotPath(scope))+'?'+query,{headers},{...env,APP_MODE:mode})
 }
 beforeAll(async()=>{
   db=new PGlite()
@@ -99,6 +99,7 @@ it('distinguishes timing and delayed status rather than passing off a previous r
 
 it('denies missing credentials, invalid query, unauthorized workspace/role/session and nonfixture scope',async()=>{
   expect((await request({actor:null,session:null})).status).toBe(401)
+  expect((await request({mode:'production'})).status).toBe(404)
   for(const args of [
     {actor:'outsider'},{actor:'treasurer'},{actor:'revoked'},{actor:'owner',session:'assistant'},{scope:'unlisted'},
   ] as const){

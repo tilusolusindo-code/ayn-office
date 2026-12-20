@@ -10,9 +10,9 @@ Satu baris berbobot satu. Selesai = 1; sebagian selesai/parsial = 0,5; belum dik
 | V2 | 14 | 7 | 3 | 1 | 3 | 8,5 | 61% |
 | V3 | 17 | 6 | 5 | 0 | 6 | 8,5 | 50% |
 | V3.1 | 9 | 0 | 5 | 3 | 1 | 2,5 | 28% |
-| V3.2 | 4 | 0 | 0 | 4 | 0 | 0 | 0% |
+| V3.2 | 4 | 0 | 1 | 3 | 0 | 0,5 | 13% |
 | V3.3 | 11 | 0 | 7 | 4 | 0 | 3,5 | 32% |
-| Total | 85 | 33 | 25 | 12 | 15 | 45,5 | 54% |
+| Total | 85 | 33 | 26 | 11 | 15 | 46 | 54% |
 
 
 ## Bukti yang ditambahkan setelah laporan baseline
@@ -122,7 +122,7 @@ Lihat [roadmap](V2_V3_PRODUCT_ROADMAP.md), [HANDOFF](HANDOFF.md), [kontrak Codex
 
 | ID | Kriteria penerimaan | Status, skor, dan bukti |
 | --- | --- | --- |
-| C01 | Ruang kampanye sintetis punya register kegiatan/kunjungan, periode dan status terpisah. Menautkan ke Agenda/Tugas/lokasi yang diizinkan tanpa copy data privat; kampanye tidak otomatis membuat kegiatan PORA. | Belum, 0 |
+| C01 | Ruang kampanye sintetis punya register kegiatan/kunjungan, periode dan status terpisah. Menautkan ke Agenda/Tugas/lokasi yang diizinkan tanpa copy data privat; kampanye tidak otomatis membuat kegiatan PORA. | Parsial, 0,5: register/mandat GET lokal teruji dengan fixture PostgreSQL, scope dan pagination. Tautan ke sumber belum tersedia; tidak ada mutation, deployment atau data nyata. |
 | C02 | Petugas berizin mencatat rencana, realisasi dan bukti kunjungan nonpersonal. Perubahan status/mandat, hasil edit dan retry tercatat; pengulangan submit tidak menggandakan kunjungan. | Belum, 0 |
 | C03 | Peta menampilkan jumlah kegiatan per area/periode dan, jika heatmap diaktifkan, intensitas **kegiatan**, bukan elektabilitas. Cakupan/pemerataan kunjungan menampilkan penyebut yang eksplisit (wilayah dalam rencana yang sebanding), yang dikunjungi, nol kunjungan serta data tanpa lokasi. Filter periode/regresi total diuji dengan fixture V3.1. | Belum, 0 |
 | C04 | Pengelola dapat merekonsiliasi rencana vs realisasi dari ringkasan ke sumber berizin; jumlah berbeda atau data belum lengkap ditandai; tidak ada aksi otomatis atau pembukaan data lintas kampanye/mandat. | Belum, 0 |

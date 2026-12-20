@@ -1,5 +1,11 @@
 # Development Handoff
 
+## V3.2 · register dan mandat fixture untuk Codex
+
+[Kontrak dan contoh](V3_2_CAMPAIGN_REGISTER_CONTRACT.md) serta adapter lokal `campaignRegisterFixtureRoutes` menyediakan GET register dan mandat efektif. Query satu cakupan berdasarkan workspace, campaign, sesi dan mandat. Pimpinan/PA workspace atau ketua event yang cocok saja; tidak menambah role/grant cloud. Status dan periode WIB/pagination cursor diuji dengan PGlite. Tautan sumber sengaja kosong sampai pemeriksaan akses dari domain asal tersedia. Lima tes kontrak dan empat tes HTTP PGlite lulus, termasuk scope, paging, dan mode production yang ditolak. Router snapshot juga kini menolak profil non-development sebelum membaca data (tiga regresi HTTP lulus). Lint/typecheck lulus. Tidak ada route tulis, perubahan frontend, pemasangan Worker, migrasi, penjadwalan atau penggunaan data nyata.
+
+C01 parsial; C02–C04 tetap terbuka. [Matriks 85](V1_V3_ACCEPTANCE_MATRIX.md) kini **46/85 poin (54%)**, V3.2 **13%**. Tidak menutup gerbang V1 yang memerlukan OAuth/Push/perangkat/scanner/restore atau UAT role cloud. [Blocker manual](V1_V3_MANUAL_GATES.md) tetap; production **NO-GO**.
+
 ## V3.3 · kontrak snapshot/status dan review integrasi GIS
 
 [Kontrak API snapshot/status](API_CONTRACTS.md#v33--snapshot-eksekutif-sintetis-kandidat-backend) kini punya implementasi GET baca-saja dalam router fixture lokal. Status membedakan belum waktunya, menunggu snapshot, menunggu publikasi, atau terbit; endpoint payload hanya membaca publikasi pada workspace/tanggal/versi yang sama. Angka nol valid hanya dari snapshot terbit. Kronologi WIB, scope owner/PA, sesi dan RBAC memakai mekanisme existing. Tiga tes HTTP PGlite, lint dan typecheck lulus. Runner, preview koreksi dan histori tetap; tidak ada pemasangan rute di Worker cloud, perubahan schema cloud atau jadwal. A11 masih parsial; [daftar gerbang manual](V1_V3_MANUAL_GATES.md) tetap.

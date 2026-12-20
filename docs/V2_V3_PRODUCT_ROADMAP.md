@@ -112,7 +112,7 @@ Pertahankan jalur operasional kampanye terpisah dari PORA dan agenda privat. Spe
 
 | ID | Penerimaan | Status/bukti awal |
 | --- | --- | --- |
-| C01 | Ruang kampanye sintetis punya register kegiatan/kunjungan, periode dan status terpisah. Menautkan ke Agenda/Tugas/lokasi yang diizinkan tanpa copy data privat; kampanye tidak otomatis membuat kegiatan PORA. | Belum, 0 |
+| C01 | Ruang kampanye sintetis punya register kegiatan/kunjungan, periode dan status terpisah. Menautkan ke Agenda/Tugas/lokasi yang diizinkan tanpa copy data privat; kampanye tidak otomatis membuat kegiatan PORA. | Parsial, 0,5: register/mandat GET lokal teruji dengan fixture PostgreSQL, scope dan pagination. Tautan ke sumber belum tersedia; tidak ada mutation, deployment atau data nyata. |
 | C02 | Petugas berizin mencatat rencana, realisasi dan bukti kunjungan nonpersonal. Perubahan status/mandat, hasil edit dan retry tercatat; pengulangan submit tidak menggandakan kunjungan. | Belum, 0 |
 | C03 | Peta menampilkan jumlah kegiatan per area/periode dan, jika heatmap diaktifkan, intensitas **kegiatan**, bukan elektabilitas. Cakupan/pemerataan kunjungan menampilkan penyebut yang eksplisit (wilayah dalam rencana yang sebanding), yang dikunjungi, nol kunjungan serta data tanpa lokasi. Filter periode/regresi total diuji dengan fixture V3.1. | Belum, 0 |
 | C04 | Pengelola dapat merekonsiliasi rencana vs realisasi dari ringkasan ke sumber berizin; jumlah berbeda atau data belum lengkap ditandai; tidak ada aksi otomatis atau pembukaan data lintas kampanye/mandat. | Belum, 0 |
@@ -138,9 +138,9 @@ Pertahankan jalur operasional kampanye terpisah dari PORA dan agenda privat. Spe
 | Ekstensi | Kriteria | Selesai | Parsial | Belum | Terblokir | Skor |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | V3.1 GIS & Electoral Intelligence | 9 | 0 | 5 | 3 | 1 | 2,5/9 (**28%**) |
-| V3.2 Campaign Operations | 4 | 0 | 0 | 4 | 0 | 0/4 (**0%**) |
+| V3.2 Campaign Operations | 4 | 0 | 1 | 3 | 0 | 0,5/4 (**13%**) |
 | V3.3 Organizational Performance & Annual Report | 11 | 0 | 7 | 4 | 0 | 3,5/11 (**32%**) |
-| Total ekstensi | **24** | **0** | **12** | **11** | **1** | 6/24 (**25%**) |
+| Total ekstensi | **24** | **0** | **13** | **10** | **1** | 6,5/24 (**27%**) |
 
 ### Urutan berdasarkan dependensi
 
