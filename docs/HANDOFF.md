@@ -1,5 +1,11 @@
 # Development Handoff
 
+## Frontend Codex · navigasi keyboard
+
+Branch `feat/codex-frontend` berangkat dari HEAD GitHub `6e76122` pada `feat/v2-v3-staging`, yang memuat sumber staging `4bba853`. Pintasan **Langsung ke konten** melewati header dan sidebar setelah masuk, mempertahankan hash modul aktif dan riwayat browser, serta memperhitungkan header lengket dan safe area. Struktur dan desain V1 tetap menjadi acuan.
+
+Bukti lokal: 14/14 skenario Chromium desktop dan emulasi mobile (`skip-navigation`, `premium-ui`, `executive-agenda-period`, `uat-device-polish`), termasuk dua tema dan lima lebar layar. Lint terfokus, typecheck, build, dan anggaran startup (104.688 B JS / 5.647 B CSS gzip) lulus. Dev server Vite gagal memuat `uat-window.ts`; Playwright memakai artefak build dan fixture sintetis melalui `node --experimental-transform-types tests/tools/executive-preview.mjs 4173` sebagai web server lokal. Tidak ada UAT perangkat fisik baru. Staging tetap merujuk pada bukti di bawah. Tidak ada deployment atau merge. Production **NO-GO**.
+
 ## Staging privat · Agenda bulanan WIB
 
 [Staging](https://ayn-office-postgres-staging.adityaluthfifatih.workers.dev/?build=4bba853) aktif 100% dari `4bba8537af2a08317bfa7a8bb353dd62f71fa8c4`, Worker `1d0a76a0-db0e-4899-94da-4c4f68cbab2b`, deployment `2df83eac-8e77-42ff-8ecc-105420c3689c`. Rollback aplikasi ke `4c057ba5-2ce3-4f84-ae46-b1215e8dc7c2` (sumber `05d5fbb`); tidak mengembalikan basis data.
