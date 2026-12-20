@@ -252,6 +252,7 @@ export interface GoogleEvent {
   end?: { dateTime?: string }
   status?: string
   attendees?: unknown[]
+  attendeesOmitted?: boolean
   hangoutLink?: string
   extendedProperties?: { private?: Record<string, string> }
   conferenceData?: {

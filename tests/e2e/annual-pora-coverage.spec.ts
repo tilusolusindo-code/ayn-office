@@ -13,13 +13,17 @@ test('requests scoped annual PORA coverage on demand and distinguishes LPJ value
     const params=new URL(route.request().url()).searchParams
     expect(params.get('mandateId')).toBe('ui-owner')
     expect(params.get('evidence')).toBe('finance')
+    expect(params.get('periods')).toBe('activity')
     const year=Number(params.get('year'))
     const after=params.get('afterId')
     if(after)expect(params.get('afterStartMs')).toBe('1732932000000')
+    const empty={completedEvents:0,finalLpj:0,unverifiedLpj:0}
+    const periodActivity=year===2024?{completedEvents:25,finalLpj:1,unverifiedLpj:24}:empty
     return route.fulfill({json:{
       year,timezone:'Asia/Jakarta',from:year+'-01-01',toExclusive:(year+1)+'-01-01',
       census:'current_completed_event_start_wib',coverage:year===2024?'lpj_incomplete':'no_eligible_events',
       counts:year===2024?{completedEvents:25,finalLpj:1,unverifiedLpj:24}:{completedEvents:0,finalLpj:0,unverifiedLpj:0},
+      periodCounts:{monthly:[periodActivity,...Array(11).fill(empty)],quarterly:[periodActivity,empty,empty,empty]},
       financeEvidence:{exactSnapshots:year===2024?1:0,missingSnapshots:0,mismatchedSnapshots:0,frozenApprovedBudgetIdr:null},
       next:year===2024&&!after?{afterStartMs:1732932000000,afterId:'pora-1'}:null,
       events:year===2024&&after?[{eventId:'pora-2',eventName:'Kegiatan halaman berikutnya',programId:'Latihan',lpj:'missing',reportVersion:null,finance:null}]:year===2024?[{eventId:'pora-1',eventName:'Pelatihan sintetis',programId:'Latihan',lpj:'final',reportVersion:3,finance:{
@@ -39,6 +43,10 @@ test('requests scoped annual PORA coverage on demand and distinguishes LPJ value
   await panel.getByLabel('Tahun LPJ PORA').fill('2024')
   await panel.getByRole('button',{name:'Tampilkan cakupan'}).click()
   await expect(panel.getByText('Sebagian kegiatan belum memiliki LPJ final terverifikasi.')).toBeVisible()
+  await panel.getByText('Per kuartal (WIB)',{exact:true}).click()
+  await expect(panel.getByText('Kuartal 1 · 25 kegiatan selesai · 1 LPJ final · 24 belum final')).toBeVisible()
+  await panel.getByText('Per bulan (WIB)',{exact:true}).click()
+  await expect(panel.getByText('Jan · 25 kegiatan selesai · 1 LPJ final · 24 belum final')).toBeVisible()
   await expect(panel.getByText(/Bukti keuangan LPJ se-tahun: 1 cocok/)).toBeVisible()
   await expect(panel.getByText('Total RAB belum tersedia sampai tahun selesai dan semua bukti LPJ final cocok.')).toBeVisible()
   await panel.getByText('Pelatihan sintetis · LPJ final',{exact:true}).click()

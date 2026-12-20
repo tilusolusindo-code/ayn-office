@@ -1,11 +1,14 @@
 import {annualPoraCoveragePath,annualPoraCoverageResponse} from '@ayn/contracts'
-import type {AnnualPoraCoverageCursor} from '@ayn/contracts'
+import type {AnnualPoraActivityCount,AnnualPoraCoverageCursor} from '@ayn/contracts'
 import {useState} from 'react'
 import {dateInput} from './agenda-period'
 import {DeskSection,DeskState} from './desk-system'
 import {useOfficePage} from './office-page'
 
 const currency=new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0})
+const monthName=new Intl.DateTimeFormat('id-ID',{month:'short',timeZone:'Asia/Jakarta'})
+const months=Array.from({length:12},(_,i)=>monthName.format(new Date(Date.UTC(2026,i,1))))
+const quarters=['Kuartal 1','Kuartal 2','Kuartal 3','Kuartal 4']
 const coverageText={
   period_open:'Periode masih berjalan.',
   no_eligible_events:'Tidak ada kegiatan selesai pada periode ini.',
@@ -33,7 +36,7 @@ function Coverage({workspaceId,mandateId}:{workspaceId:string;mandateId:string})
   const [draft,setDraft]=useState(String(current))
   const [history,setHistory]=useState<(AnnualPoraCoverageCursor|undefined)[]>([undefined])
   const index=history.length-1
-  const result=useOfficePage(annualPoraCoveragePath(workspaceId,mandateId,year,history[index],true),annualPoraCoverageResponse)
+  const result=useOfficePage(annualPoraCoveragePath(workspaceId,mandateId,year,history[index],true,true),annualPoraCoverageResponse)
   const page=result.loading?undefined:result.page
   return <>
     <form className="agenda-actions" onSubmit={event=>{
@@ -57,6 +60,10 @@ function Coverage({workspaceId,mandateId}:{workspaceId:string;mandateId:string})
           <div><dt>LPJ final</dt><dd>{page.counts.finalLpj}</dd></div>
           <div><dt>Belum terverifikasi</dt><dd>{page.counts.unverifiedLpj}</dd></div>
         </dl>
+        {page.periodCounts&&<>
+          <PeriodTable rows={page.periodCounts.quarterly} labels={quarters} label="Per kuartal (WIB)"/>
+          <PeriodTable rows={page.periodCounts.monthly} labels={months} label="Per bulan (WIB)"/>
+        </>}
         {page.financeEvidence&&<div>
           <p className="desk-page-description">Bukti keuangan LPJ se-tahun: {page.financeEvidence.exactSnapshots} cocok dengan versi final · {page.financeEvidence.missingSnapshots} belum tersedia · {page.financeEvidence.mismatchedSnapshots} tidak cocok.</p>
           {page.financeEvidence.frozenApprovedBudgetIdr===null?
@@ -88,4 +95,13 @@ function Coverage({workspaceId,mandateId}:{workspaceId:string;mandateId:string})
         {page.annualCash&&<p className="desk-page-description">Kas tahunan tidak ditampilkan sampai bukti transfer terverifikasi.</p>}
       </>}
   </>
+}
+
+function PeriodTable({rows,labels,label}:{rows:readonly AnnualPoraActivityCount[];labels:readonly string[];label:string}) {
+  return <details>
+    <summary>{label}</summary>
+    <ul className="desk-worklist">
+      {rows.map((row,i)=><li key={labels[i]}><p>{labels[i]} · {row.completedEvents} kegiatan selesai · {row.finalLpj} LPJ final · {row.unverifiedLpj} belum final</p></li>)}
+    </ul>
+  </details>
 }

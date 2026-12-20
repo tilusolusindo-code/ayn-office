@@ -1,5 +1,6 @@
 import type { WorkerBindings } from '../env'
 import type { QueryClient,TransactionClient } from '../access/postgres-delegation'
+import { lockPushSubscription } from './postgres-repository'
 import { pushSimulationEnabled } from './repository'
 import type { DemoTransport } from './service'
 import { webPushTransport } from './web-transport'
@@ -10,6 +11,12 @@ const now='ayn_office.epoch_seconds()'
 // Leave time for the 8-second provider request and a scheduling margin.
 const minimumLeaseSeconds=10
 type Delivery={device_id:string;event_id:string}
+type Subscription={endpoint:string|null;p256dh:string|null;auth_key:string|null;
+  expiration_ms:number|null;opted_in_at:string|null}
+const subscriptionColumns='b.endpoint,b.p256dh,b.auth_key,b.expiration_ms::double precision AS expiration_ms,b.opted_in_at::text AS opted_in_at'
+const sameSubscription=(sent:Subscription,current:Subscription|undefined)=>
+  sent.endpoint===(current?.endpoint??null)&&sent.p256dh===(current?.p256dh??null)&&sent.auth_key===(current?.auth_key??null)
+  &&sent.expiration_ms===(current?.expiration_ms??null)&&sent.opted_in_at===(current?.opted_in_at??null)
 export async function runPostgresPushSimulation(db:QueryClient & TransactionClient,env:WorkerBindings,
   fixture:DemoTransport=async()=>202,network:typeof fetch=fetch) {
   if (!pushSimulationEnabled(env)) return
@@ -44,9 +51,8 @@ export async function runPostgresPushSimulation(db:QueryClient & TransactionClie
   const selected='device_id=$1 AND event_id=$2 AND lease_id=$3'
   for (const item of rows) {
     const args=[item.device_id,item.event_id,lease]
-    const fresh=(await db.query<{tag:string;endpoint:string|null;p256dh:string|null;auth_key:string|null;
-      expiration_ms:number|null;delivered_before_opt_in:boolean}>(`SELECT d.tag,b.endpoint,b.p256dh,b.auth_key,
-        b.expiration_ms::double precision AS expiration_ms,COALESCE(e.created_at<b.opted_in_at,false) AS delivered_before_opt_in
+    const fresh=(await db.query<Subscription&{tag:string;delivered_before_opt_in:boolean}>(`SELECT d.tag,${subscriptionColumns},
+        COALESCE(e.created_at<b.opted_in_at,false) AS delivered_before_opt_in
       FROM ${queue} d JOIN ${eligible} e USING(device_id,event_id)
       LEFT JOIN ayn_office.push_browser_subscriptions b USING(device_id)
       WHERE d.device_id=$1 AND d.event_id=$2 AND d.lease_id=$3 AND d.state='leased'
@@ -70,14 +76,22 @@ export async function runPostgresPushSimulation(db:QueryClient & TransactionClie
         },fresh.tag)
         :await fixture(item.device_id,{id:fresh.tag})
     } catch { /* Retry only under the bounded lease policy. */ }
-    if (status===404||status===410) {
-      await db.query(`DELETE FROM ayn_office.push_demo_devices WHERE id=$1 AND EXISTS(SELECT 1 FROM ${queue} WHERE ${selected})`,args)
-    } else {
-      await db.query(`UPDATE ${queue} SET lease_id=NULL,
-        state=CASE WHEN $4=1 THEN 'accepted' WHEN $5=1 AND attempts<3 THEN 'pending' ELSE 'failed' END,
-        receiver=CASE WHEN $4=1 THEN $6::text ELSE NULL END,
-        available_at=${now}+CASE attempts WHEN 1 THEN 60 ELSE 300 END WHERE ${selected}`,
-      [...args,+(status>=200&&status<300),+(status===408||status===429||status>=500),fresh.endpoint?'push_service':'fixture'])
-    }
+    await db.transaction(async tx=>{
+      await lockPushSubscription(tx,item.device_id)
+      const current=(await tx.query<Subscription>(`SELECT ${subscriptionColumns}
+        FROM ayn_office.push_browser_subscriptions b WHERE b.device_id=$1`,[item.device_id])).rows[0]
+      if (!sameSubscription(fresh,current)) {
+        // Never deliver an old event to the replacement subscription or apply an old provider receipt to it.
+        await tx.query(`UPDATE ${queue} SET state='cancelled',lease_id=NULL WHERE ${selected}`,args)
+      } else if (status===404||status===410) {
+        await tx.query(`DELETE FROM ayn_office.push_demo_devices WHERE id=$1 AND EXISTS(SELECT 1 FROM ${queue} WHERE ${selected})`,args)
+      } else {
+        await tx.query(`UPDATE ${queue} SET lease_id=NULL,
+          state=CASE WHEN $4=1 THEN 'accepted' WHEN $5=1 AND attempts<3 THEN 'pending' ELSE 'failed' END,
+          receiver=CASE WHEN $4=1 THEN $6::text ELSE NULL END,
+          available_at=${now}+CASE attempts WHEN 1 THEN 60 ELSE 300 END WHERE ${selected}`,
+        [...args,+(status>=200&&status<300),+(status===408||status===429||status>=500),fresh.endpoint?'push_service':'fixture'])
+      }
+    })
   }
 }

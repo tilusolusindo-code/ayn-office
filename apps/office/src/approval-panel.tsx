@@ -2,7 +2,7 @@ import {DeskState} from './desk-system'
 import './desk-operations.css'
 import { approvalCreate, approvalDecision, approvalPath, approvalsPage } from '@ayn/contracts'
 import type { ApprovalCreate, ApprovalDecision, ApprovalsPage } from '@ayn/contracts'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { mandateLabel } from './access-labels'
 import type { AccessMandate } from './access-labels'
@@ -50,6 +50,8 @@ function ApprovalWorkspace({ mandateId,initialItem }: { mandateId: string;initia
   const [listError, setListError] = useState('')
   const [composerOpen, setComposerOpen] = useState(false)
   const [detailId, setDetailId] = useState<string|undefined>(initialItem)
+  const activeStatusFilter=useRef<HTMLButtonElement>(null)
+  const returnFocusAfterDecision=useRef(false)
   const detail = page?.entries.find(item => item.id === detailId)
   const [draftId, setDraftId] = useState(() => crypto.randomUUID())
   const base = approvalPath(mandateId)
@@ -78,6 +80,13 @@ function ApprovalWorkspace({ mandateId,initialItem }: { mandateId: string;initia
     })()
     return () => { current = false; window.clearTimeout(timeout); controller.abort() }
   }, [base, cursor, revision])
+
+  useEffect(()=>{
+    if (!detailId && returnFocusAfterDecision.current) {
+      returnFocusAfterDecision.current=false
+      activeStatusFilter.current?.focus()
+    }
+  },[detailId])
 
   function reload(next: ApprovalsPage['next'] = null) {
     setLoading(true)
@@ -134,6 +143,8 @@ function ApprovalWorkspace({ mandateId,initialItem }: { mandateId: string;initia
   async function decide(item: Entry, decision: ApprovalDecision) {
     if (await save(base + '/' + item.id, 'PATCH', decision)) {
       setMessage('Keputusan tersimpan.')
+      // Refresh replaces the row that opened the detail. Focus the stable selected filter after closing it.
+      returnFocusAfterDecision.current=true
       setDetailId(undefined)
       reload(cursor)
     }
@@ -158,9 +169,9 @@ function ApprovalWorkspace({ mandateId,initialItem }: { mandateId: string;initia
       {message && <p className="queue-notice" role="status">{message}</p>}
       <div className="queue-tools">
         <div className="queue-segments" role="group" aria-label="Status persetujuan">
-          <button type="button" aria-pressed={filter==='all'} onClick={()=>setFilter('all')}>Semua</button>
-          <button type="button" aria-pressed={filter==='pending'} onClick={()=>setFilter('pending')}>Menunggu</button>
-          <button type="button" aria-pressed={historical} onClick={()=>setFilter('history')}>Riwayat</button>
+          <button type="button" aria-pressed={filter==='all'} ref={filter==='all'?activeStatusFilter:undefined} onClick={()=>setFilter('all')}>Semua</button>
+          <button type="button" aria-pressed={filter==='pending'} ref={filter==='pending'?activeStatusFilter:undefined} onClick={()=>setFilter('pending')}>Menunggu</button>
+          <button type="button" aria-pressed={historical} ref={historical?activeStatusFilter:undefined} onClick={()=>setFilter('history')}>Riwayat</button>
         </div>
         <div className="queue-actions">
           {page?.canSubmit&&<button type="button" className="agenda-primary queue-main-action" disabled={busy||loading} onClick={()=>{setError('');setComposerOpen(true)}}><span aria-hidden="true">+</span> Buat pengajuan</button>}

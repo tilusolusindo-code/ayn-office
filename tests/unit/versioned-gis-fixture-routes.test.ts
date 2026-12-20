@@ -177,6 +177,24 @@ it('serves the persisted index, pair, replay and screened release through the lo
   await db.exec('RESET ROLE')
   await db.query('UPDATE ayn_office.sessions SET revoked_at=NULL WHERE subject=$1',[owner])
   await db.exec('SET ROLE ayn_gis_fixture_registrar')
+  const releases=fixtureAreaAggregateReleases(db)
+  const oldLookup={layer:'registered_electors',releaseId:'fixture-aggregate'}
+  const oldRelease=await releases.read(actor(),oldLookup)
+  if(oldRelease.status!=='ok')throw new Error('Missing baseline aggregate evidence')
+  const lookup={layer:'registered_electors',releaseId:'fixture-aggregate-split'}
+  const splitDefinition=await fixtureBoundaryRegistry(db).inspect(actor(),[split])
+  if(splitDefinition.status!=='ok')throw new Error('Missing split definition')
+  const splitChecksum=splitDefinition.versions[0]?.envelope.checksumSha256
+  expect(await releases.append(actor(),{
+    synthetic:true,...lookup,period:{from:input.from,toExclusive:input.toExclusive},
+    source:{origin:'synthetic_fixture',usage:'fixture_only',dataset:'fixture-dpt',edition:'fixture-feb',
+      publishedOn:'2027-02-02',attribution:'fixture-attribution'},
+    boundary:{...split,checksumSha256:splitChecksum},cells:[{areaId:'fixture-east-1',count:12}],
+  })).toMatchObject({status:'recorded'})
+  const splitRelease=await releases.read(actor(),lookup)
+  if(splitRelease.status!=='ok')throw new Error('Missing separate split aggregate')
+  const readAggregateRows=()=>db.query('SELECT * FROM ayn_gis_fixture.area_aggregate_releases ORDER BY release_id')
+  const beforeTransforms=await readAggregateRows()
   const forwardReceipt=await persistFixtureGeographicReplay(db,actor(),{...input,before:after,after:split})
   const reverseReceipt=await persistFixtureGeographicReplay(db,actor(),{...input,before:split,after})
   if(forwardReceipt.status!=='recorded'||reverseReceipt.status!=='recorded')throw new Error('Missing split/merge replay')
@@ -249,9 +267,16 @@ it('serves the persisted index, pair, replay and screened release through the lo
   expect(versionedGisReplayResponse.parse(await (await fetchFrom(ownerReplay())).json())).toMatchObject({
     requestId,payload:{factsCutoff:cutoff,before:{mapped:1},after:{mapped:1},changed:{movedBetweenAreas:1}},
   })
-  expect(versionedGisAggregateResponse.parse(await (await fetchFrom(aggregatePath)).json())).toMatchObject({
-    cells:[{areaId:'fixture-east',state:'suppressed',count:null}],
-  })
+  const oldApi=versionedGisAggregateResponse.parse(await (await fetchFrom(aggregatePath)).json())
+  const newApi=versionedGisAggregateResponse.parse(await (await fetchFrom(base+'/area-aggregates/registered_electors/'+lookup.releaseId)).json())
+  expect(oldApi).toEqual(oldRelease.aggregate)
+  expect(newApi).toEqual(splitRelease.aggregate)
+  expect(oldApi).toMatchObject({official:false,synthetic:true,
+    cells:[{areaId:'fixture-east',state:'suppressed',count:null}]})
+  expect(newApi).toMatchObject({official:false,synthetic:true,kind:'separate_area_aggregate',
+    boundary:{versionId:split.versionId},source:{edition:'fixture-feb'},
+    cells:[{areaId:'fixture-east-1',state:'provided',count:12},{areaId:'fixture-east-2',state:'not_supplied',count:null}]})
+  expect((await fetchFrom(aggregatePath+'?boundaryVersion='+split.versionId)).status).toBe(400)
   const previousConnections=connections
   for(const response of [
     await fetchFrom('/api/v1/access/session',{method:'POST'}),
@@ -270,4 +295,5 @@ it('serves the persisted index, pair, replay and screened release through the lo
   await db.exec('RESET ROLE')
   expect((await db.query('SELECT * FROM ayn_gis_fixture.location_facts ORDER BY workspace_id,revision')).rows).toEqual(savedFacts.rows)
   expect((await db.query('SELECT * FROM ayn_gis_fixture.geographic_replay_snapshots ORDER BY request_id')).rows).toEqual(savedReplays.rows)
+  expect((await readAggregateRows()).rows).toEqual(beforeTransforms.rows)
 },20_000)

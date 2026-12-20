@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {PGlite} from '@electric-sql/pglite'
 import {afterAll,beforeAll,expect,it} from 'vitest'
@@ -121,4 +122,79 @@ it('rejects draft versions, excessive windows, unrelated mandate and unknown/for
     .toEqual({status:'not_available'})
   expect(await persistFixtureGeographicReplay(db,{...actor(),mandateId:actor(pa).mandateId},input))
     .toEqual({status:'not_available'})
+})
+
+
+it('preserves administrative evidence without inferring coordinates or rewriting old watermarks',async()=>{
+  const dateRange={from:'2027-02-08',toExclusive:'2027-02-09'}
+  const actual='2027-02-07T17:00:00.000Z'
+  const times=[
+    '2027-02-08T00:00:00.000Z','2027-02-08T01:00:00.000Z',
+    '2027-02-08T02:00:00.000Z','2027-02-08T03:00:00.000Z',
+  ] as const
+  const first={workspaceId,revision:1,sourceRef:'fixture-g06-initial',precisionM:null,recordedAt:times[0],
+    activity:{source:'office_agenda',id:'fixture-g06-act',occurredAt:actual,
+      location:{kind:'missing',reason:'not_recorded'}}} as const
+  const read=(asOf:string)=>({workspaceId,...dateRange,asOf})
+  const replay=(asOf:string)=>persistFixtureGeographicReplay(db,actor(),{...dateRange,before,after,asOf})
+
+  await db.exec('SET ROLE ayn_gis_fixture_writer')
+  const ledger=fixtureLocationLedger(db)
+  expect(await ledger.append(first)).toEqual({status:'recorded',revision:1})
+  await db.exec('SET ROLE ayn_gis_fixture_registrar')
+  const legacy=await replay(times[0])
+  if(legacy.status!=='recorded')throw new Error('Missing original replay')
+  const legacyFacts=[['office_agenda','fixture-g06-act',1,actual,times[0],'fixture-g06-initial',null,
+    ['missing','not_recorded'],null]]
+  expect(legacy.snapshot.factHash).toBe(createHash('sha256').update(JSON.stringify(legacyFacts)).digest('hex'))
+
+  await db.exec('SET ROLE ayn_gis_fixture_writer')
+  expect(await ledger.append({...first,revision:2,sourceRef:'fixture-g06-verified',recordedAt:times[1],precisionM:25,
+    correctionReason:'restored',
+    activity:{...first.activity,location:{kind:'recorded',coordinates:[0.75,0.75],administrativeCode:'fixture-admin-v1'}}}))
+    .toEqual({status:'recorded',revision:2})
+  const hidden={...first,revision:3,sourceRef:'fixture-g06-withdrawn',recordedAt:times[2],correctionReason:'withheld',
+    activity:{...first.activity,location:{kind:'missing',reason:'withheld',administrativeCode:'fixture-admin-v1'}}} as const
+  expect(await ledger.append(hidden)).toEqual({status:'recorded',revision:3})
+  const revised={...hidden,revision:4,sourceRef:'fixture-g06-admin-proof',recordedAt:times[3],
+    correctionReason:'administrative_code',activity:{...hidden.activity,
+      location:{...hidden.activity.location,administrativeCode:'fixture-admin-v2'}}} as const
+  await expect(ledger.append({...revised,activity:{...revised.activity,
+    location:{...revised.activity.location,administrativeCode:'3273'}}})).rejects.toThrow('fixture')
+  expect(await ledger.append(revised)).toEqual({status:'recorded',revision:4})
+  expect(await ledger.append(revised)).toEqual({status:'replayed',revision:4})
+  await expect(db.query('UPDATE ayn_gis_fixture.location_facts SET precision_m=9')).rejects.toMatchObject({code:'42501'})
+  await expect(db.query('DELETE FROM ayn_gis_fixture.location_facts')).rejects.toMatchObject({code:'42501'})
+  const raw='SELECT * FROM ayn_gis_fixture.location_facts WHERE activity_id=$1 ORDER BY revision'
+  const saved=(await db.query(raw,[first.activity.id])).rows
+  expect(saved).toHaveLength(4)
+  expect((await ledger.asOf(read(times[1]))).facts).toMatchObject([{
+    revision:2,recordedAt:times[1],occurredAt:actual,precisionM:25,sourceRef:'fixture-g06-verified',
+    location:{kind:'recorded',coordinates:[0.75,0.75],administrativeCode:'fixture-admin-v1'},
+  }])
+  expect((await ledger.asOf(read(times[2]))).facts).toMatchObject([{
+    revision:3,recordedAt:times[2],occurredAt:actual,precisionM:null,sourceRef:'fixture-g06-withdrawn',
+    location:{kind:'missing',reason:'withheld',administrativeCode:'fixture-admin-v1'},
+  }])
+  expect((await ledger.asOf(read(times[3]))).facts).toMatchObject([{
+    revision:4,recordedAt:times[3],occurredAt:actual,precisionM:null,sourceRef:'fixture-g06-admin-proof',
+    location:{kind:'missing',reason:'withheld',administrativeCode:'fixture-admin-v2'},
+  }])
+
+  await db.exec('SET ROLE ayn_gis_fixture_registrar')
+  expect(await replay(times[0])).toEqual({status:'replayed',snapshot:legacy.snapshot})
+  const restored=await replay(times[1])
+  expect(restored).toMatchObject({status:'recorded',snapshot:{payload:{before:{mapped:1},after:{mapped:1}}}})
+  const withdrawn=await replay(times[2])
+  const adminCorrection=await replay(times[3])
+  if(withdrawn.status!=='recorded'||adminCorrection.status!=='recorded')throw new Error('Missing parallel G06 replay')
+  for(const result of [withdrawn,adminCorrection]){
+    expect(result.snapshot.payload).toMatchObject({
+      before:{total:1,mapped:0,unmatched:{missing:1}},after:{total:1,mapped:0,unmatched:{missing:1}},
+    })
+    expect(JSON.stringify(result.snapshot.payload)).not.toMatch(/fixture-admin-v|fixture-g06-act|coordinates/)
+  }
+  expect(adminCorrection.snapshot.factHash).not.toBe(withdrawn.snapshot.factHash)
+  expect(adminCorrection.snapshot.requestId).not.toBe(withdrawn.snapshot.requestId)
+  expect((await db.query(raw,[first.activity.id])).rows).toEqual(saved)
 })

@@ -25,12 +25,17 @@ export const annualPoraCoverageQuery=z.strictObject({
   afterStartMs:z.string().regex(/^[0-9]{12,13}$/).transform(Number).pipe(startMs).optional(),
   afterId:exactId.optional(),
   evidence:z.literal('finance').optional(),
+  periods:z.literal('activity').optional(),
 }).refine(q=>(q.afterStartMs===undefined)===(q.afterId===undefined))
+const activityCount=z.strictObject({completedEvents:count,finalLpj:count,unverifiedLpj:count})
+  .refine(v=>v.completedEvents===v.finalLpj+v.unverifiedLpj)
+export type AnnualPoraActivityCount=z.infer<typeof activityCount>
 export const annualPoraCoverageResponse=z.strictObject({
   year,timezone:z.literal('Asia/Jakarta'),from:z.iso.date(),toExclusive:z.iso.date(),
   census:z.literal('current_completed_event_start_wib'),
   coverage:z.enum(['period_open','no_eligible_events','all_lpj_final','lpj_incomplete']),
   counts:z.strictObject({completedEvents:count,finalLpj:count,unverifiedLpj:count}),
+  periodCounts:z.strictObject({monthly:z.array(activityCount).length(12),quarterly:z.array(activityCount).length(4)}).optional(),
   events:z.array(z.strictObject({
     eventId:z.string(),eventName:z.string(),programId:z.string(),
     lpj:z.enum(['event_not_ended_at_cutoff','draft','missing','not_final_at_cutoff','invalid_finalization','final']),
@@ -45,6 +50,10 @@ export const annualPoraCoverageResponse=z.strictObject({
     reason:z.literal('event_snapshots_not_annual_books_and_transfer_provenance_missing'),
   }).nullable(),
 }).refine(r=>{
+  const p=r.periodCounts
+  if(p&&(['completedEvents','finalLpj','unverifiedLpj'] as const).some(key=>
+    p.monthly.reduce((sum,row)=>sum+row[key],0)!==r.counts[key]||
+    p.quarterly.some((bucket,i)=>p.monthly.slice(3*i,3*i+3).reduce((sum,row)=>sum+row[key],0)!==bucket[key])))return false
   const e=r.financeEvidence
   if(!e)return true
   return r.annualCash!==null&&e.exactSnapshots+e.missingSnapshots+e.mismatchedSnapshots===r.counts.finalLpj
@@ -52,6 +61,7 @@ export const annualPoraCoverageResponse=z.strictObject({
       &&e.exactSnapshots===r.counts.completedEvents)
 })
 export type AnnualPoraCoverageResponse=z.infer<typeof annualPoraCoverageResponse>
-export const annualPoraCoveragePath=(workspaceId:string,mandateId:string,year:number,cursor?:AnnualPoraCoverageCursor,includeFinanceEvidence=false)=>
+export const annualPoraCoveragePath=(workspaceId:string,mandateId:string,year:number,cursor?:AnnualPoraCoverageCursor,includeFinanceEvidence=false,includeActivityPeriods=false)=>
   `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/analytics/annual-pora-coverage?${new URLSearchParams({mandateId,year:String(year),...(includeFinanceEvidence?{evidence:'finance'}:{}),
+    ...(includeActivityPeriods?{periods:'activity'}:{}),
     ...(cursor?{afterStartMs:String(cursor.afterStartMs),afterId:cursor.afterId}:{})})}`

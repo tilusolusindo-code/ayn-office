@@ -11,6 +11,7 @@ import type { SyncJob } from './repository'
 const minimumMutationLeaseSeconds = Math.ceil(googleRequestTimeoutMs / 1000) + 1
 
 const noMeet = { meet: 'none' as const, url: null }
+const hasParticipants = (event: GoogleEvent) => Boolean(event.attendees?.length) || event.attendeesOmitted === true
 
 function meeting(event: GoogleEvent, requested: boolean) {
   if (!requested) return noMeet
@@ -41,7 +42,7 @@ async function push(
     }
 
     if (job.status === 'cancelled') {
-      if (remote.attendees?.length) throw new GoogleEventConflict()
+      if (hasParticipants(remote)) throw new GoogleEventConflict()
       if (!await isCurrent()) return null
       await calendar.remove(job.remote_id, remote.etag)
       return { ...noMeet, clearAccepted: true }
@@ -62,6 +63,9 @@ async function push(
   if (remote && remoteFingerprint === desiredFingerprint) {
     return { ...meeting(remote, Boolean(job.request_meet)), clearAccepted: marker?.aynFingerprint === remoteFingerprint }
   }
+
+  // Timing/title writes can affect attendees even when Google sends no update email.
+  if (remote && hasParticipants(remote)) throw new GoogleEventConflict()
 
   desired.extendedProperties = { private: {
     ...marker,

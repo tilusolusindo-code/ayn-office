@@ -1,5 +1,17 @@
 # Development Handoff
 
+## Completion Sprint · kesiapan Push, fakta lokasi, dan koreksi UI/operator
+
+**57,5/85 (68%)**. V1-21 selesai untuk fondasi teknis lokal; uji native membuktikan bahwa respons 201/410 untuk langganan Push lama tidak menimpa status atau menghapus langganan pengganti, sementara 410 untuk langganan yang sama tetap membersihkannya. Uji nyata/provider dan perangkat V1-22 terbuka. G06 selesai pada cakupan ledger lokasi sintetis: riwayat append-only menyimpan wilayah dasar yang diketahui meski koordinat kosong; tidak menebak koordinat. Replay/watermark dan bukti lama tetap utuh. Writer lokal tidak boleh mengubah atau menghapus fakta.
+
+- **G05/G08:** replay sintetis pada cutoff yang sama memakai receipt lama; cutoff baru membuat receipt berbeda, dan drift mundur ditolak. Worker loopback membaca kedua receipt. Rilis agregat tersaring pada dua versi tetap berasal dari sumber berbeda; aktivitas split/merge tidak mengubah fakta sumber, rilis yang tersimpan, atau angka sel kecil. Tidak ada DPT individu, data resmi, atau jalur penulisan cloud.
+- **V1-05:** Google Calendar menahan PATCH atau DELETE jika acara terkelola sudah memiliki peserta atau daftar peserta dari provider tidak lengkap. Pin dan versi ETag tetap berlaku; tidak memanggil akun nyata. Impor seharian/berulang atau penarikan otomatis belum tersedia, dan UAT provider masih ditahan.
+- **V1-24:** setelah keputusan disimpan dan baris pindah/hilang, fokus kembali ke filter status aktif. Uji Chromium 320 px mencakup Escape dan simpan via keyboard; retest perangkat fisik tetap terbuka.
+- **V2-10:** [adapter metadata native untuk rehearsal](V2_NATIVE_CONCEPT_REHEARSAL.md) membuktikan pencarian exact/turunan dengan grant versi dan sesi/mandat aktif, tanpa membuka teks/berkas. Proposal tidak dimigrasikan, taksonomi nyata belum disahkan.
+- **A03:** [agregat PORA/LPJ per bulan dan kuartal](V33_PORA_COVERAGE_PAGING.md) memakai kohort tahunan WIB yang sama, termasuk batas awal/akhir tahun dan jumlah belum final. Tidak menyatukan data Agenda, menerbitkan arsip, atau membuka nominal ke PA. Statistik terpadu dan cloud tetap terbuka.
+- Build profil V3.3 staging **offline** dengan binding placeholder lulus. Pemeriksa deployment menolak target placeholder dan receipt migrasi yang belum tersedia (hasil yang diharapkan); modul startup gzip 113.433 B JS / 5.655 B CSS di bawah ambang. Tidak ada deployment, migrasi aktual, perubahan provider atau Cron cloud. Staging tidak berubah, production tetap **NO-GO**.
+
+
 ## Completion Sprint · versi geografi, audit ekspor, dan mandat KPI
 
 **55,5/85 (65%)**. G03 dan G04 selesai untuk cakupan sintetis yang bisa diuji mandiri. G03: paket persisten dengan dataset, versi, masa berlaku, CRS, atribusi dan checksum; replay membedakan garis batas, tumpang tindih, luar dan tanpa titik. Geometri rusak atau berubah tanpa checksum yang cocok ditolak sebelum menyentuh kalkulasi fakta. G04: dua versi dalam dataset yang sama bisa dibandingkan bolak-balik; identitas area ditambah/dihapus eksplisit dan fakta/receipt sebelumnya tetap utuh. UI simulasi menawarkan dua dari tiga versi; 2 Chromium lulus. Verifikasi nyata, mandat per Dapil dan UAT staging bukan bagian yang ditutup.

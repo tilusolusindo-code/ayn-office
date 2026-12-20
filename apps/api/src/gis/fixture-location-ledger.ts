@@ -18,6 +18,7 @@ export function fixtureLocationLedger(db:QueryClient) {
     async append({workspaceId,revision,sourceRef,precisionM,recordedAt,activity,correctionReason}:FactWrite) {
       const workspace=word(workspaceId)
       const verified=geographicActivityFixture.parse({synthetic:true,workspaceId:workspace,datasetId:'fixture-location-ledger',datasetVersion:'input',activities:[activity]}).activities[0]!
+      if(verified.location.administrativeCode!==undefined)word(verified.location.administrativeCode)
       const id=word(verified.id)
       const ref=word(sourceRef)
       const occurred=Date.parse(verified.occurredAt)

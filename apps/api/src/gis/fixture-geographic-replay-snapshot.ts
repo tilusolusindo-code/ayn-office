@@ -57,7 +57,9 @@ export async function persistFixtureGeographicReplay(db:QueryClient,actor:Actor,
   const factHash=await digest(facts.map(f=>[
     f.source,f.id,f.revision,f.occurredAt,f.recordedAt,f.sourceRef,f.precisionM,
     f.location.kind==='recorded'?['recorded',f.location.coordinates,f.location.administrativeCode]:
-      ['missing',f.location.reason],f.correctionReason,
+      // Preserve the digest of an older missing fact with no administrative code.
+      f.location.administrativeCode===undefined?['missing',f.location.reason]:
+        ['missing',f.location.reason,f.location.administrativeCode],f.correctionReason,
   ]))
   const payload={synthetic:true as const,kind:'recorded_activity' as const,period:replay.period,
     timezone:replay.timezone,source:replay.source,factsCutoff:asOf,definition,

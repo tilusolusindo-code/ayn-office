@@ -12,7 +12,13 @@ const rectangle = z.tuple([coordinate, coordinate]).refine(
 const source = z.enum(['pora', 'office_agenda', 'campaign'])
 const location = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('recorded'), coordinates: coordinate, administrativeCode: key }),
-  z.strictObject({ kind: z.literal('missing'), reason: z.enum(['not_recorded', 'withheld']) }),
+  z.strictObject({
+    kind: z.literal('missing'),
+    reason: z.enum(['not_recorded', 'withheld']),
+    // Known administrative evidence is independent of coordinate availability.
+    // It cannot be used by the synthetic geometry classifier as a point.
+    administrativeCode: key.optional(),
+  }),
 ])
 export const geographicActivityFixture = z.strictObject({
   synthetic: z.literal(true),

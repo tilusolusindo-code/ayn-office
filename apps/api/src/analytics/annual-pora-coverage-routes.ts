@@ -28,12 +28,12 @@ export function annualPoraCoverageRoutes(
     const scope=workspaceId.safeParse(c.req.param('workspaceId'))
     const params=new URL(c.req.url).searchParams
     const query=annualPoraCoverageQuery.safeParse(Object.fromEntries(params))
-    if(!scope.success||!query.success||params.size!==(query.data.afterStartMs===undefined?2:4)+(query.data.evidence?1:0))
+    if(!scope.success||!query.success||params.size!==(query.data.afterStartMs===undefined?2:4)+(query.data.evidence?1:0)+(query.data.periods?1:0))
       return c.json({error:{code:'invalid_request'}},400,headers)
     const db=scopePostgres(database(c.env),access.identity.subject,token,query.data.mandateId)
     const {year,afterStartMs,afterId}=query.data
     const cursor=afterStartMs!==undefined&&afterId!==undefined?{afterStartMs,afterId}:undefined
-    const result=await postgresAnnualPoraCoverage(db,scope.data,year,now(),access.identity.email,cursor,query.data.evidence==='finance')
+    const result=await postgresAnnualPoraCoverage(db,scope.data,year,now(),access.identity.email,cursor,query.data.evidence==='finance',query.data.periods==='activity')
     return result?c.json(annualPoraCoverageResponse.parse(result),200,headers):c.json(missing,404,headers)
   })
   return app
