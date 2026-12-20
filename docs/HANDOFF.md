@@ -1,5 +1,11 @@
 # Development Handoff
 
+## V3.3 · fondasi periode laporan WIB
+
+[Agregat periode](../apps/office/src/annual-period.ts) memakai waktu Agenda yang sudah ada. Membagi bulan, kuartal dan tahun pada batas WIB; hitung nol hanya jika kelengkapan periode dibuktikan oleh pemanggil, laporkan hitungan parsial atau nilai belum diketahui jika tidak. Menolak fakta duplikat atau workspace lain. Ini fungsi internal, bukan otorisasi server atau Annual Executive Report. A03 parsial; histori persisten, pengesahan, snapshot, dan jadwal tetap terbuka.
+
+Bukti: 4 tes `annual-period.test.ts`, lint terfokus, dan `pnpm typecheck` lulus. Tidak menambah dependensi, jalur runtime atau elemen desain, sehingga staging aplikasi tetap di `05d5fbb`. Next: hubungkan model ke sumber sintetis yang berizin dengan definisi cakupan; siapkan role/source manifest dan snapshot laporan sebelum workflow kampanye yang membutuhkan agregasi. [Daftar manual terpadu](V1_V3_MANUAL_GATES.md). Production **NO-GO**.
+
 ## V3.1 · replay geografis fixture
 
 [Kontrak/replay offline](../packages/contracts/src/geographic-history.ts) menerima fakta lokasi terpisah dari batas, dua versi, dan periode WIB. Menghitung delta area dan hitungan per sumber; edge, tumpang tindih, luar batas dan lokasi kosong tetap terpisah. Input lama tidak ditulis; urutan versi bisa dibalik, repeat deterministik, ID duplikat dan workspace berbeda ditolak. Adapter hanya menerima persegi panjang sintetis EPSG:4326, tanpa importer resmi, data elektoral, database, route/API, atau perubahan UI. G04/G05 parsial di [roadmap](V2_V3_PRODUCT_ROADMAP.md), bukan bukti manajemen Dapil atau histori cloud.

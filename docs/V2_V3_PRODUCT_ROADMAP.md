@@ -123,7 +123,7 @@ Pertahankan jalur operasional kampanye terpisah dari PORA dan agenda privat. Spe
 | --- | --- | --- |
 | A01 | Fakta kegiatan ber-ID dan versi dapat dipanggil lintas tahun. Fixture dua tahun membuktikan batas tahun WIB, tidak ada duplikat, dan perubahan Dapil tidak menghapus sejarah. | Belum, 0 |
 | A02 | Evaluasi dampak mengaitkan indikator dengan baseline, target, metode, sumber/bukti dan reviewer. Keluaran kegiatan tidak disebut dampak tanpa metodologi; nilai tidak tersedia dibedakan dari nol. | Belum, 0: LPJ naratif per event adalah fondasi, belum menyediakan model evaluasi dampak. |
-| A03 | Statistik bulanan, kuartalan dan tahunan cocok dengan rincian fixture; periode WIB, definisi, coverage, data terlambat, dan aturan pembetulan terlihat. | Belum, 0 |
+| A03 | Statistik bulanan, kuartalan dan tahunan cocok dengan rincian fixture; periode WIB, definisi, coverage, data terlambat, dan aturan pembetulan terlihat. | Parsial, 0,5: agregat lokal bulan/kuartal/tahun dan cakupan eksplisit lintas tahun; belum ada sumber backend, kebijakan koreksi atau layar laporan. |
 | A04 | Evaluasi organisasi dan divisi menggunakan indikator terdefinisi dalam mandat yang berlaku. Hasil agregat dapat ditelusuri tanpa membuka detail divisi bagi pihak tanpa hak. | Belum, 0 |
 | A05 | Bandingkan periode dan wilayah berdasar definisi, cakupan dan versi geografis yang tercatat. Jika dasar berbeda, tandai tidak sebanding atau hitung ulang transparan; jangan campur statistik elektoral dengan kinerja organisasi. | Belum, 0 |
 | A06 | Annual Executive Report menampilkan ringkasan, definisi, sumber dan keterbatasan. Hasil tahunan mempunyai draf, tinjauan eksplisit dan snapshot final yang tidak ditimpa oleh data terlambat; ikuti mandat pimpinan/PA. | Parsial, 0,5: laporan eksekutif berizin tersedia, bukan laporan tahunan berversi. |
@@ -139,8 +139,8 @@ Pertahankan jalur operasional kampanye terpisah dari PORA dan agenda privat. Spe
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | V3.1 GIS & Electoral Intelligence | 9 | 0 | 4 | 4 | 1 | 2/9 (**22%**) |
 | V3.2 Campaign Operations | 4 | 0 | 0 | 4 | 0 | 0/4 (**0%**) |
-| V3.3 Organizational Performance & Annual Report | 11 | 0 | 3 | 8 | 0 | 1,5/11 (**14%**) |
-| Total ekstensi | **24** | **0** | **7** | **16** | **1** | 3,5/24 (**15%**) |
+| V3.3 Organizational Performance & Annual Report | 11 | 0 | 4 | 7 | 0 | 2/11 (**18%**) |
+| Total ekstensi | **24** | **0** | **8** | **15** | **1** | 4/24 (**17%**) |
 
 ### Urutan berdasarkan dependensi
 
