@@ -56,15 +56,31 @@ export function InvitationPanel({ mandates, active }: { mandates: AccessMandate[
   </section>
 }
 
-function HandoverValidity({mandateId,invitationId}:{mandateId:string;invitationId:string}) {
-  const check=useOfficePage(delegatedHandoverContinuityPath(mandateId,invitationId),delegatedHandoverContinuity)
+function HandoverValidity({mandateId,invitationId,replacesMandateId}:{
+  mandateId:string;invitationId:string;replacesMandateId:string
+}) {
+  const [includePredecessor,setIncludePredecessor]=useState(true)
+  const check=useOfficePage(delegatedHandoverContinuityPath(mandateId,invitationId,includePredecessor),delegatedHandoverContinuity)
+  // Older versions reject the opt-in query. Never retry with another scope or after a denial.
+  const legacyFallback=includePredecessor&&check.status===400
+  useEffect(()=>{if(legacyFallback)setIncludePredecessor(false)},[legacyFallback])
   const proof=check.page?.invitationId===invitationId?check.page:undefined
+  const accepted=proof?.state==='accepted_active'||proof?.state==='accepted_inactive'
+  const transition=proof?.transition
+  const predecessor=transition?.predecessor?.mandateId===replacesMandateId?transition.predecessor:undefined
   return <div className="desk-page-description" role="status" aria-label="Status akses penerus">
-    {check.loading?'Memeriksa akses penerus…'
+    {check.loading||legacyFallback?'Memeriksa akses penerus…'
       :proof?.state==='accepted_active'&&proof.activeUntil?<p>Akses penerus aktif saat diperiksa <time dateTime={proof.observedAt}>{formatWib(proof.observedAt)}</time>.
         Batas akses tercatat <time dateTime={proof.activeUntil}>{formatWib(proof.activeUntil)}</time>.</p>
       :proof?.state==='accepted_inactive'?<p>Akses penerus tidak aktif saat diperiksa <time dateTime={proof.observedAt}>{formatWib(proof.observedAt)}</time>.</p>
       :<p>Status akses penerus belum dapat dikonfirmasi. Riwayat penerimaan bukan bukti akses aktif.</p>}
+    {accepted&&<p>
+      {predecessor?.state==='replaced'?'Mandat sebelumnya sudah digantikan saat serah terima.'
+        :predecessor?.state==='inactive'?'Mandat sebelumnya tidak aktif saat diperiksa; penggantian belum terkonfirmasi.'
+        :predecessor?.state==='active'?'Mandat sebelumnya masih aktif saat diperiksa.'
+        :'Status mandat sebelumnya belum dapat dikonfirmasi.'}
+      {predecessor&&transition?.acceptedAt&&<> Diterima <time dateTime={transition.acceptedAt}>{formatWib(transition.acceptedAt)}</time>.</>}
+    </p>}
   </div>
 }
 
@@ -313,7 +329,8 @@ function MandateInvitations({ mandate, handoverRevision }: { mandate: AccessMand
                       Periksa akses penerus
                     </button>
                   </div>
-                  {check?.id===entry.id&&<HandoverValidity key={check.revision} mandateId={mandate.id} invitationId={entry.id}/>}
+                  {check?.id===entry.id&&<HandoverValidity key={check.revision} mandateId={mandate.id} invitationId={entry.id}
+                    replacesMandateId={entry.replacesMandateId}/>}
                 </div>}
                 {entry.status === 'active' && (
                   <div className="agenda-actions">

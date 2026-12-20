@@ -5,6 +5,7 @@ import {
   annualAgendaRuntimeListResponse,annualAgendaYear,
 } from '@ayn/contracts'
 import {useEffect,useId,useRef,useState} from 'react'
+import {AnnualAgendaEvidencePanel} from './annual-agenda-evidence-panel'
 import {AnnualAgendaDownloadActions} from './annual-agenda-download-actions'
 import {AnnualAgendaComparison} from './annual-agenda-comparison'
 import {dateInput} from './agenda-period'
@@ -159,8 +160,10 @@ function AnnualAgendaScope({workspaceId,mandateId}:{workspaceId:string;mandateId
                       {entry.monthly.map((count,index)=><div key={months[index]}><dt>{months[index]}</dt><dd>{integer.format(count)}</dd></div>)}
                     </dl>
                   </details>
-                  {entry.state==='final'&&entry.closedAtCapture&&entry.finalizedAt&&<AnnualAgendaDownloadActions
-                    workspaceId={workspaceId} mandateId={mandateId} artifactId={entry.id} year={entry.year}/>}
+                  {entry.state==='final'&&entry.closedAtCapture&&entry.finalizedAt&&<>
+                    <AnnualAgendaDownloadActions workspaceId={workspaceId} mandateId={mandateId} artifactId={entry.id} year={entry.year}/>
+                    <AnnualAgendaEvidencePanel workspaceId={workspaceId} mandateId={mandateId} artifactId={entry.id} year={entry.year}/>
+                  </>}
                   {actions.length>0&&<div className="agenda-actions">
                     {actions.includes('request_review')&&<button className="native-secondary" type="button" disabled={pending}
                       onClick={()=>void write(entry.id,{action:'request_review'})}>Ajukan tinjauan</button>}

@@ -1,5 +1,14 @@
 # Handoff Frontend–Backend · V1–V3.3
 
+## Batch setelah `dd8b19c`
+
+- V1-05: `GET /changes` menerima cursor tinjauan konflik tanpa menggantikan cursor kandidat impor; bentuk lama tidak berubah jika tidak opt-in. Dukungan D1/PostgreSQL; tanpa panggilan Google.
+- V2-10: `GET /api/v1/workspaces/:workspaceId/mandates/:mandateId/document-concepts` = **rehearsal**, tidak dimount. Hanya metadata berversi yang masih berizin dan telah ditinjau; empat facet, konsep terkontrol, cursor, maksimum 200 data eligible. Tidak ada pengambilan isi/resource eksternal.
+- V3-08: `POST /api/v1/approvals/:mandateId/:approvalId/fixture-task-follow-up` = **rehearsal**, tidak dimount. Wajib `confirm:true`, `sourceVersion`, `id`, `title` dan `dueAt`; pengaju sah menjadi penerima. 201 baru, 200 replay persis, 409 versi/status/receipt berbeda, 404 lintas lingkup. Tidak ada judul/rincian sumber yang disalin.
+- V3-07/G07/G08: layar riwayat meminta continuity predecessor sesuai baris sah; map menggunakan katalog rilis sintetis loopback berdasarkan versi batas dan mandat yang sama. Jangan memakai rilis ini sebagai data elektoral resmi atau ukuran dukungan.
+- A06: `GET /api/v1/workspaces/:workspaceId/analytics/annual-agenda/:artifactId/evidence?mandateId=…` baca-saja dan berada pada capability V3.3 development yang sudah ada. Respons `independent_evidence_not_joint_publication` tidak menyegel ulang artefak; membedakan agenda yang sudah ditangkap dan cakupan LPJ yang diperiksa saat ini, tanpa data event/keuangan pribadi.
+- A10/A11: `GET /api/v1/workspaces/:workspaceId/analytics/executive-snapshot/status/source?date=YYYY-MM-DD&metricVersion=v1` = bridge sintetis baca-saja. Mengembalikan alasan sumber, bukan laporan/angka baru; publikasi sebelumnya hanya berlabel valid jika periodenya tepat dan receipt memenuhi watermark serta urutan snapshot/publikasi.
+
 ## Delta data terukur dan bukti lokal
 
 Panel **Indikator tugas divisi** dalam TeamPanel hanya tampil untuk pilihan `division_lead` dengan event dan divisi. Pemuatan on-demand menetapkan bulan WIB, `division-operational-kpis`, dan parser cakupan divisi; respons kantor ditolak. Tidak menambah elemen navigasi, telemetry, konfigurasi atau izin.

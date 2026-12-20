@@ -1,7 +1,7 @@
 import {Hono} from 'hono'
 import type {Context} from 'hono'
 import {
-  versionedGisAggregateLayer,versionedGisAggregateResponse,versionedGisAreaDelta,versionedGisChecksum,versionedGisFixtureId,versionedGisFixtureIndex,
+  versionedGisAggregateIndex,versionedGisAggregateLayer,versionedGisAggregateResponse,versionedGisAreaDelta,versionedGisChecksum,versionedGisFixtureId,versionedGisFixtureIndex,
   versionedGisPairQuery,versionedGisPairResponse,versionedGisReplayRequestId,versionedGisReplayResponse,
 } from '../../../../packages/contracts/src/versioned-gis-fixture'
 import {accessIdentityAuth} from '../access/auth'
@@ -129,6 +129,16 @@ export function versionedGisFixtureRoutes(verify:AccessVerifier,db:ReadClient,lo
     if(payload.period.from!==row.from_wib||payload.period.toExclusive!==row.until_wib||
       await versionedGisReplayRequestId(actor.workspaceId,payload)!==id.data)return notFound(c)
     return c.json(replay.data,200,headers)
+  })
+  app.get(base+'/area-aggregates/:layer',async c=>{
+    const actor=await scope(c)
+    if(actor instanceof Response)return actor
+    if(new URL(c.req.url).searchParams.size)return invalid(c)
+    const layer=versionedGisAggregateLayer.safeParse(c.req.param('layer'))
+    if(!layer.success)return notFound(c)
+    const result=await fixtureAreaAggregateReleases(client(c,actor.mandateId)).list(actor,layer.data)
+    if(result.status!=='ok')return notFound(c)
+    return c.json(versionedGisAggregateIndex.parse(result.index),200,headers)
   })
   app.get(base+'/area-aggregates/:layer/:releaseId',async c=>{
     const actor=await scope(c)

@@ -162,3 +162,39 @@ describe('rekonsiliasi agenda tanpa request Google tambahan', () => {
     })).status).toBe(409)
   })
 })
+
+it('paginates independent pending reviews at tied timestamps without provider reads or wider visibility', async () => {
+  const remote = Array.from({ length: 22 }, (_, i) => external({ id: 'review-fixture-' + i, etag: '"fixture-1"' }))
+  await pull(remote)
+  const sample = remote as { id: string; etag: string }[]
+  for (const item of sample) {
+    expect((await request(changes + '/import', 'POST', { id: item.id, etag: item.etag, consent: true })).status).toBe(201)
+  }
+  await pull(sample.map(item => external({ id: item.id, etag: '"fixture-2"', summary: 'Updated fixture title' })))
+  const pulls = h.changeCalls.length
+  const refreshes = h.refreshCount()
+  const rawLegacy = await (await request(changes)).json() as Record<string, unknown>
+  expect(rawLegacy).not.toHaveProperty('nextReview')
+  const firstResponse = await request(changes + '?reviewPage=1')
+  expect(firstResponse.status).toBe(200)
+  const first = googleImportPage.parse(await firstResponse.json())
+  expect(first.reviews).toHaveLength(20)
+  expect(first.nextReview).toEqual({ start: startsAt, id: first.reviews.at(-1)!.agendaId })
+  const cursorQuery = new URLSearchParams({
+    reviewPage: '1', afterReviewStart: first.nextReview!.start, afterReviewId: first.nextReview!.id,
+  })
+  const secondResponse = await request(changes + '?' + cursorQuery)
+  expect(secondResponse.status).toBe(200)
+  const second = googleImportPage.parse(await secondResponse.json())
+  expect(second.reviews).toHaveLength(2)
+  expect(second.nextReview).toBeNull()
+  const seen = [...first.reviews, ...second.reviews].map(row => row.agendaId)
+  expect(seen).toEqual([...new Set(seen)].sort())
+  expect((await request(changes + '?' + cursorQuery, 'GET', undefined, principal)).status).toBe(404)
+  expect((await request(changes + '?reviewPage=1&afterReviewId=' + first.nextReview!.id)).status).toBe(400)
+  cursorQuery.delete('reviewPage')
+  expect((await request(changes + '?' + cursorQuery)).status).toBe(400)
+  expect(h.changeCalls.length).toBe(pulls)
+  expect(h.refreshCount()).toBe(refreshes)
+  expect(h.eventWrites).toEqual([])
+}, 30_000)

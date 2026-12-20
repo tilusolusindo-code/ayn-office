@@ -2,12 +2,13 @@ import type {ExecutiveSnapshotQuery,ExecutiveSnapshotResponse,ExecutiveSnapshotS
 import type {AccessIdentity} from '../access/identity'
 import type {QueryClient} from '../access/postgres-delegation'
 import {postgresAgendaActor} from '../agenda/postgres-agenda'
+import {validWibReceipt,validWibSnapshot} from './wib-snapshot-integrity'
 import {wibRehearsalSchedule} from './wib-snapshot-rehearsal'
 
 const iso=(value:number)=>new Date(value).toISOString()
 type View={status:ExecutiveSnapshotStatus;snapshot:ExecutiveSnapshotResponse|null}
 type Row={captured_at_ms:number|null;published_at_ms:number|null;window_from_ms:number|null;
-  window_to_ms:number|null;source_revision:string|null;agenda_count:number|null;previous_report_date:string|null}
+  window_to_ms:number|null;source_revision:string|null;agenda_count:number|null;previous_report_date:string|null;valid_snapshot:boolean;valid_receipt:boolean}
 
 /** A protected reader over the disposable rehearsal tables, not a scheduler or a publisher. */
 export async function readExecutiveSnapshotFixture(
@@ -17,9 +18,11 @@ export async function readExecutiveSnapshotFixture(
   const {rows}=await db.query<Row>(postgresAgendaActor+`
     SELECT s.captured_at_ms::double precision,p.published_at_ms::double precision,
       s.window_from_ms::double precision,s.window_to_ms::double precision,s.source_revision,s.agenda_count,
+      ${validWibSnapshot('s')} AS valid_snapshot,${validWibReceipt('s','p')} AS valid_receipt,
       (
         SELECT to_char(earlier.business_date,'YYYY-MM-DD') FROM ayn_analytics_rehearsal.reports earlier
-        WHERE earlier.workspace_id=$4 AND earlier.business_date<$5::date AND earlier.metric_version=$6 AND earlier.published_at_ms<=$7
+        JOIN ayn_analytics_rehearsal.snapshots prior USING (workspace_id,business_date,metric_version)
+        WHERE ${validWibReceipt('prior','earlier')} AND earlier.workspace_id=$4 AND earlier.business_date<$5::date AND earlier.metric_version=$6 AND earlier.published_at_ms<=$7
         ORDER BY earlier.business_date DESC LIMIT 1
       ) AS previous_report_date
     FROM actor LEFT JOIN ayn_analytics_rehearsal.snapshots s
@@ -35,8 +38,7 @@ export async function readExecutiveSnapshotFixture(
   }
   const statusFields={...base,checkedAt:iso(checkedAt),captureDueAt:iso(clocks.analyticsAtMs),
     publishDueAt:iso(clocks.reportAtMs),previousReportDate:row.previous_report_date}
-  if(row.published_at_ms!==null&&row.published_at_ms>=clocks.reportAtMs&&row.captured_at_ms!==null&&row.captured_at_ms>=clocks.analyticsAtMs&&
-      row.published_at_ms>=row.captured_at_ms&&row.window_from_ms===clocks.fromMs&&row.window_to_ms===clocks.toMs&&
+  if(row.valid_receipt&&row.published_at_ms!==null&&row.window_from_ms!==null&&row.window_to_ms!==null&&
       row.source_revision!==null&&row.agenda_count!==null){
     const publishedAt=iso(row.published_at_ms)
     return {
@@ -45,7 +47,7 @@ export async function readExecutiveSnapshotFixture(
         dataWindow:{from:iso(row.window_from_ms),toExclusive:iso(row.window_to_ms)},count:row.agenda_count},
     }
   }
-  if(row.published_at_ms!==null)throw new Error('Inconsistent published fixture snapshot')
+  if(row.published_at_ms!==null||(row.captured_at_ms!==null&&!row.valid_snapshot))throw new Error('Inconsistent fixture snapshot or receipt')
   return {status:{...statusFields,
     state:checkedAt<clocks.analyticsAtMs?'not_due':row.captured_at_ms===null?'waiting_for_snapshot':'waiting_for_publication'},snapshot:null}
 }

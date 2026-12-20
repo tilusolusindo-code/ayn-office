@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { URL } from 'node:url';
 import { verifyAcceptanceBacklog, verifyAcceptanceMatrix } from './verify-acceptance-matrix.mjs';
 
 const matrix = readFileSync(new URL('../../docs/V1_V3_ACCEPTANCE_MATRIX.md', import.meta.url), 'utf8');

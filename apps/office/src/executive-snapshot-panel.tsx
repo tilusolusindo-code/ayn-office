@@ -1,4 +1,5 @@
 import {executiveSnapshotPath,executiveSnapshotQuery,executiveSnapshotResponse,executiveSnapshotStatus,executiveSnapshotStatusPath} from '../../../packages/contracts/src/executive-snapshot'
+import {executiveSnapshotSourceDiagnosis,executiveSnapshotSourcePath} from '../../../packages/contracts/src/executive-snapshot-source'
 import type {ExecutiveSnapshotQuery,ExecutiveSnapshotStatus} from '../../../packages/contracts/src/executive-snapshot'
 import {useState} from 'react'
 import type {FormEvent} from 'react'
@@ -13,6 +14,14 @@ const stateLabels={
   waiting_for_snapshot:'Menunggu snapshot',
   waiting_for_publication:'Menunggu publikasi',
   published:'Terbit',
+}
+const diagnosisLabels={
+  not_due:'Jadwal pengambilan snapshot belum tiba.',
+  waiting_for_manifest:'Daftar sumber sintetis belum tersedia.',
+  waiting_for_source:'Bukti sumber belum lengkap hingga batas waktu.',
+  invalid_manifest:'Bukti sumber tidak konsisten dan tidak digunakan.',
+  ready_not_captured:'Bukti sumber lengkap, tetapi belum ada snapshot tersimpan.',
+  already_captured:'Snapshot sudah tersimpan. Pemeriksaan ini tidak menggantinya.',
 }
 const idNumber=new Intl.NumberFormat('id-ID')
 
@@ -49,6 +58,7 @@ export default function ExecutiveSnapshotPanel({workspace}:{workspace:string}) {
 
 function SnapshotStatus({workspace,query,previous}:{workspace:string;query:ExecutiveSnapshotQuery;previous:(date:string)=>void}) {
   const params=new URLSearchParams(query)
+  const [diagnose,setDiagnose]=useState(false)
   const result=useOfficePage(executiveSnapshotStatusPath(workspace)+'?'+params,executiveSnapshotStatus)
   if(result.loading) return <DeskState kind="loading" title="Memeriksa status publikasi…"/>
   if(!result.page) return <V3ReadError status={result.status} error={result.error} retry={result.refresh}/>
@@ -58,10 +68,23 @@ function SnapshotStatus({workspace,query,previous}:{workspace:string;query:Execu
   return <>
     <p role="status">{status.businessDate} WIB · {status.metricVersion} · {stateLabels[status.state]}</p>
     <p className="desk-page-description">Diperiksa {formatWib(status.checkedAt)} · Analitik {formatWib(status.captureDueAt)} · Publikasi {formatWib(status.publishDueAt)}</p>
+    {status.state==='waiting_for_snapshot'&&<details className="calendar-utility" onToggle={event=>setDiagnose(event.currentTarget.open)}>
+      <summary>Periksa kelengkapan sumber</summary>
+      {diagnose&&<SourceDiagnosis workspace={workspace} query={query}/>}
+    </details>}
     {status.state==='published'&&<PublishedSnapshot workspace={workspace} params={params} status={status}/>}
     {status.state!=='published'&&previousDate&&previousDate<status.businessDate&&
       <button type="button" className="native-secondary" onClick={()=>previous(previousDate)}>Lihat publikasi sebelumnya · {previousDate}</button>}
   </>
+}
+
+function SourceDiagnosis({workspace,query}:{workspace:string;query:ExecutiveSnapshotQuery}) {
+  const result=useOfficePage(executiveSnapshotSourcePath(workspace)+'?'+new URLSearchParams(query),executiveSnapshotSourceDiagnosis)
+  if(result.loading) return <DeskState kind="loading" title="Memeriksa bukti sumber…"/>
+  if(!result.page) return <V3ReadError status={result.status} error={result.error} retry={result.refresh}/>
+  if(result.page.businessDate!==query.date||result.page.metricVersion!==query.metricVersion)
+    return <DeskState kind="error" title="Bukti sumber tidak cocok dengan periode yang diminta"/>
+  return <p role="status">{diagnosisLabels[result.page.reason]} Pemeriksaan sintetis per {formatWib(result.page.observedAt)}; bukan bukti job terjadwal.</p>
 }
 
 function PublishedSnapshot({workspace,params,status}:{workspace:string;params:URLSearchParams;status:Extract<ExecutiveSnapshotStatus,{state:'published'}>}) {

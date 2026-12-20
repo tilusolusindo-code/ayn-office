@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { URL, pathToFileURL } from 'node:url';
 import process from 'node:process';
 
 const groups = [
@@ -58,7 +58,7 @@ function analyzeAcceptanceMatrix(document) {
     if (!group) throw new Error('ID di luar cakupan: ' + id);
     if (found.has(id)) throw new Error('ID duplikat: ' + id);
     let kind;
-    try { kind = classify(status ?? ''); } catch (error) { throw new Error(id + ': ' + error.message); }
+    try { kind = classify(status ?? ''); } catch (error) { throw new Error(id + ': ' + error.message, { cause: error }); }
     found.add(id);
     criteria.set(id, kind);
     counts.get(group)[kind] += 1;

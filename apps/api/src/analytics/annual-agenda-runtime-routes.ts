@@ -7,6 +7,7 @@ import type {AccessEnv,AccessVerifier} from '../access/auth'
 import type {QueryClient,TransactionClient} from '../access/postgres-delegation'
 import type {WorkerBindings} from '../env'
 import {scopePostgres} from '../postgres/request-scope'
+import {annualAgendaEvidence} from './annual-agenda-evidence'
 import {annualAgendaSealPredicate} from './annual-agenda-seal'
 
 const listPath='/api/v1/workspaces/:workspaceId/analytics/annual-agenda'
@@ -79,6 +80,21 @@ export function annualAgendaRuntimeRoutes(
         ...(paged?{next:hasMore?entries.at(-1)?.id:null}:{}),
       }))
     })
+  })
+  app.get(path+'/evidence',async c=>{
+    const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}
+    if(c.env.APP_MODE!=='development'||!enabled(c.env))return c.json({error:{code:'not_found'}},404,headers)
+    const token=sessionId(c),access=token&&await session(c)
+    if(!token||!access)return c.json({error:{code:'unauthorized'}},401,headers)
+    const w=workspaceId.safeParse(c.req.param('workspaceId'))
+    const id=annualAgendaArtifactId.safeParse(c.req.param('artifactId'))
+    const params=new URL(c.req.url).searchParams
+    const q=annualAgendaArtifactScope.safeParse(Object.fromEntries(params))
+    if(!w.success||!id.success||!q.success||params.size!==1)
+      return c.json({error:{code:'invalid_request'}},400,headers)
+    const db=scopePostgres(database(c.env),access.identity.subject,token,q.data.mandateId)
+    const evidence=await annualAgendaEvidence(db,w.data,access.identity.email,id.data)
+    return evidence?c.json(evidence,200,headers):c.json({error:{code:'not_found'}},404,headers)
   })
   app.on(['GET','POST'],path,async(c,next)=>{
     c.header('Cache-Control','no-store')

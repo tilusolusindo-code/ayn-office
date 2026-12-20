@@ -1,5 +1,7 @@
 # AYN Office · Product blueprint dan roadmap V2/V3
 
+> Ringkasan status yang paling baru ada di [matriks 85 kriteria](V1_V3_ACCEPTANCE_MATRIX.md) dan [peta backlog](V1_V3_ACCEPTANCE_BACKLOG_2026-12-20.md). Tabel status di dokumen roadmap ini adalah baseline historis saat scope disepakati, bukan status rilis terkini.
+
 **Basis keputusan.** Pemilik mengunci desain V1 pada `3ceab00`, menerima increment `04604c9`, meminta V2/V3 dilanjutkan, dan menerima checkpoint `25151bb`. UAT utama Android `04604c9` telah dicatat; desain V1 tetap dikunci. Rencana percakapan sebelumnya menetapkan sasaran hari ini dan usulan **V2 Intelligent Office** / **V3 Executive OS**. Nama dan rumpun fitur usulan itu dipakai sebagai arah kerja, bukan klaim bahwa spesifikasi rinci pernah disahkan atau pekerjaan selesai. Roadmap operasional di bawah membedakan pekerjaan yang bisa diteruskan dari keputusan yang masih diperlukan. Syarat V1 tidak turun dan [checklist manual V1](V1_DESIGN_LOCK_RELEASE_CHECKLIST.md) tetap berlaku.
 
 Prioritas: **P0** dikerjakan tanpa provider/hosting/data nyata; **P1** sesudah kontrak dan pengujian sintetis siap; **P2** tertahan persetujuan, kapasitas atau integrasi live. Status: **Ada** = tersedia dengan bukti disebutkan, bukan otomatis production; **Parsial** = fondasi/increment tersedia tetapi kriteria belum tertutup; **Belum** = fitur belum ada, atau gerbang live belum dijalankan.
@@ -133,7 +135,7 @@ Pertahankan jalur operasional kampanye terpisah dari PORA dan agenda privat. Spe
 | A10 | Analitik otomatis **03.00 WIB** menghasilkan snapshot berdasarkan tanggal bisnis WIB; retry idempotent per workspace/tanggal/versi metrik; watermark, data terlambat, dan status gagal terlihat. | Parsial, 0,5: rehearsal PostgreSQL lokal memverifikasi jadwal WIB, batas cakupan, retry, dan penolakan revisi yang akan menimpa snapshot. Manifest sintetis sekarang mencocokkan ID, waktu masuk, revisi dan rentang sumber sampai tertutup; runner cloud, telemetry dan migrasi belum aktif. |
 | A11 | Laporan eksekutif otomatis **06.00 WIB** hanya memakai snapshot 03.00 yang tervalidasi. Jika gagal/telat, tampilkan status tertunda atau label snapshot terakhir beserta tanggal, bukan laporan terkini palsu. Retry tidak menerbitkan duplikat. | Parsial, 0,5: rehearsal PostgreSQL lokal menunggu snapshot dengan kunci yang sama, tidak menduplikasi penerbitan dan melabeli hari laporan sebelumnya. Payload Executive Report lokal membaca snapshot yang direferensikan; preview terpisah bisa membandingkan angka dan provenance dengan sumber terbaru tanpa menerbitkan koreksi. Router snapshot/status baca-saja teruji lokal (waktu tunggu, publikasi dan RBAC); belum ada endpoint, penerbitan atau job cloud. |
 
-### Progres ekstensi · terpisah dari 61 kriteria
+### Skor awal ekstensi (historis) · terpisah dari 61 kriteria
 
 | Ekstensi | Kriteria | Selesai | Parsial | Belum | Terblokir | Skor |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

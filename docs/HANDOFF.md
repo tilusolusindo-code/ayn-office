@@ -1,5 +1,17 @@
 # Development Handoff
 
+## Batch lintas modul · setelah `dd8b19c`
+
+- **V3-08:** alur baru Persetujuan final → Tugas pengaju berjalan pada rehearsal PostgreSQL/Hono di bawah role terbatas. Peninjau berizin harus mengonfirmasi tindakan; tidak ada perubahan keputusan, penyalinan isi pengajuan, atau tindakan otomatis. Tugas, audit native, dan receipt korelasi disimpan dalam satu transaksi. Retry input identik mengembalikan tugas yang sama; input berbeda, sumber belum final, dan sesi/mandat tidak tepat ditolak. SQL proposal tidak masuk ledger migrasi dan adapter tidak dimount ke Worker.
+- **Calendar:** tinjauan konflik mempunyai cursor sendiri; pengajuan setelah entri ke-20 kini bisa dibuka tanpa memutuskan entri terdahulu atau menyentuh penyedia. Bentuk lama dan alur impor tetap kompatibel.
+- **Sekretariat:** pencarian konsep native terisolasi memeriksa klasifikasi dokumen, modul/divisi, versi terkini dan grant eksplisit; tidak membuka isi/label yang tidak direview dan tidak memakai AI eksternal. Proposal tidak diterapkan.
+- **Mandat dan GIS:** histori undangan dapat melihat status predecessor dari baris sah; map loopback menampilkan rilis agregat sintetis per workspace/revisi dengan provenance, data tersaring/tidak tersedia yang tidak disamakan nol, dan tanpa data individu atau import resmi.
+- **Laporan:** bukti tahunan memperlihatkan arsip Agenda final dan cakupan LPJ PORA sejenis, terpisah menurut waktu tangkapan/observasi. Diagnosis sumber dan fallback publikasi memeriksa evidensi WIB; receipt yang tidak konsisten tidak dianggap laporan yang sah. Tidak ada penerbitan baru, perubahan seal, atau Cron.
+
+Bukti batch: tes HTTP/PostgreSQL/D1 sintetis untuk pagination, taksonomi, orkestrasi, GIS, sumber snapshot, dan bukti tahunan; tes Chromium desktop/seluler untuk mandat, GIS, diagnosis snapshot, serta bukti tahunan (mobile lulus pada percobaan dengan diagnostik). Chromium Calendar **belum diverifikasi**; emulator macet sebelum menguji fitur. Lint dan typecheck delta lulus; build profil staging lokal lulus dengan 114.977 B JS / 5.827 B CSS gzip. Anggaran JS 115.000 B tidak dinaikkan; skema opsional dipisah dari paket startup. Ini bukan satu regresi penuh final, UAT fisik, atau bukti perubahan staging.
+
+**Penerimaan:** 59,5/85 (70% dibulatkan), 47 selesai, 25 parsial, 13 terblokir; 38 ID / 25,5 poin tersisa. [Peta sisa](V1_V3_ACCEPTANCE_BACKLOG_2026-12-20.md) dan [checklist tunggal](OWNER_MANUAL_RELEASE_CHECKLIST_2026-12-20.md) memisahkan bukti lokal dari izin dan verifikasi eksternal. Staging tetap pada `3e206fe`; belum ada promosi atau migrasi aktual. Production **NO-GO**, GPG/HP diparkir, Google live dan Cron tidak aktif.
+
 ## A04 · KPI organisasi dan divisi terlihat pada mandat yang tepat
 
 Setelah checkpoint data `2a20617`, panel Tugas yang sudah ada menampilkan indikator divisi **hanya** pada mandat ketua divisi dengan event/divisi yang sah, saat dibuka. Menyajikan periode WIB, cakupan Tugas dan waktu pemeriksaan; parser strict menolak payload kantor pada panel divisi. Angka nol hanya ditampilkan dari metrik terukur; tidak tersedia tetap berlabel. Tidak menambah grant, UI lintas divisi, sinkronisasi atau snapshot historis. Panel kantor tetap mengukur enam sumber secara terpisah. A04 **selesai pada kandidat lokal** (+0,5); tidak mengubah status A06/A10/A11 atau UAT staging.

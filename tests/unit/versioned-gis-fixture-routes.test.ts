@@ -12,7 +12,7 @@ import {fixtureAreaAggregateReleases} from '../../apps/api/src/gis/fixture-area-
 import {createPostgresGisLocal} from '../../apps/api/src/postgres-gis-local'
 import {createPostgresStaging} from '../../apps/api/src/postgres-staging'
 import {versionedGisFixtureRoutes} from '../../apps/api/src/gis/versioned-gis-fixture-routes'
-import {versionedGisAggregateResponse,versionedGisFixtureIndex,versionedGisPairResponse,versionedGisPath,versionedGisReplayRequestId,versionedGisReplayResponse} from '../../packages/contracts/src/versioned-gis-fixture'
+import {versionedGisAggregateIndex,versionedGisAggregateResponse,versionedGisFixtureIndex,versionedGisPairResponse,versionedGisPath,versionedGisReplayRequestId,versionedGisReplayResponse} from '../../packages/contracts/src/versioned-gis-fixture'
 
 let db:PGlite
 let requestId:string
@@ -267,6 +267,22 @@ it('serves the persisted index, pair, replay and screened release through the lo
   expect(versionedGisReplayResponse.parse(await (await fetchFrom(ownerReplay())).json())).toMatchObject({
     requestId,payload:{factsCutoff:cutoff,before:{mapped:1},after:{mapped:1},changed:{movedBetweenAreas:1}},
   })
+  const releasesPath=base+'/area-aggregates/registered_electors'
+  const response=await fetchFrom(releasesPath)
+  expect(response.status).toBe(200)
+  expect(response.headers.get('Cache-Control')).toBe('no-store')
+  const listed=versionedGisAggregateIndex.parse(await response.json())
+  expect(listed).toMatchObject({synthetic:true,official:false,layer:'registered_electors',more:false,
+    releases:[{releaseId:'fixture-aggregate',boundary:{versionId:after.versionId}},
+      {releaseId:lookup.releaseId,boundary:{versionId:split.versionId}}]})
+  expect(JSON.stringify(listed)).not.toContain('"cells"')
+  expect((await (await fetchFrom(releasesPath.replace('registered_electors','polling_places'))).json()).releases)
+    .toEqual([])
+  expect((await fetchFrom(releasesPath,{subject:null})).status).toBe(401)
+  expect((await fetchFrom(releasesPath,{subject:other})).status).toBe(404)
+  expect((await fetchFrom(releasesPath,{subject:pa})).status).toBe(404)
+  expect((await fetchFrom(releasesPath,{host:origin})).status).toBe(404)
+  expect((await fetchFrom(releasesPath+'?period=2027')).status).toBe(400)
   const oldApi=versionedGisAggregateResponse.parse(await (await fetchFrom(aggregatePath)).json())
   const newApi=versionedGisAggregateResponse.parse(await (await fetchFrom(base+'/area-aggregates/registered_electors/'+lookup.releaseId)).json())
   expect(oldApi).toEqual(oldRelease.aggregate)

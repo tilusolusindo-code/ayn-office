@@ -205,12 +205,14 @@ ReturnType<typeof googleImportRepository> {
           SELECT r.agenda_id, r.revision, r.change, r.title, r.starts_at, r.ends_at,
             a.version, a.status, a.title AS local_title, a.starts_at AS local_start, a.ends_at AS local_end
           ${reviewAccess}
-          ORDER BY a.starts_at, a.id COLLATE "C" LIMIT 20
+          WHERE ($8::bigint IS NULL OR (a.starts_at, a.id COLLATE "C") > ($8, $9::text COLLATE "C"))
+          ORDER BY a.starts_at, a.id COLLATE "C" LIMIT $10::int
         )
         SELECT selection.page_token,
           (SELECT COALESCE(jsonb_agg(to_jsonb(c) ORDER BY c.starts_at,c.event_id),'[]'::jsonb) FROM candidates c) AS entries,
           (SELECT COALESCE(jsonb_agg(to_jsonb(r) ORDER BY r.local_start,r.agenda_id COLLATE "C"),'[]'::jsonb) FROM proposals r) AS reviews
-        FROM selection`,[...actor,input.afterStart ? Date.parse(input.afterStart) : null,input.afterId??null])
+        FROM selection`,[...actor,input.afterStart ? Date.parse(input.afterStart) : null,input.afterId??null,
+          input.afterReviewStart ? Date.parse(input.afterReviewStart) : null,input.afterReviewId??null,input.reviewPage ? 21 : 20])
       if (!row) return null
       const snapshot = (title:string,start:number,end:number) => ({
         title,startsAt:new Date(start).toISOString(),endsAt:new Date(end).toISOString(),
@@ -219,12 +221,14 @@ ReturnType<typeof googleImportRepository> {
         id:entry.event_id,etag:entry.etag,...snapshot(entry.title,entry.starts_at,entry.ends_at),
       }))
       const last = row.entries.length>20 ? page.at(-1) : undefined
-      const reviews:GoogleAgendaReview[] = row.reviews.map(review=>({
+      const reviews:GoogleAgendaReview[] = row.reviews.slice(0,20).map(review=>({
         agendaId:review.agenda_id,revision:review.revision,localVersion:review.version,
         local:{...snapshot(review.local_title,review.local_start,review.local_end),status:review.status},
         google:review.change==='cancel' ? null : snapshot(review.title,review.starts_at,review.ends_at),
       }))
-      return {entries:page,reviews,next:last ? {start:last.startsAt,id:last.id} : null,moreFromGoogle:Boolean(row.page_token)}
+      const lastReview = row.reviews.length>20 ? reviews.at(-1) : undefined
+      return {entries:page,reviews,next:last ? {start:last.startsAt,id:last.id} : null,moreFromGoogle:Boolean(row.page_token),
+        ...(input.reviewPage ? {nextReview:lastReview ? {start:lastReview.local.startsAt,id:lastReview.agendaId} : null} : {})}
     },
 
     async importEvent(id:string,etag:string,agendaId:string) {

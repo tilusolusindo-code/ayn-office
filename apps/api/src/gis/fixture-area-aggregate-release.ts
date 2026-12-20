@@ -94,6 +94,28 @@ export function fixtureAreaAggregateReleases(db:QueryClient) {
       return found.matches?{status:'replayed'} as const:{status:'conflict'} as const
     },
 
+    async list(actor:Actor,data:unknown) {
+      if(!fixtureId.safeParse(actor.workspaceId).success)return unavailable
+      const kind=layer.safeParse(data)
+      if(!kind.success)return invalid
+      const {rows}=await db.query<{release_id:string|null;screened:unknown}>(`${scopeSql}
+        SELECT s.release_id,s.screened FROM actor a LEFT JOIN LATERAL (
+          SELECT release_id,screened FROM ayn_gis_fixture.area_aggregate_releases
+          WHERE workspace_id=a.workspace_id AND layer=$6 ORDER BY release_id LIMIT 17
+        ) s ON true`,[...bind(actor),kind.data])
+      if(!rows.length)return unavailable
+      const releases=[]
+      for(const {release_id,screened} of rows.slice(0,16)){
+        if(release_id===null)continue
+        const value=versionedGisAggregateResponse.safeParse(screened)
+        if(!value.success||value.data.releaseId!==release_id||value.data.layer!==kind.data)return unavailable
+        const {cells,...description}=value.data
+        void cells
+        releases.push(description)
+      }
+      return {status:'ok',index:{synthetic:true,official:false,layer:kind.data,releases,more:rows.length>16}} as const
+    },
+
     async read(actor:Actor,data:unknown) {
       if(!fixtureId.safeParse(actor.workspaceId).success)return unavailable
       const parsed=ref.safeParse(data)

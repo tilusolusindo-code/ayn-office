@@ -11,14 +11,27 @@ export function GoogleImport({ endpoint, onImported }: { endpoint: string; onImp
   const [feedback, setFeedback] = useState('')
   const base = `${endpoint}/changes`
 
-  async function load(cursor?: NonNullable<ImportPage['next']>) {
-    const suffix = cursor ? `?${new URLSearchParams({ afterStart: cursor.start, afterId: cursor.id })}` : ''
-    const response = await fetch(base + suffix, { cache: 'no-store' })
+  async function load(cursor?: NonNullable<ImportPage['next']>, reviewCursor?: NonNullable<ImportPage['nextReview']>) {
+    const query = new URLSearchParams({ reviewPage: '1' })
+    if (cursor) {
+      query.set('afterStart', cursor.start)
+      query.set('afterId', cursor.id)
+    }
+    if (reviewCursor) {
+      query.set('afterReviewStart', reviewCursor.start)
+      query.set('afterReviewId', reviewCursor.id)
+    }
+    const response = await fetch(base + '?' + query, { cache: 'no-store' })
     if (!response.ok) throw new Error('Import previews unavailable')
     const incoming = googleImportPage.parse(await response.json())
     setPage((previous) => ({
       ...incoming,
-      entries: cursor ? [...(previous?.entries ?? []), ...incoming.entries] : incoming.entries,
+      entries: reviewCursor && previous ? previous.entries
+        : cursor ? [...new Map([...(previous?.entries ?? []), ...incoming.entries].map(item => [item.id, item])).values()] : incoming.entries,
+      next: reviewCursor && previous ? previous.next : incoming.next,
+      reviews: cursor && previous ? previous.reviews
+        : reviewCursor ? [...new Map([...(previous?.reviews ?? []), ...incoming.reviews].map(item => [item.agendaId, item])).values()] : incoming.reviews,
+      nextReview: cursor && previous ? previous.nextReview : incoming.nextReview,
     }))
   }
 
@@ -123,7 +136,7 @@ export function GoogleImport({ endpoint, onImported }: { endpoint: string; onImp
           <button type="button" disabled={busy} onClick={() => importEvent(entry)}>Impor ke agenda bersama</button>
         </article>
       ))}
-      {Boolean(page?.reviews.length) && <h4>Perubahan agenda yang sudah terhubung</h4>}
+      {Boolean(page?.reviews.length || page?.nextReview) && <h4>Perubahan agenda yang sudah terhubung</h4>}
       {page?.reviews.map((review) => (
         <article key={review.agendaId} className="agenda-item" aria-label={`Tinjau ${review.local.title}`}>
           <div>
@@ -142,6 +155,11 @@ export function GoogleImport({ endpoint, onImported }: { endpoint: string; onImp
           </div>
         </article>
       ))}
+      {page?.nextReview && (
+        <button type="button" disabled={busy} onClick={() => perform(() => load(undefined, page.nextReview ?? undefined))}>
+          Muat tinjauan perubahan berikutnya
+        </button>
+      )}
       {page?.next && (
         <button type="button" disabled={busy} onClick={() => perform(() => load(page.next ?? undefined))}>
           Muat pratinjau berikutnya

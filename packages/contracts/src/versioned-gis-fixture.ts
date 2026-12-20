@@ -94,7 +94,7 @@ const screenedCell=z.discriminatedUnion('state',[
   z.strictObject({areaId:id,state:z.literal('suppressed'),count:z.null()}),
   z.strictObject({areaId:id,state:z.literal('not_supplied'),count:z.null()}),
 ])
-export const versionedGisAggregateResponse=z.strictObject({
+const aggregateDescription=z.strictObject({
   synthetic:z.literal(true),official:z.literal(false),kind:z.literal('separate_area_aggregate'),period,
   timezone:z.literal('Asia/Jakarta'),layer:versionedGisAggregateLayer,releaseId:versionedGisFixtureId,
   coverage:z.enum(['all_boundary_areas','partial']),unit:z.enum(['places','people_count']),
@@ -104,6 +104,13 @@ export const versionedGisAggregateResponse=z.strictObject({
     edition:versionedGisFixtureId,publishedOn:date,attribution:versionedGisFixtureId,
   }),
   boundary:z.strictObject({datasetId:versionedGisFixtureId,versionId:versionedGisFixtureId,checksumSha256:versionedGisChecksum}),
+})
+export const versionedGisAggregateIndex=z.strictObject({
+  synthetic:z.literal(true),official:z.literal(false),layer:versionedGisAggregateLayer,
+  releases:z.array(aggregateDescription).max(16),more:z.boolean(),
+}).refine(({layer,releases})=>new Set(releases.map(item=>item.releaseId)).size===releases.length&&
+  releases.every(item=>item.layer===layer&&item.unit===(layer==='polling_places'?'places':'people_count')))
+export const versionedGisAggregateResponse=aggregateDescription.extend({
   cells:z.array(screenedCell).min(1).max(64),
 }).refine(({cells,coverage,layer,unit})=>
   new Set(cells.map(cell=>cell.areaId)).size===cells.length&&

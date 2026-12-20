@@ -1,19 +1,19 @@
-# AYN Office · peta sisa penerimaan: 27,5 → 26 poin
+# AYN Office · peta sisa penerimaan: 27,5 → 25,5 poin
 
-Acuan: [matriks V1–V3.3](V1_V3_ACCEPTANCE_MATRIX.md) pada `4f4115a`, 57,5/85 (68%). Baseline memuat **40 kriteria: 25 parsial × 0,5 + 15 terblokir × 1 = 27,5**. Sejak baseline, gelombang sebelumnya menutup A03 (+0,5, cakupan fixture), dan V2-09 kemudian maju dari terblokir ke parsial melalui OCR sintetis offline, dan A04 ditutup dalam lingkup implementasi lokal setelah indikator divisi tersedia di panel Tugas. Sisa **38 kriteria: 24 parsial × 0,5 + 14 terblokir × 1 = 26**. A03, V2-09 dan A04 tercatat di [matriks](V1_V3_ACCEPTANCE_MATRIX.md) beserta bukti; sisa di bawah tidak menghitung ulang poin yang diperoleh. Dampak, dependensi dan jalur penutupan ditulis per ID; bobot bukan estimasi waktu atau janji selesai. P0 memblokir rilis/risiko data; P1 fungsi atau UX utama; P2 perlu ruang lingkup produk baru. P0 yang tertahan tidak menghentikan P1 lokal.
+Acuan: [matriks V1–V3.3](V1_V3_ACCEPTANCE_MATRIX.md) pada `4f4115a`, 57,5/85 (68%). Baseline memuat **40 kriteria: 25 parsial × 0,5 + 15 terblokir × 1 = 27,5**. Sejak baseline, gelombang sebelumnya menutup A03 (+0,5, cakupan fixture), dan V2-09 kemudian maju dari terblokir ke parsial melalui OCR sintetis offline, dan A04 ditutup dalam lingkup implementasi lokal setelah indikator divisi tersedia di panel Tugas. Alur Persetujuan → Tugas menggeser V3-08 dari terblokir ke parsial (+0,5) pada rehearsal native. Sisa **38 kriteria: 25 parsial × 0,5 + 13 terblokir × 1 = 25,5**. A03, V2-09 dan A04 tercatat di [matriks](V1_V3_ACCEPTANCE_MATRIX.md) beserta bukti; sisa di bawah tidak menghitung ulang poin yang diperoleh. Dampak, dependensi dan jalur penutupan ditulis per ID; bobot bukan estimasi waktu atau janji selesai. P0 memblokir rilis/risiko data; P1 fungsi atau UX utama; P2 perlu ruang lingkup produk baru. P0 yang tertahan tidak menghentikan P1 lokal.
 
 ## Tiga indikator yang berbeda
 
-1. **Implementasi fitur:** inventaris bukti terbaru 47 selesai, 24 parsial, 14 terblokir berdasarkan kriteria, termasuk kriteria nonfitur. Untuk batch ini nilai fitur berdasarkan perilaku yang ditambah dan kriteria tertulis, bukan jumlah commit. Mandiri sasaran berarti dapat ditutup jika seluruh bukti dalam lingkup tertulis lulus, bukan sudah lulus.
-2. **Pengujian otomatis:** buktikan per kandidat, dengan perintah, hasil dan ruang lingkup; angka tes terarah tidak menjadi persentase seluruh suite. Batch terbaru: 40 tes fitur terarah termasuk enam Chromium desktop/mobile, 8 tes pemeriksa matriks/backlog, lint delta, typecheck penuh dan build offline; bukan satu run regresi penuh final atau UAT perangkat.
+1. **Implementasi fitur:** inventaris bukti terbaru 47 selesai, 25 parsial, 13 terblokir berdasarkan kriteria, termasuk kriteria nonfitur. Untuk batch ini nilai fitur berdasarkan perilaku yang ditambah dan kriteria tertulis, bukan jumlah commit. Mandiri sasaran berarti dapat ditutup jika seluruh bukti dalam lingkup tertulis lulus, bukan sudah lulus.
+2. **Pengujian otomatis:** Bukti batch: tes HTTP/PostgreSQL/D1 sintetis untuk pagination, taksonomi, orkestrasi, GIS, sumber snapshot, dan bukti tahunan; tes Chromium desktop/seluler untuk mandat, GIS, diagnosis snapshot, serta bukti tahunan (mobile lulus pada percobaan dengan diagnostik). Chromium Calendar **belum diverifikasi**; emulator macet sebelum menguji fitur. Lint dan typecheck delta lulus; build profil staging lokal lulus dengan 114.977 B JS / 5.827 B CSS gzip. Anggaran JS 115.000 B tidak dinaikkan; skema opsional dipisah dari paket startup. Ini bukan satu regresi penuh final, UAT fisik, atau bukti perubahan staging. Pemeriksa matriks/backlog lulus 8/8.
 3. **Rilis / UAT aktual:** staging aktif tetap `3e206fe`, promosi **HOLD**, production **NO-GO**. Restore PG17 actual + DDL/izin, ACL Storage HTTP terisolasi, receipt login asli v7, regresi kandidat gabungan dan UAT role/perangkat/provider yang relevan belum ditutup. Tidak boleh mengganti bukti ini dengan data fixture.
 
 | Jalur | ID tersisa | Poin | Arti |
 | --- | ---: | ---: | --- |
-| Campuran | 21 | 10,5 | Bagian lokal bisa maju; penutupan penuh masih memiliki dependensi. |
+| Campuran | 22 | 11 | Bagian lokal bisa maju; penutupan penuh masih memiliki dependensi. |
 | UAT eksternal | 4 | 3 | Menunggu perangkat, role, provider atau kandidat terotorisasi. |
 | Gerbang operator | 8 | 7,5 | Butuh rute/sumber/target bukti sah; tidak ada approval tersirat. |
-| Keputusan produk | 5 | 5 | Butuh definisi/kebijakan terlebih dahulu; fixture aman tetap boleh maju. |
+| Keputusan produk | 4 | 4 | Butuh definisi/kebijakan terlebih dahulu; fixture aman tetap boleh maju. |
 | Mandiri sasaran | 0 | 0 | A03 ditutup hanya pada lingkup fixture. Jalur campuran tetap bisa maju lokal tanpa menutup dependensi eksternal. |
 
 ## Peta per kriteria
@@ -55,7 +55,7 @@ Acuan: [matriks V1–V3.3](V1_V3_ACCEPTANCE_MATRIX.md) pada `4f4115a`, 57,5/85 (
 | A11 | P1 | 0,5 | Laporan 06.00 WIB hanya dari snapshot valid | Campuran | Uji status tertunda/terakhir, lineage dan anti-duplikat lokal; publikasi dan jadwal cloud tidak memenuhi mandat saat ini. |
 | V2-11 | P2 | 1 | Ringkasan, retensi dan routing yang dapat diaudit | Keputusan produk | Definisi retensi/legal hold dan scope, model lokal jika diperlukan, tinjauan manusia. Tidak ada purging/aksi otomatis. |
 | V2-13 | P2 | 1 | Asisten baca-saja dengan sumber dan kontrol data | Keputusan produk | Otorisasi lokal/Rp0, evaluasi output, jenis input sintetis dan pemisahan instruksi tak tepercaya. |
-| V3-08 | P2 | 1 | Orkestrasi lintas modul tanpa aksi tidak sah | Keputusan produk | Pilih aksi/kontrak yang boleh dijalankan, pihak pemberi persetujuan, idempotensi/audit; tidak menyulap draf menjadi keputusan otomatis. |
+| V3-08 | P1 | 0,5 | Orkestrasi lintas modul tanpa aksi tidak sah | Campuran | Persetujuan final → Tugas untuk pengaju telah berjalan lokal dengan konfirmasi, RBAC, idempotensi dan audit. UI, mount terotorisasi dan UAT kandidat serta aksi lain belum tersedia. |
 | V3-15 | P2 | 1 | Executive AI dengan bukti dan opsi tolak | Keputusan produk | Menunggu pilihan lokal/Rp0 V2-13, referensi sumber terverifikasi dan privasi; bukan mandat menjalankan model. |
 | V3-16 | P2 | 1 | Workflow cerdas dengan review eksplisit | Keputusan produk | Kontrak aksi V3-08, consent/role, idempotensi/audit dan pemisahan input tidak tepercaya. |
 

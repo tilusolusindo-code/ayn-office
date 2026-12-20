@@ -11,6 +11,8 @@ import { useOfficePage } from './office-page'
 import {currentGisCatalogSummary} from './gis-catalog-summary'
 import PoraMap from './pora-map'
 import GisBoundaryReplay from './gis-boundary-replay'
+import GisScreenedAggregates from './gis-screened-aggregates'
+import {versionedGisPath} from '../../../packages/contracts/src/versioned-gis-fixture'
 import './gis-polish.css'
 
 type Source='pora'|'agenda'
@@ -44,6 +46,9 @@ function GisEvents({ mandate,workspace,agendaAllowed }: { mandate:string;workspa
   const [source,setSource]=useState<Source>('pora')
   const [comparison,setComparison]=useState(false)
   const [replay,setReplay]=useState(false)
+  const [aggregates,setAggregates]=useState(false)
+  const localAggregates=agendaAllowed&&/^fixture-[a-z0-9-]{1,60}$/.test(workspace)&&
+    /^fixture-[a-z0-9-]{1,60}$/.test(mandate)&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)
   const [dates,setDates]=useState<Dates>()
   const today=dateInput(new Date())
   return <>
@@ -53,6 +58,9 @@ function GisEvents({ mandate,workspace,agendaAllowed }: { mandate:string;workspa
       : <GisSingleSource mandate={mandate} workspace={workspace} agendaAllowed={agendaAllowed} source={source} setSource={setSource} dates={dates} setDates={setDates} today={today}/>}
     {agendaAllowed&&<div className="gis-paging"><button type="button" aria-expanded={replay} onClick={()=>setReplay(value=>!value)}>{replay?'Tutup simulasi versi batas':'Bandingkan versi batas sintetis'}</button></div>}
     {agendaAllowed&&replay&&<GisBoundaryReplay fixtureWorkspace={workspace.startsWith('fixture-')}/>}
+    {localAggregates&&<div className="gis-paging"><button type="button" aria-expanded={aggregates}
+      onClick={()=>setAggregates(value=>!value)}>{aggregates?'Tutup lapisan agregat sintetis':'Buka lapisan agregat sintetis'}</button></div>}
+    {localAggregates&&aggregates&&<GisScreenedAggregates base={versionedGisPath(mandate,workspace)}/>}
   </>
 }
 

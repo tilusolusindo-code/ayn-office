@@ -213,8 +213,10 @@ export function googleImportRepository(db: D1Database, identity: AccessIdentity,
           SELECT r.agenda_id, r.revision, r.change, r.title, r.starts_at, r.ends_at,
             a.version, a.status, a.title AS local_title, a.starts_at AS local_start, a.ends_at AS local_end
           ${reviewAccess}
-          ORDER BY a.starts_at, a.id LIMIT 20
-        `).bind(...actor),
+          WHERE (?6 IS NULL OR (a.starts_at, a.id) > (?6, ?7))
+          ORDER BY a.starts_at, a.id LIMIT ?8
+        `).bind(...actor, input.afterReviewStart ? Date.parse(input.afterReviewStart) : null,
+          input.afterReviewId ?? null, input.reviewPage ? 21 : 20),
       ])
       if (!selection?.results.length || !entries) return null
       const rows = entries.results as { event_id: string; etag: string; title: string; starts_at: number; ends_at: number }[]
@@ -230,13 +232,15 @@ export function googleImportRepository(db: D1Database, identity: AccessIdentity,
         agenda_id: string; revision: string; change: string; title: string; starts_at: number; ends_at: number
         version: number; status: 'scheduled' | 'cancelled'; local_title: string; local_start: number; local_end: number
       }[]
-      const pending: GoogleAgendaReview[] = reviews.map((row) => ({
+      const pending: GoogleAgendaReview[] = reviews.slice(0, 20).map((row) => ({
         agendaId: row.agenda_id, revision: row.revision, localVersion: row.version,
         local: { ...snapshot(row.local_title, row.local_start, row.local_end), status: row.status },
         google: row.change === 'cancel' ? null : snapshot(row.title, row.starts_at, row.ends_at),
       }))
+      const lastReview = reviews.length > 20 ? pending.at(-1) : undefined
       return {
         entries: page, reviews: pending, next: last ? { start: last.startsAt, id: last.id } : null,
+        ...(input.reviewPage ? { nextReview: lastReview ? { start: lastReview.local.startsAt, id: lastReview.agendaId } : null } : {}),
         moreFromGoogle: Boolean((selection.results[0] as { page_token: string | null } | undefined)?.page_token),
       }
     },

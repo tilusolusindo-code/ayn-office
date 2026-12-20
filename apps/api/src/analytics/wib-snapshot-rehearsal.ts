@@ -1,4 +1,5 @@
 import type {QueryClient} from '../access/postgres-delegation'
+import {validWibReceipt,validWibSnapshot} from './wib-snapshot-integrity'
 
 function fieldsOnly(value:unknown,names:readonly string[]):Record<string,unknown> {
   if (!value||typeof value!=='object'||Array.isArray(value)||
@@ -82,17 +83,21 @@ export function createWibSnapshotRehearsal(db:QueryClient) {
       const inserted=await db.query<Report>(`
         INSERT INTO ayn_analytics_rehearsal.reports (workspace_id,business_date,metric_version,published_at_ms)
         SELECT workspace_id,business_date,metric_version,$4
-        FROM ayn_analytics_rehearsal.snapshots WHERE ${match} AND captured_at_ms<=$4
+        FROM ayn_analytics_rehearsal.snapshots s WHERE ${match} AND captured_at_ms<=$4 AND ${validWibSnapshot('s')}
         ON CONFLICT DO NOTHING RETURNING published_at_ms::double precision
       `,[...key(run),at])
       if(inserted.rows[0])return {status:'published',businessDate:run.businessDate} as const
       const existing=await db.query<Report>(
-        'SELECT published_at_ms::double precision FROM ayn_analytics_rehearsal.reports WHERE '+match+' AND published_at_ms<=$4',
+        `SELECT p.published_at_ms::double precision FROM ayn_analytics_rehearsal.reports p
+        JOIN ayn_analytics_rehearsal.snapshots s USING (workspace_id,business_date,metric_version)
+        WHERE ${match} AND p.published_at_ms<=$4 AND ${validWibReceipt('s','p')}`,
         [...key(run),at])
       if(existing.rows[0])return {status:'replayed',businessDate:run.businessDate} as const
       const last=await db.query<{business_date:string}>(`
-        SELECT business_date::text FROM ayn_analytics_rehearsal.reports
+        SELECT business_date::text FROM ayn_analytics_rehearsal.reports earlier
+        JOIN ayn_analytics_rehearsal.snapshots prior USING (workspace_id,business_date,metric_version)
         WHERE workspace_id=$1 AND business_date<$2::date AND metric_version=$3 AND published_at_ms<=$4
+          AND ${validWibReceipt('prior','earlier')}
         ORDER BY business_date DESC LIMIT 1
       `,[...key(run),at])
       return {status:'waiting_for_snapshot',businessDate:run.businessDate,previousReportDate:last.rows[0]?.business_date??null} as const

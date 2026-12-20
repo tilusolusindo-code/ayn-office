@@ -1,6 +1,8 @@
 import type {QueryClient} from '../access/postgres-delegation'
 import {createWibSnapshotRehearsal,parseWibRehearsalJob,wibRehearsalSchedule} from './wib-snapshot-rehearsal'
 
+import {validWibReceipt} from './wib-snapshot-integrity'
+
 const iso=(milliseconds:number)=>new Date(milliseconds).toISOString()
 export const activeOfficeAgendaMetric='active_office_agenda_starts' as const
 type ManifestCounts={
@@ -61,7 +63,7 @@ async function readPublishedReport(db:QueryClient,run:ReturnType<typeof parseWib
       p.published_at_ms::double precision,s.source_revision,s.agenda_count
     FROM ayn_analytics_rehearsal.reports p JOIN ayn_analytics_rehearsal.snapshots s
       USING (workspace_id,business_date,metric_version)
-    WHERE p.workspace_id=$1 AND p.business_date=$2::date AND p.metric_version=$3 AND p.published_at_ms<=$4
+    WHERE p.workspace_id=$1 AND p.business_date=$2::date AND p.metric_version=$3 AND p.published_at_ms<=$4 AND ${validWibReceipt('s','p')}
   `,[run.workspaceId,run.businessDate,run.metricVersion,Date.parse(run.runAt)])
   const row=rows[0]
   if(!row)return null

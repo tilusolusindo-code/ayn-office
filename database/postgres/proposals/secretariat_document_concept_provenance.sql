@@ -101,4 +101,31 @@ CREATE POLICY secretariat_concept_label_read ON secretariat_concept_labels FOR S
     WHERE g.workspace_id=secretariat_concept_labels.workspace_id AND g.document_id=secretariat_concept_labels.document_id
       AND g.document_version=secretariat_concept_labels.document_version
   ));
+-- Reviewed taxonomy facets bind to the exact document version; the native
+-- category and classification remain authoritative in secretariat_document_versions.
+CREATE TABLE secretariat_concept_facets (
+  workspace_id text NOT NULL,
+  document_id text NOT NULL,
+  document_version bigint NOT NULL,
+  taxonomy_version text NOT NULL CHECK(taxonomy_version='governed-taxonomy-v1'),
+  module text NOT NULL CHECK(module IN ('secretariat','finance','pora')),
+  division text NOT NULL CHECK(division IN ('secretariat','finance','pora')),
+  reviewed_evidence_ref text NOT NULL CHECK (reviewed_evidence_ref ~ '^[a-zA-Z0-9._-]{1,128}$'),
+  reviewer_mandate_id text NOT NULL REFERENCES mandates(id),
+  reviewed_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+  PRIMARY KEY(workspace_id,document_id,document_version,taxonomy_version),
+  FOREIGN KEY(workspace_id,document_id,document_version) REFERENCES secretariat_document_versions(workspace_id,id,version)
+);
+CREATE TRIGGER concept_facets_provenance BEFORE INSERT ON secretariat_concept_facets
+  FOR EACH ROW EXECUTE FUNCTION validate_secretariat_concept_review();
+ALTER TABLE secretariat_concept_facets ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON secretariat_concept_facets FROM PUBLIC;
+GRANT SELECT(workspace_id,document_id,document_version,taxonomy_version,module,division)
+  ON secretariat_concept_facets TO ayn_staging_iam_agenda;
+CREATE POLICY secretariat_concept_facet_read ON secretariat_concept_facets FOR SELECT TO ayn_staging_iam_agenda
+  USING (EXISTS (
+    SELECT 1 FROM secretariat_concept_document_grants g
+      WHERE g.workspace_id=secretariat_concept_facets.workspace_id AND g.document_id=secretariat_concept_facets.document_id
+        AND g.document_version=secretariat_concept_facets.document_version
+  ));
 COMMIT;
