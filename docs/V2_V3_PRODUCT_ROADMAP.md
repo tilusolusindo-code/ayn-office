@@ -101,7 +101,7 @@ Tujuan: statistik geografis yang dapat dihitung ulang. Data dasar fakta kegiatan
 | G03 | Setiap batas menyimpan versi, periode berlaku, CRS, atribusi, checksum, dan dataset. Validasi geometri; titik tepi/tumpang tindih/tanpa padanan ditangani dengan aturan eksplisit dan tidak terhitung diam-diam. | Parsial, 0,5: dua amplop fixture diverifikasi checksum, versi, periode, CRS, rilis dan atribusi sebelum replay. Belum ada geometri resmi, verifikasi penerbit atau penyimpanan versi. |
 | G04 | Pilih dua versi dari Dapil yang sama atau terkait; tampilkan wilayah yang ditambah/dihapus serta hasil yang tidak dapat dipetakan. Uji fixture split/merge dan perubahan batas tanpa mengedit fakta. | Parsial, 0,5: perbandingan split dan arah balik pada adapter fixture. Belum ada pemilih versi dalam aplikasi atau geometri resmi. |
 | G05 | Jalankan ulang statistik historis untuk periode dan versi batas tertentu; hasil paralel memuat versi sumber/area, definisi, waktu proses dan jumlah tak terpetakan. Hasil lama dan hash fakta tetap, dan re-run tidak menambah duplikat. | Parsial, 0,5: periode WIB dan proyeksi deterministik dengan provenance sumber/versi; belum ada snapshot simpan, hash fakta, atau job. |
-| G06 | Koordinat (atau alasan tidak tersedia) dan wilayah administratif dasar tersimpan independen dari versi Dapil dengan sumber, tanggal, presisi dan riwayat koreksi; transformasi batas tidak melakukan update/delete fakta. | Parsial, 0,5: ID lokasi sintetis sudah dipakai, belum ada penyimpanan dasar mandiri. |
+| G06 | Koordinat (atau alasan tidak tersedia) dan wilayah administratif dasar tersimpan independen dari versi Dapil dengan sumber, tanggal, presisi dan riwayat koreksi; transformasi batas tidak melakukan update/delete fakta. | Parsial, 0,5: ledger PostgreSQL lokal menyimpan koordinat/kode administrasi atau alasan kosong, presisi, sumber, tanggal dan rantai koreksi terpisah dari proyek batas. Belum ada penyimpanan runtime atau sumber resmi. |
 | G07 | Gunakan peta yang ada untuk lapisan PORA, kampanye, Agenda kantor, DPT, TPS, demografi agregat dan hasil pemilu historis. Tampilkan periode, satuan, sumber dan cakupan; filter versi/area/periode dan akses per lapisan; tidak membuka agenda privat. | Parsial, 0,5: PORA/Agenda pada katalog sintetis tersedia. Layer lain dan integrasi berversi belum ada. |
 | G08 | Storage/API agregat membedakan fakta sumber, hitungan kegiatan dan data elektoral. Uji bahwa penggantian batas hanya menambah proyeksi hasil; fixture memiliki versi resmi/simulasi yang jelas dan tidak memuat DPT individu. | Belum, 0 |
 | G09 | Import nyata gagal tertutup jika rilis data resmi, lisensi, atribusi, tahun dan cakupan belum terdokumentasi. Koordinat privat tetap privat; untuk agregat kecil gunakan kebijakan pembatasan yang disetujui sebelum rilis. UAT memvalidasi versi dan total. | Terblokir, 0: sumber resmi, izin penggunaan dan kebijakan akses belum tervalidasi. |
@@ -121,7 +121,7 @@ Pertahankan jalur operasional kampanye terpisah dari PORA dan agenda privat. Spe
 
 | ID | Penerimaan | Status/bukti awal |
 | --- | --- | --- |
-| A01 | Fakta kegiatan ber-ID dan versi dapat dipanggil lintas tahun. Fixture dua tahun membuktikan batas tahun WIB, tidak ada duplikat, dan perubahan Dapil tidak menghapus sejarah. | Belum, 0 |
+| A01 | Fakta kegiatan ber-ID dan versi dapat dipanggil lintas tahun. Fixture dua tahun membuktikan batas tahun WIB, tidak ada duplikat, dan perubahan Dapil tidak menghapus sejarah. | Parsial, 0,5: ledger lokasi sintetis PostgreSQL dua tahun WIB dengan ID/revisi append-only; replay dua paket batas tidak menulis ulang fakta. Belum terhubung ke histori semua modul di staging/cloud. |
 | A02 | Evaluasi dampak mengaitkan indikator dengan baseline, target, metode, sumber/bukti dan reviewer. Keluaran kegiatan tidak disebut dampak tanpa metodologi; nilai tidak tersedia dibedakan dari nol. | Belum, 0: LPJ naratif per event adalah fondasi, belum menyediakan model evaluasi dampak. |
 | A03 | Statistik bulanan, kuartalan dan tahunan cocok dengan rincian fixture; periode WIB, definisi, coverage, data terlambat, dan aturan pembetulan terlihat. | Parsial, 0,5: agregat lokal bulan/kuartal/tahun dan cakupan eksplisit; Laporan Eksekutif memakai API Agenda berizin untuk satu bulan WIB. Backend Agenda kantor kini menghasilkan 12/4/1 bucket WIB dari satu tahun PostgreSQL (fixture teruji, belum staging). Tampilan kuartal/tahun sudah dipromosikan pada staging `3e206fe`. UAT PWA Android Pimpinan lulus untuk konsistensi periode dan dark mode. Agregasi lintas modul, snapshot cloud, role/perangkat lain dan kebijakan koreksi belum ditutup. |
 | A04 | Evaluasi organisasi dan divisi menggunakan indikator terdefinisi dalam mandat yang berlaku. Hasil agregat dapat ditelusuri tanpa membuka detail divisi bagi pihak tanpa hak. | Belum, 0 |
@@ -139,8 +139,8 @@ Pertahankan jalur operasional kampanye terpisah dari PORA dan agenda privat. Spe
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | V3.1 GIS & Electoral Intelligence | 9 | 0 | 5 | 3 | 1 | 2,5/9 (**28%**) |
 | V3.2 Campaign Operations | 4 | 0 | 0 | 4 | 0 | 0/4 (**0%**) |
-| V3.3 Organizational Performance & Annual Report | 11 | 0 | 6 | 5 | 0 | 3/11 (**27%**) |
-| Total ekstensi | **24** | **0** | **11** | **12** | **1** | 5,5/24 (**23%**) |
+| V3.3 Organizational Performance & Annual Report | 11 | 0 | 7 | 4 | 0 | 3,5/11 (**32%**) |
+| Total ekstensi | **24** | **0** | **12** | **11** | **1** | 6/24 (**25%**) |
 
 ### Urutan berdasarkan dependensi
 

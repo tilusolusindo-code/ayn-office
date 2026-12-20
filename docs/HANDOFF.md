@@ -1,5 +1,11 @@
 # Development Handoff
 
+## G06 / A01 · ledger histori lokasi sintetis
+
+[Ledger lokal](../apps/api/src/gis/fixture-location-ledger.ts), [fixture SQL](../tests/fixtures/gis-location-ledger.sql) dan [tes](../tests/unit/fixture-gis-location-ledger.test.ts) menyimpan fakta kegiatan dan versi koreksi terpisah dari batas. Sumber, koordinat/kode administratif atau alasan tidak tersedia, presisi, tanggal kejadian, waktu pencatatan, dan alasan koreksi tersimpan. Retry identik tidak menambah baris; konflik versi, pendahulu hilang, dan perubahan tanggal kejadian ditolak. Role fixture hanya SELECT/INSERT. Revisi yang tercatat kemudian tidak muncul pada cutoff sebelumnya. Pada runtime kelak, sumber waktu pencatatan harus dikendalikan ingestor; fixture belum membuktikan replay histori produksi atau menangani backfill nyata.
+
+Tes: 3 skenario PGlite lintas tahun WIB, scope/revisi dan dua paket batas ber-checksum; lint dan typecheck lulus. G06 tetap parsial (fixture), A01 naik parsial. [Matriks](V1_V3_ACCEPTANCE_MATRIX.md): 45,5/85 poin (54%), V3.3 32%, kelompok lain tetap. Selanjutnya gunakan referensi lokasi ini sebagai fondasi register sintetis C01, bukan data operasional kampanye atau batas resmi. Tidak ada migrasi cloud, deployment, jadwal, perubahan kontrak publik, frontend, Rekhastha atau branch Codex. Production **NO-GO**.
+
 ## UAT PWA Android · Analytics Agenda · 20 Desember 2026, 11.05 WIB
 
 20 Desember 2026, 11.05 WIB: pemilik menguji PWA Android sambil login dengan mandat Pimpinan pada UAT kandidat staging `3e206fe` (label build di HP tidak dilaporkan terpisah). Laporan Eksekutif tampil; harian 20 Desember = 2, bulanan Desember = 2, kuartal IV = 2, tahunan 2026 = 2. Dark mode dan filter periode berfungsi. Ini bukti positif fisik atas skenario/pengguna tersebut; bukan uji iPhone, mandat PA/lintas workspace, pesan gagal, jumlah bucket, fokus keyboard, atau hasil snapshot terjadwal.
