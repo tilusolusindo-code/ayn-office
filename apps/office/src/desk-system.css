@@ -1,0 +1,47 @@
+/* Desk primitives. Tokens are scoped so the vertical slice does not restyle other modules. */
+.desk-theme {
+  --desk-paper:#f8f7f5; --desk-surface:#fff; --desk-ink:#201d1d; --desk-muted:#57514e;
+  --desk-line:#ded9d5; --desk-subtle:#f0edeb; --desk-accent:#ac1825; --desk-accent-soft:#fae9e9;
+  --desk-dark:#211c1d; --desk-dark-ink:#fff6f4; --desk-dark-muted:#e2d3d0; --desk-dark-line:#4e4042;
+  --desk-signal:#ff6464; --desk-radius:19px; --desk-pad:clamp(14px,4vw,24px); --desk-gap:clamp(14px,3vw,24px);
+  --desk-plain-font:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  color:var(--desk-ink); font-family:var(--desk-plain-font);
+}
+:root[data-theme="dark"] .desk-theme {
+  --desk-paper:#131212; --desk-surface:#1b1919; --desk-ink:#f8f2ef; --desk-muted:#c2b7b2;
+  --desk-line:#423936; --desk-subtle:#292424; --desk-accent:#ff8180; --desk-accent-soft:#402526;
+  --desk-dark:#2a2021; --desk-dark-ink:#fff5f1; --desk-dark-muted:#e7d3cf; --desk-dark-line:#5c4747;
+  --desk-signal:#ff7773;
+}
+.desk-theme :where(h1,h2,h3,strong,p,dt,dd,small) { min-width:0; overflow-wrap:anywhere; }
+.desk-theme :where(a,button):focus-visible { outline:2px solid var(--desk-accent); outline-offset:2px; }
+.desk-label { color:var(--desk-muted); font-size:.75rem; font-weight:730; letter-spacing:.065em; line-height:1.35; }
+.desk-section { min-inline-size:0; border:1px solid var(--desk-line); background:var(--desk-surface); border-radius:var(--desk-radius); padding:var(--desk-pad); }
+.desk-section-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:5px 12px; }
+.desk-section-heading h2 { font-size:clamp(1.08rem,3.6vw,1.42rem); line-height:1.2; letter-spacing:-.028em; font-weight:735; }
+.desk-section-heading .desk-label { margin-block-end:4px; }
+.desk-link { min-height:44px; min-width:0; display:inline-flex; align-items:center; gap:6px; color:var(--desk-ink); font-size:.83rem; font-weight:680; overflow-wrap:anywhere; }
+.desk-link .office-icon { flex:none; inline-size:15px; block-size:15px; }
+.desk-link--text:hover { color:var(--desk-accent); text-decoration:underline; text-underline-offset:3px; }
+.desk-link--contrast { color:var(--desk-dark-ink); background:transparent; border:1px solid var(--desk-dark-line); padding-inline:11px; border-radius:9px; }
+.desk-link--contrast:hover { background:var(--desk-dark-line); }
+.desk-link--contrast:focus-visible { outline-color:var(--desk-signal); }
+.desk-link--row { display:flex; text-align:start; width:100%; min-height:62px; padding:8px 3px; gap:8px; border-radius:9px; }
+.desk-link--row:hover { background:var(--desk-paper); }
+.desk-link--row:active,.desk-link--contrast:active { transform:translateY(1px); }
+.desk-link--row > .office-icon { color:var(--desk-muted); }
+.desk-mark { display:grid; place-items:center; flex:none; inline-size:34px; block-size:34px; border-radius:10px; background:var(--desk-subtle); color:var(--desk-ink); }
+.desk-mark[data-tone="accent"] { background:var(--desk-accent-soft); color:var(--desk-accent); }
+.desk-mark[data-tone="soft"] { color:var(--desk-accent); }
+.desk-mark .office-icon { width:17px; height:17px; }
+.desk-tag { display:inline-flex; max-width:100%; align-items:center; align-self:start; border-radius:5px; padding:3px 6px; background:var(--desk-subtle); color:var(--desk-muted); font-size:.715rem; line-height:1.2; font-weight:680; }
+.desk-tag[data-tone="accent"] { color:var(--desk-accent); background:var(--desk-accent-soft); }
+.desk-state { display:flex; align-items:center; gap:8px; padding-block:12px; color:var(--desk-muted); font-size:.86rem; }
+.desk-state > div { flex:1; min-width:0; }
+.desk-state small { display:block; color:inherit; font-size:.79rem; margin-block-start:4px; }
+.desk-state-mark { flex:none; width:8px; height:8px; border-radius:50%; border:1px solid currentColor; }
+.desk-state[data-kind="loading"] .desk-state-mark { border-left-color:transparent; animation:desk-spin .75s linear infinite; }
+.desk-state[data-kind="error"] .desk-state-mark { color:var(--desk-accent); background:currentColor; }
+.desk-state button { border:1px solid var(--desk-line); color:var(--desk-ink); background:var(--desk-surface); border-radius:7px; padding:0 9px; min-height:44px; font-size:.79rem; font-weight:650; }
+@keyframes desk-spin { to { transform:rotate(360deg); } }
+@media(prefers-reduced-motion:reduce) { .desk-state[data-kind="loading"] .desk-state-mark { animation:none; } .desk-link:active { transform:none; } }
