@@ -2,6 +2,8 @@
 
 ## Delta data terukur dan bukti lokal
 
+Panel **Indikator tugas divisi** dalam TeamPanel hanya tampil untuk pilihan `division_lead` dengan event dan divisi. Pemuatan on-demand menetapkan bulan WIB, `division-operational-kpis`, dan parser cakupan divisi; respons kantor ditolak. Tidak menambah elemen navigasi, telemetry, konfigurasi atau izin.
+
 - **KPI operasional:** dua GET kandidat pengembangan V3.3 `analytics/operational-kpis` (office) dan `analytics/division-operational-kpis` (mandat divisi terpilih). Interval WIB terbatas; seri Agenda/Tugas/PORA/register Campaign/Keuangan/Sekretariat terpisah dan tidak dijumlah. Divisi hanya cohort Tugas yang sah; Keuangan office hanya pemilik. Setiap metrik menyebut definisi versi/sumber dan membedakan `observed` (nol bisa terukur), `restricted` dan `unavailable` (null). Tidak ada detail lintas scope atau snapshot historis.
 - **Campaign:** evidence opt-in memisahkan status rencana dari realisasi audit berdasarkan waktu kejadian WIB; peristiwa dengan rencana di luar periode dilaporkan sebagai bagian, bukan dijumlah ulang. `verifiedVisits.entries=null` sampai ada bukti independen. Tidak menampilkan lokasi aktual berdasarkan katalog Agenda.
 - **Arsip Agenda:** `includeBasis=yes` menambah periode, versi definisi, scope dan dasar koreksi tanpa mengubah bentuk lama. Geografi dan versi rekaman sumber yang tidak ada tidak direka. **Annual Cash** `includeReconciliation=yes` memberi hitungan alasan agregat tanpa ID/nilai bukti; total eksternal tetap ditahan jika pasangan tidak sebanding.

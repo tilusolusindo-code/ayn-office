@@ -1,5 +1,11 @@
 # Development Handoff
 
+## A04 · KPI organisasi dan divisi terlihat pada mandat yang tepat
+
+Setelah checkpoint data `2a20617`, panel Tugas yang sudah ada menampilkan indikator divisi **hanya** pada mandat ketua divisi dengan event/divisi yang sah, saat dibuka. Menyajikan periode WIB, cakupan Tugas dan waktu pemeriksaan; parser strict menolak payload kantor pada panel divisi. Angka nol hanya ditampilkan dari metrik terukur; tidak tersedia tetap berlabel. Tidak menambah grant, UI lintas divisi, sinkronisasi atau snapshot historis. Panel kantor tetap mengukur enam sumber secara terpisah. A04 **selesai pada kandidat lokal** (+0,5); tidak mengubah status A06/A10/A11 atau UAT staging.
+
+Dua Chromium tambahan desktop/mobile (320 px) lulus: pilihan mandat tak lengkap tidak memunculkan panel, tidak ada prefetch/panggilan KPI kantor oleh panel divisi, batas bulan WIB tepat, state nol/tidak tersedia/konten scope salah ditangani. Bukti role nyata relatif kepada sesi fixture PostgreSQL/Hono terbatas tercatat di batch sebelumnya. Total batch 40 tes terarah + 8 pemeriksa matriks/backlog. Delta lint, typecheck penuh, build offline terintegrasi dan batas startup lulus kembali (114.789 B JS / 5.655 B CSS gzip). Bukan satu run regresi penuh produk. **59/85 (69% dibulatkan)**, sisa 38 kriteria/26 poin. [Rincian backlog](V1_V3_ACCEPTANCE_BACKLOG_2026-12-20.md). Staging aktif `3e206fe`; restore PG17, ACL, receipt runtime dan UAT tetap terbuka. Production **NO-GO**; GPG/HP diparkir.
+
 ## Batch data terukur dan bukti dari cd30170 · 20 Desember 2026 WIB
 
 Pemilik mendelegasikan keputusan reversible sesuai desain; lihat [backlog dan gerbang](V1_V3_ACCEPTANCE_BACKLOG_2026-12-20.md) dan [checklist eksternal](OWNER_MANUAL_RELEASE_CHECKLIST_2026-12-20.md). GPG dan Termux diparkir. **58,5/85 (69%)**, naik 0,5 di V2-09 dari terblokir ke parsial; 39 kriteria/26,5 poin tersisa. Staging aktif `3e206fe`, promosi dan production **NO-GO**.

@@ -6,7 +6,7 @@ import './team-mobile.css'
 import { OfficeIcon } from './office-icon'
 import { teamMembersPage, teamPath, teamTaskCreate, teamTasksPage } from '@ayn/contracts'
 import type { TeamMembersPage, TeamTaskCreate, TeamTasksPage } from '@ayn/contracts'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {followUpTitle} from './task-follow-up'
 import type { FormEvent } from 'react'
 import { mandateLabel, roleNames } from './access-labels'
@@ -15,11 +15,20 @@ import { TaskChecklist } from './team-checklist'
 import { TaskAttachments } from './team-attachments'
 import { TaskComments } from './team-comments'
 import { TaskTransfer } from './team-transfer'
-import { agendaZone } from './agenda-period'
+import { agendaPeriod, agendaZone, dateInput } from './agenda-period'
 import {taskGroups} from './task-counts'
 import {taskNextAction} from './task-work-queue'
 import { WorkspaceDetail,useWorkspaceWide } from './workspace-sheet'
 import type { ChecklistMutation } from './team-checklist'
+
+const OperationalKpiPanel=lazy(()=>import('./operational-kpi-panel'))
+
+function DivisionIndicators({mandate}:{mandate:AccessMandate}) {
+  if(mandate.role!=='division_lead'||!mandate.eventId||!mandate.divisionId)return null
+  const {first,next}=agendaPeriod(dateInput(new Date()),'month')
+  return <Suspense fallback={null}><OperationalKpiPanel division workspaceId={mandate.workspaceId}
+    mandateId={mandate.id} from={first} toExclusive={next}/></Suspense>
+}
 
 type Task = TeamTasksPage['entries'][number]
 const labels = { assigned: 'Ditugaskan', in_progress: 'Dikerjakan', submitted: 'Menunggu pemeriksaan', completed: 'Selesai' }
@@ -351,6 +360,7 @@ function TeamWorkspace({mandate,initialItemId}:{mandate:AccessMandate;initialIte
             if (!saved) setError('Pengalihan atau akses telah berubah. Periksa daftar tugas terbaru.')}}/>}
       </WorkspaceDetail>}
     </div>
+    {!selectedTask&&!sheet&&<DivisionIndicators mandate={mandate}/>}
     {sheet==='filter'&&<WorkspaceDetail title="Filter tugas" onClose={()=>setSheet(undefined)}>
       <div className="agenda-fields">
         <label>Penugasan<select value={view} onChange={event=>setView(event.target.value as typeof view)}>
