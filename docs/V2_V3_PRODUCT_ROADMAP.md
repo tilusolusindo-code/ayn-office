@@ -130,8 +130,8 @@ Pertahankan jalur operasional kampanye terpisah dari PORA dan agenda privat. Spe
 | A07 | Laporan tahunan PORA dan pertanggungjawaban keuangan menjumlahkan kegiatan/LPJ yang relevan, merekonsiliasi buku kas/RAB dan bukti; batasi rincian keuangan per mandat dan hindari hitung ganda transfer. | Parsial, 0,5: LPJ/snapshot keuangan per event tersedia; konsolidasi/rekonsiliasi tahunan belum ada. |
 | A08 | Ekspor **PDF dan Excel (.xlsx)** dari snapshot dan izin yang sama; totals, tahun, sumber dan redaksi konsisten; aman membuka sel yang berasal dari input pengguna. Uji file secara offline dan di HP. | Parsial, 0,5: PDF LPJ berizin tersedia; belum ada kedua format laporan tahunan. |
 | A09 | Manifest laporan mendokumentasikan sumber dan versi data, boundary, KPI, cakupan, lampiran berizin, perubahan, pengesah dan audit trail unduh. Uji replay snapshot dan penolakan lampiran lintas workspace. | Belum, 0: audit domain dan versi dokumen ada, manifest tahunan belum tersedia. |
-| A10 | Analitik otomatis **03.00 WIB** menghasilkan snapshot berdasarkan tanggal bisnis WIB; retry idempotent per workspace/tanggal/versi metrik; watermark, data terlambat, dan status gagal terlihat. | Belum, 0: jadwal produk dipertahankan, job belum terbukti aktif. |
-| A11 | Laporan eksekutif otomatis **06.00 WIB** hanya memakai snapshot 03.00 yang tervalidasi. Jika gagal/telat, tampilkan status tertunda atau label snapshot terakhir beserta tanggal, bukan laporan terkini palsu. Retry tidak menerbitkan duplikat. | Belum, 0: jadwal produk dipertahankan, penerbitan otomatis belum terbukti aktif. |
+| A10 | Analitik otomatis **03.00 WIB** menghasilkan snapshot berdasarkan tanggal bisnis WIB; retry idempotent per workspace/tanggal/versi metrik; watermark, data terlambat, dan status gagal terlihat. | Parsial, 0,5: rehearsal PostgreSQL lokal memverifikasi jadwal WIB, batas cakupan, retry, dan penolakan revisi yang akan menimpa snapshot. Sumber/runner cloud, telemetry dan migrasi belum aktif. |
+| A11 | Laporan eksekutif otomatis **06.00 WIB** hanya memakai snapshot 03.00 yang tervalidasi. Jika gagal/telat, tampilkan status tertunda atau label snapshot terakhir beserta tanggal, bukan laporan terkini palsu. Retry tidak menerbitkan duplikat. | Parsial, 0,5: rehearsal PostgreSQL lokal menunggu snapshot dengan kunci yang sama, tidak menduplikasi penerbitan dan melabeli hari laporan sebelumnya. Belum ada penerbitan atau job cloud. |
 
 ### Progres ekstensi · terpisah dari 61 kriteria
 
@@ -139,8 +139,8 @@ Pertahankan jalur operasional kampanye terpisah dari PORA dan agenda privat. Spe
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | V3.1 GIS & Electoral Intelligence | 9 | 0 | 4 | 4 | 1 | 2/9 (**22%**) |
 | V3.2 Campaign Operations | 4 | 0 | 0 | 4 | 0 | 0/4 (**0%**) |
-| V3.3 Organizational Performance & Annual Report | 11 | 0 | 4 | 7 | 0 | 2/11 (**18%**) |
-| Total ekstensi | **24** | **0** | **8** | **15** | **1** | 4/24 (**17%**) |
+| V3.3 Organizational Performance & Annual Report | 11 | 0 | 6 | 5 | 0 | 3/11 (**27%**) |
+| Total ekstensi | **24** | **0** | **10** | **13** | **1** | 5/24 (**21%**) |
 
 ### Urutan berdasarkan dependensi
 

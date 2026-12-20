@@ -1,5 +1,13 @@
 # Development Handoff
 
+## V3.3 · rehearsal snapshot analitik 03.00/06.00 WIB
+
+[Runner rehearsal](../apps/api/src/analytics/wib-snapshot-rehearsal.ts) dan [fixture SQL](../tests/fixtures/wib-analytics-rehearsal.sql) menguji rantai dependensi dengan PostgreSQL lokal terisolasi. Hari bisnis adalah tanggal eksekusi WIB; cakupan snapshot adalah hari WIB sebelumnya yang sudah tutup. Feed harus cocok workspace, periode, dan metrik serta menyatakan cakupan sampai batas tutup (zero yang terbukti sah). Snapshot dan catatan publikasi memiliki kunci workspace/hari/versi metrik. Retry identik tidak menulis ulang; perubahan sumber setelah snapshot adalah konflik, bukan koreksi otomatis. Publikasi menunggu snapshot dengan kunci yang sama; tanggal laporan sebelumnya hanya konteks lama, bukan pengganti angka hari berjalan.
+
+Bukti: 5 tes PGlite lulus untuk batas jam/UTC/tahun/kabisat, watermark, data terlambat, konkurensi retry, scope, dan publikasi yang menolak hasil belum siap. Role fixture hanya INSERT/SELECT; percobaan UPDATE ditolak. Lint dan typecheck lulus. A10/A11 **parsial**; kode tidak terhubung ke Worker, endpoint, sumber live atau Cron; fixture SQL bukan migrasi. [Daftar blocker manual](V1_V3_MANUAL_GATES.md) memuat persetujuan indikator/runner dan pekerjaan yang bisa lanjut tanpa tindakan pemilik.
+
+Frontend, `feat/codex-frontend`, kontrak API publik, database cloud, dan staging `4bba853` tetap. Berikutnya: kontrak provenance/watermark dari sumber sintetis yang benar-benar terhubung, uji akses dan kegagalan worker terpisah, serta mekanisme koreksi nonmutasi sebelum membahas jadwal cloud. Production **NO-GO**.
+
 ## V3.3 · API Analytics Agenda dan serah terima Codex
 
 [Kontrak frontend/backend](CODEX_FRONTEND_API_HANDOFF.md) memisahkan branch backend `feat/v2-v3-staging` dan frontend `feat/codex-frontend`; branch frontend tidak diubah. Codex dapat menggunakan skema, mock dan skenario uji tanpa menunggu promosi backend. Tidak ada perubahan `apps/office`, migrasi, provider, desain, atau deployment pada checkpoint ini.
