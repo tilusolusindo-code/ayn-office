@@ -124,3 +124,6 @@
 .gis-date-filter label { min-inline-size:0; }
 .gis-date-filter input { inline-size:100%; min-inline-size:0; max-inline-size:100%; }
 .gis-date-filter .gis-paging,.gis-date-filter p { grid-column:1/-1; }
+.gis-replay-provenance { margin-block-start:8px; }
+.gis-replay-provenance summary { display:list-item; min-block-size:44px; padding-block:10px; cursor:pointer; }
+.gis-replay-provenance code { overflow-wrap:anywhere; }

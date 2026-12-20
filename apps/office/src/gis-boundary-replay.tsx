@@ -1,7 +1,8 @@
 import {poraRegions} from '@ayn/contracts'
-import {useState} from 'react'
-import {compareGeographicActivityFixtures} from '../../../packages/contracts/src/geographic-history'
-import {DeskSection} from './desk-system'
+import {useEffect,useState} from 'react'
+import {replayVerifiedGeographicBoundaryFixtures} from '../../../packages/contracts/src/geographic-boundary-provenance'
+import {DeskSection,DeskState} from './desk-system'
+import {formatWib} from './wib-display'
 
 const source={synthetic:true,workspaceId:'ayn-boundary-fixture',datasetId:'kegiatan-sintetis',datasetVersion:'1'}
 const boundary={synthetic:true,workspaceId:source.workspaceId,datasetId:'batas-sintetis',crs:'EPSG:4326'}
@@ -14,6 +15,15 @@ const versions=[
     {id:'timur',rectangles:[[[107.54,-6.92],[107.58,-6.87]]]},south,
   ]},
 ] as const
+const checksums=[
+  'bf81c0513f48498cc95e0ba4977110b8cec1a752f0fd56747ae5a8f4f4054dae',
+  '93eecaf35c92423f29a8baff9753c8d55146c8936410816e1295d8abbf508ab2',
+] as const
+const packages=versions.map((boundary,index)=>({
+  boundary,checksumSha256:checksums[index],
+  release:{origin:'synthetic_fixture',releaseId:'simulasi-'+boundary.boundaryVersion,
+    releasedOn:boundary.validFrom,attribution:'Fixture internal AYN Office',usage:'fixture_only'},
+}))
 
 const batch={...source,activities:[
   {id:'pindah',source:'pora',occurredAt:'2025-12-31T17:00:00Z',location:{kind:'recorded',coordinates:[107.56,-6.90],administrativeCode:'sim-01'}},
@@ -22,26 +32,27 @@ const batch={...source,activities:[
   {id:'luar',source:'pora',occurredAt:'2026-12-31T17:00:00Z',location:{kind:'recorded',coordinates:[106.99,-6.90],administrativeCode:'sim-02'}},
 ]}
 const areas={utara:'Utara',selatan:'Selatan',timur:'Timur'}
-type Projection=ReturnType<typeof compareGeographicActivityFixtures>['before']
+type Result=Awaited<ReturnType<typeof replayVerifiedGeographicBoundaryFixtures>>
+type Projection=Result['replay']['before']
 
-function VersionSummary({projection}:{projection:Projection}) {
+function VersionSummary({projection,provenance}:{projection:Projection;provenance:Result['provenance']['before']}) {
   const {boundary,unmatched}=projection
   return <div>
     <h3>{boundary.boundaryVersion.toUpperCase()} · {boundary.status==='temporary'?'Sementara':'Simulasi versi resmi'}</h3>
     <p className="desk-page-description">{boundary.datasetId} · {boundary.crs} · Berlaku dari {boundary.validFrom}{boundary.validUntil?' hingga sebelum '+boundary.validUntil:''}</p>
     <p>{projection.mapped} dari {projection.total} kegiatan terpetakan</p>
     <p className="desk-page-description">Tanpa lokasi {unmatched.missing} · Di luar batas {unmatched.outside} · Di garis batas {unmatched.edge} · Tumpang tindih {unmatched.overlap}</p>
+    <details className="gis-replay-provenance">
+      <summary>Rilis dan checksum {boundary.boundaryVersion.toUpperCase()}</summary>
+      <p>{provenance.release.releaseId} · {provenance.release.releasedOn} · {provenance.release.attribution}</p>
+      <p>SHA-256 <code>{provenance.checksumSha256}</code></p>
+    </details>
   </div>
 }
 
 export default function GisBoundaryReplay() {
   const [year,setYear]=useState(2026)
   const [reversed,setReversed]=useState(false)
-  const {before,after,addedAreaIds,removedAreaIds,changed,source}=compareGeographicActivityFixtures({
-    batch,before:versions[reversed?1:0],after:versions[reversed?0:1],
-    period:{from:year+'-01-01',toExclusive:(year+1)+'-01-01'},
-  })
-  const names=(ids:readonly string[])=>ids.map(id=>areas[id as keyof typeof areas]??id).join(', ')||'—'
   return <DeskSection title="Perbandingan versi batas sintetis" kicker="Latihan lokal">
     <p className="desk-page-description">Sumber {source.datasetId} versi {source.datasetVersion}. Dua versi batas diterapkan pada fakta yang sama dari tahun terpilih (WIB). Versi simulasi tidak berlaku sebagai batas resmi.</p>
     <div className="gis-paging gis-replay-controls">
@@ -50,12 +61,32 @@ export default function GisBoundaryReplay() {
       </select></label>
       <button type="button" onClick={()=>setReversed(value=>!value)}>Tukar urutan versi</button>
     </div>
+    <VerifiedReplay key={year+'-'+reversed} year={year} reversed={reversed}/>
+  </DeskSection>
+}
+
+function VerifiedReplay({year,reversed}:{year:number;reversed:boolean}) {
+  const [result,setResult]=useState<{data:Result;processedAt:Date}|null>()
+  useEffect(()=>{
+    let active=true
+    void replayVerifiedGeographicBoundaryFixtures({
+      batch,before:packages[reversed?1:0],after:packages[reversed?0:1],
+      period:{from:year+'-01-01',toExclusive:(year+1)+'-01-01'},
+    }).then(data=>{if(active)setResult({data,processedAt:new Date()})},()=>{if(active)setResult(null)})
+    return ()=>{active=false}
+  },[year,reversed])
+  if(result===undefined) return <DeskState kind="loading" title="Memverifikasi dua rilis batas…"/>
+  if(!result) return <DeskState kind="error" title="Rilis batas sintetis gagal diverifikasi"/>
+  const {replay:{before,after,addedAreaIds,removedAreaIds,changed},provenance}=result.data
+  const names=(ids:readonly string[])=>ids.map(id=>areas[id as keyof typeof areas]??id).join(', ')||'—'
+  return <>
     <p role="status">{year} WIB · {before.boundary.boundaryVersion.toUpperCase()} → {after.boundary.boundaryVersion.toUpperCase()} · {changed.movedBetweenAreas} pindah wilayah, {changed.lostArea} kehilangan padanan, {changed.gainedArea} mendapat padanan</p>
     <div className="gis-replay-results">
-      <VersionSummary projection={before}/>
-      <VersionSummary projection={after}/>
+      <VersionSummary projection={before} provenance={provenance.before}/>
+      <VersionSummary projection={after} provenance={provenance.after}/>
     </div>
     <p>Wilayah ditambah · {names(addedAreaIds)}</p>
     <p>Wilayah dihapus · {names(removedAreaIds)}</p>
-  </DeskSection>
+    <p className="desk-page-description">Dihitung {formatWib(result.processedAt)}</p>
+  </>
 }

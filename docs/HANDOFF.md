@@ -6,6 +6,8 @@ Acuan Dot `1ced7be` mencatat 48/85 poin. **V3-10**: peta dan perbandingan Agenda
 
 **V1-24**: perubahan pada dialog Filter Agenda baru diterapkan setelah pengguna mengirim formulir valid. Escape atau Tutup membuang draf dan mengembalikan fokus. Retest perangkat nyata tetap dilakukan setelah koordinasi staging. Bukti lokal: 3 unit GIS, 4 skenario Chromium desktop/mobile, lint terfokus, typecheck, build, dan anggaran aset lulus.
 
+**G03–G05**: perbandingan GIS memverifikasi dua paket batas dengan validator Dot `512b705` sebelum menghitung replay. UI menampilkan rilis, atribusi, checksum, waktu perhitungan dan galat validasi. Lima unit validator Dot dan dua skenario Chromium integrasi GIS lulus. Build terakhir lulus anggaran startup (105.793 B JS / 5.647 B CSS gzip). Sumber geografi resmi, penyimpanan versi, snapshot histori dan bukti staging masih terbuka. Tidak ada API, merge, atau deployment baru. Production **NO-GO**.
+
 ## V3.2/V3.3 · register lokal dan status publikasi
 
 Basis penilaian [matriks dan handoff Dot `164537b`](https://github.com/tilusolusindo-code/ayn-office/blob/164537bcebcf30286d69bf6ca85daf3440a8f179/docs/CODEX_FRONTEND_API_HANDOFF.md). Dua file schema frontend disalin persis dari commit itu. Pola integrasi berikutnya: gunakan schema yang sudah ada pada basis Dot dan terapkan delta frontend, tanpa menerapkan kembali cherry-pick Analytics `8312d7e`.
