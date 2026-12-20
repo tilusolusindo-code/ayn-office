@@ -31,10 +31,19 @@ for(const colorScheme of ['light','dark'] as const) {
     })
     expect(ratio(colors)).toBeGreaterThanOrEqual(4.5)
     expect(colors.indicator).toContain('inset')
-    const selected=await agenda.locator('.calendar-day[aria-pressed="true"] span').evaluate(el=>{
+    const sunday=days.last()
+    const sundayDate=await sunday.getAttribute('data-date')
+    expect(new Date(sundayDate+'T12:00:00Z').getUTCDay()).toBe(0)
+    await days.first().click()
+    await expect(sunday).toHaveAttribute('aria-pressed','false')
+    expect(await sunday.locator('span').evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
+    await sunday.click()
+    await expect(sunday).toHaveAttribute('aria-pressed','true')
+    const selected=await sunday.locator('span').evaluate(el=>{
       const s=getComputedStyle(el)
       return {color:s.color,background:s.backgroundColor}
     })
+    expect(selected.background).toBe('rgb(165, 25, 37)')
     expect(ratio(selected)).toBeGreaterThanOrEqual(4.5)
     expect(await agenda.locator('.calendar-native-grid').evaluate(grid=>grid.scrollWidth-grid.clientWidth)).toBeLessThanOrEqual(1)
     expect(await days.evaluateAll(buttons=>buttons.every(button=>button.getBoundingClientRect().width>=24))).toBe(true)

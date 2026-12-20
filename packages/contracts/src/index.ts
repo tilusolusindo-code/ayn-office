@@ -87,3 +87,8 @@ export * from './annual-agenda-comparison'
 export * from './campaign-runtime-supersession'
 
 export * from './annual-pora-coverage'
+
+export * from './catalog-observation'
+export * from './native-snapshot-readiness'
+
+export * from './campaign-area-coverage'

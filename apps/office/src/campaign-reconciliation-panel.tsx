@@ -1,4 +1,5 @@
 import {useId,useState} from 'react'
+import {CampaignAreaCoverage} from './campaign-area-coverage'
 import {runtimeCampaignId,runtimeCampaignWorkspace} from '../../../packages/contracts/src/campaign-runtime'
 import {
   runtimeCampaignReconciliationPath,runtimeCampaignReconciliationQuery,runtimeCampaignReconciliationResponse,
@@ -23,12 +24,12 @@ export function CampaignReconciliationPanel({workspaceId,mandateId,campaignId,fr
   if(query.data.kind)params.set('kind',query.data.kind)
   if(query.data.entryId)params.set('entryId',query.data.entryId.toLowerCase())
   const endpoint=runtimeCampaignReconciliationPath(workspaceId,mandateId,campaign)+'?'+params
-  return <ReconciliationScope key={endpoint} endpoint={endpoint} campaignId={campaign} from={from}
+  return <ReconciliationScope key={endpoint} workspaceId={workspaceId} mandateId={mandateId} endpoint={endpoint} campaignId={campaign} from={from}
     toExclusive={toExclusive} kind={query.data.kind} entryId={query.data.entryId?.toLowerCase()}/>
 }
 export default CampaignReconciliationPanel
 
-type Scope={endpoint:string;campaignId:string;from:string;toExclusive:string;kind?:'activity'|'visit';entryId?:string}
+type Scope={workspaceId:string;mandateId:string;endpoint:string;campaignId:string;from:string;toExclusive:string;kind?:'activity'|'visit';entryId?:string}
 function ReconciliationScope(scope:Scope) {
   const id=useId()
   const [open,setOpen]=useState(false)
@@ -38,7 +39,10 @@ function ReconciliationScope(scope:Scope) {
       onClick={()=>setOpen(value=>!value)}>{detail
       ? (open?'Tutup sumber rekonsiliasi':'Buka sumber rekonsiliasi')
       : (open?'Tutup rekonsiliasi':'Buka rekonsiliasi')}</button>}>
-    <div id={id}>{open&&<ReconciliationData {...scope}/>}</div>
+    <div id={id}>{open&&<>
+      <ReconciliationData {...scope}/>
+      {!detail&&<CampaignAreaCoverage {...scope}/>}
+    </>}</div>
   </DeskSection>
 }
 

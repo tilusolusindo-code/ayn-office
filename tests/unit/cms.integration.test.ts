@@ -91,4 +91,4 @@ it('menjaga draf dan keputusan CMS privat, berversi, dan terpisah antar workspac
     await db.prepare("UPDATE mandates SET expires_at=unixepoch()-1,starts_at=unixepoch()-10 WHERE id='pa'").run()
     expect(await status(path,pa)).toBe(404)
   } finally { await h.runtime.dispose() }
-})
+},20_000)

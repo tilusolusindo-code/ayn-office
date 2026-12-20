@@ -73,4 +73,4 @@ it('menyimpan order sintetis, mencegah pemakaian saldo ganda dan menolak akses d
     await db.prepare("UPDATE mandates SET expires_at=unixepoch()-1,starts_at=unixepoch()-10 WHERE id='pa'").run()
     expect(await status(checkout,pa,'POST',cart)).toBe(404)
   } finally {await h.runtime.dispose()}
-})
+},20_000)

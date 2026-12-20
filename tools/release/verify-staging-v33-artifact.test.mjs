@@ -5,7 +5,8 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
+import process from 'node:process'
+import { fileURLToPath,URL } from 'node:url'
 import { verifyStagingBaselineArtifact } from './verify-staging-baseline-artifact.mjs'
 import { stagingV33MigrationNames, verifyStagingV33Artifact } from './verify-staging-v33-artifact.mjs'
 
@@ -30,15 +31,15 @@ const source={
 const isoNow='2026-12-20T08:00:00.000Z'
 const now=Date.parse(isoNow)
 const receipt=()=>({
-  version:3,sourceCommit:source.sourceCommit,observedAt:isoNow,migrations:{...source.migrations},
+  version:4,sourceCommit:source.sourceCommit,observedAt:isoNow,migrations:{...source.migrations},
   migrationOrder:[...stagingV33MigrationNames],
   target:{
     environment:'private-staging',worker:'ayn-office-postgres-staging',hyperdriveId:'150d76123c9341019f239602b89a05c0',
     supabaseProject:'nscbitmsewmixfcojaka',applicationRole:'ayn_staging_iam_agenda',
   },
-  controls:{catalogProbeReadOnly:true,noProductionChanges:true,noHistoricalOrRealDataImport:true,noRoleEscalation:true,cashClassificationPublishDisabled:true},
+  controls:{catalogProbeReadOnly:true,noProductionChanges:true,noHistoricalOrRealDataImport:true,noRoleEscalation:true,cashClassificationPublishDisabled:true,gisCatalogObservationCaptureDisabled:true},
   capabilities:{campaignRegister:true,annualCashClassification:true,gisCatalogActivityCounts:true,annualAgendaLifecycle:true,
-    campaignSourceLinks:true,annualAgendaDownloadAudit:true,annualCashClassificationPreview:true,campaignPlanSupersession:true},
+    campaignSourceLinks:true,annualAgendaDownloadAudit:true,annualCashClassificationPreview:true,campaignPlanSupersession:true,gisCatalogObservationSchemaAndGrants:true},
 })
 const verify=(candidate=config(),data=receipt(),trustedSource=source)=>verifyStagingV33Artifact(candidate,access,trustedSource,data,now)
 
@@ -90,6 +91,9 @@ test('rejects forged variants, stale receipts, replaced SQL checksums, missing f
     [{capabilities:{...base.capabilities,annualCashClassificationPreview:false}},'capability-or-safety-evidence-incomplete'],
     [{capabilities:{...base.capabilities,annualAgendaDownloadAudit:false}},'capability-or-safety-evidence-incomplete'],
     [{capabilities:{...base.capabilities,campaignPlanSupersession:false}},'capability-or-safety-evidence-incomplete'],
+    [{capabilities:{...base.capabilities,gisCatalogObservationSchemaAndGrants:false}},'capability-or-safety-evidence-incomplete'],
+    [{controls:{...base.controls,gisCatalogObservationCaptureDisabled:false}},'capability-or-safety-evidence-incomplete'],
+    [{version:3},'invalid-migration-receipt'],
     [{capabilities:{...base.capabilities,campaignSourceLinks:false}},'capability-or-safety-evidence-incomplete'],
     [{capabilities:{...base.capabilities,cashProofVerified:true}},'capability-or-safety-evidence-incomplete'],
   ]) assert.ok(verify(config(),{...base,...changes}).checks.includes(reason),reason)
@@ -123,4 +127,10 @@ test('CLI hashes exact checked-in migration bytes, rejects a changed receipt and
     assert.deepEqual(JSON.parse(denied.stdout),{status:'blocked',checks:['migration-source-checksum-mismatch']})
     assert.ok(!(denied.stdout+denied.stderr).includes(marker))
   } finally { await rm(dir,{recursive:true,force:true}) }
+})
+
+test('the observation capture opt-in is not authorized by the promotion receipt',()=>{
+  const cfg=config()
+  cfg.env.ENABLE_POSTGRES_STAGING_GIS_OBSERVATIONS={type:'text',value:'true'}
+  assert.ok(verify(cfg,receipt()).checks.includes('gis-observation-capture-must-remain-disabled'))
 })
