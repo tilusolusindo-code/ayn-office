@@ -1,18 +1,10 @@
 import { z } from 'zod'
+import {documentConceptDistance,documentConceptParents} from '../../../../packages/contracts/src/document-concept-taxonomy'
 
 const taxonomy = {
   version: 'fixture-taxonomy-v1',
   review: 'fixture-reviewed',
-  parents: {
-    'pelaporan-organisasi': null,
-    'pertanggungjawaban-keuangan': 'pelaporan-organisasi',
-    'rekonsiliasi-kas': 'pertanggungjawaban-keuangan',
-    'bukti-transfer': 'pertanggungjawaban-keuangan',
-    'pelaporan-pora': 'pelaporan-organisasi',
-    'laporan-kegiatan': 'pelaporan-pora',
-    'korespondensi': null,
-    'surat-masuk': 'korespondensi',
-  },
+  parents: documentConceptParents,
 } as const
 
 // Closed fixture vocabulary. Division values are synthetic labels, never mandate IDs.
@@ -63,14 +55,7 @@ const concept = (value: string): value is Concept => typeof value === 'string' &
 const maxDocuments = 200
 
 function relation(root: Concept, match: Concept, includeNarrower: boolean) {
-  if (root === match) return 0
-  if (!includeNarrower) return -1
-  let parent: Concept | null = taxonomy.parents[match]
-  for (let distance = 1; parent !== null && distance <= 2; distance += 1) {
-    if (root === parent) return distance
-    parent = taxonomy.parents[parent]
-  }
-  return -1
+  return includeNarrower ? documentConceptDistance(root,match) : root===match ? 0 : -1
 }
 
 const compareText = (a: string, b: string) => a === b ? 0 : a < b ? -1 : 1

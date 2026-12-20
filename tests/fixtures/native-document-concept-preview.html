@@ -6,8 +6,8 @@
 <style>
 :root{font:16px system-ui;color:#161b27;background:#f5f7fa;color-scheme:light dark}
 body{margin:0}main{max-width:56rem;margin:auto;padding:1rem}form,section{padding:1rem;border:1px solid #808080;border-radius:.65rem;margin-block:1rem}
-fieldset{border:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.65rem}
-label{display:flex;flex-direction:column;gap:.25rem}button,select{font:inherit;padding:.5rem;max-width:100%}
+fieldset{border:0;padding:0;margin:0;min-inline-size:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.65rem}
+label{display:flex;min-inline-size:0;flex-direction:column;gap:.25rem}.concept-expansion{flex-direction:row;align-items:center}button,select{box-sizing:border-box;font:inherit;padding:.5rem;max-width:100%}select{width:100%;min-width:0}
 .controls{display:flex;flex-wrap:wrap;gap:.5rem;margin-block:.75rem}li{margin-block:.35rem;overflow-wrap:anywhere}
 @media(prefers-color-scheme:dark){:root{background:#171b24;color:#eff2f8}}
 </style>
@@ -21,6 +21,7 @@ label{display:flex;flex-direction:column;gap:.25rem}button,select{font:inherit;p
       <label><span id="v210-documentType">Jenis dokumen</span><select aria-labelledby="v210-documentType" name="documentType"><option value="">Semua</option><option value="general">Umum</option><option value="assignment_letter">Surat tugas</option><option value="committee_decree">SK kepanitiaan</option><option value="proposal">Proposal</option><option value="minutes">Notulensi</option><option value="receipt">Kuitansi</option><option value="budget">RAB</option><option value="event_report">LPJ</option><option value="certificate">Sertifikat</option></select></label>
       <label><span id="v210-classification">Klasifikasi akses</span><select aria-labelledby="v210-classification" name="classification"><option value="">Semua</option><option value="office">Internal</option><option value="confidential">Rahasia</option></select></label>
       <label><span id="v210-concept">Konsep ditinjau</span><select aria-labelledby="v210-concept" name="concept"><option value="">Semua</option><option value="pelaporan-organisasi">Pelaporan organisasi</option><option value="pertanggungjawaban-keuangan">Pertanggungjawaban keuangan</option><option value="rekonsiliasi-kas">Rekonsiliasi kas</option><option value="bukti-transfer">Bukti transfer</option><option value="pelaporan-pora">Pelaporan PORA</option><option value="laporan-kegiatan">Laporan kegiatan</option><option value="korespondensi">Korespondensi</option><option value="surat-masuk">Surat masuk</option></select></label>
+      <label class="concept-expansion"><input type="checkbox" name="includeNarrower" value="yes" disabled> Sertakan subkonsep</label>
     </fieldset>
     <div class="controls"><button type="submit">Cari metadata</button><button type="reset">Bersihkan</button></div>
   </form>
@@ -48,12 +49,17 @@ function reset() {
   controller=undefined
   pageCursor=undefined
   committed=undefined
+  const expansion=form.elements.namedItem('includeNarrower')
+  expansion.disabled=!form.elements.namedItem('concept').value
+  if(expansion.disabled)expansion.checked=false
   entries.replaceChildren()
   output.setAttribute('aria-busy','false')
   next.hidden=true
   status.textContent='Pilih sedikitnya satu filter.'
 }
-function valid(page) {
+function valid(page,query) {
+  const expanded=query.get('includeNarrower')==='yes'
+  const concept=query.get('concept')
   return page?.taxonomyVersion==='governed-taxonomy-v1'
     && (page.coverage==='partial'||page.coverage==='reviewed')
     && Number.isSafeInteger(page.unreviewedCount)&&page.unreviewedCount>=0&&page.unreviewedCount<=200
@@ -61,6 +67,9 @@ function valid(page) {
     && (page.next===null || typeof page.next==='string'&&uuid.test(page.next))
     && Array.isArray(page.entries)&&page.entries.length<=20
     && page.entries.every(e=>e&&typeof e.id==='string'&&uuid.test(e.id)
+      && (!expanded ? e.match===undefined :
+        e.match && e.match.label && selectedLabel('concept',e.match.label) &&
+        (e.match.relation==='exact' ? e.match.label===concept : e.match.relation==='narrower'&&e.match.label!==concept))
       && Number.isSafeInteger(e.version)&&e.version>0&&fields.every(k=>typeof e[k]==='string'&&e[k]&&selectedLabel(k,e[k])))
 }
 async function search(filters,cursor) {
@@ -81,10 +90,11 @@ async function search(filters,cursor) {
     if(!response.ok)throw new Error('unavailable')
     const page=await response.json()
     if(controller!==current)return
-    if(!valid(page))throw new Error('unavailable')
+    if(!valid(page,query))throw new Error('unavailable')
     for(const item of page.entries) {
       const row=document.createElement('li')
       row.textContent=fields.map(k=>selectedLabel(k,item[k])).join(' · ')+' · Versi '+item.version+' · '+item.id
+      if(item.match)row.append(' · '+(item.match.relation==='exact'?'Konsep tepat: ':'Subkonsep: ')+selectedLabel('concept',item.match.label))
       entries.append(row)
     }
     const summary=page.entries.length
@@ -109,6 +119,6 @@ form.addEventListener('submit',event=>{
   void search(chosen)
 })
 form.addEventListener('change',reset)
-form.addEventListener('reset',reset)
+form.addEventListener('reset',()=>queueMicrotask(reset))
 next.addEventListener('click',()=>{if(committed&&pageCursor)void search(committed,pageCursor)})
 </script>

@@ -1,5 +1,13 @@
 # Development Handoff
 
+## V2-10 · penelusuran subkonsep pada metadata versi tepat
+
+Pencarian dokumen pada rehearsal PostgreSQL/Hono sekarang dapat menyertakan turunan konsep yang sudah ditinjau, tanpa harus menebak satu label spesifik. Hasil menjelaskan label tepat atau subkonsep; dokumen yang cocok lebih dari satu label tidak digandakan. Hanya versi terkini dengan grant mandat persis dan RLS native yang dibaca. Label di luar kosakata tidak dianggap sudah ditinjau. Bentuk lama tetap berlaku tanpa opt-in. Tidak membaca judul/isi/lampiran, memakai layanan AI, atau membuka rute Worker.
+
+**Bukti:** 5 tes kosakata fixture, 1 skenario HTTP/PGlite (termasuk grant, versi, cakupan, batas katalog dan kompatibilitas lama), 1 skenario Chromium 320 px (subkonsep, konten rahasia ditahan, dan tata letak tanpa overflow), lint delta dan validator matriks lulus. Percobaan mobile V3-13 tidak sampai ke pembaca Sekretariat: shell masih memuat saat batas awal skenario tercapai. Tidak ada bukti regresi produk di sana; desktop tidak diulang. A02 tetap menunggu definisi indikator, baseline/target, sumber berversi dan pengesah berwenang; jumlah aktivitas bukan bukti dampak.
+
+**Penerimaan:** tetap **60,5/85 (71,18%)**. Katalog operasional dan penetapan grant metadata belum dipasang. Staging tetap `3e206fe`, restore aktual dan UAT akhir belum diverifikasi, production **NO-GO**. Tidak ada tindakan HP/GPG baru.
+
 ## Penguatan kandidat mandiri setelah `3a240bf`
 
 - **Calendar:** uji browser terarah di desktop dan viewport seluler memakai agenda sintetis, zona Los Angeles, dan API fixture. Kegagalan GET 503 bisa dicoba ulang tanpa memanggil provider; pratinjau dan konfirmasi tetap memakai WIB, pembatalan konfirmasi tidak menulis, dan GET 401 membersihkan pratinjau. Ini tidak menguji OAuth atau kalender nyata. Uji memakai konfigurasi loopback khusus, bukan suite default.

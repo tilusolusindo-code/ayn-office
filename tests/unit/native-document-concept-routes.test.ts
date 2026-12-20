@@ -37,7 +37,8 @@ it('rehearses native reviewed taxonomy retrieval at the exact current-version RL
       }
       await tx.query(`INSERT INTO ayn_office.secretariat_concept_terms
         (workspace_id,taxonomy_version,concept_id,source_revision,reviewer_mandate_id)
-        VALUES($1,'governed-taxonomy-v1','rekonsiliasi-kas','private-source-r1',$2)`,[workspace,mandate('owner')])
+        SELECT $1,'governed-taxonomy-v1',concept,'private-source-r1',$2
+        FROM unnest(ARRAY['rekonsiliasi-kas','pelaporan-organisasi','unknown-label']) AS t(concept)`,[workspace,mandate('owner')])
       for(const [n,version,classification,kind,category] of [
         [1,1,'office','document','receipt'],[2,1,'office','document','receipt'],[3,1,'confidential','document','receipt'],
         [4,1,'office','document','receipt'],[4,2,'office','document','receipt'],[5,1,'office','document','receipt'],
@@ -58,11 +59,14 @@ it('rehearses native reviewed taxonomy retrieval at the exact current-version RL
             VALUES($1,$2,$3,'governed-taxonomy-v1','finance','finance','private-review-ref',$4)`,
             [workspace,id(n),version,mandate('owner')])
         }
-        if(n===1||n===3||n===5)await tx.query(`INSERT INTO ayn_office.secretariat_concept_labels
+        if(n===1||n===3||n===5||n===8)await tx.query(`INSERT INTO ayn_office.secretariat_concept_labels
           (workspace_id,document_id,document_version,taxonomy_version,concept_id,reviewed_evidence_ref,reviewer_mandate_id)
-          VALUES($1,$2,$3,'governed-taxonomy-v1','rekonsiliasi-kas','private-evidence',$4)`,
-          [workspace,id(n),version,mandate('owner')])
+          VALUES($1,$2,$3,'governed-taxonomy-v1',$5,'private-evidence',$4)`,
+          [workspace,id(n),version,mandate('owner'),n===8?'unknown-label':'rekonsiliasi-kas'])
       }
+      await tx.query(`INSERT INTO ayn_office.secretariat_concept_labels VALUES
+        ($1,$2,1,'governed-taxonomy-v1','pelaporan-organisasi','private-evidence',$3,statement_timestamp())`,
+        [workspace,id(7),mandate('owner')])
     })
     await expect(db.query(`INSERT INTO ayn_office.secretariat_concept_facets
       (workspace_id,document_id,document_version,taxonomy_version,module,division,reviewed_evidence_ref,reviewer_mandate_id)
@@ -87,6 +91,18 @@ it('rehearses native reviewed taxonomy retrieval at the exact current-version RL
       entries:[{id:id(1),version:1,documentType:'receipt',classification:'office',module:'finance',division:'finance'}],
     })
     expect(JSON.stringify(body)).not.toMatch(/private|reviewer|evidence|title|content/i)
+    const root='module=finance&concept=pelaporan-organisasi'
+    const exact=nativeDocumentConceptPage.parse(await (await req('pa',root)).json())
+    expect(exact.entries.map(x=>x.id)).toEqual([id(7)])
+    expect(exact.entries[0]?.match).toBeUndefined()
+    const expanded=nativeDocumentConceptPage.parse(await (await req('pa',root+'&includeNarrower=yes')).json())
+    expect(expanded.entries.map(x=>[x.id,x.match])).toEqual([
+      [id(1),{label:'rekonsiliasi-kas',relation:'narrower'}],
+      [id(7),{label:'pelaporan-organisasi',relation:'exact'}],
+    ])
+    expect(expanded).toMatchObject({coverage:'partial',unreviewedCount:2})
+    expect((await req('pa','module=finance&includeNarrower=yes')).status).toBe(400)
+    expect((await req('pa',root+'&includeNarrower=no')).status).toBe(400)
     const owner=nativeDocumentConceptPage.parse(await (await req('owner',filter+'&classification=confidential')).json())
     expect(owner.entries.map(x=>x.id)).toEqual([id(3)])
     const forbidden=nativeDocumentConceptPage.parse(await (await req('pa',filter+'&classification=confidential')).json())

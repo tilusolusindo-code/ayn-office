@@ -1,5 +1,6 @@
 import {delegationId} from '@ayn/contracts'
-import {nativeDocumentConceptPage,nativeDocumentConceptQuery} from '../../../../packages/contracts/src/native-document-concept'
+import {documentConceptTerms,nativeDocumentConceptPage,nativeDocumentConceptQuery} from '../../../../packages/contracts/src/native-document-concept'
+import {documentConceptDistance} from '../../../../packages/contracts/src/document-concept-taxonomy'
 import {Hono} from 'hono'
 import {accessIdentityAuth,sessionId} from '../access/auth'
 import type {AccessEnv,AccessVerifier} from '../access/auth'
@@ -27,21 +28,22 @@ const query=`WITH actor AS MATERIALIZED (
   ORDER BY d.id COLLATE "C" LIMIT 201
 ), tagged AS MATERIALIZED (
   SELECT e.id,e.version,e."documentType",e.classification,f.module,f.division,
-    CASE WHEN $8::text IS NULL THEN TRUE ELSE EXISTS(
-      SELECT 1 FROM ayn_office.secretariat_concept_labels c
-      WHERE c.workspace_id=e.workspace_id AND c.document_id=e.id AND c.document_version=e.version
-        AND c.taxonomy_version=$4 AND c.concept_id=$8
-    ) END AS term_match,
-    CASE WHEN $8::text IS NULL THEN TRUE ELSE EXISTS(
-      SELECT 1 FROM ayn_office.secretariat_concept_labels c
-      WHERE c.workspace_id=e.workspace_id AND c.document_id=e.id AND c.document_version=e.version
-        AND c.taxonomy_version=$4
-    ) END AS term_reviewed
+    hit.label AS "matchedConcept",
+    ($8::text[] IS NULL OR hit.reviewed) AS term_reviewed
   FROM eligible e LEFT JOIN ayn_office.secretariat_concept_facets f
     ON f.workspace_id=e.workspace_id AND f.document_id=e.id AND f.document_version=e.version AND f.taxonomy_version=$4
+  LEFT JOIN LATERAL (
+    SELECT count(*)>0 AS reviewed,
+      (array_agg(c.concept_id ORDER BY array_position($8::text[],c.concept_id))
+        FILTER (WHERE c.concept_id=ANY($8::text[])))[1] AS label
+    FROM ayn_office.secretariat_concept_labels c
+    WHERE $8::text[] IS NOT NULL AND c.workspace_id=e.workspace_id
+      AND c.document_id=e.id AND c.document_version=e.version
+      AND c.taxonomy_version=$4 AND c.concept_id=ANY($11::text[])
+  ) hit ON TRUE
 ), page AS (
-  SELECT id,version::double precision AS version,"documentType",classification,module,division FROM tagged
-  WHERE module IS NOT NULL AND term_match
+  SELECT id,version::double precision AS version,"documentType",classification,module,division,"matchedConcept" FROM tagged
+  WHERE module IS NOT NULL AND ($8::text[] IS NULL OR "matchedConcept" IS NOT NULL)
     AND ($5::text IS NULL OR module=$5) AND ($9::text IS NULL OR division=$9)
     AND ($10::text IS NULL OR id COLLATE "C">$10)
   ORDER BY id COLLATE "C" LIMIT 21
@@ -71,16 +73,21 @@ export function nativeDocumentConceptRoutes(verify:AccessVerifier,db:QueryClient
       return c.json({error:{code:'invalid_request'}},400)
     const parsed=nativeDocumentConceptQuery.safeParse(Object.fromEntries(params))
     if(!parsed.success)return c.json({error:{code:'invalid_request'}},400)
-    const {module,division,documentType,classification,concept,after}=parsed.data
+    const {module,division,documentType,classification,concept,after,includeNarrower}=parsed.data
+    const candidates=concept===undefined?null:documentConceptTerms.filter(label=>
+      includeNarrower?documentConceptDistance(concept,label)>=0:label===concept).sort((a,b)=>
+      documentConceptDistance(concept,a)-documentConceptDistance(concept,b)||(a<b?-1:a>b?1:0))
     const {rows:[row]}=await scopePostgres(db,access.identity.subject,token,mandate.data)
-      .query<{catalogCount:number;unreviewedCount:number;entries:{id:string}[]}>(query,
+      .query<{catalogCount:number;unreviewedCount:number;entries:({id:string;matchedConcept:string|null}&Record<string,unknown>)[]}>(query,
         [workspace.data,mandate.data,access.identity.email,taxonomy,module??null,documentType??null,
-          classification??null,concept??null,division??null,after??null])
+          classification??null,candidates,division??null,after??null,documentConceptTerms])
     if(!row)return c.json({error:{code:'not_found'}},404)
     if(row.catalogCount>maxCatalog)return c.json({error:{code:'unavailable'}},503)
     const reviewed=nativeDocumentConceptPage.safeParse({
       taxonomyVersion:taxonomy,coverage:row.unreviewedCount>0?'partial':'reviewed',
-      unreviewedCount:row.unreviewedCount,entries:row.entries.slice(0,pageSize),
+      unreviewedCount:row.unreviewedCount,entries:row.entries.slice(0,pageSize).map(({matchedConcept,...entry})=>({
+        ...entry,...(includeNarrower?{match:{label:matchedConcept,relation:matchedConcept===concept?'exact':'narrower'}}:{}),
+      })),
       next:row.entries.length>pageSize?row.entries[pageSize-1]!.id:null,
     })
     if(!reviewed.success)return c.json({error:{code:'unavailable'}},503)
