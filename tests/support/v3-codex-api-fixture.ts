@@ -6,6 +6,7 @@ import {syntheticAgendaPipeline} from '../../apps/api/src/analytics/synthetic-ag
 import {wibRehearsalSchedule} from '../../apps/api/src/analytics/wib-snapshot-rehearsal'
 import {executiveSnapshotFixtureRoutes} from '../../apps/api/src/analytics/executive-snapshot-routes'
 import {campaignOperationsFixtureRoutes} from '../../apps/api/src/campaign/register-routes'
+import {campaignPlanLifecycleFixtureRoutes} from '../../apps/api/src/campaign/fixture-plan-routes'
 import {annualExecutiveReportFixtureRoutes} from '../../apps/api/src/analytics/annual-executive-report-routes'
 
 const origin='https://ayn-v3-fixture.example.invalid'
@@ -30,7 +31,7 @@ export async function openV3CodexApiFixture() {
     for(const name of ['0001_iam_foundation','0003_iam_lifecycle','0005_agenda','0009_staging_iam_agenda_role']) {
       await db.exec(await readFile(new URL('../../database/postgres/'+name+'.sql',import.meta.url),'utf8'))
     }
-    for(const name of ['wib-analytics-rehearsal','campaign-register','campaign-completion']){
+    for(const name of ['wib-analytics-rehearsal','campaign-register','campaign-completion','campaign-plan-lifecycle']){
       await db.exec(await readFile(new URL('../fixtures/'+name+'.sql',import.meta.url),'utf8'))
     }
     await db.exec(`
@@ -71,6 +72,7 @@ export async function openV3CodexApiFixture() {
     const verify=async (subject?:string)=>subject&&Object.hasOwn(principals,subject)
       ?{subject,email:subject+'@example.invalid',expiresAt}:undefined
     const campaign=campaignOperationsFixtureRoutes(verify,db)
+    const campaignPlan=campaignPlanLifecycleFixtureRoutes(verify,db)
     const simulatedNow=()=>wibRehearsalSchedule('2027-01-02').reportAtMs
     const snapshots=executiveSnapshotFixtureRoutes(verify,()=>db,simulatedNow)
     const annual=annualExecutiveReportFixtureRoutes(verify,()=>db,simulatedNow)
@@ -80,14 +82,15 @@ export async function openV3CodexApiFixture() {
         if(url.origin!==origin||url.hash||!path.startsWith('/')||path.startsWith('//'))throw new Error('Expected a synthetic API path')
         const campaigns=method==='GET'&&/^\/api\/v1\/campaigns\/[^/]+\/[^/]+\/(register|mandate|reconciliation)$/.test(url.pathname)
         const completion=method==='POST'&&/^\/api\/v1\/campaigns\/[^/]+\/[^/]+\/completion$/.test(url.pathname)
+        const plan=method==='POST'&&/^\/api\/v1\/campaigns\/[^/]+\/[^/]+\/plan$/.test(url.pathname)
         const snapshot=method==='GET'&&/^\/api\/v1\/workspaces\/[^/]+\/analytics\/executive-snapshot(\/status)?$/.test(url.pathname)
         const annualReport=method==='GET'&&/^\/api\/v1\/workspaces\/[^/]+\/analytics\/annual-executive-report$/.test(url.pathname)
-        if(!campaigns&&!completion&&!snapshot&&!annualReport)return Response.json({error:{code:'not_found'}},{status:404,headers:{'Cache-Control':'no-store'}})
+        if(!campaigns&&!completion&&!plan&&!snapshot&&!annualReport)return Response.json({error:{code:'not_found'}},{status:404,headers:{'Cache-Control':'no-store'}})
         const headers=new Headers()
         if(actor){headers.set('Cf-Access-Jwt-Assertion',actor);headers.set('Cookie',sessionCookie+'='+token(actor))}
-        if(completion){headers.set('Origin',origin);headers.set('Content-Type','application/json')}
-        return (campaigns||completion?campaign:annualReport?annual:snapshots).fetch(new Request(url,{
-          method,headers,body:completion?JSON.stringify(body):undefined,
+        if(completion||plan){headers.set('Origin',origin);headers.set('Content-Type','application/json')}
+        return (plan?campaignPlan:campaigns||completion?campaign:annualReport?annual:snapshots).fetch(new Request(url,{
+          method,headers,body:completion||plan?JSON.stringify(body):undefined,
         }),env)
       },
       close:()=>db.close(),

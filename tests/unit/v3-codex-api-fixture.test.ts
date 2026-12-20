@@ -3,6 +3,7 @@ import {campaignEffectiveMandate,campaignRegisterPage,campaignRegisterPath,campa
   executiveSnapshotPath,executiveSnapshotResponse,executiveSnapshotStatus,executiveSnapshotStatusPath} from '../../packages/contracts/src/index'
 import {campaignCompletionPath,campaignCompletionResult,campaignReconciliationPath,campaignReconciliationResult} from '../../packages/contracts/src/campaign-operations'
 import {annualExecutiveReportPath,annualExecutiveReportResponse} from '../../packages/contracts/src/annual-executive-report'
+import {campaignPlanLifecyclePath,campaignPlanLifecycleResult} from '../../packages/contracts/src/campaign-plan-lifecycle'
 import {openV3CodexApiFixture} from '../support/v3-codex-api-fixture'
 
 let bridge:Awaited<ReturnType<typeof openV3CodexApiFixture>>
@@ -56,4 +57,21 @@ it('completes an authorized fixture exactly once and reconciles its source',asyn
   expect(campaignReconciliationResult.parse(await (await bridge.request(scope)).json())).toMatchObject({
     counts:{scheduled:2,completed:2,open:0,inconsistent:0},source:{entryId:'fixture-visit',provenance:'completion_log'},
   })
+})
+
+
+it('records an idempotent plan lifecycle through the same bridge without touching other fixtures',async()=>{
+  const path=campaignPlanLifecyclePath('fixture-lead','fixture-campaign')
+  const create={action:'create',entryId:'fixture-planned-via-bridge',requestId:'fixture-plan-create',kind:'visit',
+    title:'Kunjungan rencana',startsAt:'2026-12-11T02:00:00.000Z',endsAt:'2026-12-11T03:00:00.000Z'}
+  expect((await bridge.request(path,'other','POST',create)).status).toBe(404)
+  const response=await bridge.request(path,'lead','POST',create)
+  expect(response.status).toBe(201)
+  expect(campaignPlanLifecycleResult.parse(await response.json())).toMatchObject({status:'recorded',version:1})
+  const cancel={action:'cancel',entryId:create.entryId,requestId:'fixture-plan-cancel',expectedVersion:1}
+  expect(campaignPlanLifecycleResult.parse(await (await bridge.request(path,'lead','POST',cancel)).json())).toMatchObject({status:'recorded',action:'cancel',version:2})
+  expect(campaignPlanLifecycleResult.parse(await (await bridge.request(path,'lead','POST',cancel)).json())).toMatchObject({status:'replayed',version:2})
+  expect(campaignRegisterPage.parse(await (await bridge.request(register+'&status=cancelled')).json()).entries).toMatchObject([
+    {id:create.entryId,status:'cancelled',version:2},
+  ])
 })

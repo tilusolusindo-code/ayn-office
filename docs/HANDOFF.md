@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Completion Sprint · workflow Campaign, briefing lintas modul dan PDF tahunan
+
+[Kontrak bridge Codex](CODEX_FRONTEND_API_HANDOFF.md): Campaign punya POST plan create/cancel berizin, retry idempoten, audit, dan register proyeksi; lifecycle dan HTTP 5 tes, bridge gabungan 5 tes. V2-12 punya bridge GET baru yang menghitung Agenda kantor, Tugas dalam mandat dan persetujuan actionable tanpa batas halaman pada PostgreSQL terisolasi; 4 tes. A02/A04: evaluasi KPI fixture dengan bukti, definisi dan exact-scope (bukan grant DB); 5 tes. A08: PDF Agenda dari final immutable saja, redaksi, dapat dibuka (1 tes); XLSX dan ekspor runtime belum ada. Google menahan job lama di luar kalender pin sebelum membuka token dan tidak membatalkan event luar/manually edited (3 tes). [Matriks](V1_V3_ACCEPTANCE_MATRIX.md) **51/85 (60%)**; V3.3 **50%**. Tetap perlu koneksi sumber C01, mounting runtime aman, sumber tahunan PORA/keuangan, serta final integration/regresi. Tidak ada perubahan cloud atau deployment.
+
 ## Completion Sprint · artefak tahunan tetap dan layer terpisah
 
 [A06](../apps/api/src/analytics/annual-executive-artifacts.ts): membekukan draft dari publikasi Agenda, review oleh owner berbeda, final hanya jika cakupan 365/366 hari lengkap, dan bytes tidak berubah ketika sumber berevolusi; 2 tes PGlite. Belum ada route lifecycle/ekspor, sumber non-Agenda atau sign-off. [G08](../apps/api/src/gis/fixture-area-aggregate-release.ts): penyimpanan DPT/TPS/populasi sintetis terpisah dari ledger/aktivitas, provenance dan mandat/versi diperiksa, sel kecil disuppress sebelum disimpan, tidak ada kandidat/vote/individu atau indikator dukungan; 2 tes PGlite. Ini bukan kebijakan disclosure resmi. Pemeriksa Google kini menolak kandidat tanpa bukti pin privat (hanya boolean, bukan ID); 2 tes Node terfokus. [Matriks](V1_V3_ACCEPTANCE_MATRIX.md) **50/85 (59%)**, V3.1 **44%**. A06 tetap parsial; tidak ada staging/Cron/production.

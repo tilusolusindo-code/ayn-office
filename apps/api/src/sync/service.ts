@@ -97,6 +97,12 @@ async function processAgendaSync(
     return 'processed'
   }
 
+  // Old queued jobs may reference a pre-pin calendar. Block the version without opening its token or retrying.
+  if (settings.allowedCalendarId !== undefined && settings.allowedCalendarId !== job.calendar_id) {
+    await jobs.release(remote, lease, { error: 'remote_conflict', blockedVersion: job.version })
+    return 'processed'
+  }
+
   try {
     const result = await push(job, settings, client, async () => {
       const current = await jobs.load(remote, lease, minimumMutationLeaseSeconds)
