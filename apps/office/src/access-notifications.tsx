@@ -110,7 +110,10 @@ function AccessNotificationList() {
       {visible.map(({id,kind,scope,task,approval,createdAt,readAt})=><li className="desk-inbox-row" key={id} data-unread={!readAt}>
         <DeskMark name={approval?'approval':task?'task':'bell'} tone={readAt?'neutral':'accent'}/>
         <div>
-          <header><h3>{notificationLabels[kind]}</h3><time dateTime={createdAt}>{dateTime.format(new Date(createdAt))} WIB</time></header>
+          <header className="premium-inbox-meta">
+            <h3>{notificationLabels[kind]}</h3>
+            <time dateTime={createdAt}>{dateTime.format(new Date(createdAt))} WIB</time>
+          </header>
           <span className="premium-read-label" data-read={Boolean(readAt)}>{readAt?'Dibaca':'Belum dibaca'}</span>
           {task&&<p>{task.title} · Tenggat <time dateTime={task.dueAt}>{dateTime.format(new Date(task.dueAt))} WIB</time></p>}
           {approval&&<p>{approval.title}</p>}

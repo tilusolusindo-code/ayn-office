@@ -65,3 +65,12 @@ export function agendaDayEntries<T extends { id:string; startsAt:string; endsAt:
   return entries.filter(entry=>Date.parse(entry.startsAt)<+end&&Date.parse(entry.endsAt)>+start)
     .sort((a,b)=>Date.parse(a.startsAt)-Date.parse(b.startsAt)||a.id.localeCompare(b.id))
 }
+
+/** The marker lane uses only active occurrences already authorized and loaded. */
+export function activeAgendaRanges(entries:readonly { startsAt:string; endsAt:string; status:string }[]) {
+  return entries.filter(entry=>entry.status==='scheduled')
+    .map(entry=>[Date.parse(entry.startsAt),Date.parse(entry.endsAt)] as const)
+}
+export function agendaHasMarker(ranges:readonly (readonly [number,number])[],start:Date,end:Date) {
+  return ranges.some(([begin,finish])=>begin<+end&&finish>+start)
+}

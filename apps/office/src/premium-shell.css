@@ -61,6 +61,7 @@
 .desk-inbox .premium-icon-button { border:0; display:grid; place-items:center; padding:0; width:44px; height:44px; border-radius:50%; }
 .premium-inbox-list li { border-block-end:1px solid var(--desk-line); }
 .desk-inbox .premium-inbox-list .desk-inbox-row { padding-block:10px; }
+.desk-inbox .premium-inbox-list .premium-inbox-meta { display:grid; gap:4px; justify-content:start; }
 .premium-read-label { font-size:.75rem; font-weight:700; color:var(--desk-accent); }
 .premium-read-label[data-read="true"] { color:var(--desk-muted); }
 .desk-inbox .premium-inbox-actions { gap:10px; margin:0; }

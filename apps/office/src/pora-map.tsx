@@ -8,6 +8,7 @@ import { NativeSheet, NativeState } from './native-ui'
 import { OfficeIcon } from './office-icon'
 import { SchematicMap } from './premium-map-schematic'
 import type { Region } from './premium-map-schematic'
+import type { ReactNode } from 'react'
 import './gis-polish.css'
 
 type Event = { id: string; name: string; locationId?: PoraLocationId | null; status?: PoraStatus }
@@ -18,7 +19,7 @@ const regions = Object.entries(poraRegions) as [Region, (typeof poraRegions)[Reg
 const venues = Object.entries(poraLocations) as [PoraLocationId, (typeof poraLocations)[PoraLocationId]][]
 const syntheticBounds: [[number, number], [number, number]] = [[107.49, -6.985], [107.59, -6.866]]
 
-export default function PoraMap({ events, mini = false, agenda = false, native = false }: { events: Event[]; mini?: boolean; agenda?: boolean; native?: boolean }) {
+export default function PoraMap({ events, mini = false, agenda = false, native = false, layerControls, linkedOnly=false, layerStatus }: { events: Event[]; mini?: boolean; agenda?: boolean; native?: boolean; layerControls?:ReactNode; linkedOnly?:boolean; layerStatus?:ReactNode }) {
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<Map>(null)
   const [mode, setMode] = useState<'loading' | 'ready' | 'fallback'>(native?'fallback':'loading')
@@ -29,8 +30,8 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
   const [mapRevision,setMapRevision]=useState(0)
   const [drawer,setDrawer]=useState<'filters'|'locations'|'detail'>()
   const [status, setStatus] = useState<PoraStatus | ''>('')
-  const visibleEvents = useMemo(() => status ? events.filter((event) => event.status === status) : events, [events, status])
-  const onlyLinked = mini || agenda || Boolean(status)
+  const visibleEvents = useMemo(() => !agenda&&status ? events.filter((event) => event.status === status) : events, [events, status,agenda])
+  const onlyLinked = mini || agenda || linkedOnly || Boolean(status)
   const visibleVenues = useMemo(() => venues.filter(([id, item]) => (!region || item.region === region) &&
     (!onlyLinked || visibleEvents.some((event) => event.locationId === id))), [onlyLinked, region, visibleEvents])
 
@@ -135,6 +136,7 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
   const schematic = <SchematicMap key={region+mapRevision} interactive={native} region={region} markers={showVenues?visibleVenues.map(([id])=>id):[]} showRegions={showRegions}
     selected={selected} onSelect={focusVenue}/>
   const filters = <div className="agenda-fields">
+      {layerControls}
       <label>Wilayah sintetis<select value={region} onChange={(event) => setRegion(event.target.value as Region | '')}>
         <option value="">Semua wilayah</option>
         {regions.map(([id, item]) => <option key={id} value={id}>{item.name}</option>)}
@@ -149,6 +151,9 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
       <div className="agenda-actions">
         <button type="button" aria-pressed={showRegions} onClick={() => setShowRegions(!showRegions)}>Batas wilayah</button>
         <button type="button" aria-pressed={showVenues} onClick={() => setShowVenues(!showVenues)}>Titik lokasi</button>
+        {native&&(region||status||!showRegions||!showVenues)&&<button type="button" onClick={()=>{
+          setRegion('');setStatus('');setSelected(undefined);setShowRegions(true);setShowVenues(true);setMapRevision(n=>n+1)
+        }}>Hapus pilihan wilayah dan lapisan</button>}
       </div>
     </div>
 
@@ -173,11 +178,12 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
       <button className="gis-location-tray" type="button" aria-haspopup="dialog" onClick={()=>setDrawer('locations')}>
         <OfficeIcon name="pin"/><span><strong>Daftar lokasi · {visibleVenues.length}</strong><small>{region?poraRegions[region].name:'Semua wilayah sintetis'}</small></span><OfficeIcon name="arrow"/>
       </button>
+      {layerStatus}
       <NativeSheet key={drawer} open={Boolean(drawer)} onClose={() => setDrawer(undefined)} eyebrow="Peta wilayah"
         title={drawer==='filters'?'Filter peta':drawer==='detail'?(focused?.[1].name ?? 'Detail lokasi'):'Daftar lokasi'}
         description={drawer==='detail'&&focused ? poraRegions[focused[1].region].name : undefined}>
         {drawer==='filters' && <div className="gis-sheet-filters">{filters}</div>}
-        {drawer==='locations' && locationList}
+        {drawer==='locations' && <>{layerStatus}{locationList}</>}
         {drawer==='detail' && focused && <div className="gis-location-detail">
           <p><strong>Koordinat katalog</strong><br />{focused[1].coordinates[1]}, {focused[1].coordinates[0]}</p>
           <h3>Kegiatan di lokasi ini</h3>

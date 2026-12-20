@@ -1,5 +1,15 @@
 # Development Handoff
 
+## V1–V3 · koreksi Android dan increment operasional
+
+V1: angka aktif/terlambat Tugas mengikuti filter dan halaman yang terlihat; notifikasi menempatkan waktu WIB konsisten; penanda kalender hanya untuk agenda aktif, sesuai filter dan irisan hari WIB. Tema disinkronkan saat aplikasi dibuka kembali; hasil bar OS tetap perlu Android fisik. Kontrol Peta dirapikan. Tombol Program/Event PORA sudah memakai ikon refresh yang sama; ditambahkan regresi, bukan redesign. Bukti pemilik tetap di [UAT Android](V1_ANDROID_UAT_2026-12-20.md).
+
+V2.2–V2.4: antrean Tugas **Perlu tindakan saya** berdasarkan transisi server atau checklist pribadi; facet kategori dan status dokumen pada halaman yang sudah terotorisasi; **Laporan eksekutif** baca-saja berdasarkan mandat ruang kerja, jadwal resmi pada hari WIB, antrean Tugas/Persetujuan, dan kas organisasi untuk owner. Pembatas halaman dinyatakan; kas memakai total tercatat server tanpa lingkup event. Tautan menuju modul sumber; lintas workspace mungkin perlu memilih kembali mandat di modul. Agenda pribadi, flag konflik yang bisa berasal dari agenda pribadi, dan aksi otomatis tidak ditampilkan.
+
+V3.2–V3.3: laporan menjadi fondasi command center baca-saja, bukan orkestrasi organisasi. [Peta](V3_SMART_GIS_INCREMENT.md) menambahkan sumber PORA/Agenda kantor, tanggal WIB, kontrol lapisan/wilayah, dan akses detail pada katalog sintetis tanpa WebGL. Data geografi operasional berlisensi, otomatisasi, dan AI belum lulus/tersedia. Keamanan server dan skema tidak berubah; Google/Push live, scanner, histori dan pemulihan production tetap terbuka.
+
+Verifikasi sintetis: 12 unit dan 16 skenario browser desktop/mobile lulus (empat fixture/locator yang gagal pada lintasan pertama dikoreksi dan diuji ulang; skenario lolos yang tidak berubah tidak diulang). Typecheck, lint terfokus, dan anggaran startup lulus; bundel API staging byte-identik `731b4e1656a7e0f8f5400ef8cf70f0d82481722b1c273d32da8c010e2442fc5c`. Hasil fisik belum dihitung dari emulasi. Production NO-GO.
+
 ## V1 · bukti UAT fisik Android 20 Desember 2026
 
 UAT visual utama pada staging `04604c9` sebagian besar lulus dan desain V1 tetap dikunci. [Catatan bukti dan temuan](V1_ANDROID_UAT_2026-12-20.md) mencakup agenda sintetis berhasil, tombol Kembali hilang setelah buka ulang, serta pemeriksaan bar Android, penanda kalender WIB, penghitung Tugas, waktu Notifikasi, jarak kontrol Peta dan refresh. Scroll saat keyboard aktif dan UAT visual iPhone masih terbuka. Pemilik mengizinkan staging diperbarui setelah uji terfokus lulus; catatan lama untuk menahan versi hanya histori. Production NO-GO.

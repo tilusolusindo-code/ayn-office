@@ -110,6 +110,14 @@ test('PA mengarsipkan surat dan pimpinan memfinalisasi dokumen dari template',as
     await paDoc.getByRole('button',{name:'Versi 1 · Notulensi sintetis'}).click()
     await expect(paDoc.getByText('Rapat koordinasi — isi awal.')).toBeVisible()
     await chief.getByRole('button',{name:'Pusat dokumen'}).click()
+    const statusFilter=chief.getByLabel('Status arsip')
+    const categoryFilter=chief.getByLabel('Kategori arsip')
+    await statusFilter.selectOption('final')
+    await expect(chief.getByText('Tidak ada hasil di halaman ini',{exact:true})).toBeVisible()
+    await statusFilter.selectOption('draft')
+    await categoryFilter.selectOption('certificate')
+    await expect(chief.getByRole('button',{name:'Buka Notulensi sintetis'})).toHaveCount(0)
+    await categoryFilter.selectOption('general')
     await chief.getByRole('button',{name:'Buka Notulensi sintetis'}).click()
     const chiefDoc = chief.getByRole('region',{name:'Detail dokumen'})
     await expect(chiefDoc.getByLabel('Isi versi')).toHaveValue('Rapat koordinasi — revisi oleh PA.')
@@ -127,6 +135,12 @@ test('PA mengarsipkan surat dan pimpinan memfinalisasi dokumen dari template',as
     const download = await downloaded
     expect(download.suggestedFilename()).toBe('dokumen-v3.pdf')
     expect((await readFile(await download.path())).subarray(0,8).toString()).toBe('%PDF-1.7')
+    await chiefDoc.getByRole('button',{name:'Tutup detail'}).click()
+    await expect(chief.getByRole('button',{name:'Buka Notulensi sintetis'})).toHaveCount(0)
+    await statusFilter.selectOption('final')
+    await expect(chief.getByRole('button',{name:'Buka Notulensi sintetis'})).toBeVisible()
+    await chief.getByRole('button',{name:'Reset filter arsip'}).click()
+    await expect(statusFilter).toHaveValue('')
 
   } finally {
     await owner.close()

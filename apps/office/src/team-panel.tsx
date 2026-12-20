@@ -12,7 +12,9 @@ import { TaskChecklist } from './team-checklist'
 import { TaskAttachments } from './team-attachments'
 import { TaskComments } from './team-comments'
 import { TaskTransfer } from './team-transfer'
-import { agendaZone,dateInput } from './agenda-period'
+import { agendaZone } from './agenda-period'
+import {taskGroups} from './task-counts'
+import {taskNextAction} from './task-work-queue'
 import { WorkspaceDetail,useWorkspaceWide } from './workspace-sheet'
 import type { ChecklistMutation } from './team-checklist'
 
@@ -49,6 +51,7 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
   const [sheet,setSheet]=useState<'new'|'members'|'filter'>()
   const [search,setSearch]=useState('')
   const [statusFilter,setStatusFilter]=useState('all')
+  const [actionableOnly,setActionableOnly]=useState(false)
   const [view,setView]=useState<'all'|'mine'|'team'>('all')
   const [team, setTeam] = useState<TeamMembersPage>()
   const [tasks, setTasks] = useState<TeamTasksPage>()
@@ -215,20 +218,12 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
   const visibleTasks=(tasks?.entries??[]).filter(task=>
     (view==='all'||(view==='mine'?task.assigneeMandateId===mandate.id:task.assigneeMandateId!==mandate.id))&&
     (statusFilter==='all'||task.status===statusFilter)&&
+    (!actionableOnly||Boolean(taskNextAction(task)))&&
     (!query||[task.title,task.assigneeEmail].some(value=>value.toLocaleLowerCase('id').includes(query))))
     .sort((a,b)=>Number(a.status==='completed')-Number(b.status==='completed')||Date.parse(a.dueAt)-Date.parse(b.dueAt)||a.id.localeCompare(b.id))
 
-  const today=dateInput(new Date())
-  const now=Date.now()
   const selectedTask=tasks?.entries.find(task=>task.id===selected)
-  const groups=[
-    {name:'Terlambat',items:visibleTasks.filter(task=>task.status!=='completed'&&Date.parse(task.dueAt)<now)},
-    {name:'Hari ini',items:visibleTasks.filter(task=>task.status!=='completed'&&Date.parse(task.dueAt)>=now&&dateInput(new Date(task.dueAt))===today)},
-    {name:'Mendatang',items:visibleTasks.filter(task=>task.status!=='completed'&&Date.parse(task.dueAt)>=now&&dateInput(new Date(task.dueAt))!==today)},
-    {name:'Selesai',items:visibleTasks.filter(task=>task.status==='completed')},
-  ]
-  const overdue=tasks?.entries.filter(task=>task.status!=='completed'&&Date.parse(task.dueAt)<now).length
-  const unfinished=tasks?.entries.filter(task=>task.status!=='completed').length
+  const {groups,overdue,active:unfinished}=taskGroups(visibleTasks,Date.now())
 
   return <>
     <div className="queue-tools queue-team-tools">
@@ -252,12 +247,12 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
             <input type="search" aria-label="Cari tugas" value={search} placeholder="Cari tugas"
               onChange={event=>setSearch(event.target.value)}/>
           </label>
-          <button className="queue-quiet queue-icon" type="button" aria-label={statusFilter!=='all'?'Filter aktif':'Filter'} title="Filter status" data-on={statusFilter!=='all'} onClick={()=>setSheet('filter')}><OfficeIcon name="tune"/></button>
+          <button className="queue-quiet queue-icon" type="button" aria-label={statusFilter!=='all'||actionableOnly?'Filter aktif':'Filter'} title="Filter tugas" data-on={statusFilter!=='all'||actionableOnly} onClick={()=>setSheet('filter')}><OfficeIcon name="tune"/></button>
           {manager&&<button className="queue-quiet queue-icon" type="button" aria-label="Anggota" title="Anggota" onClick={()=>setSheet('members')}><OfficeIcon name="person"/></button>}
         </div>
         {tasks&&!loading&&<p className="queue-counts"><strong>{unfinished} aktif</strong>{Boolean(overdue)&&<> · <strong data-alert>{overdue} terlambat</strong></>}{(tasks.next||cursor)&&' · halaman ini'}</p>}
         {!loading&&tasks&&!visibleTasks.length&&<DeskState kind="empty" title={tasks.entries.length?
-          'Tidak ada tugas yang cocok.':'Belum ada tugas pada mandat ini.'}/>}
+          (actionableOnly?'Tidak ada tugas dengan tindakan tersedia pada halaman ini.':'Tidak ada tugas yang cocok.'):'Belum ada tugas pada mandat ini.'}/>}
         {groups.filter(group=>group.items.length>0).map(group=><section className="queue-group" key={group.name} aria-label={group.name}>
           <h3>{group.name} <span>{group.items.length}</span></h3>
           <ul>{group.items.map(task=>{
@@ -267,6 +262,7 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
               <i className="queue-status" data-status={task.status} aria-hidden="true"/>
               <span className="queue-record-copy"><strong>{task.title}</strong>
                 <small><span className="queue-person">{task.assigneeEmail}</span><span className="queue-task-state">{labels[task.status]}</span></small>
+                {actionableOnly&&<small>{taskNextAction(task)}</small>}
               </span>
               <span className="queue-record-end"><time dateTime={task.dueAt}>{dateTime.format(new Date(task.dueAt))} WIB</time>
                 {task.checklist.length>0&&<small>{complete}/{task.checklist.length} checklist</small>}
@@ -318,6 +314,7 @@ function TeamWorkspace({ mandate }: { mandate: AccessMandate }) {
           <option value="all">Semua status</option>
           {Object.entries(labels).map(([key,label])=><option key={key} value={key}>{label}</option>)}
         </select></label>
+        <label><span>Perlu tindakan saya</span><input type="checkbox" checked={actionableOnly} onChange={event=>setActionableOnly(event.target.checked)}/></label>
       </div>
       <button className="agenda-primary" type="button" onClick={()=>setSheet(undefined)}>Tampilkan tugas</button>
     </WorkspaceDetail>}

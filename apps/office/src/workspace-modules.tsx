@@ -23,6 +23,8 @@ import './desk-workspace.css'
 import './premium-shell.css'
 import './final-visual-polish.css'
 import {DeskMark,DeskPageHeader,DeskState} from './desk-system'
+import {executiveReportId,executiveReportMandates} from './executive-report-model'
+const ExecutiveReport=lazy(()=>import('./executive-report'))
 const GisPanel=lazy(()=>import('./gis-panel'))
 
 const groups=[
@@ -33,6 +35,7 @@ const groups=[
     ['approval-title','Persetujuan','Permintaan untuk ditinjau','approval'],
   ]},
   {label:'Operasional',detail:'Kegiatan dan administrasi kantor',items:[
+    [executiveReportId,'Laporan eksekutif','Ringkasan berizin dan sumber angka','folder'],
     ['pora-title','PORA','Program dan kegiatan','folder'],
     ['gis-title','Peta wilayah','Lokasi dan wilayah kegiatan','pin'],
     ['finance-title','Keuangan','Kas dan anggaran','wallet'],
@@ -189,6 +192,12 @@ export default function WorkspaceModules({session,focusOnMount,settings}:{sessio
         <div hidden={active!=='team-office-title'}><TeamPanel mandates={session.mandates} active={active==='team-office-title'} /></div>
         <div hidden={active!=='approval-title'}><ApprovalPanel mandates={session.mandates} active={active==='approval-title'} /></div>
         <div hidden={active!=='pora-title'}><PoraPanel mandates={session.mandates} active={active==='pora-title'}/></div>
+        {executiveReportMandates(session.mandates).length>0&&<section hidden={active!==executiveReportId} className="agenda-panel office-module desk-page" aria-labelledby={executiveReportId}>
+          <DeskPageHeader id={executiveReportId} title="Laporan eksekutif" kicker="Sumber data kantor" icon="folder"/>
+          {active===executiveReportId&&<Suspense fallback={<DeskState kind="loading" title="Memuat laporan…"/>}>
+            <ExecutiveReport mandates={session.mandates} go={navigate}/>
+          </Suspense>}
+        </section>}
         {availableGis&&<div hidden={active!=='gis-title'} className="agenda-panel office-module premium-map-route">
           <DeskPageHeader id="gis-title" title="Peta wilayah" kicker="Operasional" icon="pin"/>
           {active==='gis-title'&&<Suspense fallback={<DeskState kind="loading" title="Memuat peta…"/>}><GisPanel mandates={session.mandates}/></Suspense>}

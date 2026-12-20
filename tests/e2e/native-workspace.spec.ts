@@ -50,6 +50,13 @@ test('ruang kerja native menjaga warna sistem, navigasi, dan lembar modal',async
   await themeSheet.getByRole('radio',{name:'Gelap',exact:true}).press('Space')
   await expect(theme).toHaveAttribute('content','#191b1f')
   await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content','dark')
+  await page.evaluate(()=>{
+    localStorage.setItem('ayn-office-theme','light')
+    window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+  })
+  await expect(theme).toHaveAttribute('content','#ffffff')
+  await expect(themeSheet.getByRole('radio',{name:'Terang',exact:true})).toBeChecked()
+
   await themeSheet.getByRole('radio',{name:'Ikuti sistem',exact:true}).press('Space')
   await expect(theme).toHaveAttribute('content','#ffffff')
   await themeSheet.getByRole('button',{name:'Tutup panel'}).click()

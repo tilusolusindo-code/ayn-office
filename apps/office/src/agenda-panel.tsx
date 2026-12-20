@@ -12,7 +12,7 @@ import './native-agenda-tasks.css'
 import './desk-planning.css'
 import './premium-agenda.css'
 import {OfficeIcon} from './office-icon'
-import { agendaDayEntries, agendaInstant, agendaPeriod, agendaZone, dateInput, shiftDay } from './agenda-period'
+import { activeAgendaRanges, agendaDayEntries, agendaHasMarker, agendaInstant, agendaPeriod, agendaZone, dateInput, shiftDay } from './agenda-period'
 import type { AgendaPeriod } from './agenda-period'
 import {WorkspaceDetail} from './workspace-sheet'
 import { agendaMapMarkers } from './agenda-map-locations'
@@ -149,7 +149,8 @@ function AgendaList({endpoint,workspace,principal,from,to,first,next,period,date
   const [mapOpen,setMapOpen]=useState(false)
   const dateRange=agendaPeriod(date,'day')
   const visible=(page?.entries??[]).filter(entry=>visibility==='all'||entry.visibility===visibility)
-  const dayEntries=agendaDayEntries(visible.filter(entry=>status==='all'||entry.status===status),dateRange.start,dateRange.end)
+  const filtered=visible.filter(entry=>status==='all'||entry.status===status)
+  const dayEntries=agendaDayEntries(filtered,dateRange.start,dateRange.end)
   const hasMore=Boolean(page?.next)
   const coverageId=useId()
   const exportHint=useId()
@@ -252,7 +253,7 @@ function AgendaList({endpoint,workspace,principal,from,to,first,next,period,date
 
   return <div className="calendar-view" data-period={period}>
     {period!=='day'&&<section className="calendar-dates">
-      <CalendarGrid first={first} next={next} period={period} selected={date} entries={visible} notice={uncertain?coverageId:undefined} chooseDate={value=>{
+      <CalendarGrid first={first} next={next} period={period} selected={date} entries={filtered} notice={uncertain?coverageId:undefined} chooseDate={value=>{
         setDetail(undefined);setMapOpen(false);chooseDate(value)
       }}/>
       {uncertain&&<p className="calendar-partial" id={coverageId}>{uncertain}</p>}
@@ -321,14 +322,14 @@ function CalendarGrid({first,next,period,selected,entries,notice,chooseDate}:{
   const offset=period==='month'?(new Date(first+'T12:00Z').getUTCDay()+6)%7:0
   const begin=shiftDay(first,-offset)
   const today=dateInput(new Date())
-  const ranges=entries.filter(entry=>entry.status!=='cancelled').map(entry=>[Date.parse(entry.startsAt),Date.parse(entry.endsAt)] as const)
+  const ranges=activeAgendaRanges(entries)
   const days:string[]=[]
   for (let key=begin;key<next||days.length%7!==0;key=shiftDay(key,1)) days.push(key)
   return <div className="calendar-grid calendar-native-grid" data-period={period} aria-label={period==='month'?'Kalender bulanan':'Kalender mingguan'} aria-describedby={notice}>
     {days.slice(0,7).map(key=><span className="calendar-weekday" key={key}>{briefDay.format(agendaInstant(key+'T12:00'))}</span>)}
     {days.map(key=>{
       const {start,end}=agendaPeriod(key,'day')
-      const marked=ranges.some(([eventStart,eventEnd])=>eventStart<+end&&eventEnd>+start)
+      const marked=agendaHasMarker(ranges,start,end)
       return <button type="button" key={key} className="calendar-day" data-in-period={key>=first&&key<next}
         aria-current={key===today?'date':undefined} aria-pressed={key===selected}
         aria-label={fullDate.format(new Date(+start+12*3600000))+(marked?', ada agenda':'')} onClick={()=>chooseDate(key)}>
