@@ -17,6 +17,10 @@ AYN Office mendukung administrasi pimpinan, PA, tim inti, PORA, kepanitiaan, keu
 
 Gunakan data sintetis untuk demonstrasi. Publikasi, transaksi, voucher nyata dan pengaitan situs resmi memerlukan otorisasi sesuai ruang lingkupnya.
 
+## V2 dan V3
+
+V2 **Intelligent Office** memperluas alur kerja, pelaporan, pengelolaan dokumen dan kolaborasi. V3 **Executive OS** mengonsolidasikan Command Center, GIS, tata kelola dan pemulihan operasional. AI/providernya tidak diasumsikan aktif. [Blueprint rinci dan roadmap V2/V3](V2_V3_PRODUCT_ROADMAP.md) menetapkan milestone, prioritas, status, dependensi, dan acceptance criteria sekaligus batas rilisnya. Fondasi desain V1 dan semua gerbang manual tetap berlaku.
+
 ## Syarat rilis V1
 
 PWA installable di Android dan iPhone, Web Push dan integrasi Google Calendar wajib tersedia dan dikonfigurasi aktif pada rilis V1. Pengiriman Web Push tetap mengikuti izin browser dan preferensi pengguna. Koneksi Google Calendar tetap memerlukan persetujuan OAuth dari pemilik akun. Jalur implementasi, perlindungan data dan kriteria uji tercatat di [PWA, Notifikasi dan Kalender](PWA_NOTIFICATIONS_CALENDAR.md).
