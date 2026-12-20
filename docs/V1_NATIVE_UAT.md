@@ -13,7 +13,7 @@ Baseline `69e0e6d`: hasil UAT pemilik belum menerima desain final. Pemilik memin
 
 ## Bukti kandidat
 
-- Build profil PostgreSQL staging; bundle backend byte-for-byte sama. CSS startup 6.243 byte gzip (batas 6.500), JS 102.776 (batas 115.000).
+- Build profil PostgreSQL staging; bundle backend byte-for-byte sama. CSS startup 6.243 byte gzip (batas 6.500), JS 102.778 (batas 115.000).
 - Tes agenda fokus 1/1: urutan lintas malam di Jakarta dan eksklusi batas hari. Pengujian browser terfokus desktop/mobile: 24 skenario suite utama dan 2 tambahan akses/undangan. Retest hanya kelompok yang perlu koreksi selector/isolasi fixture, bukan backend audit. Modul nyata di staging masih menunggu UAT owner.
 - Pengiriman kandidat memakai MIME aset eksplisit dan penjaga outlet staging dari regresi Android. Data staging, token, integrasi provider dan cron tidak diubah.
 
@@ -22,3 +22,5 @@ Baseline `69e0e6d`: hasil UAT pemilik belum menerima desain final. Pemilik memin
 Buka dari Android/iPhone yang sudah dipakai. Jangan instal ulang kecuali diagnosis benar-benar mengharuskan. Cek bar sistem terang/gelap dan pemotongan/keyboard/safe area; logo gelap tetap; Agenda urut WIB serta detail; Tugas dari daftar ke detail; Keuangan dan Sekretariat dari ringkasan ke detail lalu ke formulir; Persetujuan hanya menampilkan formulir saat diminta; peta dapat digeser/diperbesar dan daftar tetap tersedia. Verifikasi dengan data sintetis. Satu balasan berisi perangkat, langkah dan hasil/masalah sudah cukup; persetujuan final tetap terpisah.
 
 [Checklist gerbang provider, scanner, dan histori](V1_OWNER_UAT.md) tidak berubah. Google dan Push nyata tetap memerlukan identitas/jendela uji; scanner perlu host privat Rp0; migrasi nyata memerlukan scope dan backup/restore. Tidak mengulang pemasangan PWA, Storage atau audit backend yang tidak terdampak.
+
+Pemeriksaan visual akhir menemukan teks pemilih buku berpotensi terpotong ketika dua dropdown tampil berdampingan. Pemilih sekarang ada di lembar terpisah, dengan nama buku aktif terbaca pada ringkasan; transaksi memakai tanda panah teks, bukan emoji. Retest Keuangan desktop dan mobile lulus 2/2 setelah perubahan tersebut.

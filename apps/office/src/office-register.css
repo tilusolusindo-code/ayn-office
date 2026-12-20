@@ -67,3 +67,12 @@
   .office-register .register-row-icon { width:36px; height:36px; }
 }
 
+
+.office-register .register-scope-button { display:flex; gap:10px; justify-content:space-between; align-items:center; width:100%; min-block-size:54px; text-align:start; padding:8px 11px; background:var(--office-soft); border-color:var(--office-line); border-radius:11px; }
+.register-scope-button > span:first-child { min-inline-size:0; display:grid; gap:2px; }
+.register-scope-button small { color:var(--office-muted); font-size:.75rem; }
+.register-scope-button strong { color:var(--office-ink); overflow-wrap:anywhere; }
+.register-scope-action { color:var(--office-accent); font-size:.79rem; white-space:nowrap; }
+.register-scope-fields { display:grid; gap:12px; margin-block-end:16px; }
+.register-scope-fields label { min-inline-size:0; display:grid; gap:6px; }
+.register-scope-fields select { inline-size:100%; }
