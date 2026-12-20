@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Review Codex dan opsi backup dari HP · 20 Desember 2026 WIB
+
+[Review 7d7b4c9 dan panduan HP](STAGING_BACKUP_PHONE_PATH.md): uji native sintetis diterima tanpa diulang. Hyperdrive aplikasi tidak dipakai untuk mengekspor backup; asal langsung tetap tidak dapat dijangkau oleh terminal Dot. Penyelesaian memerlukan rute Session Pooler yang benar dan unduhan Storage melalui sesi pemilik. Gerbang backup aktual serta runtime tetap terbuka. Tidak mengubah skor, staging, atau production.
+
 ## Pembagian Codex/Dot dan gerbang staging v6 · 20 Desember 2026 WIB
 
 [Handoff promosi](STAGING_PROMOTION_HANDOFF.md): Codex menangani backup aktual PostgreSQL/Storage dan restore terisolasi di branch tersendiri. Dot mengunci receipt v6 pada dua identitas PostgreSQL yang teramati (`session_user`, `current_user`) dan membedakan login aplikasi dari grup grant NOLOGIN. Delapan tes perubahan lulus; tidak mengulang suite aplikasi atau backup. Artefak `b435310` tidak berubah. Promosi tetap menunggu bukti restore aktual dan probe autentik; staging `3e206fe`, production **NO-GO**.
