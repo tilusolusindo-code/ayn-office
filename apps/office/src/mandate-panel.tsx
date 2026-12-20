@@ -38,10 +38,15 @@ function MandateList({ mandate, onHandover }: MandatePanelProps) {
 
   useEffect(() => {
     const controller = new AbortController()
-    const query = after ? '?' + new URLSearchParams({ after }) : ''
+    const query = new URLSearchParams({includeSummary:'yes',...(after?{after}:{})})
     void (async () => {
       try {
-        const response = await fetch(path + query, { cache: 'no-store', signal: controller.signal })
+        const options={cache:'no-store',signal:controller.signal} as const
+        let response = await fetch(path+'?'+query,options)
+        // Individual workers can still be on the legacy request contract during handoff.
+        if(response.status===400&&!controller.signal.aborted){
+          response=await fetch(path+(after?'?'+new URLSearchParams({after}):''),options)
+        }
         if (!response.ok) throw new Error('Mandates unavailable')
         const next = delegatedMandateList.parse(await response.json())
         if (!controller.signal.aborted) {setAsOf(next.summary ? Date.parse(next.summary.observedAt) : Date.now());setPage(next)}

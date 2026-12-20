@@ -55,14 +55,18 @@ it('counts all authorized direct active mandates before pagination, excluding ot
     const env={APP_MODE:'development',ACCESS_TEAM_DOMAIN:'fixture.cloudflareaccess.com',ACCESS_AUDIENCE:'a'.repeat(64)}
     const headers={'Cf-Access-Jwt-Assertion':owner.subject,Cookie:sessionCookie+'='+token}
     const path=(mandate:string)=>'/api/v1/access/delegation/'+mandate+'/mandates'
-    const first=await router.request(path('fixture-root'),{headers},env)
+    const legacy=await router.request(path('fixture-root'),{headers},env)
+    expect(legacy.status).toBe(200)
+    expect(Object.keys(await legacy.json()).sort()).toEqual(['entries','next'])
+    expect((await router.request(path('fixture-root')+'?includeSummary=yes&includeSummary=yes',{headers},env)).status).toBe(400)
+    const first=await router.request(path('fixture-root')+'?includeSummary=yes',{headers},env)
     expect(first.status).toBe(200)
     expect(first.headers.get('Cache-Control')).toBe('no-store')
     const page=delegatedMandateList.parse(await first.json())
     expect(page.entries).toHaveLength(20)
     expect(page.next).toBe('fixture-child-20')
     expect(page.summary).toEqual({observedAt:new Date(second*1000).toISOString(),active:25,endingWithin7Days:1,endingWithin30Days:2})
-    const secondPage=await router.request(path('fixture-root')+'?after=fixture-child-20',{headers},env)
+    const secondPage=await router.request(path('fixture-root')+'?after=fixture-child-20&includeSummary=yes',{headers},env)
     const last=delegatedMandateList.parse(await secondPage.json())
     expect(last.entries).toHaveLength(5)
     expect(last.next).toBeNull()

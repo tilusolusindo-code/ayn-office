@@ -1,5 +1,12 @@
 # Development Handoff
 
+## Koreksi regresi · kompatibilitas daftar mandat
+
+Klien yang tidak meminta ringkasan kembali menerima bentuk lama `{entries,next}`. Klien PostgreSQL yang memintanya dengan `includeSummary=yes` mendapatkan ringkasan 7/30 hari bila tersedia; nilai ini tidak digeneralisasi menjadi total anggota. UI bisa kembali sekali ke bentuk lama jika Worker versi lebih lama menolak parameter tersebut. D1 tetap bisa melayani daftar tanpa ringkasan. Otorisasi dan `no-store` tidak berubah.
+
+Uji integrasi PostgreSQL yang sebelumnya menemukan bentuk lama berubah kini lulus saat ditargetkan; uji kesinambungan mandat juga lulus pada pemeriksaan terisolasi. Empat Chromium desktop/seluler membuktikan mode opt-in dan fallback. Pemeriksaan ini bukan sign-off atau UAT staging. Matriks tetap **58/85 (68%)**, production **NO-GO**.
+
+
 ## Completion Sprint · penerimaan kolaborasi manual V2-08
 
 **58/85 (68%)**. Uji native Worker/PGlite baru membuktikan alur komite PORA dua divisi: pimpinan event melihat roster berizin; ketua divisi mengirim undangan anggota dengan mandat yang diwarisi; penerima yang tepat membuat sesi dan hanya melihat lingkupnya. Divisi sejawat, event lain dan pemilihan mandat yang tidak sah ditolak; si penerbit dan tindakan tercatat di audit. Alur ini melengkapi bukti Tugas tim, keputusan manual dan disposisi Sekretariat. 1 tes Worker/PostgreSQL, lint dan typecheck lulus. V2-08 selesai lokal; perutean otomatis dan UAT staging lintas peran tetap terbuka.

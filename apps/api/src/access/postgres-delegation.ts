@@ -150,7 +150,7 @@ export function postgresDelegation(db:TransactionClient & QueryClient,identity:A
         activeUntil: row.active_until === null ? null : utc(row.active_until) } : null
     },
 
-    async listMandates(after?:string):Promise<DelegatedMandateList|null> {
+    async listMandates(after?:string,includeSummary=false):Promise<DelegatedMandateList|null> {
       const row=await first<{page:MandateRow[];observed_at:number|string;active:number;week:number;month:number}>(`
         , clock AS (SELECT ${now} AS observed_at),
         direct AS (
@@ -169,12 +169,12 @@ export function postgresDelegation(db:TransactionClient & QueryClient,identity:A
           SELECT count(*)::int AS active,
             count(*) FILTER (WHERE expires_at<=clock.observed_at+7*86400)::int AS week,
             count(*) FILTER (WHERE expires_at<=clock.observed_at+30*86400)::int AS month
-          FROM direct
-        ) totals`,[after??null,pageSize+1])
+          FROM direct WHERE $7::text='yes'
+        ) totals`,[after??null,pageSize+1,includeSummary?'yes':'no'])
       if (!row) return null
       const entries=row.page.slice(0,pageSize).map(({expires_at,...entry})=>({...entry,expiresAt:utc(expires_at)}))
       return {entries,next:row.page.length>pageSize ? entries.at(-1)!.id : null,
-        summary:{observedAt:utc(row.observed_at),active:row.active,endingWithin7Days:row.week,endingWithin30Days:row.month}}
+        ...(includeSummary?{summary:{observedAt:utc(row.observed_at),active:row.active,endingWithin7Days:row.week,endingWithin30Days:row.month}}:{})}
     },
 
     async issue(input:DelegatedInvitationCreate,poraEvent:string|null=null) {

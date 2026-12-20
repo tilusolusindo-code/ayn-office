@@ -1,6 +1,7 @@
 import { API_V1, delegatedHandoverContinuity, delegatedInvitationCreate, delegatedInvitationsQuery, delegatedMandateHandover, delegatedMandateRenewal, delegationId, delegationScopesQuery } from '@ayn/contracts'
 import type { DelegatedHandoverContinuity } from '@ayn/contracts'
 import { Hono } from 'hono'
+import { z } from 'zod'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
 import type {WorkerBindings} from '../env'
@@ -10,11 +11,14 @@ import { createAccessVerifier } from './identity'
 import type { AccessIdentity } from './identity'
 import { delegationRepository } from './delegation-repository'
 
-type DelegationRepository = ReturnType<typeof delegationRepository> & {
+type LegacyDelegationRepository = ReturnType<typeof delegationRepository>
+type DelegationRepository = Omit<LegacyDelegationRepository,'listMandates'> & {
+  listMandates(after?:string, includeSummary?:boolean): ReturnType<LegacyDelegationRepository['listMandates']>
   handoverContinuity?(id: string): Promise<DelegatedHandoverContinuity | null>
 }
 type DelegationEnv = AccessEnv & { Variables: { delegation: DelegationRepository } }
 const base = `${API_V1}/access/delegation/:mandateId`
+const mandateListQuery=delegationScopesQuery.extend({includeSummary:z.literal('yes').optional()})
 
 type Repositories = (env:WorkerBindings,identity:AccessIdentity,hash:string,mandate:string)=>DelegationRepository
 
@@ -96,10 +100,15 @@ export function delegationRoutes(
     context.header('Cache-Control', 'no-store')
     await next()
   }, authorize, async (context) => {
-    const page = delegationScopesQuery.safeParse(context.req.query())
-    if (!page.success) return context.json({ error: { code: 'invalid_request' } }, 400)
-    const mandates = await context.var.delegation.listMandates(page.data.after)
-    return mandates ? context.json(mandates) : context.json({ error: { code: 'not_found' } }, 404)
+    const params = new URL(context.req.url).searchParams
+    const query = Object.fromEntries(params)
+    const page = mandateListQuery.safeParse(query)
+    if (!page.success || params.size !== Object.keys(query).length) return context.json({ error: { code: 'invalid_request' } }, 400)
+    const includeSummary=page.data.includeSummary==='yes'
+    const mandates = await context.var.delegation.listMandates(page.data.after,includeSummary)
+    if (!mandates) return context.json({ error: { code: 'not_found' } }, 404)
+    const {entries,next,summary}=mandates
+    return context.json({entries,next,...(includeSummary&&summary?{summary}:{})})
   })
 
   router.patch(`${base}/mandates/:childId`, authorize, limit, async (context) => {
