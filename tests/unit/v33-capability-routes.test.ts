@@ -36,16 +36,17 @@ it('requires explicit release, current mandate and native ordered migrations bef
     const router=v33CapabilityRoutes(verify,()=>db,()=>true)
     const off=v33CapabilityRoutes(verify,()=>{throw new Error('Disabled path cannot use database')})
     const p=(mandate:Actor)=>'/api/v1/workspaces/w/v33-capabilities?mandateId='+mandate
-    const req=(persona:Actor,mandate:Actor=persona)=>router.request(p(mandate),{
+    const req=(persona:Actor,mandate:Actor=persona,binding=false)=>router.request(p(mandate),{
       headers:{'Cf-Access-Jwt-Assertion':persona,Cookie:sessionCookie+'='+raw(persona)},
-    },env)
-    const get=async(a:Actor)=>v33CapabilitiesResponse.parse(await (await req(a)).json())
+    },{...env,...(binding?{ENABLE_POSTGRES_STAGING_CAMPAIGN_LOCATION_BINDING:'true'}:{})})
+    const get=async(a:Actor,binding=false)=>v33CapabilitiesResponse.parse(await (await req(a,a,binding)).json())
 
     expect((await off.request(p('owner'),undefined,env)).status).toBe(404)
     expect((await router.request(p('owner'),undefined,{...env,APP_MODE:'production'})).status).toBe(404)
     expect((await router.request(p('owner'),undefined,env)).status).toBe(401)
     await db.exec('SET ROLE ayn_staging_iam_agenda')
     expect(await get('owner')).toEqual(masked)
+    expect(await get('owner',true)).toEqual(masked)
     await db.exec('RESET ROLE')
     const slice=names.filter(n=>Number(n.slice(0,4))>=38&&Number(n.slice(0,4))<=45)
     expect(slice.map(n=>n.slice(0,4))).toEqual(['0038','0039','0040','0041','0042','0043','0044','0045'])
@@ -57,6 +58,16 @@ it('requires explicit release, current mandate and native ordered migrations bef
     expect(await get('cashier')).toEqual({...masked,annualCash:true})
     expect((await req('outside')).status).toBe(404)
     expect((await req('pa','owner')).status).toBe(404)
+    expect((await get('owner',true)).campaignLocationBinding).toBeUndefined()
+    await db.exec('RESET ROLE')
+    const later=names.filter(n=>Number(n.slice(0,4))>=46&&Number(n.slice(0,4))<=47)
+    expect(later.map(n=>n.slice(0,4))).toEqual(['0046','0047'])
+    for(const file of later)await db.exec(await readFile(new URL(file,dir),'utf8'))
+    await db.exec('SET ROLE ayn_staging_iam_agenda')
+    expect((await get('owner')).campaignLocationBinding).toBeUndefined()
+    expect((await get('owner',true)).campaignLocationBinding).toBe(true)
+    expect((await get('pa',true)).campaignLocationBinding).toBeUndefined()
+    expect((await get('lead',true)).campaignLocationBinding).toBeUndefined()
     await db.exec('RESET ROLE')
     await db.query('UPDATE ayn_office.sessions SET revoked_at=$1 WHERE subject=$2',[1,'pa'])
     await db.exec('SET ROLE ayn_staging_iam_agenda')

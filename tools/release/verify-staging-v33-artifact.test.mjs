@@ -26,20 +26,20 @@ const config=()=>({
 })
 const source={
   sourceCommit:'e'.repeat(40),
-  migrations:Object.fromEntries(stagingV33MigrationNames.map((name,i)=>[name,String(i+1).repeat(64)])),
+  migrations:Object.fromEntries(stagingV33MigrationNames.map((name,i)=>[name,(i+1).toString(16).repeat(64)])),
 }
 const isoNow='2026-12-20T08:00:00.000Z'
 const now=Date.parse(isoNow)
 const receipt=()=>({
-  version:4,sourceCommit:source.sourceCommit,observedAt:isoNow,migrations:{...source.migrations},
+  version:5,sourceCommit:source.sourceCommit,observedAt:isoNow,migrations:{...source.migrations},
   migrationOrder:[...stagingV33MigrationNames],
   target:{
     environment:'private-staging',worker:'ayn-office-postgres-staging',hyperdriveId:'150d76123c9341019f239602b89a05c0',
     supabaseProject:'nscbitmsewmixfcojaka',applicationRole:'ayn_staging_iam_agenda',
   },
-  controls:{catalogProbeReadOnly:true,noProductionChanges:true,noHistoricalOrRealDataImport:true,noRoleEscalation:true,cashClassificationPublishDisabled:true,gisCatalogObservationCaptureDisabled:true},
+  controls:{catalogProbeReadOnly:true,noProductionChanges:true,noHistoricalOrRealDataImport:true,noRoleEscalation:true,cashClassificationPublishDisabled:true,gisCatalogObservationCaptureDisabled:true,campaignEntryCatalogBindingDisabled:true},
   capabilities:{campaignRegister:true,annualCashClassification:true,gisCatalogActivityCounts:true,annualAgendaLifecycle:true,
-    campaignSourceLinks:true,annualAgendaDownloadAudit:true,annualCashClassificationPreview:true,campaignPlanSupersession:true,gisCatalogObservationSchemaAndGrants:true},
+    campaignSourceLinks:true,annualAgendaDownloadAudit:true,annualCashClassificationPreview:true,campaignPlanSupersession:true,gisCatalogObservationSchemaAndGrants:true,campaignEntryCatalogBindingSchemaAndGrants:true},
 })
 const verify=(candidate=config(),data=receipt(),trustedSource=source)=>verifyStagingV33Artifact(candidate,access,trustedSource,data,now)
 
@@ -93,7 +93,9 @@ test('rejects forged variants, stale receipts, replaced SQL checksums, missing f
     [{capabilities:{...base.capabilities,campaignPlanSupersession:false}},'capability-or-safety-evidence-incomplete'],
     [{capabilities:{...base.capabilities,gisCatalogObservationSchemaAndGrants:false}},'capability-or-safety-evidence-incomplete'],
     [{controls:{...base.controls,gisCatalogObservationCaptureDisabled:false}},'capability-or-safety-evidence-incomplete'],
-    [{version:3},'invalid-migration-receipt'],
+    [{capabilities:{...base.capabilities,campaignEntryCatalogBindingSchemaAndGrants:false}},'capability-or-safety-evidence-incomplete'],
+    [{controls:{...base.controls,campaignEntryCatalogBindingDisabled:false}},'capability-or-safety-evidence-incomplete'],
+    [{version:4},'invalid-migration-receipt'],
     [{capabilities:{...base.capabilities,campaignSourceLinks:false}},'capability-or-safety-evidence-incomplete'],
     [{capabilities:{...base.capabilities,cashProofVerified:true}},'capability-or-safety-evidence-incomplete'],
   ]) assert.ok(verify(config(),{...base,...changes}).checks.includes(reason),reason)
@@ -133,4 +135,10 @@ test('the observation capture opt-in is not authorized by the promotion receipt'
   const cfg=config()
   cfg.env.ENABLE_POSTGRES_STAGING_GIS_OBSERVATIONS={type:'text',value:'true'}
   assert.ok(verify(cfg,receipt()).checks.includes('gis-observation-capture-must-remain-disabled'))
+})
+
+test('the campaign entry binding opt-in is not authorized by the promotion receipt',()=>{
+  const cfg=config()
+  cfg.env.ENABLE_POSTGRES_STAGING_CAMPAIGN_LOCATION_BINDING={type:'text',value:'true'}
+  assert.ok(verify(cfg,receipt()).checks.includes('campaign-entry-catalog-binding-must-remain-disabled'))
 })

@@ -1,6 +1,6 @@
 # V3.3: kandidat runtime PostgreSQL, belum dipromosikan
 
-**Kandidat terbaru:** 0038–0046, receipt staging **v4**. Verifier mensyaratkan bukti schema/grant observasi GIS dari probe baca-saja terpisah dan `gisCatalogObservationCaptureDisabled:true`. Tolak flag capture (termasuk bila ada di artifact) dan receipt versi lama. Layout shadow `postgres-v33-0038-0046` memerlukan dua belas tabel native kosong. Pembahasan v2/v3 di bawah merupakan histori checkpoint, bukan kontrak promosi HEAD.
+**Kandidat terbaru:** 0038–0047, receipt staging **v5**. Verifier mensyaratkan bukti schema/grant GIS dan pengaitan Campaign dari probe baca-saja terpisah; `gisCatalogObservationCaptureDisabled:true` serta `campaignEntryCatalogBindingDisabled:true` wajib. Tolak flag tulis dalam artefak promosi dan receipt versi lama. Shadow `postgres-v33-0038-0047` memerlukan tiga belas tabel native kosong. Pembahasan receipt v2/v3/v4 di bawah adalah histori checkpoint, bukan kontrak promosi HEAD.
 
 - **Target source:** branch integrasi terpisah, profil Worker development PostgreSQL. `AYN_STAGING_V33` absent/false secara default. Jangan menyisipkan API fixture atau berpindah ke D1/R2. Compile lokal dengan flag true membuktikan bundling, bukan aplikasi migrasi cloud. Profil production tidak memasang route ini.
 - **Migrasi:** 0038 Campaign registry/plan/audit, 0039 klasifikasi kas baca-saja, 0040 counter katalog GIS SECURITY INVOKER, 0041 arsip Annual Agenda append-only. Aplikasikan dahulu pada DB disposable/restore uji serta review ulang role/grants/constraint, lalu hanya staging yang disetujui dan terisolasi, setelah gerbang kandidat terakhir. Jangan mengisi histori tanpa bukti.
@@ -46,3 +46,7 @@ Jalankan [SQL probe](../tools/release/staging-v33-catalog-probe.sql) dalam trans
 ## Paginasi LPJ dan konteks PORA Campaign
 
 [Lihat kontrak LPJ](V33_PORA_COVERAGE_PAGING.md) dan [kontrak integrasi](CODEX_FRONTEND_API_HANDOFF.md#lanjutan-cakupan-lpj-dan-konteks-pora). Keduanya tidak mengubah skema dan hanya terpasang pada profil development dengan V3.3 diaktifkan. Tidak mengaktifkan sumber data, penulisan API, jadwal atau provider baru. Verifikasi RLS dan skema tetap diperlukan sebelum promosi.
+
+## Pengaitan katalog 0047
+
+[Lihat kontrak Campaign](V33_CAMPAIGN_ENTRY_CATALOG_BINDING.md). Jalur ini hanya dibuka dengan dua opt-in pada lingkungan sintetis yang diizinkan; saat ini promosi staging memerlukan flag pengaitan tetap mati. `campaign_entry_catalog_bindings` adalah histori native target-only ke-13; gunakan rollback kode/flag sambil mempertahankan audit, bukan reverse data. Probe staging baca-saja memeriksa lookup dan fungsi konfirmasi, SELECT kolom yang diizinkan, tidak ada direct INSERT, serta RLS/grant. Tidak memberikan hak aktivasi, verified-visit claim atau izin migrasi cloud.

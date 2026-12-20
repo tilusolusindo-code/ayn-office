@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { auditHistoryInventory, inspectSyntheticInventory, nativeHistoryLayout, nativeHistoryTables, nativeSupersessionHistoryLayout, nativeSupersessionHistoryTables, nativeGisObservationHistoryLayout, nativeGisObservationHistoryTables } from '../../database/postgres/history-inventory.mjs'
+import { auditHistoryInventory, inspectSyntheticInventory, nativeHistoryLayout, nativeHistoryTables, nativeSupersessionHistoryLayout, nativeSupersessionHistoryTables, nativeGisObservationHistoryLayout, nativeGisObservationHistoryTables, nativeEntryBindingHistoryLayout, nativeEntryBindingHistoryTables } from '../../database/postgres/history-inventory.mjs'
 import { digestCutoverManifest, inspectHistoryCutoverEvidence } from '../../database/postgres/history-cutover-preflight.mjs'
 
 const names=["workspaces", "identities", "mandates", "invitations", "sessions", "access_events", "access_divisions", "access_audit", "access_notifications", "agenda_entries", "agenda_audit", "agenda_google_sync", "google_agenda_decisions", "google_agenda_reviews", "google_calendar_audit", "google_calendar_candidates", "google_calendar_connections", "google_calendar_imports", "google_calendar_pull", "google_oauth_states", "team_tasks", "team_task_attachments", "team_task_attachment_audit", "team_task_audit", "team_task_checklist", "team_checklist_audit", "team_task_comments", "team_task_comment_audit", "team_task_comment_notifications", "team_task_notifications", "team_task_transfers", "approval_audit", "approval_notifications", "approval_requests", "pora_division_audit", "pora_event_access_closures", "pora_event_audit", "pora_event_report_audit", "pora_event_reports", "pora_events", "pora_program_audit", "pora_programs", "pora_report_exports", "pora_report_finance_snapshots", "finance_budget_audit", "finance_budget_exports", "finance_budget_lines", "finance_entries", "finance_entry_audit", "finance_export_audit", "finance_proof_reads", "finance_proofs", "archive_attachment_reads", "archive_attachments", "secretariat_document_exports", "secretariat_document_versions", "secretariat_letter_audit", "secretariat_letters", "cms_draft_revisions", "cms_snapshot_exports", "commerce_demo_gifts", "commerce_demo_orders", "push_browser_subscriptions", "push_demo_deliveries", "push_demo_devices", "push_demo_preferences", "demo_operator_audit", "demo_seed_registry"]
@@ -114,7 +114,8 @@ const nativeFixture=(layout=nativeHistoryLayout)=>{
   const e=fixture()
   e.version=3
   e.targetLayout=layout
-  const tables=layout===nativeGisObservationHistoryLayout?nativeGisObservationHistoryTables
+  const tables=layout===nativeEntryBindingHistoryLayout?nativeEntryBindingHistoryTables
+    :layout===nativeGisObservationHistoryLayout?nativeGisObservationHistoryTables
     :layout===nativeSupersessionHistoryLayout?nativeSupersessionHistoryTables:nativeHistoryTables
   for(const name of tables)e.shadow.tables[name]={rows:0,digest:digestCutoverManifest([])}
   return e
@@ -201,4 +202,16 @@ test('0046 never overwrites retained GIS observations during cutover',()=>{
     {requiredTargetLayout:nativeGisObservationHistoryLayout}).blockers,[{code:'unreviewed-or-unexpected-target-layout'}])
   e.shadow.tables.gis_catalog_observations={rows:1,digest:sha('a')}
   assert.deepEqual(inspect(e).blockers,[{code:'native-shadow-history-not-empty-preserve-separately',table:'gis_catalog_observations'}])
+})
+
+test('0047 keeps each native entry binding out of old history import and refuses overwrite',()=>{
+  const e=nativeFixture(nativeEntryBindingHistoryLayout)
+  assert.deepEqual(inspectHistoryCutoverEvidence(e,{requiredTargetLayout:nativeEntryBindingHistoryLayout}),{
+    status:'evidence-aligned-not-authorized',
+    tables:{source:68,shadow:79,boundedOperational:4,archiveOnlyGoogle:6,nativeTargetOnly:13},blockers:[],
+  })
+  assert.deepEqual(inspectHistoryCutoverEvidence(nativeFixture(nativeGisObservationHistoryLayout),
+    {requiredTargetLayout:nativeEntryBindingHistoryLayout}).blockers,[{code:'unreviewed-or-unexpected-target-layout'}])
+  e.shadow.tables.campaign_entry_catalog_bindings={rows:1,digest:sha('a')}
+  assert.deepEqual(inspect(e).blockers,[{code:'native-shadow-history-not-empty-preserve-separately',table:'campaign_entry_catalog_bindings'}])
 })

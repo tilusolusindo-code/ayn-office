@@ -1,6 +1,6 @@
 # Cutover histori V1: bukti offline dan arah pemulihan
 
-**Layout kandidat terbaru: `postgres-v33-0038-0046`.** Gunakan `AYN_HISTORY_EXPECTED_TARGET_LAYOUT=postgres-v33-0038-0046` untuk membedakannya dari checkpoint 0044 dan 0045. `gis_catalog_observations` adalah histori native target-only ke-12. Jika sudah ada observasi, tunjukkan backup/restore terpisah; jangan kosongkan untuk meloloskan gate. Skema/receipt sintetis bukan izin cutover data nyata.
+**Layout kandidat terbaru: `postgres-v33-0038-0047`.** Gunakan `AYN_HISTORY_EXPECTED_TARGET_LAYOUT=postgres-v33-0038-0047`; jangan ditukar dengan 0044, 0045 atau 0046. `campaign_entry_catalog_bindings` adalah histori native target-only ke-13, termasuk observasi GIS sebagai tabel ke-12. Jika sudah ada catatan native, siapkan backup/restore terpisah; jangan dihapus untuk meloloskan gate. Skema/receipt sintetis bukan izin cutover data nyata.
 
 Dokumen ini bukan izin mengubah data atau merilis production. Jangan gunakan
 data nyata tanpa persetujuan terpisah atas sistem sumber, cakupan, waktu,

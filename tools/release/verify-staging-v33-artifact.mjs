@@ -8,6 +8,7 @@ import { verifyStagingBaselineArtifact } from './verify-staging-baseline-artifac
 
 const flag='ENABLE_POSTGRES_STAGING_V33'
 const captureFlag='ENABLE_POSTGRES_STAGING_GIS_OBSERVATIONS'
+const bindingFlag='ENABLE_POSTGRES_STAGING_CAMPAIGN_LOCATION_BINDING'
 export const stagingV33MigrationNames=Object.freeze([
   '0038_campaign_register_runtime.sql',
   '0039_annual_cash_classification.sql',
@@ -18,6 +19,7 @@ export const stagingV33MigrationNames=Object.freeze([
   '0044_annual_cash_classification_preview.sql',
   '0045_campaign_plan_supersession.sql',
   '0046_gis_catalog_observations.sql',
+  '0047_campaign_entry_catalog_bindings.sql',
 ])
 const stage=Object.freeze({
   environment:'private-staging',
@@ -27,9 +29,9 @@ const stage=Object.freeze({
   applicationRole:'ayn_staging_iam_agenda',
 })
 const capabilities=Object.freeze(['campaignRegister','annualCashClassification','gisCatalogActivityCounts','annualAgendaLifecycle',
-  'campaignSourceLinks','annualAgendaDownloadAudit','annualCashClassificationPreview','campaignPlanSupersession','gisCatalogObservationSchemaAndGrants'])
+  'campaignSourceLinks','annualAgendaDownloadAudit','annualCashClassificationPreview','campaignPlanSupersession','gisCatalogObservationSchemaAndGrants','campaignEntryCatalogBindingSchemaAndGrants'])
 const controls=Object.freeze(['catalogProbeReadOnly','noProductionChanges','noHistoricalOrRealDataImport','noRoleEscalation',
-  'cashClassificationPublishDisabled','gisCatalogObservationCaptureDisabled'])
+  'cashClassificationPublishDisabled','gisCatalogObservationCaptureDisabled','campaignEntryCatalogBindingDisabled'])
 const expectedReceiptFields=['version','sourceCommit','observedAt','target','migrationOrder','migrations','capabilities','controls']
 const record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)
 const exact=(value,names)=>record(value)&&Object.keys(value).length===names.length&&names.every(name=>Object.hasOwn(value,name))
@@ -53,13 +55,14 @@ export function verifyStagingV33Artifact(config,expectedAccess,expectedSource,re
   }
   // This candidate receipt never authorizes enabling the separate capture opt-in.
   if (Object.hasOwn(config?.env??{},captureFlag)) checks.push('gis-observation-capture-must-remain-disabled')
+  if (Object.hasOwn(config?.env??{},bindingFlag)) checks.push('campaign-entry-catalog-binding-must-remain-disabled')
   const baseline=record(config?.env)?{
     ...config,
     env:Object.fromEntries(Object.entries(config.env).filter(([key])=>key!==flag)),
   }:config
   checks.push(...verifyStagingBaselineArtifact(baseline,expectedAccess).checks)
 
-  if (!exact(receipt,expectedReceiptFields)||receipt.version!==4) {
+  if (!exact(receipt,expectedReceiptFields)||receipt.version!==5) {
     return {status:'blocked',checks:[...checks,'invalid-migration-receipt']}
   }
   if (!exact(expectedSource,['sourceCommit','migrations'])||!code(expectedSource.sourceCommit,40)

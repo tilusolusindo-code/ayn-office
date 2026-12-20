@@ -279,7 +279,8 @@ function ScopedCampaignNativeSlot({eligible,preferred,active}:{
     {active&&capability.loading?<DeskState kind="loading" title="Memeriksa izin kampanye…"/>:active&&capability.page?.campaign&&
       <Suspense fallback={<DeskState kind="loading" title="Memuat register…"/>}>
         <CampaignRuntimePanel key={mandate.id} mandate={mandate} enabled
-          supportsPlanSupersession={capability.page.campaignPlanSupersession===true}/>
+          supportsPlanSupersession={capability.page.campaignPlanSupersession===true}
+          supportsLocationBinding={capability.page.campaignLocationBinding===true}/>
       </Suspense>}
   </section>
 }

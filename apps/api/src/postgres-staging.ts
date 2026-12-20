@@ -15,6 +15,7 @@ import {nativeSnapshotReadinessRoutes} from './analytics/native-snapshot-readine
 import {catalogObservationRoutes} from './gis/catalog-observation-routes'
 import {campaignRuntimeAreaCoverageRoutes} from './campaign/campaign-area-coverage-runtime-routes'
 import {campaignRuntimePoraContextRoutes} from './campaign/campaign-runtime-pora-context-routes'
+import {campaignCatalogBindingRoutes} from './campaign/campaign-catalog-binding-routes'
 import {annualAgendaRuntimeRoutes} from './analytics/annual-agenda-runtime-routes'
 import {executiveBriefingRoutes} from './analytics/executive-briefing-routes'
 import {productionEnvironment, type PostgresProductionBindings} from './postgres-production-policy'
@@ -162,6 +163,8 @@ export function createPostgresStaging(
     app.route('/',campaignRuntimeReconciliationRoutes(requestIdentity,database,enableV33))
     app.route('/',campaignRuntimeAreaCoverageRoutes(requestIdentity,database,enableV33))
     app.route('/',campaignRuntimePoraContextRoutes(requestIdentity,database,enableV33))
+    app.route('/',campaignCatalogBindingRoutes(requestIdentity,database,env=>
+      enableV33(env)&&env.ENABLE_POSTGRES_STAGING_CAMPAIGN_LOCATION_BINDING==='true'))
     app.route('/',campaignRuntimeSupersessionRoutes(requestIdentity,(env,_identity,_hash,mandate)=>
       postgresCampaignSupersession(scopedDatabase(env,mandate)),enableV33))
     app.route('/',campaignRuntimeSourceLinksRoutes(requestIdentity,(env,_identity,_hash,mandate)=>

@@ -113,3 +113,5 @@ Dilarang meneruskan Cookie/Access JWT browser nyata ke fixture atau memasang rou
 - C01: `GET /api/v1/workspaces/:workspaceId/mandates/:mandateId/campaigns/:campaignId/pora-context` tanpa query. Shape `runtimeCampaignPoraContext` hanya event native yang sudah tertaut dan katalog sintetis yang saat ini diizinkan. Jangan gunakan sebagai lokasi realisasi, indeks historis, atau input C03. Tanpa pemetaan atau izin respons 404.
 
 Panel readiness native memuat GET status secara on-demand setelah daftar arsip native tersedia. Tanggal bisnis berarti hari WIB sebelumnya hingga tengah malam tanggal pilihan. Tidak mengaktifkan job dan tidak menampilkan angka histori atau publikasi yang belum terbukti.
+
+0047: bila server mengirim `campaignLocationBinding:true`, tampilkan pengaitan hanya untuk mandat Pimpinan. [GET/POST location-binding](V33_CAMPAIGN_ENTRY_CATALOG_BINDING.md) memakai request ID tetap saat hasil belum diketahui dan versi BIGINT sebagai **string**. Jangan mengganti C03 atau menyamakan catatan dengan realisasi. Capability yang tidak ada tetap berarti fitur tidak ditawarkan.

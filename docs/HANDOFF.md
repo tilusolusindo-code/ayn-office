@@ -1,5 +1,12 @@
 # Development Handoff
 
+## Completion Sprint · 0047 pengaitan katalog per entri Campaign
+
+0047 menyimpan satu pengaitan katalog PORA sintetis yang sudah tertaut, setelah Pimpinan meninjau dan mengonfirmasi rencana aktif. PostgreSQL memeriksa ulang sumber, versi BIGINT tanpa pembulatan, scope dan status; menulis stempel waktu serta audit sendiri. Ulangan memakai ID yang sama, stale review harus ditinjau ulang, sumber tidak berubah. UI membedakan katalog kini dan catatan konfirmasi; bukan bukti kunjungan dan bukan input C03. [Kontrak](V33_CAMPAIGN_ENTRY_CATALOG_BINDING.md). Rute dan capability terpisah, default OFF; promosi kandidat sengaja menolak flag tulis.
+
+Bukti: 5 tes capability/HTTP/PGlite termasuk Worker sebenarnya dan BIGINT di atas batas JS, 21 tes probe/preflight, 2 Chromium desktop/mobile, typecheck, lint dan build. Latihan 0047 menjaga 48 tabel legacy, 5 objek, 13 tabel target-only dan rollback DB/file; startup 112.065 B JS / 6.279 B CSS gzip. Receipt v5 dan layout shadow 0047 mencakup 13 tabel native target-only. Catatan yang sudah ada perlu preserve/restore terpisah, bukan truncation. Matriks tetap **53/85 (62%)**; C01 tetap parsial untuk cakupan semua sumber dan pemeriksaan staging. Staging masih pada `3e206fe`, tidak melakukan migrasi cloud, mengaktifkan Cron atau mengubah production/Rekhastha.
+
+
 ## Completion Sprint · panel kesiapan snapshot native
 
 A10/A11: Laporan Eksekutif membaca status sumber native hanya ketika panel dibuka dengan mandat dan tanggal bisnis WIB terpilih. Panel tampil setelah daftar arsip native berhasil dimuat, menyebut 03.00/06.00 WIB sebagai batas rancangan, menampilkan bukti yang masih kurang, dan tidak mengeluarkan angka historis atau menyatakan publikasi/Cron berjalan. Dua Chromium desktop/mobile menguji tidak ada prefetch, pilihan tanggal/mandat tepat, 401/404/503, coba lagi, dan panel hilang ketika rute native ditutup. Typecheck/lint terfokus lulus; tidak ada migrasi, layanan aktif atau deployment. A10/A11 tetap parsial.

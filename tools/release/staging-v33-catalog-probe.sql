@@ -6,7 +6,8 @@ WITH expected_relations(name) AS (
   VALUES ('campaign_registers'),('campaign_register_plans'),('campaign_register_audit'),
     ('finance_annual_cash_classifications'),('annual_agenda_drafts'),('annual_agenda_review_requests'),
     ('annual_agenda_reviews'),('annual_agenda_finals'),('campaign_register_source_links'),
-    ('annual_agenda_download_audit'),('campaign_register_supersessions'),('gis_catalog_observations')
+    ('annual_agenda_download_audit'),('campaign_register_supersessions'),('gis_catalog_observations'),
+    ('campaign_entry_catalog_bindings')
 ), resolved_relations AS (
   SELECT e.name, c.oid, c.relrowsecurity, r.rolname AS owner_name
   FROM expected_relations e
@@ -20,7 +21,9 @@ WITH expected_relations(name) AS (
     ('annualAgendaActor','ayn_office.annual_agenda_actor()'),
     ('campaignSourceAttach','ayn_office.staging_attach_campaign_source(text,uuid,uuid,uuid,text,uuid)'),
     ('annualCashClassificationPreview','ayn_office.staging_cash_pair_preview(text,text,integer,text,integer,text)'),
-    ('campaignPlanSupersession','ayn_office.staging_supersede_campaign_plan(text,uuid,uuid,uuid,uuid,integer,text,text,text,bigint,bigint)')
+    ('campaignPlanSupersession','ayn_office.staging_supersede_campaign_plan(text,uuid,uuid,uuid,uuid,integer,text,text,text,bigint,bigint)'),
+    ('campaignEntryCatalogSource','ayn_office.staging_campaign_entry_catalog_source(text,uuid,uuid)'),
+    ('campaignEntryCatalogConfirm','ayn_office.staging_confirm_campaign_entry_catalog(text,uuid,uuid,uuid,text,bigint,text,boolean)')
 ), governance AS (
   SELECT COALESCE(bool_and(
     oid IS NOT NULL AND relrowsecurity AND owner_name<>current_user
@@ -63,9 +66,16 @@ WITH expected_relations(name) AS (
         AND EXISTS(SELECT 1 FROM pg_catalog.pg_trigger t WHERE t.tgrelid=rr.oid
           AND t.tgname='derive_gis_catalog_observation' AND t.tgenabled IN ('O','A') AND NOT t.tgisinternal)
       FROM resolved_relations rr WHERE name='gis_catalog_observations'
-    ),false) AS gis_observation_bounded_insert
+    ),false) AS gis_observation_bounded_insert,
+    COALESCE((
+      SELECT pg_catalog.has_column_privilege(current_user,oid,'catalog_id','SELECT')
+        AND NOT pg_catalog.has_column_privilege(current_user,oid,'actor_subject','SELECT')
+        AND NOT pg_catalog.has_column_privilege(current_user,oid,'request_id','SELECT')
+        AND NOT pg_catalog.has_any_column_privilege(current_user,oid,'INSERT')
+      FROM resolved_relations WHERE name='campaign_entry_catalog_bindings'
+    ),false) AS campaign_binding_no_direct_insert
 )
 SELECT 'catalog-check-only-not-release-authorization' AS scope, flags.*, governance.*, functions.*,
   direct_staging_role AND read_only_transaction AND immutable_relations AND all_executable
-    AND cash_classification_read_only AND audit_bounded_insert AND gis_observation_bounded_insert AS shape_matches
+    AND cash_classification_read_only AND audit_bounded_insert AND gis_observation_bounded_insert AND campaign_binding_no_direct_insert AS shape_matches
 FROM flags CROSS JOIN governance CROSS JOIN functions;

@@ -20,7 +20,8 @@ export function postgresStagingConfig(withOfficeAssets = false) {
   const browserPush = process.env.AYN_STAGING_WEB_PUSH === 'true'
   const v33 = process.env.AYN_STAGING_V33 === 'true'
   const gisObservations = process.env.AYN_STAGING_GIS_OBSERVATIONS === 'true'
-  if (gisObservations&&!v33) throw new Error('GIS observations require the explicit V3.3 staging profile')
+  const campaignLocationBinding = process.env.AYN_STAGING_CAMPAIGN_LOCATION_BINDING === 'true'
+  if ((gisObservations||campaignLocationBinding)&&!v33) throw new Error('Operator GIS/Campaign writes require the explicit V3.3 staging profile')
   const google = process.env.AYN_STAGING_GOOGLE_CALENDAR === 'true'
   const googleCalendarId = process.env.AYN_STAGING_GOOGLE_CALENDAR_ID
   if (google && !validGoogleCalendarPin(googleCalendarId)) {
@@ -62,6 +63,7 @@ export function postgresStagingConfig(withOfficeAssets = false) {
         } : {}),
         ...(v33 ? {ENABLE_POSTGRES_STAGING_V33:bindings.text('true')} : {}),
         ...(gisObservations ? {ENABLE_POSTGRES_STAGING_GIS_OBSERVATIONS:bindings.text('true')} : {}),
+        ...(campaignLocationBinding ? {ENABLE_POSTGRES_STAGING_CAMPAIGN_LOCATION_BINDING:bindings.text('true')} : {}),
         ...(google && googleCalendarId ? {
           ENABLE_POSTGRES_STAGING_GOOGLE:bindings.text('true'),
           GOOGLE_ALLOWED_CALENDAR_ID:bindings.text(googleCalendarId),

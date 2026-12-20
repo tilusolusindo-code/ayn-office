@@ -1,6 +1,7 @@
 import {CampaignRuntimeSupersession} from './campaign-runtime-supersession'
 import {CampaignRuntimeSourceLinks} from './campaign-runtime-source-links'
 import {CampaignReconciliationPanel} from './campaign-reconciliation-panel'
+import {CampaignRuntimeCatalogBinding} from './campaign-runtime-catalog-binding'
 import {CampaignRuntimePoraContext} from './campaign-runtime-pora-context'
 import {
   runtimeCampaignCommand,runtimeCampaignCreate,runtimeCampaignCreateDecision,runtimeCampaignDecision,
@@ -32,18 +33,21 @@ const stamp=(text:string)=>{
 }
 const prefix=(m:AccessMandate)=>'/api/v1/workspaces/'+encodeURIComponent(m.workspaceId)+'/mandates/'+encodeURIComponent(m.id)+'/campaigns'
 
-export function CampaignRuntimePanel({mandate,enabled,supportsPlanSupersession=false}:{
-  mandate:AccessMandate;enabled:boolean;supportsPlanSupersession?:boolean;
+export function CampaignRuntimePanel({mandate,enabled,supportsPlanSupersession=false,supportsLocationBinding=false}:{
+  mandate:AccessMandate;enabled:boolean;supportsPlanSupersession?:boolean;supportsLocationBinding?:boolean;
 }) {
   const allowed=mandate.divisionId===null&&((mandate.eventId===null&&(mandate.role==='owner'||mandate.role==='assistant'))||
     (mandate.eventId!==null&&mandate.role==='event_lead'))
   if(!enabled||!allowed)return null
-  return <RuntimeCampaignScope key={mandate.workspaceId+'/'+mandate.id} mandate={mandate} supportsPlanSupersession={supportsPlanSupersession}/>
+  return <RuntimeCampaignScope key={mandate.workspaceId+'/'+mandate.id} mandate={mandate} supportsPlanSupersession={supportsPlanSupersession}
+    supportsLocationBinding={supportsLocationBinding&&mandate.role==='owner'}/>
 }
 
 export default CampaignRuntimePanel
 
-function RuntimeCampaignScope({mandate,supportsPlanSupersession}:{mandate:AccessMandate;supportsPlanSupersession:boolean}) {
+function RuntimeCampaignScope({mandate,supportsPlanSupersession,supportsLocationBinding}:{
+  mandate:AccessMandate;supportsPlanSupersession:boolean;supportsLocationBinding:boolean
+}) {
   const [campaignId,setCampaignId]=useState('')
   const [search,setSearch]=useState<Search>()
   const [message,setMessage]=useState<{text:string;error:boolean}>()
@@ -193,12 +197,13 @@ function RuntimeCampaignScope({mandate,supportsPlanSupersession}:{mandate:Access
       }}>Periksa register tanpa mengulang</button>}
     </aside>}
     {search&&<RuntimeCampaignEntries key={search.revision} scope={search} mandate={mandate} root={root}
-      disabled={!!pending} stageCommand={validateCommand} supportsPlanSupersession={supportsPlanSupersession}/>}
+      disabled={!!pending} stageCommand={validateCommand} supportsPlanSupersession={supportsPlanSupersession}
+      supportsLocationBinding={supportsLocationBinding}/>}
   </DeskSection>
 }
 
-function RuntimeCampaignEntries({scope,mandate,root,disabled,stageCommand,supportsPlanSupersession}:{
-  scope:Search;mandate:AccessMandate;root:string;disabled:boolean;supportsPlanSupersession:boolean
+function RuntimeCampaignEntries({scope,mandate,root,disabled,stageCommand,supportsPlanSupersession,supportsLocationBinding}:{
+  scope:Search;mandate:AccessMandate;root:string;disabled:boolean;supportsPlanSupersession:boolean;supportsLocationBinding:boolean
   stageCommand:(campaignId:string,input:unknown,summary:string)=>void
 }) {
   const [cursors,setCursors]=useState<NonNullable<CampaignPage['next']>[]>([])
@@ -263,6 +268,8 @@ function RuntimeCampaignEntries({scope,mandate,root,disabled,stageCommand,suppor
             <CampaignReconciliationPanel workspaceId={mandate.workspaceId} mandateId={mandate.id} campaignId={campaignId}
               from={filter.from} toExclusive={filter.toExclusive} kind={filter.kind} entryId={entry.id}/>
           </>}
+          {!disabled&&supportsLocationBinding&&<CampaignRuntimeCatalogBinding workspaceId={mandate.workspaceId}
+            mandateId={mandate.id} campaignId={campaignId} entryId={entry.id} enabled/>}
           {!disabled&&supportsPlanSupersession&&<CampaignRuntimeSupersession workspaceId={mandate.workspaceId} mandateId={mandate.id}
             campaignId={campaignId} entry={entry} canEdit={entry.status==='planned'} onSaved={result.refresh}/>}
           {entry.status==='planned'&&<details>
