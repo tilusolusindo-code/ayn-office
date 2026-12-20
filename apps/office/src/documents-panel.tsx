@@ -2,7 +2,7 @@ import {OfficeIcon} from './office-icon'
 import { ArchiveAttachments } from './archive-attachments'
 import { documentCreate, documentDetail, documentHistory, documentList, documentUpdate } from '@ayn/contracts'
 import type { DocumentDetail, DocumentList } from '@ayn/contracts'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useOfficePage } from './office-page'
 import {exactSourceMetadata,sourceHistoryPath} from './document-provenance'
@@ -18,7 +18,7 @@ const categories = {
   minutes:'Notulensi', receipt:'Kuitansi', budget:'RAB', event_report:'LPJ', certificate:'Sertifikat',
 }
 type Kind = DocumentList['entries'][number]['kind']
-type Selection = {id:string;version?:number}
+type Selection = {id:string;version?:number;focusVersion?:boolean}
 
 const glyphs = {
   folder:'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
@@ -84,7 +84,7 @@ export function DocumentsPanel({ endpoint }: { endpoint:string }) {
   const label=kind==='document'?'Cari dokumen':'Cari template'
 
   const detail=selection&&<DocumentViewer key={selection.id+':'+(selection.version??'latest')} documentId={selection.id} kind={kind} collectionEndpoint={endpoint}
-    version={selection.version} onSelect={(version)=>setSelection({id:selection.id,version})}
+    version={selection.version} focusVersion={selection.focusVersion} onSelect={(version)=>setSelection({id:selection.id,version,focusVersion:true})}
     onClose={()=>setSelection(undefined)} onSaved={refresh} />
   return <section className="files-browse" aria-label="Pusat dokumen">
     <div className="files-toolbar">
@@ -209,8 +209,8 @@ function TemplatePicker({ endpoint,source,onSelect }: {endpoint:string;source?:S
   </div>
 }
 
-function DocumentViewer({ documentId,kind,collectionEndpoint,version,onSelect,onClose,onSaved }: {
-  documentId:string;kind:Kind;collectionEndpoint:string;version?:number;onSelect:(version?:number)=>void;onClose:()=>void;onSaved:()=>void
+function DocumentViewer({ documentId,kind,collectionEndpoint,version,focusVersion,onSelect,onClose,onSaved }: {
+  documentId:string;kind:Kind;collectionEndpoint:string;version?:number;focusVersion?:boolean;onSelect:(version?:number)=>void;onClose:()=>void;onSaved:()=>void
 }) {
   const endpoint=collectionEndpoint+'/'+documentId
   const {page:received,loading,error,refresh} = useOfficePage(endpoint+(version?'?version='+version:''),documentDetail)
@@ -220,6 +220,18 @@ function DocumentViewer({ documentId,kind,collectionEndpoint,version,onSelect,on
   const [confirm,setConfirm] = useState(false)
   const [failure,setFailure] = useState('')
   const [history,setHistory] = useState(false)
+  const heading=useRef<HTMLHeadingElement>(null)
+  const moveFocus=useRef(focusVersion)
+  const pdfRequest=useRef<AbortController|null>(null)
+  useEffect(()=>()=>{
+    pdfRequest.current?.abort()
+    pdfRequest.current=null
+  },[])
+  useEffect(()=>{
+    if(loading||!page||!moveFocus.current)return
+    heading.current?.focus()
+    moveFocus.current=false
+  },[loading,page])
   async function change(event:FormEvent<HTMLFormElement>,finalize:boolean) {
     event.preventDefault()
     if (!page) return
@@ -238,23 +250,35 @@ function DocumentViewer({ documentId,kind,collectionEndpoint,version,onSelect,on
   }
 
   async function downloadPdf(document:DocumentDetail) {
+    if(pdfRequest.current)return
+    const controller=new AbortController()
+    pdfRequest.current=controller
     setFailure('')
     setBusy(true)
     try {
-      const response = await fetch(endpoint+'/pdf',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({version:document.version})})
+      const response = await fetch(endpoint+'/pdf',{method:'POST',cache:'no-store',signal:controller.signal,
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({version:document.version})})
+      if(controller.signal.aborted)return
       if (!response.ok || response.headers.get('Content-Type')!=='application/pdf') {
         setFailure(response.status===422?'Font PDF belum mendukung beberapa karakter dalam dokumen.':'Unduhan PDF gagal. Periksa akses dokumen.')
         return
       }
-      const url = URL.createObjectURL(await response.blob())
+      const bytes=await response.blob()
+      if(controller.signal.aborted)return
+      const url = URL.createObjectURL(bytes)
       const link = window.document.createElement('a')
       link.href = url
       link.download = 'dokumen-v'+document.version+'.pdf'
       link.click()
       window.setTimeout(()=>URL.revokeObjectURL(url),1000)
-    } catch {setFailure('Unduhan PDF gagal. Coba lagi.')}
-    finally {setBusy(false)}
+    } catch {
+      if(!controller.signal.aborted)setFailure('Unduhan PDF gagal. Coba lagi.')
+    } finally {
+      if(pdfRequest.current===controller){
+        pdfRequest.current=null
+        setBusy(false)
+      }
+    }
   }
 
   return <section className="desk-document-reading files-reader" aria-label="Detail dokumen">
@@ -271,7 +295,7 @@ function DocumentViewer({ documentId,kind,collectionEndpoint,version,onSelect,on
     {page && !loading && <>
       <header className="desk-document-metadata">
         <p className="desk-label">{categories[page.category]} · {page.confidentiality==='confidential'?'Rahasia':'Internal'}</p>
-        <h4>{page.title}</h4>
+        <h4 ref={heading} tabIndex={focusVersion?-1:undefined}>{page.title}</h4>
         <p>Versi {page.version} · {page.status==='final'?'Final':page.kind==='document'?'Draf':'Template'}</p>
         {page.kind==='document'&&page.source&&<TemplateProvenance key={page.source.id+':'+page.source.version} source={page.source} endpoint={collectionEndpoint}/>}
       </header>
@@ -342,9 +366,16 @@ function TemplateVersionMetadata({path,version}:{path:string;version:number}) {
 }
 
 function History({endpoint,document,onSelect}:{endpoint:string;document:DocumentDetail;onSelect:(version?:number)=>void}) {
-  const [before,setBefore] = useState<number>()
+  const [cursors,setCursors] = useState<(number|undefined)[]>([undefined])
   const [compare,setCompare]=useState<number>()
+  const before=cursors.at(-1)
   const {page,error,loading,refresh} = useOfficePage(endpoint+'/history'+(before?'?before='+before:''),documentHistory)
+
+  function move(next?:number) {
+    setCompare(undefined)
+    setCursors(items=>next===undefined?items.slice(0,-1):[...items,next])
+    refresh()
+  }
   return <div>
     {error && <DeskState kind="error" title="Riwayat belum dapat dimuat" detail={error} action="Coba lagi" onAction={refresh}/>}
     {loading && <DeskState kind="loading" title="Memuat riwayat"/>}
@@ -359,7 +390,10 @@ function History({endpoint,document,onSelect}:{endpoint:string;document:Document
           {compare===entry.version?'Tutup perbandingan':'Bandingkan versi '+entry.version}
         </button>}
       </li>)}</ul>
-      {page.next && <button type="button" onClick={()=>{setCompare(undefined);setBefore(page.next!);refresh()}}>Versi lebih lama</button>}
+      {(before!==undefined||page.next!==null)&&<nav className="desk-toolbar" aria-label="Halaman riwayat versi">
+        {before!==undefined&&<button type="button" onClick={()=>move()}>Versi lebih baru</button>}
+        {page.next!==null&&<button type="button" onClick={()=>{if(page.next!==null)move(page.next)}}>Versi lebih lama</button>}
+      </nav>}
     </>}
     {compare!==undefined&&<VersionComparison key={compare} endpoint={endpoint} identity={document} first={document.version} second={compare}/>}
   </div>
