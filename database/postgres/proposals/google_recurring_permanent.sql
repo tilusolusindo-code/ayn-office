@@ -2,7 +2,7 @@
 BEGIN;
 SET LOCAL search_path=ayn_office,pg_catalog;
 ALTER TABLE google_calendar_shape_claims DROP CONSTRAINT google_calendar_shape_claims_shape_check,
-  ADD CONSTRAINT google_calendar_shape_claims_shape_check CHECK(shape IN ('date','timed','recurring'));
+  ADD CONSTRAINT google_calendar_shape_claims_shape_check CHECK(shape IN ('date','timed','recurring','recurring_date'));
 CREATE TABLE google_recurring_receipts (
   workspace_id text NOT NULL REFERENCES workspaces(id),
   calendar_id text NOT NULL,
@@ -22,6 +22,25 @@ CREATE TABLE google_recurring_receipts (
 ALTER TABLE google_recurring_receipts ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON google_recurring_receipts FROM PUBLIC,ayn_staging_iam_agenda,ayn_calendar_day_rehearsal;
 
+CREATE TABLE google_recurring_day_receipts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  workspace_id text NOT NULL REFERENCES workspaces(id),
+  calendar_id text NOT NULL,
+  series_id text NOT NULL CHECK (char_length(series_id) BETWEEN 1 AND 1024),
+  original_date date NOT NULL,
+  event_id text NOT NULL CHECK (char_length(event_id) BETWEEN 1 AND 1024),
+  office_entry_id uuid NOT NULL REFERENCES google_all_day_office_entries(id) DEFERRABLE INITIALLY DEFERRED,
+  revision text NOT NULL CHECK (revision ~ '^[a-f0-9]{64}$'),
+  imported_by text NOT NULL REFERENCES identities(subject),
+  imported_mandate_id text NOT NULL REFERENCES mandates(id),
+  imported_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+  UNIQUE(workspace_id,calendar_id,series_id,original_date),
+  UNIQUE(workspace_id,calendar_id,event_id),
+  UNIQUE(office_entry_id)
+);
+ALTER TABLE google_recurring_day_receipts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON google_recurring_day_receipts FROM PUBLIC,ayn_staging_iam_agenda,ayn_calendar_day_rehearsal;
+
 -- Preserve normal Agenda write, audited import, and no-link-back behavior by reusing
 -- google_calendar_imports. Recurring imported slots must not collide with other shapes.
 CREATE OR REPLACE FUNCTION reserve_google_calendar_shape() RETURNS trigger
@@ -29,7 +48,10 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,ayn_office,pg_temp 
 DECLARE needed text; source_event text; held text;
 BEGIN
   IF TG_RELID='ayn_office.google_all_day_office_entries'::regclass THEN
-    needed:='date'; source_event:=NEW.event_id;
+    source_event:=NEW.event_id;
+    needed:=CASE WHEN EXISTS(SELECT 1 FROM google_recurring_day_receipts r WHERE r.workspace_id=NEW.workspace_id
+        AND r.calendar_id=NEW.calendar_id AND r.event_id=NEW.event_id AND r.office_entry_id=NEW.id)
+      THEN 'recurring_date' ELSE 'date' END;
   ELSIF TG_RELID='ayn_office.google_calendar_imports'::regclass THEN
     source_event:=NEW.event_id;
     needed:=CASE WHEN EXISTS(SELECT 1 FROM google_recurring_receipts r WHERE r.workspace_id=NEW.workspace_id
@@ -131,4 +153,71 @@ END;
 $$;
 REVOKE ALL ON FUNCTION google_recurring_accept(text,text,text,text,text,text,jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION google_recurring_accept(text,text,text,text,text,text,jsonb) TO ayn_staging_iam_agenda;
+CREATE FUNCTION google_recurring_day_accept(p_workspace text,p_email text,p_calendar text,p_google text,
+    p_generation text,p_series text,p_selected jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,ayn_office,pg_temp AS $$
+DECLARE requester text; reviewer text; x jsonb; existing uuid; new_id uuid; receipt_id uuid;
+  shape_conflict text; output jsonb:='[]'::jsonb;
+BEGIN
+  IF p_calendar IS NULL OR p_calendar !~ '^[A-Za-z0-9._+-]{1,255}@group[.]calendar[.]google[.]com$'
+    OR coalesce(length(p_series),0) NOT BETWEEN 1 AND 1024
+    OR jsonb_typeof(p_selected) IS DISTINCT FROM 'array' THEN RETURN NULL; END IF;
+  IF jsonb_array_length(p_selected) NOT BETWEEN 1 AND 20 THEN RETURN NULL; END IF;
+  IF (SELECT count(DISTINCT j->>'id') FROM jsonb_array_elements(p_selected) j)<>jsonb_array_length(p_selected)
+    OR (SELECT count(DISTINCT j->>'eventId') FROM jsonb_array_elements(p_selected) j)<>jsonb_array_length(p_selected)
+    OR (SELECT count(DISTINCT j->>'originalStartDate') FROM jsonb_array_elements(p_selected) j)<>jsonb_array_length(p_selected)
+    OR EXISTS(SELECT 1 FROM jsonb_array_elements(p_selected) j
+      WHERE jsonb_typeof(j)<>'object' OR coalesce(j->>'id','') !~ '^[a-f0-9]{64}$'
+        OR coalesce(j->>'revision','') !~ '^[a-f0-9]{64}$' OR coalesce(length(j->>'eventId'),0) NOT BETWEEN 1 AND 1024
+        OR coalesce(length(trim(j->>'title')),0) NOT BETWEEN 1 AND 160
+        OR coalesce(j->>'originalStartDate','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+        OR coalesce(j->>'startDate','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+        OR coalesce(j->>'endDateExclusive','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+    THEN RETURN NULL;
+  END IF;
+  SELECT a.subject,a.mandate_id INTO requester,reviewer FROM google_all_day_actor(p_workspace,p_email) a;
+  IF requester IS NULL THEN RETURN NULL; END IF;
+  PERFORM 1 FROM workspaces w WHERE w.id=p_workspace FOR NO KEY UPDATE;
+  BEGIN
+    PERFORM 1 FROM google_calendar_connections g
+    WHERE g.subject=requester AND g.workspace_id=p_workspace AND g.calendar_id=p_calendar
+      AND g.sync_generation=p_generation AND g.google_subject=p_google AND g.google_email=p_email
+      AND g.calendar_timezone='Asia/Jakarta' AND g.revoking=0 FOR SHARE OF g;
+    IF NOT FOUND OR NOT EXISTS(SELECT 1 FROM google_all_day_actor(p_workspace,p_email)) THEN
+      RAISE EXCEPTION SQLSTATE 'P1001';
+    END IF;
+    FOR x IN SELECT j FROM jsonb_array_elements(p_selected) j LOOP
+      SELECT r.office_entry_id INTO existing FROM google_recurring_day_receipts r WHERE r.workspace_id=p_workspace
+        AND r.calendar_id=p_calendar AND r.series_id=p_series AND r.original_date=(x->>'originalStartDate')::date;
+      IF FOUND THEN
+        output:=output||jsonb_build_array(jsonb_build_object('id',x->>'id','officeEntryId',existing,'status','existing'));
+        CONTINUE;
+      END IF;
+      IF (x->>'startDate')::date>=(x->>'endDateExclusive')::date
+        OR (x->>'endDateExclusive')::date<=(statement_timestamp() AT TIME ZONE 'Asia/Jakarta')::date
+        OR x->>'eventId'=p_series THEN RAISE EXCEPTION SQLSTATE 'P1001'; END IF;
+      new_id:=gen_random_uuid();
+      INSERT INTO google_recurring_day_receipts(workspace_id,calendar_id,series_id,original_date,event_id,
+        office_entry_id,revision,imported_by,imported_mandate_id)
+      VALUES(p_workspace,p_calendar,p_series,(x->>'originalStartDate')::date,x->>'eventId',
+        new_id,x->>'revision',requester,reviewer)
+      ON CONFLICT DO NOTHING RETURNING id INTO receipt_id;
+      IF NOT FOUND THEN RAISE EXCEPTION SQLSTATE 'P1001'; END IF;
+      INSERT INTO google_all_day_office_entries(id,workspace_id,calendar_id,event_id,candidate_id,source_revision,
+        title,starts_on,ends_before,imported_by,imported_mandate_id)
+      VALUES(new_id,p_workspace,p_calendar,x->>'eventId',receipt_id,gen_random_uuid(),
+        x->>'title',(x->>'startDate')::date,(x->>'endDateExclusive')::date,requester,reviewer);
+      output:=output||jsonb_build_array(jsonb_build_object('id',x->>'id','officeEntryId',new_id,'status','created'));
+    END LOOP;
+    RETURN jsonb_build_object('entries',output);
+  EXCEPTION WHEN SQLSTATE 'P1001' THEN RETURN NULL;
+    WHEN check_violation THEN
+      GET STACKED DIAGNOSTICS shape_conflict=CONSTRAINT_NAME;
+      IF shape_conflict='ayn_google_calendar_shape_conflict' THEN RETURN NULL; END IF;
+      RAISE;
+  END;
+END;
+$$;
+REVOKE ALL ON FUNCTION google_recurring_day_accept(text,text,text,text,text,text,jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION google_recurring_day_accept(text,text,text,text,text,text,jsonb) TO ayn_staging_iam_agenda;
 COMMIT;

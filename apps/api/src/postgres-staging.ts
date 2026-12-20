@@ -104,7 +104,7 @@ export function createPostgresStaging(
   googleFetch:typeof fetch = fetch,
   storageFetch?:typeof fetch,
   profile:'development'|'production'='development',
-  localFeatures:{gisFixtureReads?:boolean;googleAllDayImports?:boolean;googleTimedRecurrence?:boolean;googleRecurringImports?:boolean}={},
+  localFeatures:{gisFixtureReads?:boolean;googleAllDayImports?:boolean;googleTimedRecurrence?:boolean;googleRecurringImports?:boolean;googleRecurringDayImports?:boolean}={},
 ) {
   // Internal maps attach runtime objects to the binding snapshot of one request only.
   const requests = new WeakMap<WorkerBindings,{client:Client;requestURL:URL;sessionToken?:string;identity:NonNullable<Awaited<ReturnType<typeof verify>>>}>()
@@ -178,7 +178,8 @@ export function createPostgresStaging(
       postgresCampaignSourceLinks(scopedDatabase(env,mandate)),enableV33))
   }
   const allDayEnabled=profile==='development'&&localFeatures.googleAllDayImports===true
-  if(allDayEnabled)app.route('/',googleAllDayImportRehearsal(requestIdentity,database,env=>env.GOOGLE_ALLOWED_CALENDAR_ID))
+  const recurringDayEnabled=profile==='development'&&localFeatures.googleRecurringDayImports===true
+  if(allDayEnabled||recurringDayEnabled)app.route('/',googleAllDayImportRehearsal(requestIdentity,database,env=>env.GOOGLE_ALLOWED_CALENDAR_ID))
   app.route('/',googleRoutes(requestIdentity,googleFetch,{
     connection:(env,identity,hash)=>postgresGoogle(database(env),identity,hash),
     imports:(env,identity,hash,workspace,calendarPin)=>{
@@ -190,6 +191,7 @@ export function createPostgresStaging(
     timedRecurrencePreview:profile==='development'&&(localFeatures.googleTimedRecurrence===true||localFeatures.googleRecurringImports===true),
     ...(profile==='development'&&localFeatures.googleRecurringImports===true
       ?{recurringImport:(env:WorkerBindings)=>recurringImportStore(database(env))}:{}),
+    ...(recurringDayEnabled?{recurringDayImport:(env:WorkerBindings)=>recurringImportStore(database(env))}:{}),
   }))
   app.route('/',agendaSyncRoutes(requestIdentity,googleFetch,{
     access:(env,identity,hash,workspace)=>postgresAgendaSyncAccess(database(env),identity,hash,workspace),

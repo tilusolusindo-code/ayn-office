@@ -4,6 +4,8 @@ import { POSTGRES_STAGING_ORIGIN } from '../postgres-staging-origin'
 import { pkceChallenge } from './crypto'
 import { validGoogleCalendarPin } from './calendar-pin'
 import { readTimedGoogleOccurrences } from './recurrence'
+import { DateOccurrenceError, readAllDayGoogleOccurrences } from './date-occurrences'
+import { discoverGoogleSeries } from './series-discovery'
 
 export const googleRequestTimeoutMs = 7_000
 
@@ -145,6 +147,26 @@ export function googleClient(settings: GoogleSettings, request: typeof fetch) {
     return selected?.id === id ? selected : null
   }
 
+  async function pinnedReader(refresh:string,calendar:string,assertCurrentGrant:()=>Promise<void>){
+    requirePermittedCalendar(calendar)
+    if(!pin||!validGoogleCalendarPin(pin)||pin!==calendar)throw new GoogleProviderError('access_denied')
+    await assertCurrentGrant()
+    const verifiedCalendar=await getOwned(refresh,calendar)
+    if(!verifiedCalendar)throw new DateOccurrenceError('series_not_available')
+    await assertCurrentGrant()
+    const access=await refreshAccess(refresh)
+    return {
+      scope:{pinnedSecondaryCalendarId:pin,connectionCalendarId:calendar,verifiedCalendar},
+      async read(url:URL){
+        await assertCurrentGrant()
+        const response=await send(url.href,{method:'GET',...bearer(access)})
+        if(response.status===403||response.status===404||response.status===410)return undefined
+        if(!response.ok)throw new GoogleProviderError('unavailable')
+        return response.json().catch(()=>null)
+      },
+    }
+  }
+
   return {
     async authorizationUrl(state: string, verifier: string) {
       const url = new URL('https://accounts.google.com/o/oauth2/v2/auth')
@@ -210,6 +232,20 @@ export function googleClient(settings: GoogleSettings, request: typeof fetch) {
         if (!response.ok) throw new GoogleProviderError('unavailable')
         return response.json().catch(() => null)
       })
+    },
+
+    async allDayOccurrences(refresh: string, calendar: string, window: {
+      seriesId: string; fromDate: string; toDateExclusive: string
+    }, assertCurrentGrant: () => Promise<void>) {
+      const owned=await pinnedReader(refresh,calendar,assertCurrentGrant)
+      return readAllDayGoogleOccurrences({...window,...owned.scope},owned.read)
+    },
+
+    async recurringSeries(refresh: string, calendar: string, window: {
+      fromDate: string; toDateExclusive: string
+    }, assertCurrentGrant: () => Promise<void>){
+      const owned=await pinnedReader(refresh,calendar,assertCurrentGrant)
+      return discoverGoogleSeries({...window,...owned.scope},owned.read)
     },
 
     async events(refresh: string, calendar: string) {

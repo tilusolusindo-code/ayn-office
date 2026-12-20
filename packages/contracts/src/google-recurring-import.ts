@@ -11,3 +11,19 @@ export const recurringImportCommand=recurringPreviewInput.extend({
 export const recurringImportReceipt=z.strictObject({
   entries:z.array(z.strictObject({id:digest,agendaId:z.uuid(),status:z.enum(['created','existing'])})).min(1).max(20),
 })
+
+const civilDate=z.iso.date().refine(value=>value>='1970-01-01')
+export const recurringDayPreviewInput=z.strictObject({
+  seriesId:googleCalendarId,fromDate:civilDate,toDateExclusive:civilDate,
+})
+const orderedDayWindow=(input:{fromDate:string;toDateExclusive:string})=>
+  input.fromDate<input.toDateExclusive&&Date.parse(input.toDateExclusive)-Date.parse(input.fromDate)<=32*86_400_000
+export const recurringSeriesDiscoveryInput=z.strictObject({fromDate:civilDate,toDateExclusive:civilDate}).refine(orderedDayWindow)
+export const recurringDayWindowInput=recurringDayPreviewInput.refine(orderedDayWindow)
+export const recurringDayImportCommand=recurringDayPreviewInput.extend({
+  mandateId:delegationId,consent:z.literal(true),
+  selected:z.array(z.strictObject({id:digest,revision:digest})).min(1).max(20),
+}).refine(({selected})=>new Set(selected.map(x=>x.id)).size===selected.length).refine(orderedDayWindow)
+export const recurringDayImportReceipt=z.strictObject({
+  entries:z.array(z.strictObject({id:digest,officeEntryId:z.uuid(),status:z.enum(['created','existing'])})).min(1).max(20),
+})
