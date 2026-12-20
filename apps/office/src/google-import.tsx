@@ -1,6 +1,6 @@
 import { googleImportPage, googlePullResult } from '@ayn/contracts'
 import type { GoogleAgendaReview, GoogleAllDayPreview, GoogleImportCandidate } from '@ayn/contracts'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { formatWibRange } from './wib-display'
 
 const dayLabel = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'UTC' })
@@ -12,7 +12,11 @@ function allDayLabel(startDate: string, endDateExclusive: string) {
 
 type ImportPage = ReturnType<typeof googleImportPage.parse>
 
-export function GoogleImport({ endpoint, onImported }: { endpoint: string; onImported: () => void }) {
+// Loopback rehearsal only: the dev server must opt in; promotable builds drop this branch and chunk.
+const SeriesImport = import.meta.env.DEV && import.meta.env.VITE_AYN_TEST_GOOGLE_SERIES === '1'
+  ? lazy(() => import('./google-series-import')) : null
+
+export function GoogleImport({ endpoint, mandateId, onImported }: { endpoint: string; mandateId?: string; onImported: () => void }) {
   const [page, setPage] = useState<ImportPage>()
   const [includeAllDay, setIncludeAllDay] = useState(false)
   const [allDay, setAllDay] = useState<GoogleAllDayPreview[]>()
@@ -218,6 +222,9 @@ export function GoogleImport({ endpoint, onImported }: { endpoint: string; onImp
       )}
       {busy && <p aria-live="polite">Memeriksa agenda…</p>}
       {feedback && <p aria-live="polite">{feedback}</p>}
+      {SeriesImport && mandateId && (
+        <Suspense fallback={null}><SeriesImport endpoint={endpoint} mandateId={mandateId} onImported={onImported} /></Suspense>
+      )}
     </details>
   )
 }

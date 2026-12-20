@@ -1,7 +1,9 @@
 import {lstat,readFile,readdir} from 'node:fs/promises'
 import {join} from 'node:path'
 
-const markers=['fixture-task-follow-up','ayn-local-approval-follow-up','fixture-approval-task-form']
+// The Calendar series UI is a loopback-only rehearsal too: neither its chunk name nor its marker may ship.
+const markers=['fixture-task-follow-up','ayn-local-approval-follow-up','fixture-approval-task-form',
+  'google-series-import','ayn-local-google-series']
 const maximum=16*1024*1024
 const fail=()=>new Error('Unexpected approval rehearsal code or artifact layout in deployable output.')
 

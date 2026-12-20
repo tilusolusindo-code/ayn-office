@@ -35,12 +35,13 @@ export function AgendaPanel({ session, active }: { session: Session; active: boo
   const [googleOpen,setGoogleOpen]=useState(hasGoogleReturn)
   const [importRevision, setImportRevision] = useState(0)
   const onImported = useCallback(() => setImportRevision((revision) => revision + 1), [])
-  const options = new Map<string, { name: string; principal: boolean }>()
+  const options = new Map<string, { name: string; principal: boolean; mandateId: string }>()
   for (const mandate of session.mandates) {
     if (mandate.eventId || mandate.divisionId || !['owner', 'assistant'].includes(mandate.role)) continue
     options.set(mandate.workspaceId, {
       name: mandate.workspaceName,
       principal: mandate.role === 'owner' || options.get(mandate.workspaceId)?.principal === true,
+      mandateId: mandate.role === 'owner' || !options.get(mandate.workspaceId) ? mandate.id : options.get(mandate.workspaceId)!.mandateId,
     })
   }
 
@@ -64,7 +65,7 @@ export function AgendaPanel({ session, active }: { session: Session; active: boo
       <AgendaCalendar key={workspace} workspace={workspace} principal={office.principal} importRevision={importRevision} active={active} />
       <details className="calendar-utility" open={googleOpen} onToggle={event=>setGoogleOpen(event.currentTarget.open)}>
         <summary><OfficeIcon name="calendar"/><span>Pengaturan Google Calendar</span><OfficeIcon name="arrow"/></summary>
-        <GoogleCalendarPanel workspace={workspace} onConnected={setSelected} onImported={onImported} />
+        <GoogleCalendarPanel workspace={workspace} mandateId={office.mandateId} onConnected={setSelected} onImported={onImported} />
       </details>
     </section>
   )

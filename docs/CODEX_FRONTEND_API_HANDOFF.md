@@ -188,3 +188,7 @@ Dilarang meneruskan Cookie/Access JWT browser nyata ke fixture atau memasang rou
 Panel readiness native memuat GET status secara on-demand setelah daftar arsip native tersedia. Tanggal bisnis berarti hari WIB sebelumnya hingga tengah malam tanggal pilihan. Tidak mengaktifkan job dan tidak menampilkan angka histori atau publikasi yang belum terbukti.
 
 0047: bila server mengirim `campaignLocationBinding:true`, tampilkan pengaitan hanya untuk mandat Pimpinan. [GET/POST location-binding](V33_CAMPAIGN_ENTRY_CATALOG_BINDING.md) memakai request ID tetap saat hasil belum diketahui dan versi BIGINT sebagai **string**. Jangan mengganti C03 atau menyamakan catatan dengan realisasi. Capability yang tidak ada tetap berarti fitur tidak ditawarkan.
+
+## Calendar · UI seri berulang pada kandidat loopback (21 Desember 2026)
+
+UI Codex memakai rute di atas tanpa implementasi paralel. Respons rute seri kini punya skema di `packages/contracts/src/google-series-response.ts` (hanya bentuk respons; kontrak request dan receipt tetap di `google-recurring-import.ts`). Tampilan hanya aktif pada build development dengan `VITE_AYN_TEST_GOOGLE_SERIES=1`. Saat flag lokal backend mati, runtime PostgreSQL membalas 503 untuk rute seri; jangan tampilkan itu sebagai "tidak ada seri" atau pembatalan. 409 pada impor berarti preview basi: muat ulang, kosongkan pilihan, jangan kirim ulang revisi lama. Rincian dan bukti di [HANDOFF](HANDOFF.md).
