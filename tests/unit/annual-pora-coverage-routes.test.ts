@@ -6,6 +6,8 @@ import {annualPoraCoverageRoutes} from '../../apps/api/src/analytics/annual-pora
 import {annualPoraCoveragePath,annualPoraCoverageResponse} from '../../packages/contracts/src/annual-pora-coverage'
 import {sessionCookie} from '../../apps/api/src/access/auth'
 import {createPostgresStaging} from '../../apps/api/src/postgres-staging'
+import {postgresPoraReport} from '../../apps/api/src/pora/postgres-report'
+import {scopePostgres} from '../../apps/api/src/postgres/request-scope'
 
 const migrations = [
   '0001_iam_foundation','0003_iam_lifecycle','0004_pora_events','0005_agenda','0009_staging_iam_agenda_role',
@@ -89,6 +91,7 @@ beforeAll(async()=>{
     (workspace_id,id,event_id,amount_idr,direction,occurred_on,memo,submitted_by,updated_by,status,updated_at)
     VALUES ('native-office','native-late-book','native-after-audit',45,'expense','2026-11-01','Fixture',
       'native-assistant-mandate','native-owner-mandate','approved',$1)`,[finalAt+500])
+  await db.exec(await readFile(new URL('../../database/postgres/0048_pora_report_finalized_at_ms.sql',import.meta.url),'utf8'))
   await db.exec('SET ROLE ayn_staging_iam_agenda')
 },45_000)
 afterAll(async()=>{ await db?.close() },20_000)
@@ -281,4 +284,54 @@ it('buckets the scoped PORA cohort via the Worker at WIB year edges and carries 
   expect(report.periodCounts?.quarterly).toEqual([pending,pending,empty,closed])
   expect(report.events.every(e=>e.finance===null)).toBe(true)
   expect((await send('&periods=activity')).status).toBe(400)
+})
+
+it('seals LPJ only after the event ends and uses the exact seal for annual evidence and frozen finance',async()=>{
+  const upcoming='native-approval-upcoming',ended='native-approval-ended'
+  const now=Date.now()
+  const year=new Date(now+25_200_000).getUTCFullYear()
+  const eventStartsAt=Date.parse(year+'-01-01T00:00:00+07:00')
+  await db.exec('RESET ROLE')
+  try {
+    await db.query(`INSERT INTO ayn_office.pora_events(workspace_id,id,program_id,name,description,venue,
+      starts_at_ms,ends_at_ms,status,created_by_mandate_id,updated_by_mandate_id,created_at,updated_at)
+      VALUES ($1,$2,'native-program','Upcoming','Fixture','Synthetic',$4,$5,'completed','native-owner-mandate','native-owner-mandate',1,1),
+        ($1,$3,'native-program','Ended','Fixture','Synthetic',$4,$6,'completed','native-owner-mandate','native-owner-mandate',1,1)`,
+    [workspace,upcoming,ended,eventStartsAt,now+3_600_000,eventStartsAt+1])
+  } finally { await db.exec('SET ROLE ayn_staging_iam_agenda') }
+  const ownerDb=scopePostgres(db,owner,cookie(owner),owner+'-mandate')
+  const pa=postgresPoraReport(scopePostgres(db,assistant,cookie(assistant),assistant+'-mandate'))
+  const manager=postgresPoraReport(ownerDb)
+  const draft={version:0,results:'Synthetic',evaluation:'Synthetic',followUp:'Synthetic'}
+  expect(await pa.save(upcoming,draft)).toBe('saved')
+  expect(await pa.save(ended,draft)).toBe('saved')
+  expect(await manager.get(upcoming)).toMatchObject({canApprove:false,finance:null})
+  expect(await manager.approve(upcoming,1)).toBe('conflict')
+  await expect(ownerDb.query(`UPDATE ayn_office.pora_event_reports SET status='final',version=2,updated_by=$2
+    WHERE workspace_id='native-office' AND event_id=$1`,[upcoming,owner+'-mandate'])).rejects.toMatchObject({code:'23514'})
+  expect(await manager.get(upcoming)).toMatchObject({report:{status:'draft',version:1},finance:null})
+
+  expect(await manager.get(ended)).toMatchObject({canApprove:true})
+  expect(await manager.approve(ended,1)).toBe('saved')
+  const {rows:[seal]}=await ownerDb.query<{ms:number;seconds:number;snapshot:number;version:number}>(`
+    SELECT r.finalized_at_ms::double precision AS ms,r.updated_at::double precision AS seconds,
+      s.captured_at::double precision AS snapshot,s.report_version AS version
+    FROM ayn_office.pora_event_reports r JOIN ayn_office.pora_report_finance_snapshots s USING (workspace_id,event_id)
+    WHERE r.workspace_id='native-office' AND r.event_id=$1`,[ended])
+  if(!seal)throw new Error("Expected a sealed report and finance snapshot")
+  expect(seal.ms).toBeGreaterThanOrEqual(now)
+  expect(seal.seconds).toBe(Math.floor(seal.ms/1000))
+  expect(seal.snapshot).toBe(seal.seconds)
+  expect(seal.version).toBe(2)
+  expect(await manager.get(ended)).toMatchObject({finance:{capturedAt:new Date(seal.ms).toISOString()}})
+  expect(await manager.approve(ended,1)).toBe('conflict')
+
+  const before=await decode(await request({year,at:seal.ms-1,extra:'&evidence=finance'}))
+  expect(before.events.find(e=>e.eventId===ended)).toMatchObject({lpj:'not_final_at_cutoff',reportVersion:null})
+  const after=await decode(await request({year,at:seal.ms,extra:'&evidence=finance'}))
+  expect(after.events.find(e=>e.eventId===ended)).toMatchObject({lpj:'final',reportVersion:2,finance:{
+    state:'matches_current_book',capturedAt:new Date(seal.ms).toISOString(),
+  }})
+  expect(after.financeEvidence!.exactSnapshots).toBe(before.financeEvidence!.exactSnapshots+1)
+  expect(after.events.find(e=>e.eventId===upcoming)).toMatchObject({lpj:'event_not_ended_at_cutoff'})
 })

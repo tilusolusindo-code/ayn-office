@@ -1,7 +1,7 @@
 import {Hono} from 'hono'
 import {bodyLimit} from 'hono/body-limit'
 import {workspaceId} from '../../../../packages/contracts/src/agenda'
-import {annualAgendaArtifactId,annualAgendaArtifactCommand,annualAgendaArtifactResponse,annualAgendaArtifactScope,annualAgendaRuntimeListResponse} from '../../../../packages/contracts/src/annual-agenda-runtime'
+import {annualAgendaArtifactId,annualAgendaArtifactCommand,annualAgendaArtifactResponse,annualAgendaArtifactScope,annualAgendaRuntimeListQuery,annualAgendaRuntimeListResponse} from '../../../../packages/contracts/src/annual-agenda-runtime'
 import {accessIdentityAuth,sameOrigin,sessionId} from '../access/auth'
 import type {AccessEnv,AccessVerifier} from '../access/auth'
 import type {QueryClient,TransactionClient} from '../access/postgres-delegation'
@@ -50,18 +50,32 @@ export function annualAgendaRuntimeRoutes(
     if(!access||!token)return c.json({error:{code:'unauthorized'}},401)
     const workspace=workspaceId.safeParse(c.req.param('workspaceId'))
     const params=new URL(c.req.url).searchParams
-    const scope=annualAgendaArtifactScope.safeParse(Object.fromEntries(params))
-    if(!workspace.success||!scope.success||params.size!==1)return c.json({error:{code:'invalid_request'}},400)
+    const scope=annualAgendaRuntimeListQuery.safeParse(Object.fromEntries(params))
+    if(!workspace.success||!scope.success||params.size!==new Set(params.keys()).size)return c.json({error:{code:'invalid_request'}},400)
     return scopePostgres(database(c.env),access.identity.subject,token,scope.data.mandateId).transaction(async tx=>{
       const {rows:[a]}=await tx.query<{id:string;subject:string;role:'owner'|'assistant'}>(actorQuery,[workspace.data,access.identity.email])
       if(!a)return c.json({error:{code:'not_found'}},404)
-      const {rows}=await tx.query<ListRead>(draftSelect+' ORDER BY d.captured_at DESC,d.artifact_id COLLATE "C" DESC LIMIT 21',[workspace.data])
+      const {year,state,after,paged}=scope.data
+      // Resolve the cursor inside the authorized workspace, even if its status changed. The DB
+      // retains the full timestamp precision even when several captures tie.
+      const {rows}=await tx.query<ListRead>(`
+        SELECT * FROM (${draftSelect}) AS drafts
+        WHERE ($2::int IS NULL OR year=$2) AND ($3::text IS NULL OR state=$3)
+          AND ($4::text IS NULL OR (captured_at,id COLLATE "C") < (
+            SELECT d.captured_at,d.artifact_id COLLATE "C" FROM ayn_office.annual_agenda_drafts d
+            WHERE d.workspace_id=$1 AND d.artifact_id=$4
+          ))
+        ORDER BY captured_at DESC,id COLLATE "C" DESC LIMIT 21`,
+      [workspace.data,year??null,state??null,after??null])
       const entries=rows.slice(0,20).map(r=>({...toResponse(r),
         allowedActions:r.state==='draft'&&r.creator_subject===a.subject&&r.creator_mandate_id===a.id?['request_review']
           :r.state==='review_requested'&&a.role==='owner'&&r.creator_subject!==a.subject?['review']
           :r.state==='approved'&&r.closed&&!r.year_final&&a.role==='owner'&&r.reviewer_subject===a.subject&&r.reviewer_mandate_id===a.id?['finalize']:[],
       }))
-      return c.json(annualAgendaRuntimeListResponse.parse({entries,hasMore:rows.length>20,role:a.role}))
+      const hasMore=rows.length>20
+      return c.json(annualAgendaRuntimeListResponse.parse({entries,hasMore,role:a.role,
+        ...(paged?{next:hasMore?entries.at(-1)?.id:null}:{}),
+      }))
     })
   })
   app.on(['GET','POST'],path,async(c,next)=>{
@@ -97,12 +111,20 @@ export function annualAgendaRuntimeRoutes(
       if(!body.success)return c.json({error:{code:'invalid_request'}},400)
       const base=[w.data,id.data]
       const cmd=body.data
-      const yearCheck='EXTRACT(YEAR FROM statement_timestamp() AT TIME ZONE \'Asia/Jakarta\')'
-      const op=cmd.action==='capture'?await tx.query(`
-        INSERT INTO ayn_office.annual_agenda_drafts(workspace_id,artifact_id,year,creator_subject,creator_mandate_id)
-        SELECT $1,$2,$3::int,$4,$5 WHERE $3::int<=${yearCheck}
-        ON CONFLICT DO NOTHING RETURNING artifact_id`,[...base,cmd.year,a.subject,a.id])
-      :cmd.action==='request_review'?await tx.query(`
+      if(cmd.action==='capture'){
+        const capture=[...base,cmd.year,a.subject,a.id]
+        const inserted=await tx.query(`
+          INSERT INTO ayn_office.annual_agenda_drafts(workspace_id,artifact_id,year,creator_subject,creator_mandate_id)
+          SELECT $1,$2,$3::int,$4,$5 WHERE $3::int<=EXTRACT(YEAR FROM statement_timestamp() AT TIME ZONE 'Asia/Jakarta')
+          ON CONFLICT DO NOTHING RETURNING artifact_id`,capture)
+        if(inserted.rows.length===1)return c.body(null,204)
+        // A separate statement sees the committed winner of a concurrent insert.
+        const replay=await tx.query(`
+          SELECT 1 FROM ayn_office.annual_agenda_drafts
+          WHERE workspace_id=$1 AND artifact_id=$2 AND year=$3 AND creator_subject=$4 AND creator_mandate_id=$5`,capture)
+        return replay.rows.length===1?c.body(null,204):c.json({error:{code:'conflict'}},409)
+      }
+      const op=cmd.action==='request_review'?await tx.query(`
         INSERT INTO ayn_office.annual_agenda_review_requests(workspace_id,artifact_id)
         SELECT d.workspace_id,d.artifact_id FROM ayn_office.annual_agenda_drafts d
         WHERE d.workspace_id=$1 AND d.artifact_id=$2 AND d.creator_subject=$3 AND d.creator_mandate_id=$4

@@ -41,7 +41,16 @@ function AnnualAgendaScope({workspaceId,mandateId}:{workspaceId:string;mandateId
   const currentYear=Math.min(2098,Number(dateInput(new Date()).slice(0,4)))
   const [year,setYear]=useState(()=>String(Math.max(2000,currentYear-1)))
   const query='?'+new URLSearchParams({mandateId})
-  const result=useOfficePage(annualAgendaRuntimeListPath(workspaceId)+query,annualAgendaRuntimeListResponse)
+  const [filter,setFilter]=useState<{year:string;state:string}>({year:'',state:''})
+  const [cursors,setCursors]=useState<(string|undefined)[]>([undefined])
+  const [seenFinals,setSeenFinals]=useState<Entry[]>([])
+  const cursor=cursors.at(-1)
+  const listQuery=new URLSearchParams({mandateId,paged:'1'})
+  if(filter.year)listQuery.set('year',filter.year)
+  if(filter.state)listQuery.set('state',filter.state)
+  if(cursor)listQuery.set('after',cursor)
+  const result=useOfficePage(annualAgendaRuntimeListPath(workspaceId)+'?'+listQuery,annualAgendaRuntimeListResponse)
+  const [capture,setCapture]=useState<{id:string;year:number}>()
   const [notice,setNotice]=useState<Notice>()
   const [confirmation,setConfirmation]=useState<Confirmation>()
   const [pending,setPending]=useState(false)
@@ -65,8 +74,10 @@ function AnnualAgendaScope({workspaceId,mandateId}:{workspaceId:string;mandateId
       if(request.current!==controller)return
       setConfirmation(undefined)
       if(response.status===204) {
+        if(command.action==='capture')setCapture(undefined)
         setNotice({kind:'status',message:success[command.action]})
       } else if(response.status===409) {
+        if(command.action==='capture')setCapture(undefined)
         setNotice({kind:'alert',message:'Keadaan arsip berubah atau tindakan tidak lagi tersedia. Periksa daftar terbaru.'})
       } else if(response.status===401) {
         setNotice({kind:'alert',message:'Sesi berakhir. Masuk kembali sebelum melanjutkan.'})
@@ -89,6 +100,9 @@ function AnnualAgendaScope({workspaceId,mandateId}:{workspaceId:string;mandateId
 
   if(result.status===404)return null
   const page=result.page
+  const comparisonEntries=[...new Map([
+    ...seenFinals,...(page?.entries.filter(entry=>entry.state==='final')??[]),
+  ].map(entry=>[entry.id,entry])).values()]
   return <><DeskSection title={title} kicker="Agenda kantor · WIB">
     <p className="desk-page-description" id={captureHint}>Angka berasal dari Agenda kantor terjadwal, menurut tanggal mulai WIB, pada saat tangkapan. Tangkapan tidak berubah setelah disimpan; bukan bukti kelengkapan histori, Agenda pribadi, atau laporan seluruh modul.</p>
     {notice&&<p className="desk-page-description" role={notice.kind}>{notice.message}</p>}
@@ -99,12 +113,31 @@ function AnnualAgendaScope({workspaceId,mandateId}:{workspaceId:string;mandateId
         <form aria-describedby={captureHint} className="agenda-actions" onSubmit={event=>{
           event.preventDefault()
           const value=annualAgendaYear.safeParse(Number(year))
-          if(!value.success||value.data>currentYear||pending)return
-          void write(crypto.randomUUID(),{action:'capture',year:value.data})
+          if(!value.success||value.data>currentYear||request.current)return
+          const intent=capture??{id:crypto.randomUUID(),year:value.data}
+          setCapture(intent)
+          void write(intent.id,{action:'capture',year:intent.year})
         }}>
           <label>Tahun Agenda<input name="year" type="number" inputMode="numeric" required min="2000" max={currentYear}
-            step="1" value={year} onChange={event=>setYear(event.target.value)}/></label>
-          <button className="native-secondary" type="submit" disabled={pending}>Simpan tangkapan</button>
+            step="1" value={year} readOnly={!!capture} onChange={event=>setYear(event.target.value)}/></label>
+          <button className="native-secondary" type="submit" disabled={pending}>
+            {capture&&!pending?'Ulangi penyimpanan':'Simpan tangkapan'}
+          </button>
+        </form>
+        <form className="agenda-actions" aria-label="Filter arsip Agenda" onSubmit={event=>{
+          event.preventDefault()
+          const fields=new FormData(event.currentTarget)
+          setSeenFinals(comparisonEntries)
+          setFilter({year:String(fields.get('year')??''),state:String(fields.get('state')??'')})
+          setCursors([undefined])
+        }}>
+          <label>Tahun arsip<input name="year" type="number" inputMode="numeric" min="2000" max={currentYear}
+            step="1" defaultValue={filter.year} /></label>
+          <label>Status arsip<select name="state" defaultValue={filter.state}>
+            <option value="">Semua status</option>
+            {Object.entries(workflowState).map(([state,label])=><option key={state} value={state}>{label}</option>)}
+          </select></label>
+          <button className="native-secondary" type="submit" disabled={pending}>Terapkan filter</button>
         </form>
         {page.entries.length===0?<DeskState kind="empty" title="Belum ada tangkapan Agenda"/>
           :<ol className="desk-worklist executive-actions">
@@ -142,8 +175,21 @@ function AnnualAgendaScope({workspaceId,mandateId}:{workspaceId:string;mandateId
               </li>
             })}
           </ol>}
-        <AnnualAgendaComparison workspaceId={workspaceId} mandateId={mandateId} artifacts={page.entries}/>
-        {page.hasMore&&<p className="desk-page-description">Menampilkan tangkapan terbaru saja. Ada tangkapan lain di ruang kerja ini.</p>}
+        {(cursors.length>1||page.hasMore)&&<nav className="agenda-actions" aria-label="Halaman arsip Agenda">
+          <p className="desk-page-description" role="status">Halaman {cursors.length}</p>
+          {cursors.length>1&&<button type="button" className="native-secondary" disabled={pending} onClick={()=>{
+            setSeenFinals(comparisonEntries)
+            setCursors(items=>items.slice(0,-1))
+          }}>Sebelumnya</button>}
+          {page.next&&<button type="button" className="native-secondary" disabled={pending} onClick={()=>{
+            const next=page.next
+            if(!next)return
+            setSeenFinals(comparisonEntries)
+            setCursors(items=>[...items,next])
+          }}>Berikutnya</button>}
+          {page.hasMore&&!page.next&&<p className="desk-page-description">Menampilkan tangkapan terbaru saja. Ada tangkapan lain di ruang kerja ini.</p>}
+        </nav>}
+        <AnnualAgendaComparison workspaceId={workspaceId} mandateId={mandateId} artifacts={comparisonEntries}/>
       </>}
     {confirmation&&<WorkspaceDetail title={confirmationTitle(confirmation.command)} onClose={()=>{if(!pending)setConfirmation(undefined)}}
       description={'Konfirmasi untuk Agenda '+confirmation.entry.year+' yang direkam '+formatWib(confirmation.entry.capturedAt)+'.'}>

@@ -56,7 +56,7 @@ it('freezes native Agenda, requires separate review, and never finalizes an open
         ...(body!==undefined?{Origin:site,'Content-Type':'application/json'}:{})},body:body===undefined?undefined:JSON.stringify(body),
     },env)
     const state=async(id:string,actor:Actor)=>annualAgendaArtifactResponse.parse(await (await request(id,actor)).json())
-    const listRequest=(a:Actor)=>router.request(origin+annualAgendaRuntimeListPath('annual-office')+'?mandateId=annual-'+a,{
+    const listRequest=(a:Actor,extra='')=>router.request(origin+annualAgendaRuntimeListPath('annual-office')+'?mandateId=annual-'+a+extra,{
       headers:{'Cf-Access-Jwt-Assertion':a,Cookie:sessionCookie+'='+hash(a)},
     },env)
     const actions=async (a:Actor,id:string)=>annualAgendaRuntimeListResponse.parse(await (await listRequest(a)).json())
@@ -66,6 +66,9 @@ it('freezes native Agenda, requires separate review, and never finalizes an open
     expect((await request('closed','pa',{action:'capture',year},'https://outside.example.invalid')).status).toBe(403)
     expect((await request('closed','pa',{action:'capture',year,monthly:[9]})).status).toBe(400)
     expect((await request('closed','pa',{action:'capture',year})).status).toBe(204)
+    expect((await request('closed','pa',{action:'capture',year})).status).toBe(204)
+    expect((await request('closed','pa',{action:'capture',year:year-1})).status).toBe(409)
+    expect((await request('closed','owner',{action:'capture',year})).status).toBe(409)
     expect(await actions('pa','closed')).toEqual(['request_review'])
     expect(await actions('owner','closed')).toEqual([])
     expect((await listRequest('outside')).status).toBe(404)
@@ -100,6 +103,28 @@ it('freezes native Agenda, requires separate review, and never finalizes an open
     expect((await request('older','pa',{action:'request_review'})).status).toBe(204)
     expect((await request('older','owner',{action:'review',decision:'approve'})).status).toBe(204)
     expect((await request('older','owner',{action:'finalize'})).status).toBe(204)
+    // Identical timestamps require the artifact ID tie-breaker. Recent drafts hide the older finals on page one.
+    await db.exec('RESET ROLE')
+    await scopePostgres(db,'pa',hash('pa'),'annual-pa').query(`INSERT INTO ayn_office.annual_agenda_drafts
+      (workspace_id,artifact_id,year,creator_subject,creator_mandate_id,captured_at)
+      SELECT 'annual-office','new-'||lpad(n::text,2,'0'),$1,'pa','annual-pa',statement_timestamp()
+      FROM generate_series(1,21) AS n`,[year])
+    await db.exec('SET ROLE ayn_staging_iam_agenda')
+    const legacy=await (await listRequest('pa')).json()
+    expect(legacy).not.toHaveProperty('next')
+    expect(legacy.entries).toHaveLength(20)
+    const pageOne=annualAgendaRuntimeListResponse.parse(await (await listRequest('pa','&paged=1')).json())
+    expect(pageOne.entries.map(e=>e.id)).toEqual(Array.from({length:20},(_,i)=>'new-'+String(21-i).padStart(2,'0')))
+    expect(pageOne).toMatchObject({next:'new-02',hasMore:true})
+    const pageTwo=annualAgendaRuntimeListResponse.parse(await (await listRequest('pa','&paged=1&after='+pageOne.next)).json())
+    expect(pageTwo.entries.map(e=>e.id)).toEqual(['new-01','older','open','closed'])
+    expect(pageTwo).toMatchObject({next:null,hasMore:false})
+    const finals=annualAgendaRuntimeListResponse.parse(await (await listRequest('pa','&paged=1&state=final')).json())
+    expect(finals.entries.map(e=>e.id)).toEqual(['older','closed'])
+    const filtered=annualAgendaRuntimeListResponse.parse(await (await listRequest('pa','&paged=1&state=final&year='+year)).json())
+    expect(filtered.entries.map(e=>e.id)).toEqual(['closed'])
+    expect((await listRequest('outside','&paged=1&state=final')).status).toBe(404)
+    expect((await listRequest('pa','&paged=1&paged=1')).status).toBe(400)
     const app=createPostgresStaging(verify,()=>({
       query:db.query.bind(db),transaction:db.transaction.bind(db),close:async()=>{},
     }))

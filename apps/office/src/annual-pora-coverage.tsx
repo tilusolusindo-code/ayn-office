@@ -54,6 +54,7 @@ function Coverage({workspaceId,mandateId}:{workspaceId:string;mandateId:string})
     {result.loading?<DeskState kind="loading" title="Memuat cakupan LPJ…"/>:
       !page?<DeskState kind="error" title="Cakupan LPJ belum tersedia" detail={result.error} action="Coba lagi" onAction={result.refresh}/>:
       <>
+        <h3>Cakupan LPJ PORA {page.year} (WIB)</h3>
         <p role="status" className="desk-page-description">{coverageText[page.coverage]}</p>
         <dl className="desk-cash-ledger">
           <div><dt>Kegiatan selesai</dt><dd>{page.counts.completedEvents}</dd></div>

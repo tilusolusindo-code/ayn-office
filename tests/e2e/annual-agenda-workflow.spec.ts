@@ -22,13 +22,14 @@ test('Agenda archive keeps captured facts and requires separate explicit review 
   await page.route(annualRoutes,async route=>{
     const request=route.request()
     const url=new URL(request.url())
-    expect([...url.searchParams]).toEqual([['mandateId','ui-owner']])
     if(request.method()==='GET') {
+      expect([...url.searchParams]).toEqual([['mandateId','ui-owner'],['paged','1']])
       expect(url.pathname).toBe(path)
       reads++
       return route.fulfill({json:annualAgendaRuntimeListResponse.parse({entries,hasMore:true,role:'owner'})})
     }
     expect(request.method()).toBe('POST')
+    expect([...url.searchParams]).toEqual([['mandateId','ui-owner']])
     const id=url.pathname.split('/').at(-1)!
     const command=annualAgendaArtifactCommand.parse(request.postDataJSON())
     writes.push(command.action==='review'?'review:'+command.decision:command.action)
@@ -121,4 +122,65 @@ test('disabled Agenda archive is absent and a transient failure is not an empty 
   await expect(archive).toHaveCount(0)
   await expect(page.getByRole('region',{name:'Agenda resmi'})).toBeVisible()
   expect(replies).toBe(2)
+})
+
+test('preserves the capture ID when the saved draft response is lost and the operator retries',async({page})=>{
+  const entries:Entry[]=[]
+  const ids:string[]=[]
+  await page.route(annualRoutes,async route=>{
+    if(route.request().method()==='GET')return route.fulfill({json:{entries,hasMore:false,next:null,role:'owner'}})
+    const id=new URL(route.request().url()).pathname.split('/').at(-1)!
+    const command=annualAgendaArtifactCommand.parse(route.request().postDataJSON())
+    expect(command).toEqual({action:'capture',year:2024})
+    ids.push(id)
+    if(ids.length===1){
+      entries.push(item(id,2024,'draft',['request_review']))
+      return route.abort()
+    }
+    return route.fulfill({status:204})
+  })
+  await page.goto('/#executive-report-title')
+  await page.getByRole('button',{name:'Masuk',exact:true}).click()
+  const archive=page.getByRole('region',{name:sectionName})
+  await archive.getByLabel('Tahun Agenda').fill('2024')
+  await archive.getByRole('button',{name:'Simpan tangkapan'}).click()
+  await expect(archive.getByRole('alert')).toContainText('Hasil belum dapat dikonfirmasi')
+  await archive.getByRole('button',{name:'Ulangi penyimpanan'}).click()
+  await expect(archive.getByText('Tangkapan Agenda disimpan sebagai draf.')).toBeVisible()
+  expect(ids).toHaveLength(2)
+  expect(ids[1]).toBe(ids[0])
+  await expect(archive.getByRole('article',{name:/Tangkapan 2024/})).toHaveCount(1)
+})
+
+test('finds older finals by page and filter and retains their comparison and download actions',async({page})=>{
+  const drafts=Array.from({length:20},(_,i)=>item('draft-'+i,2026,'draft',[]))
+  const finals=[2025,2024].map(year=>({...item('final-'+year,year,'final',[]),finalizedAt:'2026-12-21T05:00:00.000Z'}))
+  const requests:URLSearchParams[]=[]
+  await page.route(annualRoutes,async route=>{
+    const query=new URL(route.request().url()).searchParams
+    requests.push(query)
+    const year=query.get('year')
+    const old=query.has('after')||query.has('state')
+    const entries=old?finals.filter(entry=>!year||entry.year===Number(year)):drafts
+    return route.fulfill({json:{entries,hasMore:!old,next:old?null:'draft-19',role:'owner'}})
+  })
+  await page.goto('/#executive-report-title')
+  await page.getByRole('button',{name:'Masuk',exact:true}).click()
+  const archive=page.getByRole('region',{name:sectionName})
+  await expect(archive.getByRole('article', {name:/Tangkapan 2024/})).toHaveCount(0)
+  await archive.getByRole('button',{name:'Berikutnya'}).click()
+  await expect(archive.getByRole('status').filter({hasText:'Halaman 2'})).toBeVisible()
+  await expect(archive.getByRole('article',{name:/Tangkapan 2024/}).getByRole('button',{name:/PDF/})).toBeVisible()
+  await archive.getByRole('button',{name:'Sebelumnya'}).click()
+  await archive.getByLabel('Tahun arsip').fill('2024')
+  await archive.getByLabel('Status arsip').selectOption('final')
+  await archive.getByRole('button',{name:'Terapkan filter'}).click()
+  await expect(archive.getByRole('article',{name:/Tangkapan 2024/})).toBeVisible()
+  await expect(archive.getByRole('article',{name:/Tangkapan 2025/})).toHaveCount(0)
+  await archive.getByLabel('Arsip acuan').selectOption('final-2024')
+  await archive.getByLabel('Arsip pembanding').selectOption('final-2025')
+  await expect(archive.getByRole('button',{name:'Bandingkan'})).toBeEnabled()
+  expect(requests.map(q=>[q.get('after'),q.get('year'),q.get('state')])).toEqual([
+    [null,null,null],['draft-19',null,null],[null,null,null],[null,'2024','final'],
+  ])
 })

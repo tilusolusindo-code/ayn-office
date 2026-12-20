@@ -1,5 +1,13 @@
 # Development Handoff
 
+## Koreksi audit V3.3 untuk review Dot
+
+Branch `fix/v33-audit-followups` dari integrasi `3724564`. A03/A06: runtime menolak finalisasi LPJ sebelum akhir kegiatan, menyegel waktu PostgreSQL dalam milidetik, dan memeriksa versi serta detik snapshot keuangan. Migrasi [0048](../database/postgres/0048_pora_report_finalized_at_ms.sql) menambah kolom nullable dan trigger. Baris historis tetap memakai presisi sebelumnya tanpa backfill. A05/A06/A08: paginasi opt-in, filter tahun/status, pemilihan arsip final lintas halaman, dan penanganan retry capture dengan ID tetap. Tahun hasil cakupan LPJ selalu terlihat. [Kontrak](CODEX_FRONTEND_API_HANDOFF.md#koreksi-audit-arsip-agenda-dan-finalisasi-lpj).
+
+Bukti lokal sintetis: 8 tes PGlite Annual Agenda/cakupan LPJ, 3 tes integrasi Worker PostgreSQL, dan 14 tes Chromium desktop/mobile lulus (arsip, retry, cakupan LPJ, perbandingan, dan unduhan PDF/XLSX). `pnpm typecheck`, lint file TS/TSX yang diubah, `pnpm build`, dan `git diff --check` lulus. Lint seluruh repo masih melaporkan 14 error `no-undef` pada enam file lama yang tidak ikut berubah.
+
+Untuk review Dot: sertakan migrasi 0048 sebelum kandidat runtime PostgreSQL baru, perbarui pin/receipt promosi untuk versi aplikasi dan migrasi yang final, dan pertahankan gerbang backup/restore aktual, probe runtime serta UAT staging. Audit ini tidak mengubah skor penerimaan, LPJ historis, database cloud, atau staging. Production **NO-GO**.
+
 ## Review Codex dan opsi backup dari HP · 20 Desember 2026 WIB
 
 [Review 7d7b4c9 dan panduan HP](STAGING_BACKUP_PHONE_PATH.md): uji native sintetis diterima tanpa diulang. Hyperdrive aplikasi tidak dipakai untuk mengekspor backup; asal langsung tetap tidak dapat dijangkau oleh terminal Dot. Penyelesaian memerlukan rute Session Pooler yang benar dan unduhan Storage melalui sesi pemilik. Gerbang backup aktual serta runtime tetap terbuka. Tidak mengubah skor, staging, atau production.

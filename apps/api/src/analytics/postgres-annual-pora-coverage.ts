@@ -17,6 +17,8 @@ type Row = {
     reportStatus: 'draft' | 'final' | null
     reportVersion: number | null
     reportAtSeconds: number | null
+    reportAtMs: number | null
+    verifiedFinal: boolean | null
     snapshot: Snapshot | null
     observedBook: Money | null
   }[]
@@ -30,7 +32,9 @@ const sql = `WITH reader AS (
 ), cohort AS MATERIALIZED (
   SELECT e.workspace_id,e.id,e.starts_at_ms,e.ends_at_ms,r.status AS report_status,r.version AS report_version,
     r.updated_at AS report_at_seconds,
-    r.status='final' AND e.ends_at_ms<=$6 AND r.updated_at<=$4 AND r.updated_at*1000>=e.ends_at_ms AS verified_final
+    COALESCE(r.finalized_at_ms,r.updated_at*1000) AS report_at_ms,
+    r.status='final' AND r.updated_at<=$4
+      AND COALESCE(r.finalized_at_ms,r.updated_at*1000) BETWEEN e.ends_at_ms AND $6 AS verified_final
   FROM reader a JOIN ayn_office.pora_events e ON e.workspace_id=a.workspace_id
   LEFT JOIN ayn_office.pora_event_reports r ON r.workspace_id=e.workspace_id AND r.event_id=e.id
   WHERE e.status='completed' AND e.starts_at_ms>=$2 AND e.starts_at_ms<$3
@@ -76,13 +80,14 @@ SELECT a.role,totals.completed,totals.final,
   SELECT jsonb_agg(jsonb_build_object(
     'id',e.id,'name',details.name,'program',details.program_id,'startMs',e.starts_at_ms,'endMs',e.ends_at_ms,
     'reportStatus',e.report_status,'reportVersion',e.report_version,'reportAtSeconds',e.report_at_seconds,
+    'reportAtMs',e.report_at_ms,'verifiedFinal',e.verified_final,
     'snapshot',CASE WHEN f.event_id IS NOT NULL THEN jsonb_build_object(
       'version',f.report_version,'capturedAtSeconds',f.captured_at,
       'approvedBudget',f.approved_budget::text,'acceptedIncome',f.accepted_income::text,
       'acceptedExpense',f.accepted_expense::text,'reconciledExpense',f.reconciled_expense::text
     ) END,
-    'observedBook',CASE WHEN f.event_id IS NOT NULL AND e.report_status='final'
-      AND f.report_version=e.report_version AND f.captured_at=e.report_at_seconds AND f.captured_at<=$4
+    'observedBook',CASE WHEN f.event_id IS NOT NULL AND e.verified_final
+      AND f.report_version=e.report_version AND f.captured_at=e.report_at_seconds
     THEN jsonb_build_object(
       'approvedBudget',COALESCE((
         SELECT sum(b.quantity::numeric*b.unit_price_idr) FROM ayn_office.finance_budget_lines b
@@ -118,9 +123,8 @@ export async function postgresAnnualPoraCoverage(
   const row=rows[0]
   if (!row) return null
   const events=row.events.map(e=>{
-    const reportAtMs=(e.reportAtSeconds??0)*1000
-    const lpj=e.endMs>checkedAtMs ? 'event_not_ended_at_cutoff' : e.reportStatus==='final' && reportAtMs>=e.endMs && reportAtMs<=checkedAtMs
-      ? 'final' : e.reportStatus==='final' && reportAtMs>checkedAtMs ? 'not_final_at_cutoff'
+    const lpj=e.endMs>checkedAtMs ? 'event_not_ended_at_cutoff' : e.verifiedFinal
+      ? 'final' : e.reportStatus==='final' && (e.reportAtMs??0)>checkedAtMs ? 'not_final_at_cutoff'
       : e.reportStatus==='final' ? 'invalid_finalization' : e.reportStatus==='draft' ? 'draft' : 'missing'
     const basis={ eventId:e.id,eventName:e.name,programId:e.program,lpj,reportVersion:lpj==='final'?e.reportVersion:null } as const
     if (row.role!=='owner') return { ...basis,finance:null }
@@ -132,7 +136,7 @@ export async function postgresAnnualPoraCoverage(
     const deltas=Object.keys(frozen).filter(k=>frozen[k as keyof Money]!==observed[k as keyof Money])
     return { ...basis,finance:{
       state:deltas.length ? 'differs_from_current_book' : 'matches_current_book',
-      frozen,observed,deltas,capturedAt:new Date(capturedAtSeconds*1000).toISOString(),
+      frozen,observed,deltas,capturedAt:new Date(e.reportAtMs??capturedAtSeconds*1000).toISOString(),
     } as const }
   })
   const {completed,final}=row

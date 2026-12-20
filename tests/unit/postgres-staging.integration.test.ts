@@ -35,7 +35,7 @@ describe('restricted native staging HTTP',()=>{
       '0016_team_collaboration',
       '0018_pora_report_metadata','0020_administrative_approvals','0022_staging_request_scope','0023_staging_pora_scoped',
       '0024_staging_approvals_scoped','0025_staging_team_scoped','0026_finance_cash_ledger','0027_finance_budgets','0028_pora_finance_snapshot',
-      '0029_finance_reimbursements','0030_finance_proofs','0031_secretariat_letters','0032_secretariat_documents','0033_archive_attachments','0034_cms_editorial','0035_commerce_demo','0036_push_queue','0037_agenda_catalog_location']) {
+      '0029_finance_reimbursements','0030_finance_proofs','0031_secretariat_letters','0032_secretariat_documents','0033_archive_attachments','0034_cms_editorial','0035_commerce_demo','0036_push_queue','0037_agenda_catalog_location','0048_pora_report_finalized_at_ms']) {
       await db.exec(await readFile(new URL('../../database/postgres/'+name+'.sql',import.meta.url),'utf8'))
     }
   },25_000)
@@ -495,7 +495,7 @@ describe('restricted native staging HTTP',()=>{
     const ownerPora='/api/v1/pora/owner-invite'
     const program={id:crypto.randomUUID(),name:'PORA synthetic',description:'Fixture'}
     const event={id:crypto.randomUUID(),programId:program.id,name:'Synthetic event',description:'Fixture',venue:'Fixture',
-      startsAt:data.startsAt,endsAt:data.endsAt,locationId:'balai-utara'}
+      startsAt:new Date(now*1000-7_200_000).toISOString(),endsAt:new Date(now*1000-3_600_000).toISOString(),locationId:'balai-utara'}
     expect((await send(outsidePora+'/programs',{token:outsideToken,method:'POST',body:program})).status).toBe(201)
     expect((await send(outsidePora+'/events',{token:outsideToken,method:'POST',body:event})).status).toBe(201)
     cookie=ownerCookie

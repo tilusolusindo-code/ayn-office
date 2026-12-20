@@ -107,6 +107,12 @@ Dilarang meneruskan Cookie/Access JWT browser nyata ke fixture atau memasang rou
 - A07: `GET …/analytics/annual-pora-coverage?mandateId=…&year=…` memakai shape `annualPoraCoverageResponse`; PA tanpa rincian kas. A10/A11: `GET …/analytics/native-snapshot-readiness?mandateId=…&date=…` memakai shape `nativeSnapshotReadinessResponse` dan **tidak** mengganti endpoint snapshot/publikasi fixture atau mengembalikan nilai historis. Jangan menampilkan nol saat payload tidak tersedia.
 - G05/G06: [kontrak observasi GIS](GIS_CATALOG_OBSERVATION_RUNTIME.md) hanya katalog sintetis saat dibaca, bukan replay histori. Capture default off di kandidat promosi. Semua scope diverifikasi server; frontend bukan sumber hak akses. [Batas native](V33_RUNTIME_INTEGRATION.md).
 
+### Koreksi audit arsip Agenda dan finalisasi LPJ
+
+- GET native Annual Agenda tetap mengembalikan bentuk lama untuk query `mandateId`. Tambahkan `paged=1` untuk menerima `next` (ID arsip atau `null`). Parameter opsional `year`, `state`, dan `after` berlaku dalam mode ini. Kirim `next` sebagai `after` dengan filter dan mandat yang sama. UI menyimpan arsip final yang sudah ditampilkan sebagai opsi pembanding selama panel dan mandat yang sama aktif.
+- POST `capture` mengembalikan 204 untuk pengulangan dengan workspace, ID, tahun, subjek dan mandat yang sama. Pemakaian ulang ID dengan muatan atau aktor lain tetap 409. Saat hasil simpan belum pasti, gunakan ID awal.
+- Migrasi PostgreSQL `0048_pora_report_finalized_at_ms` diperlukan sebelum menjalankan runtime PostgreSQL kandidat. Persetujuan LPJ sebelum waktu akhir tetap memakai 409. Waktu DB dalam milidetik dipakai untuk kelayakan laporan, sedangkan audit dan snapshot lama tetap memakai detik. Snapshot dari versi laporan dan detik segel yang persis sama diverifikasi dengan cara yang sama. LPJ historis mempertahankan presisi yang tersimpan.
+
 ### Lanjutan cakupan LPJ dan konteks PORA
 
 - A07: `annualPoraCoverageResponse.next` adalah `null` atau pasangan `afterStartMs` dan `afterId`. Kirim kedua parameter tanpa diubah. Server membatasi detail ke 20 event, `counts` tetap seluruh cohort. [Kontrak dan aturan reset](V33_PORA_COVERAGE_PAGING.md). Ini kandidat belum pernah aktif di staging; tidak mengubah kontrak kas.
