@@ -1,5 +1,13 @@
 # Development Handoff
 
+## Frontend Codex · Analitik agenda kantor V3.3
+
+`feat/codex-frontend` memasang dependensi Dot `97231ff` lewat cherry-pick `8312d7e`. Perubahan frontend ada pada `executive-report.tsx`, `executive-agenda-analytics.tsx`, CSS laporan dan `useOfficePage`. Bagian **Analitik agenda kantor** memakai GET `/api/v1/workspaces/:workspaceId/analytics/agenda` dan kontrak yang sama dengan Dot. Tahun dan periode bulan/kuartal/tahun memakai WIB. UI menangani loading, nol sah, penolakan, endpoint belum tersedia, kegagalan yang dapat dicoba ulang, dan respons yang tidak lengkap. Ringkasan **Agenda resmi** dengan batas halaman tetap terpisah dan dapat digunakan di staging `4bba853`.
+
+Bukti lokal: 4 uji HTTP PostgreSQL sintetis dan 6 skenario Chromium desktop/mobile lulus, termasuk tema gelap di 320 px, ketiga cadence, kesalahan HTTP dan regresi Agenda resmi. Lint terfokus, typecheck, build dan anggaran startup lulus (104.882 B JS / 5.647 B CSS gzip). Plugin Cloudflare Vite menambahkan `uat-window.ts` ke `server.fs.deny` karena `apps/postgres-staging/worker-config.ts` juga mengimpornya sebagai dependensi konfigurasi. `resolveConfig` mengonfirmasi jalur itu ditemukan dan ditolak. Pertahankan proteksi Vite dan gunakan build dengan runner fixture lokal di bawah hingga pemilik backend menangani pemisahan dependensi konfigurasi/runtime.
+
+Langkah integrasi berikutnya sesuai [handoff kontrak Dot](CODEX_FRONTEND_API_HANDOFF.md) ialah review lintas branch dan UAT privat setelah endpoint staging tersedia. A03 tetap parsial. Production **NO-GO**.
+
 ## Frontend Codex · navigasi keyboard
 
 Branch `feat/codex-frontend` berangkat dari HEAD GitHub `6e76122` pada `feat/v2-v3-staging`, yang memuat sumber staging `4bba853`. Pintasan **Langsung ke konten** melewati header dan sidebar setelah masuk, mempertahankan hash modul aktif dan riwayat browser, serta memperhitungkan header lengket dan safe area. Struktur dan desain V1 tetap menjadi acuan.

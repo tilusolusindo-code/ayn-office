@@ -8,6 +8,7 @@ import {DeskLink,DeskSection,DeskState} from './desk-system'
 import type {DeskNavigate} from './desk-system'
 import {executiveReportMandates,reportAgenda,reportMonthAgenda,reportApprovals,reportBalance,reportScope,reportTasks} from './executive-report-model'
 import {useOfficePage} from './office-page'
+import {ExecutiveAgendaAnalytics} from './executive-agenda-analytics'
 import {executiveApprovalQueue,executiveQueueLimit,executiveTaskQueue} from './executive-queue'
 import type {ExecutiveDestination,ExecutiveTarget} from './executive-queue'
 
@@ -85,6 +86,7 @@ function WorkspaceReport({mandate,go,drill}:{mandate:AccessMandate;go:DeskNaviga
           scope={'Agenda kantor aktif pada hari pilihan WIB. '+reportScope(page.next)}/>
       }</Result>
     </DeskSection>
+    <ExecutiveAgendaAnalytics workspaceId={mandate.workspaceId}/>
     <DeskSection title="Tugas tim" kicker="Antrean mandat" action={<DeskLink to="team-office-title" go={go}>Sumber: Tugas</DeskLink>}>
       <Result what="tugas" result={tasks}>{page=>{
         const counts=reportTasks(page.entries,asOf)
