@@ -3,7 +3,7 @@ import './premium-money.css'
 import { FinanceProofPanel } from './finance-proof'
 import { budgetCreate, budgetDecision, budgetPage, cashExport, financeBook, financeDecision, financeEvents, financePage, financePath, financeScopeOptions, ledgerEntryCreate } from '@ayn/contracts'
 import type { BudgetPage, BudgetScope, FinanceBook, FinancePage } from '@ayn/contracts'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import type { FormEvent } from 'react'
 import { mandateLabel } from './access-labels'
 import type { AccessMandate } from './access-labels'
@@ -12,6 +12,7 @@ import { NativeSheet, NativeState } from './native-ui'
 import './office-register.css'
 import './desk-registers.css'
 
+const AnnualCashPanel=lazy(()=>import('./annual-cash-panel').then(module=>({default:module.AnnualCashPanel})))
 const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 })
 const statuses = { pending: 'Menunggu persetujuan', approved: 'Disetujui', rejected: 'Ditolak', reconciled: 'Direkonsiliasi' }
 const actions = { approve: 'Setujui', reject: 'Tolak', reconcile: 'Cocokkan bukti' }
@@ -30,6 +31,9 @@ export function FinancePanel({ mandates, active: visible }: { mandates: AccessMa
         {allowed.map((item) => <option key={item.id} value={item.id}>{mandateLabel(item)}</option>)}
       </select></label>}
       <FinanceBooks key={active.id} endpoint={financePath(active.id)} canUsePersonal={active.role==='owner'} />
+      {!active.eventId&&!active.divisionId&&<Suspense fallback={null}>
+        <AnnualCashPanel workspaceId={active.workspaceId} mandateId={active.id}/>
+      </Suspense>}
     </div>}
   </section>
 }

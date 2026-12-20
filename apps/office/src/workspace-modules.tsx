@@ -1,6 +1,9 @@
+import {v33CapabilitiesPath,v33CapabilitiesResponse} from '@ayn/contracts'
+import {useOfficePage} from './office-page'
 import { lazy,Suspense,useEffect,useRef,useState } from 'react'
 import type { MouseEvent,ReactNode } from 'react'
-import type { AccessSession } from './access-labels'
+import {mandateLabel} from './access-labels'
+import type { AccessMandate,AccessSession } from './access-labels'
 import { AccessNotifications } from './access-notifications'
 import { PushDemoPanel } from './push-demo-panel'
 import { InvitationPanel } from './invitation-panel'
@@ -31,6 +34,8 @@ const GisPanel=lazy(()=>import('./gis-panel'))
 const v3FixturesEnabled=import.meta.env.DEV&&import.meta.env.VITE_AYN_V3_FIXTURES==='true'
 const CampaignRegisterPanel=v3FixturesEnabled?lazy(()=>import('./campaign-register-panel')):null
 const campaignId='campaign-register-title'
+const nativeCampaignId='campaign-operations-title'
+const CampaignRuntimePanel=lazy(()=>import('./campaign-runtime-panel'))
 
 const groups=[
   {label:'Harian',detail:'Agenda, pekerjaan, dan kabar terbaru',items:[
@@ -42,6 +47,7 @@ const groups=[
   {label:'Operasional',detail:'Kegiatan dan administrasi kantor',items:[
     [executiveReportId,'Laporan eksekutif','Ringkasan berizin dan sumber angka','folder'],
     ...(v3FixturesEnabled?[[campaignId,'Operasi kampanye sintetis','Register kegiatan dan kunjungan','folder']] as const:[]),
+    [nativeCampaignId,'Operasi kampanye','Register rencana, kegiatan dan realisasi','folder'],
     ['pora-title','PORA','Program dan kegiatan','folder'],
     ['gis-title','Peta wilayah','Lokasi dan wilayah kegiatan','pin'],
     ['finance-title','Keuangan','Kas dan anggaran','wallet'],
@@ -224,6 +230,7 @@ export default function WorkspaceModules({session,focusOnMount,settings}:{sessio
             <CampaignRegisterPanel mandates={session.mandates}/>
           </Suspense>}
         </section>}
+        <CampaignNativeSlot mandates={scoped} active={active===nativeCampaignId}/>
         {availableGis&&<div hidden={active!=='gis-title'} className="agenda-panel office-module premium-map-route">
           <DeskPageHeader id="gis-title" title="Peta wilayah" kicker="Operasional" icon="pin"/>
           {active==='gis-title'&&<Suspense fallback={<DeskState kind="loading" title="Memuat peta…"/>}><GisPanel mandates={session.mandates}/></Suspense>}
@@ -247,4 +254,31 @@ export default function WorkspaceModules({session,focusOnMount,settings}:{sessio
       </nav>
     </section>
   )
+}
+
+function CampaignNativeSlot({mandates,active}:{mandates:readonly AccessMandate[];active:boolean}) {
+  const eligible=mandates.filter(m=>!m.divisionId&&(!m.eventId&&(m.role==='owner'||m.role==='assistant')
+    ||Boolean(m.eventId)&&m.role==='event_lead'))
+  const preferred=eligible.find(m=>m.role==='owner')??eligible.find(m=>m.role==='assistant')??eligible[0]
+  return preferred?<ScopedCampaignNativeSlot key={preferred.workspaceId} eligible={eligible} preferred={preferred} active={active}/>:null
+}
+function ScopedCampaignNativeSlot({eligible,preferred,active}:{
+  eligible:readonly AccessMandate[];preferred:AccessMandate;active:boolean;
+}) {
+  const [selected,setSelected]=useState('')
+  const mandate=eligible.find(m=>m.id===selected)??preferred
+  const capability=useOfficePage(v33CapabilitiesPath(mandate.workspaceId)+'?'+new URLSearchParams({mandateId:mandate.id}),v33CapabilitiesResponse)
+  if(capability.status===404||(!capability.loading&&!capability.page?.campaign))return null
+  // The section label is not advertised for an unknown capability until permission is confirmed.
+  if(!capability.page?.campaign&&!active)return null
+  return <section hidden={!active} className="agenda-panel office-module desk-page" aria-labelledby={nativeCampaignId}>
+    <DeskPageHeader id={nativeCampaignId} title="Operasi kampanye" kicker="Sumber data kantor" icon="folder"/>
+    {active&&eligible.length>1&&<label>Mandat kampanye<select value={mandate.id} onChange={event=>setSelected(event.target.value)}>
+      {eligible.map(item=><option key={item.id} value={item.id}>{mandateLabel(item)}</option>)}
+    </select></label>}
+    {active&&capability.loading?<DeskState kind="loading" title="Memeriksa izin kampanye…"/>:active&&capability.page?.campaign&&
+      <Suspense fallback={<DeskState kind="loading" title="Memuat register…"/>}>
+        <CampaignRuntimePanel key={mandate.id} mandate={mandate} enabled/>
+      </Suspense>}
+  </section>
 }
