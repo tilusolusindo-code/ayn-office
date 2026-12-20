@@ -1,5 +1,10 @@
 # Development Handoff
 
+## Staging privat · latihan cloud b435310
+
+[Catatan bukti cloud](STAGING_B435310_CLOUD_REHEARSAL.md): DDL 0038–0047 dan kontrol katalog lulus latihan transaksional di Supabase staging, semuanya di-rollback dan fingerprint baseline cocok. Empat endpoint anonim tetap di balik Access/TOTP. Kandidat lokal cocok dengan konfigurasi staging; promosi tertahan oleh backup/restore staging dan receipt login aplikasi sebenarnya. Build aktif tetap `3e206fe`; production **NO-GO**.
+
+
 ## Penutupan regresi lokal · 20 Desember 2026 WIB
 
 Regresi kandidat aplikasi `4a82b4e` dijalankan sekali dalam empat bagian: 125 file, 384 skenario. Hasil awal 382 lulus, 2 gagal: bentuk JSON daftar mandat lama berubah dan fixture kesinambungan mandat melewati timeout pada beban gabungan. Keduanya ditutup melalui uji terfokus pada koreksi `5d380fc`: 6 tes Worker/PostgreSQL dan 4 Chromium lulus. Pemeriksaan terisolasi memberi PGlite waktu setup terbatas tambahan tanpa mengubah assertion ataupun timeout runtime. Tidak mengulang file yang sudah lulus. Dua bukti penerimaan tambahan V2-08 dan A01 diuji terpisah; keduanya perubahan tes/dokumen saja. Ini bukan satu run penuh hijau pada SHA akhir.
