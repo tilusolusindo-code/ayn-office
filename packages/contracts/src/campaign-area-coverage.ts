@@ -66,7 +66,12 @@ export const runtimeCampaignAreaCoverage=z.strictObject({
   if(state==='no_attributable_links')return completedEntries>0&&attributedEntries===0&&cells===null
   if(!cells||cells[0].area!=='north'||cells[1].area!=='south'||attributedEntries===0||
     cells.reduce((sum,c)=>sum+(c.count??0),0)!==attributedEntries)return false
-  return state==='current_links_complete'
-    ?unattributedEntries===0&&cells.every(x=>x.count!==null)
-    :unattributedEntries>0&&cells.every(x=>x.count===null||x.count>0)
+  if(state==='current_links_complete'){
+    if(unattributedEntries!==0||cells.some(cell=>cell.count===null))return false
+    // The two views count the same completed entries when every eligible plan has
+    // exactly one current location. An area with no eligible plans has no completions.
+    return comparison?.status!=='known'||cells.every(cell=>
+      cell.count===(comparison.areas.find(area=>area.area===cell.area)?.completedEntries??0))
+  }
+  return unattributedEntries>0&&cells.every(x=>x.count===null||x.count>0)
 })

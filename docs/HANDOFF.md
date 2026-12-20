@@ -10,6 +10,10 @@ Delta kode: V1-04/26 menambah regresi Agenda PostgreSQL untuk batas WIB milideti
 
 Integrasi di atas seluruh blob non-dokumen `9f0f86a` terverifikasi: typecheck penuh dan lint delta lulus; build offline profil staging sintetis lulus dengan startup gzip 113.547 B JS / 5.655 B CSS, batas 115.000 / 6.500 B. Ini bukan deployment/receipt runtime. Suite lama yang tidak terdampak tidak diulang.
 
+### Penguatan C03
+
+C03: saat perbandingan cakupan diketahui dan setiap tautan lokasi lengkap, kontrak kini menolak hasil yang berbeda per wilayah walaupun totalnya cocok. Respons lama dan cakupan tidak diketahui tetap sah. Tiga suite terkait **9/9**; lint delta lulus. Build offline tetap dalam anggaran (113.583 B JS / 5.655 B CSS gzip). Bukti sintetis saja, tidak mengubah skor atau menggantikan batas resmi/UAT. Tidak ada deploy.
+
 ## Integrasi PR #1 dan gerbang 0048 · 20 Desember 2026 WIB
 
 [Kandidat dan rencana rollback](STAGING_PR1_0048_RELEASE.md): empat koreksi audit Codex dipertahankan. Lint penuh, typecheck, build staging lokal, anggaran UI dan 16 uji validasi tambahan lulus; tidak mengulang 25 tes Codex. Receipt v7 kini meminta migrasi 0038–0048 dan segel LPJ yang diperiksa dari login runtime asli. Backup aktual dan UAT belum lulus; Worker aktif `3e206fe`, production **NO-GO**.

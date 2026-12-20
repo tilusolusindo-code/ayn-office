@@ -19,6 +19,8 @@ Satu baris berbobot satu. Selesai = 1; sebagian selesai/parsial = 0,5; belum dik
 
 ## Bukti yang ditambahkan setelah laporan baseline
 
+- C03: pemeriksa kontrak menolak ketidaksesuaian jumlah selesai per wilayah pada cakupan berpenyebut pasti dan tautan lokasi lengkap, meski grand total sama. 9/9 uji terkait sintetis lulus; respons lama/tidak lengkap tetap didukung. Tidak mengubah status C03 dan tidak membuktikan data atau realisasi resmi.
+
 - Batch tanpa restore (V1-04/V1-26, G08, A06/A09): Agenda menambah regresi batas WIB milidetik dan penolakan sesi/visibilitas; pembaca agregat menolak rilis/fakta tersaring yang tidak konsisten; arsip Agenda tidak menampilkan segel final yang cacat. Uji lokal dan build kandidat tidak membuktikan izin resmi, artefak staging, restore, atau UAT provider; status baris tetap.
 
 - [PR #1 dan rencana migrasi 0048](STAGING_PR1_0048_RELEASE.md) memperbaiki inklusi LPJ berakhir sah (A03/A06), akses arsip Agenda historis (A05/A06/A08), retry tangkapan dan tahun cakupan LPJ (A07). Ini bukti sintetis pada kandidat integrasi, bukan UAT/perubahan skor, restore aktual, atau promosi runtime.
