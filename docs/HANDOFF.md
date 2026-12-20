@@ -1,5 +1,9 @@
 # Development Handoff
 
+## C04 · rekonsiliasi rencana vs realisasi fixture
+
+[Helper baca-saja](../apps/api/src/campaign/fixture-reconciliation.ts) menghitung cohort **mulai rencana WIB** per mandat/kampanye, tanpa batas halaman register. Sumber yang cocok dapat ditelusuri tanpa identitas, alamat, bukti mentah atau URL; konflik versi menahan tanggal realisasi dan diberi status parsial, bukan dihitung selesai. Empat tes PGlite terfokus lulus, termasuk 24 baris rencana, batas hari WIB, isolasi kampanye/workspace/event/sesi dan tidak ada mutasi sumber. C04 menjadi parsial: belum ada API/runtime/UI atau verifikasi histori/sumber operasional. [Matriks](V1_V3_ACCEPTANCE_MATRIX.md): 48,5/85 (57%); V3.2 50%. Kontrak GET Codex, staging dan konfigurasi cloud tidak diubah.
+
 ## Google Calendar staging · akun terpisah sebelum consent
 
 Pemilik melaporkan proyek `ayn-office-staging`, Calendar API aktif, klien Web, redirect dan test user tersedia. Akun itu juga memiliki kalender pribadi/kuliah. [Kode scope](../apps/api/src/google/client.ts) melakukan penemuan kalender, dan izin `calendar.events.owned` tidak terbatas pada kalender terpilih. [Callback](../apps/api/src/google/routes.ts) mewajibkan email grant sama dengan sesi AYN Office. Gunakan akun khusus sintetis dan allowlist staging minimum berizin; jangan consent atau memasang binding pada versi aktif. Pemeriksaan baca-saja: versi aktif staging tetap sama, tanpa binding Google, Cron kosong, preview mati. V1-05 parsial, V1-06 terblokir; lihat [runbook pemilik](OWNER_ACTION_RUNBOOK_V1_V3_3.md#a2-siapkan-akun-dan-klien-oauth-google--v1-05-parsial-v1-06-terblokir). Tidak ada perubahan Cloudflare atau consent.
