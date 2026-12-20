@@ -1,8 +1,18 @@
-# V3.3 · Halaman cakupan LPJ tahunan PORA
+cat: /workspace/scratch/800ea3e4a7e7/closure-root/docs/V33_PORA_COVERAGE_PAGING.md: No such file or directory
 
-Kandidat runtime PostgreSQL, default nonaktif sampai profil staging mengizinkan. Tidak ada perubahan migrasi, kontrak saldo kas, atau rilis production.
+## Bukti keuangan satu cohort
 
-- Awal: `GET /api/v1/workspaces/:workspaceId/analytics/annual-pora-coverage?mandateId=...&year=2026`.
-- Di setiap respons sukses, `counts` menghitung **seluruh** kegiatan yang saat dibaca berstatus selesai dan mulai dalam tahun WIB; jumlah LPJ final diperiksa terhadap waktu cek server. `events` memuat hingga 20 kegiatan, berurutan tanggal mulai lalu ID persis. Detail finansial hanya dihitung untuk baris halaman dan hanya diberikan pada Pimpinan berizin; PA tetap menerima cakupan tanpa nominal.
-- `next` bernilai `null` di akhir, atau `{afterStartMs, afterId}` yang menunjuk baris terakhir halaman. Kirim keduanya tanpa perubahan ke parameter nama yang sama. Jangan membuat offset atau menebak ID. Parameter parsial/duplikat memberi 400, pasangan tidak cocok lagi pada cakupan yang diizinkan memberi 404. Mulai ulang dari halaman awal bila daftar aktif sudah berubah.
-- Cakupan dan buku kas kini dapat berubah di antara permintaan. Ini bukan snapshot tersemat lintas halaman atau rekonstruksi as-of. LPJ final memakai versi dan waktu bukti bekunya; perbedaan terhadap buku kini ditandai. Menjumlahkan halaman atau menjadikannya total kas tahunan tidak sah.
+Tambahkan `evidence=finance` pada permintaan awal dan setiap halaman untuk
+ringkasan Pimpinan: `financeEvidence` memisahkan snapshot tepat (ID event,
+workspace, versi, dan waktu finalisasi), belum ada, dan tidak cocok. Tanpa
+parameter itu bentuk respons tetap sama. PA mendapat `financeEvidence:null`;
+tidak boleh membaca pemeriksaan atau nominal keuangan.
+
+`frozenApprovedBudgetIdr` adalah penjumlahan RAB disetujui yang dibekukan
+pada finalisasi masing-masing LPJ, bukan nilai per akhir tahun, arus kas,
+atau pemakaian anggaran. Nominal baru tersedia jika periode WIB tertutup,
+cohort tidak kosong, dan semua kegiatan selesai memiliki LPJ final dengan
+bukti tepat. Bilangan desimal eksak; Rp0 terverifikasi berbeda dari `null`.
+Cohort adalah status kegiatan saat ini, bukan rekonstruksi histori. Angka
+seluruh cohort tidak dijumlah per halaman, dan lampiran/bukti asli, klasifikasi
+kedua sisi transfer, serta laporan kas tahunan tetap belum terverifikasi.

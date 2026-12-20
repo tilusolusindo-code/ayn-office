@@ -6,6 +6,7 @@ import type {AccessEnv,AccessVerifier} from '../access/auth'
 import type {QueryClient,TransactionClient} from '../access/postgres-delegation'
 import type {WorkerBindings} from '../env'
 import {scopePostgres} from '../postgres/request-scope'
+import {annualAgendaSealJoins,annualAgendaSealPredicate} from './annual-agenda-seal'
 
 type Db=QueryClient&TransactionClient
 type IdentityRow={id:string;year:number;captured_at:Date|string;finalized_at:Date|string;month_counts:number[]}
@@ -33,11 +34,9 @@ export function annualAgendaComparisonRoutes(verify:AccessVerifier,database:(env
     const db=scopePostgres(database(c.env),access.identity.subject,token,mandateId)
     const {rows}=await db.query<IdentityRow>(`
       SELECT d.artifact_id AS id,d.year,d.month_counts,d.captured_at,f.finalized_at
-      FROM ayn_office.annual_agenda_actor() actor JOIN ayn_office.identities i ON i.subject=actor.subject
-      JOIN ayn_office.annual_agenda_drafts d ON d.workspace_id=actor.workspace_id
-      JOIN ayn_office.annual_agenda_finals f ON f.workspace_id=d.workspace_id AND f.artifact_id=d.artifact_id AND f.year=d.year
-      WHERE actor.workspace_id=$1 AND i.email=$2 AND d.artifact_id IN ($3,$4)
-      AND d.captured_at>=make_timestamptz(d.year+1,1,1,0,0,0,'Asia/Jakarta')
+      FROM ayn_office.annual_agenda_actor() a JOIN ayn_office.identities i ON i.subject=a.subject
+      ${annualAgendaSealJoins}
+      WHERE a.workspace_id=$1 AND i.email=$2 AND f.artifact_id IN ($3,$4) AND ${annualAgendaSealPredicate}
     `,[w.data,access.identity.email,fromArtifactId,toArtifactId])
     const left=rows.find(row=>row.id===fromArtifactId),right=rows.find(row=>row.id===toArtifactId)
     if(!left||!right||left.year===right.year)return c.json(missing,404,headers)

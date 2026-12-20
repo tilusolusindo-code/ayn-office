@@ -6,6 +6,7 @@ type Snapshot = Money & { version: number; capturedAtSeconds: number }
 type Row = {
   role: 'owner' | 'assistant'
   completed:number;final:number;has_more:boolean
+  finance_evidence:{exactSnapshots:number;missingSnapshots:number;mismatchedSnapshots:number;frozenApprovedBudgetIdr:string|null}|null
   events: {
     id: string
     name: string
@@ -31,13 +32,15 @@ const sql = `WITH reader AS (
   FROM reader a JOIN ayn_office.pora_events e ON e.workspace_id=a.workspace_id
   LEFT JOIN ayn_office.pora_event_reports r ON r.workspace_id=e.workspace_id AND r.event_id=e.id
   WHERE e.status='completed' AND e.starts_at_ms>=$2 AND e.starts_at_ms<$3
+), eligible_final AS MATERIALIZED (
+  SELECT c.* FROM cohort c WHERE c.report_status='final' AND c.ends_at_ms<=$6
+    AND c.report_at_seconds<=$4 AND c.report_at_seconds*1000>=c.ends_at_ms
 ), valid_cursor AS (
   SELECT 1 FROM reader WHERE ($7::bigint IS NULL AND $8::text IS NULL)
     OR EXISTS (SELECT 1 FROM cohort c WHERE c.starts_at_ms=$7 AND c.id=$8)
 ), totals AS (
   SELECT count(*)::int AS completed,
-    count(*) FILTER (WHERE c.report_status='final' AND c.ends_at_ms<=$6
-      AND c.report_at_seconds<=$4 AND c.report_at_seconds*1000>=c.ends_at_ms)::int AS final
+    (SELECT count(*)::int FROM eligible_final) AS final
   FROM cohort c
 ), lookahead AS MATERIALIZED (
   SELECT c.* FROM cohort c CROSS JOIN valid_cursor
@@ -47,6 +50,19 @@ const sql = `WITH reader AS (
   SELECT * FROM lookahead ORDER BY starts_at_ms,id COLLATE "C" LIMIT 20
 )
 SELECT a.role,totals.completed,totals.final,
+  CASE WHEN $9::boolean AND a.role='owner' THEN (
+    SELECT jsonb_build_object('exactSnapshots',s.exact,'missingSnapshots',s.missing,
+      'mismatchedSnapshots',totals.final-s.exact-s.missing,
+      'frozenApprovedBudgetIdr',CASE WHEN $6>=$3 AND totals.completed>0 AND s.exact=totals.completed
+        THEN s.frozen_approved_budget::text END)
+    FROM (
+      SELECT count(*) FILTER (WHERE f.report_version=c.report_version AND f.captured_at=c.report_at_seconds)::int AS exact,
+        count(*) FILTER (WHERE f.event_id IS NULL)::int AS missing,
+        sum(f.approved_budget) FILTER (WHERE f.report_version=c.report_version AND f.captured_at=c.report_at_seconds) AS frozen_approved_budget
+      FROM eligible_final c LEFT JOIN ayn_office.pora_report_finance_snapshots f
+        ON f.workspace_id=c.workspace_id AND f.event_id=c.id
+    ) s
+  ) END AS finance_evidence,
   (SELECT count(*)>20 FROM lookahead) AS has_more,COALESCE((
   SELECT jsonb_agg(jsonb_build_object(
     'id',e.id,'name',details.name,'program',details.program_id,'startMs',e.starts_at_ms,'endMs',e.ends_at_ms,
@@ -84,12 +100,12 @@ const dateWib=(date:string)=>Date.parse(date+'T00:00:00+07:00')
  * trusted cutoff gates frozen LPJ evidence, not current event eligibility
  * or the current observed book. This is never an as-of reconstruction. */
 export async function postgresAnnualPoraCoverage(
-  db: QueryClient, workspace: string, year: number, checkedAtMs: number, identityEmail?:string,cursor?:AnnualPoraCoverageCursor,
+  db: QueryClient, workspace: string, year: number, checkedAtMs: number, identityEmail?:string,cursor?:AnnualPoraCoverageCursor,includeFinanceEvidence=false,
 ) {
   if (!/^[A-Za-z0-9_-]{1,100}$/.test(workspace) || !Number.isInteger(year) || year<2000 || year>2098
     || !Number.isSafeInteger(checkedAtMs) || checkedAtMs<0 || checkedAtMs>8_640_000_000_000_000) return null
   const from=year+'-01-01', toExclusive=(year+1)+'-01-01'
-  const { rows }=await db.query<Row>(sql,[workspace,dateWib(from),dateWib(toExclusive),Math.floor(checkedAtMs/1000),identityEmail??null,checkedAtMs,cursor?.afterStartMs??null,cursor?.afterId??null])
+  const { rows }=await db.query<Row>(sql,[workspace,dateWib(from),dateWib(toExclusive),Math.floor(checkedAtMs/1000),identityEmail??null,checkedAtMs,cursor?.afterStartMs??null,cursor?.afterId??null,includeFinanceEvidence?'true':'false'])
   const row=rows[0]
   if (!row) return null
   const events=row.events.map(e=>{
@@ -118,7 +134,7 @@ export async function postgresAnnualPoraCoverage(
     coverage:checkedAtMs<dateWib(toExclusive)?'period_open'
       :!completed?'no_eligible_events':final===completed?'all_lpj_final':'lpj_incomplete',
     counts:{ completedEvents:completed, finalLpj:final, unverifiedLpj:completed-final },
-    events,next,
+    events,next,...(includeFinanceEvidence?{financeEvidence:row.finance_evidence}:{}),
     annualCash: row.role==='owner' ? { state:'withheld',reason:'event_snapshots_not_annual_books_and_transfer_provenance_missing' } : null,
   } as const
 }

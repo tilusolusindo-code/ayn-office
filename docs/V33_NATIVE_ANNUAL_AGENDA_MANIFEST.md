@@ -27,3 +27,10 @@ file masih wajib sebelum byte dikirim (bukan bukti penerimaan file).
 Agenda yang masuk setelah final tidak mengubah arsip atau ekspornya.
 A03, A06 dan A09 masih parsial: konsolidasi sumber, provenance per versi
 sumber, perubahan batas dan KPI, serta lampiran berizin belum dibuktikan.
+
+Perbandingan dua arsip final juga memverifikasi rantai yang sama untuk **kedua**
+arsip: tahun WIB ditutup saat tangkapan, permintaan dan pengesahan eksplisit oleh
+Pimpinan selain pembuat, serta urutan tangkapan → permintaan → pengesahan → final.
+Arsip dengan jejak rusak pada pemulihan tidak menghasilkan selisih. Perubahan
+waktu mulai pada sumber tidak mengubah angka kedua arsip. Tidak ada perubahan
+format API, aturan geografis, migrasi, atau klaim kinerja/keterkaitan kausal.

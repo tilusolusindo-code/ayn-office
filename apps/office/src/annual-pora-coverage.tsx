@@ -33,7 +33,7 @@ function Coverage({workspaceId,mandateId}:{workspaceId:string;mandateId:string})
   const [draft,setDraft]=useState(String(current))
   const [history,setHistory]=useState<(AnnualPoraCoverageCursor|undefined)[]>([undefined])
   const index=history.length-1
-  const result=useOfficePage(annualPoraCoveragePath(workspaceId,mandateId,year,history[index]),annualPoraCoverageResponse)
+  const result=useOfficePage(annualPoraCoveragePath(workspaceId,mandateId,year,history[index],true),annualPoraCoverageResponse)
   const page=result.loading?undefined:result.page
   return <>
     <form className="agenda-actions" onSubmit={event=>{
@@ -57,6 +57,12 @@ function Coverage({workspaceId,mandateId}:{workspaceId:string;mandateId:string})
           <div><dt>LPJ final</dt><dd>{page.counts.finalLpj}</dd></div>
           <div><dt>Belum terverifikasi</dt><dd>{page.counts.unverifiedLpj}</dd></div>
         </dl>
+        {page.financeEvidence&&<div>
+          <p className="desk-page-description">Bukti keuangan LPJ se-tahun: {page.financeEvidence.exactSnapshots} cocok dengan versi final · {page.financeEvidence.missingSnapshots} belum tersedia · {page.financeEvidence.mismatchedSnapshots} tidak cocok.</p>
+          {page.financeEvidence.frozenApprovedBudgetIdr===null?
+            <p className="desk-page-description">Total RAB belum tersedia sampai tahun selesai dan semua bukti LPJ final cocok.</p>:
+            <p className="desk-page-description">Total RAB disetujui saat finalisasi tiap LPJ: <strong>{currency.format(BigInt(page.financeEvidence.frozenApprovedBudgetIdr))}</strong>. Bukan dana terpakai atau saldo kas.</p>}
+        </div>}
         {page.events.length>0&&<ul className="desk-worklist executive-actions">{page.events.map(event=>{
           const finance=event.finance
           return <li key={event.eventId}><details>

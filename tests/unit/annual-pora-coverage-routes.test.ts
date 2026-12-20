@@ -90,8 +90,8 @@ beforeAll(async()=>{
     VALUES ('native-office','native-late-book','native-after-audit',45,'expense','2026-11-01','Fixture',
       'native-assistant-mandate','native-owner-mandate','approved',$1)`,[finalAt+500])
   await db.exec('SET ROLE ayn_staging_iam_agenda')
-},20_000)
-afterAll(async()=>{ await db?.close() })
+},45_000)
+afterAll(async()=>{ await db?.close() },20_000)
 
 const origin='https://annual-pora.example.invalid'
 const env={APP_MODE:'development',ACCESS_TEAM_DOMAIN:'annual-pora-fixture.cloudflareaccess.com',ACCESS_AUDIENCE:'a'.repeat(64)}
@@ -126,6 +126,7 @@ it('serves native completed-event coverage; only owner receives exact-version fr
     coverage:'lpj_incomplete',counts:{completedEvents:3,finalLpj:2,unverifiedLpj:1},
     annualCash:{state:'withheld'},
   })
+  expect(result.financeEvidence).toBeUndefined()
   expect(result.events.map(e=>e.eventId)).toEqual([mint,changed,missing])
   expect(result.events[0]).toMatchObject({lpj:'final',reportVersion:2,finance:{
     state:'matches_current_book',deltas:[],frozen:{acceptedIncome:'110',acceptedExpense:'70'},
@@ -159,7 +160,7 @@ it('mounts coverage in the real staging worker only when the opt-in is present',
   const worker=createPostgresStaging(async token=>token===owner?
     {subject:owner,email:'owner@example.invalid',expiresAt:expires}:undefined,
   ()=>({query:db.query.bind(db),transaction:db.transaction.bind(db),close:async()=>{}}))
-  const request=new Request(origin+annualPoraCoveragePath(workspace,owner+'-mandate',2026),{
+  const request=new Request(origin+annualPoraCoveragePath(workspace,owner+'-mandate',2026,undefined,true),{
     headers:{'Cf-Access-Jwt-Assertion':owner,Cookie:sessionCookie+'='+cookie(owner)},
   })
   const bindings={...env,AYN_HYPERDRIVE:{connectionString:'postgresql://fixture.invalid/staging'}}
@@ -167,7 +168,9 @@ it('mounts coverage in the real staging worker only when the opt-in is present',
   const response=await worker.fetch(request,{...bindings,ENABLE_POSTGRES_STAGING_V33:'true'})
   expect(response.status).toBe(200)
   expect(response.headers.get('cache-control')).toContain('no-store')
-  expect((await decode(response)).counts.completedEvents).toBe(3)
+  expect(await decode(response)).toMatchObject({counts:{completedEvents:3},
+    financeEvidence:{exactSnapshots:2,missingSnapshots:0,mismatchedSnapshots:0,frozenApprovedBudgetIdr:null},
+  })
 })
 
 it('bounds details to 20, uses exact timestamp/ID ties, and preserves independent full cohort counts',async()=>{
@@ -187,24 +190,55 @@ it('bounds details to 20, uses exact timestamp/ID ties, and preserves independen
   await db.query(`UPDATE ayn_office.pora_event_reports SET status='final',version=2,updated_by='native-owner-mandate',updated_at=$1
     WHERE workspace_id='native-office' AND event_id='page-21'`,[finalAt])
   await db.exec('SET ROLE ayn_staging_iam_agenda')
-  const first=await decode(await request())
+  const first=await decode(await request({extra:'&evidence=finance'}))
+  expect(first.financeEvidence).toEqual({exactSnapshots:3,missingSnapshots:0,mismatchedSnapshots:0,frozenApprovedBudgetIdr:null})
   expect(first.counts).toEqual({completedEvents:25,finalLpj:3,unverifiedLpj:22})
   expect(first.events).toHaveLength(20)
   expect(first.next).toEqual({afterStartMs:start,afterId:'page-16'})
   expect(first.events.map(e=>e.eventId)).not.toContain('page-21')
-  const extra='&'+new URLSearchParams({afterStartMs:String(first.next?.afterStartMs),afterId:first.next?.afterId??''})
+  const extra='&'+new URLSearchParams({evidence:'finance',afterStartMs:String(first.next?.afterStartMs),afterId:first.next?.afterId??''})
   const second=await decode(await request({extra}))
   expect(second.counts).toEqual(first.counts)
+  expect(second.financeEvidence).toEqual(first.financeEvidence)
   expect(second.events.map(e=>e.eventId)).toEqual(['page-17','page-18','page-19','page-20','page-21'])
   expect(second.events.at(-1)).toMatchObject({lpj:'final',reportVersion:2,
     finance:{state:'matches_current_book',frozen:{acceptedIncome:'34'}}})
   expect(second.next).toBeNull()
   const pa=await decode(await request({actor:assistant,extra}))
   expect(pa.counts).toEqual(first.counts)
+  expect(pa.financeEvidence).toBeNull()
   expect(pa.events.every(e=>e.finance===null)).toBe(true)
 
   expect((await request({extra:'&afterId=page-16'})).status).toBe(400)
   expect((await request({extra:`&afterStartMs=${start+1}&afterId=page-16`})).status).toBe(404)
   expect((await request({extra:`&afterStartMs=${start}&afterId=does-not-exist`})).status).toBe(404)
   expect((await request({actor:other,requested:foreignWorkspace,extra})).status).toBe(404)
+})
+
+it('reports an exact closed cohort frozen budget and withholds it for absent or mismatched proof',async()=>{
+  const event='native-before'
+  const load=async()=>decode(await request({year:2025,extra:'&evidence=finance'}))
+  expect((await load()).financeEvidence).toEqual({exactSnapshots:0,missingSnapshots:0,mismatchedSnapshots:0,frozenApprovedBudgetIdr:null})
+  await db.exec('RESET ROLE')
+  await db.query(`INSERT INTO ayn_office.pora_event_reports
+    (workspace_id,event_id,results,evaluation,follow_up,author_mandate_id,updated_by,updated_at)
+    VALUES ('native-office',$1,'Synthetic','Synthetic','Synthetic','native-assistant-mandate','native-assistant-mandate',$2)`,
+  [event,finalAt-100])
+  await db.query(`UPDATE ayn_office.pora_event_reports SET status='final',version=2,updated_by='native-owner-mandate',updated_at=$1
+    WHERE workspace_id='native-office' AND event_id=$2`,[finalAt,event])
+  await db.exec('SET ROLE ayn_staging_iam_agenda')
+  const exact=await load()
+  expect(exact.financeEvidence).toEqual({exactSnapshots:1,missingSnapshots:0,mismatchedSnapshots:0,frozenApprovedBudgetIdr:'0'})
+  expect(exact.annualCash?.state).toBe('withheld')
+
+  // Corrupt evidence with the fixture admin only: neither variant is an application write.
+  await db.exec('RESET ROLE')
+  await db.query('UPDATE ayn_office.pora_report_finance_snapshots SET report_version=1 WHERE workspace_id=$1 AND event_id=$2',[workspace,event])
+  await db.exec('SET ROLE ayn_staging_iam_agenda')
+  expect((await load()).financeEvidence).toEqual({exactSnapshots:0,missingSnapshots:0,mismatchedSnapshots:1,frozenApprovedBudgetIdr:null})
+  await db.exec('RESET ROLE')
+  await db.query('DELETE FROM ayn_office.pora_report_finance_snapshots WHERE workspace_id=$1 AND event_id=$2',[workspace,event])
+  await db.exec('SET ROLE ayn_staging_iam_agenda')
+  expect((await load()).financeEvidence).toEqual({exactSnapshots:0,missingSnapshots:1,mismatchedSnapshots:0,frozenApprovedBudgetIdr:null})
+  expect((await request({extra:'&evidence=finance&evidence=finance'})).status).toBe(400)
 })

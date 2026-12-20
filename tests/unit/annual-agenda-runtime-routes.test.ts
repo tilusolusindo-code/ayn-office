@@ -3,7 +3,7 @@ import {PGlite} from '@electric-sql/pglite'
 import {expect,it} from 'vitest'
 import {annualAgendaArtifactPath,annualAgendaArtifactResponse,annualAgendaRuntimeListPath,annualAgendaRuntimeListResponse} from '../../packages/contracts/src/annual-agenda-runtime'
 import {annualAgendaRuntimeRoutes} from '../../apps/api/src/analytics/annual-agenda-runtime-routes'
-import {annualAgendaComparisonRoutes} from '../../apps/api/src/analytics/annual-agenda-comparison-routes'
+import {createPostgresStaging} from '../../apps/api/src/postgres-staging'
 import {annualAgendaComparisonPath,annualAgendaComparisonResponse} from '../../packages/contracts/src/annual-agenda-comparison'
 import {hashToken} from '../../apps/api/src/access/repository'
 import {sessionCookie} from '../../apps/api/src/access/auth'
@@ -100,19 +100,40 @@ it('freezes native Agenda, requires separate review, and never finalizes an open
     expect((await request('older','pa',{action:'request_review'})).status).toBe(204)
     expect((await request('older','owner',{action:'review',decision:'approve'})).status).toBe(204)
     expect((await request('older','owner',{action:'finalize'})).status).toBe(204)
-    const compare=annualAgendaComparisonRoutes(verify,()=>db,()=>true)
-    const diff=(who:Actor,fromArtifactId:string,toArtifactId:string)=>compare.request(
-      origin+annualAgendaComparisonPath('annual-office')+'?'+new URLSearchParams({mandateId:'annual-'+who,fromArtifactId,toArtifactId}),
-      {headers:{'Cf-Access-Jwt-Assertion':who,Cookie:sessionCookie+'='+hash(who)}},env,
+    const app=createPostgresStaging(verify,()=>({
+      query:db.query.bind(db),transaction:db.transaction.bind(db),close:async()=>{},
+    }))
+    const diff=(who:Actor,fromArtifactId:string,toArtifactId:string,enabled=true)=>app.fetch(
+      new Request(origin+annualAgendaComparisonPath('annual-office')+'?'+new URLSearchParams({mandateId:'annual-'+who,fromArtifactId,toArtifactId}),
+        {headers:{'Cf-Access-Jwt-Assertion':who,Cookie:sessionCookie+'='+hash(who)}}),
+      {...env,AYN_HYPERDRIVE:{connectionString:'postgresql://fixture.invalid/staging'},
+        ...(enabled?{ENABLE_POSTGRES_STAGING_V33:'true'}:{})},
     )
     const compared=await diff('pa','older','closed')
     expect(compared.status).toBe(200)
-    expect(annualAgendaComparisonResponse.parse(await compared.json())).toMatchObject({
+    expect(compared.headers.get('cache-control')).toBe('private, no-store')
+    const baseline=annualAgendaComparisonResponse.parse(await compared.json())
+    expect(baseline).toMatchObject({
       from:{total:1},to:{total:2},totalDelta:1,monthlyDelta:[1,0,0,0,0,0,0,0,0,0,0,0],
     })
+    expect((await diff('owner','older','closed',false)).status).toBe(404)
+    await db.exec('RESET ROLE')
+    // A source row changes version across the WIB year boundary. Neither sealed year may be recalculated.
+    await db.query(`UPDATE ayn_office.agenda_entries
+      SET starts_at=$1,ends_at=$2,version=2,updated_at=2 WHERE workspace_id='annual-office' AND id='prior'`,
+    [begin(year),begin(year)+3000000])
+    await db.exec('SET ROLE ayn_staging_iam_agenda')
+    expect(annualAgendaComparisonResponse.parse(await (await diff('owner','older','closed')).json())).toEqual(baseline)
     expect((await diff('owner','open','closed')).status).toBe(404)
     expect((await diff('outside','older','closed')).status).toBe(404)
     expect((await diff('owner','closed','closed')).status).toBe(400)
+    // An admin-only synthetic restore corruption must not serve comparison deltas.
+    // The same history timestamp gate governs manifest and export reads.
+    await db.exec('RESET ROLE')
+    await db.exec("UPDATE ayn_office.annual_agenda_review_requests SET requested_at='2000-01-01' WHERE workspace_id='annual-office' AND artifact_id='older'")
+    await db.exec('SET ROLE ayn_staging_iam_agenda')
+    expect((await diff('owner','older','closed')).status).toBe(404)
+    expect((await diff('owner','closed','older')).status).toBe(404)
     const dark=annualAgendaRuntimeRoutes(verify,()=>{throw new Error('must not query when disabled')})
     expect((await dark.request(origin+path('closed','owner'),undefined,env)).status).toBe(404)
   } finally { await db.close() }

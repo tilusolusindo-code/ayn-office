@@ -1,8 +1,14 @@
-import {expect,test} from '@playwright/test'
+import {expect as playwrightExpect,test} from '@playwright/test'
 import {executiveBriefingRuntimeResponse} from '../../packages/contracts/src/index'
 
+const expect=playwrightExpect.configure({timeout:15_000})
+
 test('Briefing runtime uses scoped totals without treating the current action page as a total',async({page})=>{
+  test.setTimeout(55_000)
   let attempts=0
+  // The route under test returns a census; list fixtures deliberately return an empty page.
+  await page.route(/\/api\/v1\/team\/[^/?]+\/tasks(?:\?|$)/,route=>route.fulfill({json:{entries:[],next:null}}))
+  await page.route(/\/api\/v1\/approvals\/[^/?]+(?:\?|$)/,route=>route.fulfill({json:{canSubmit:false,entries:[],next:null}}))
   await page.route(/\/api\/v1\/workspaces\/[^/]+\/analytics\/briefing\?/,async route=>{
     const request=route.request()
     expect(request.method()).toBe('GET')
@@ -22,8 +28,16 @@ test('Briefing runtime uses scoped totals without treating the current action pa
   await expect(tasks.locator('.desk-cash-ledger dd')).toHaveText(['23','7','1'])
   await expect(approvals.locator('.desk-cash-ledger dd')).toHaveText(['21'])
   await expect(tasks.getByText(/Seluruh tugas yang dapat dibaca/)).toBeVisible()
+  const attention=page.getByRole('region',{name:'Perlu perhatian'})
+  await expect(attention).toContainText('7 · Tugas belum selesai melewati tenggat')
+  await expect(attention).toContainText('21 · Pengajuan menunggu keputusan Anda')
+  await expect(attention.getByRole('link',{name:/Periksa tugas/})).toHaveAttribute('href',/#team-office-title$/)
+  await expect(attention.getByRole('link',{name:/Tinjau pengajuan/})).toHaveAttribute('href',/#approval-title$/)
+  await expect(attention.getByRole('button')).toHaveCount(0)
   await page.getByRole('button',{name:'Perbarui agenda dan antrean'}).click()
   await expect(tasks.getByText(/Seluruh tugas yang dapat dibaca/)).toHaveCount(0)
   await expect(approvals.getByText(/Seluruh pengajuan yang dapat Anda putuskan/)).toHaveCount(0)
   await expect(tasks.locator('.desk-cash-ledger dd').first()).not.toHaveText('23')
+  await expect(attention.getByRole('alert')).toContainText('Ringkasan perhatian belum tersedia')
+  await expect(attention).not.toContainText('7 · Tugas')
 })

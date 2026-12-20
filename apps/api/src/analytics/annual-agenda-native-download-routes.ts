@@ -8,6 +8,7 @@ import type {QueryClient,TransactionClient} from '../access/postgres-delegation'
 import type {WorkerBindings} from '../env'
 import {scopePostgres} from '../postgres/request-scope'
 import {renderSealedAnnualAgenda} from './annual-agenda-runtime-export'
+import {annualAgendaSealJoins,annualAgendaSealPredicate} from './annual-agenda-seal'
 
 const archivePath='/api/v1/workspaces/:workspaceId/analytics/annual-agenda/:artifactId'
 const path=archivePath+'/download/:format'
@@ -49,13 +50,8 @@ export function annualAgendaNativeDownloadRoutes(
     const keys=[w.data,id.data,access.identity.email]
     const {rows:[stored]}=await scoped.query<Archive>(actorSql+`
       SELECT f.year,d.captured_at,f.finalized_at,q.requested_at,r.reviewed_at,d.month_counts
-      FROM actor a JOIN ayn_office.annual_agenda_finals f ON f.workspace_id=a.workspace_id AND f.artifact_id=$2
-      JOIN ayn_office.annual_agenda_drafts d ON d.workspace_id=f.workspace_id AND d.artifact_id=f.artifact_id AND d.year=f.year
-      JOIN ayn_office.annual_agenda_reviews r ON r.workspace_id=f.workspace_id AND r.artifact_id=f.artifact_id
-      JOIN ayn_office.annual_agenda_review_requests q ON q.workspace_id=f.workspace_id AND q.artifact_id=f.artifact_id
-      WHERE r.decision='approve' AND r.reviewer_subject<>d.creator_subject
-        AND d.captured_at>=make_timestamptz(d.year+1,1,1,0,0,0,'Asia/Jakarta')
-        AND f.finalized_at>=r.reviewed_at AND r.reviewed_at>=q.requested_at AND q.requested_at>=d.captured_at
+      FROM actor a ${annualAgendaSealJoins}
+      WHERE f.artifact_id=$2 AND ${annualAgendaSealPredicate}
     `,keys)
     if(!stored)return c.json(missing,404,headers)
     const monthly=stored.month_counts
@@ -79,7 +75,8 @@ export function annualAgendaNativeDownloadRoutes(
     const appended=await scoped.query(actorSql+`
       INSERT INTO ayn_office.annual_agenda_download_audit(workspace_id,artifact_id,actor_subject,mandate_id,format)
       SELECT a.workspace_id,f.artifact_id,a.subject,a.id,$4
-      FROM actor a JOIN ayn_office.annual_agenda_finals f ON f.workspace_id=a.workspace_id AND f.artifact_id=$2
+      FROM actor a ${annualAgendaSealJoins}
+      WHERE f.artifact_id=$2 AND ${annualAgendaSealPredicate}
       RETURNING 1
     `,[...keys,format.data])
     if(appended.rows.length!==1)return c.json(missing,404,headers)

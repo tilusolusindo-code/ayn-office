@@ -12,6 +12,7 @@ test('requests scoped annual PORA coverage on demand and distinguishes LPJ value
     calls++
     const params=new URL(route.request().url()).searchParams
     expect(params.get('mandateId')).toBe('ui-owner')
+    expect(params.get('evidence')).toBe('finance')
     const year=Number(params.get('year'))
     const after=params.get('afterId')
     if(after)expect(params.get('afterStartMs')).toBe('1732932000000')
@@ -19,6 +20,7 @@ test('requests scoped annual PORA coverage on demand and distinguishes LPJ value
       year,timezone:'Asia/Jakarta',from:year+'-01-01',toExclusive:(year+1)+'-01-01',
       census:'current_completed_event_start_wib',coverage:year===2024?'lpj_incomplete':'no_eligible_events',
       counts:year===2024?{completedEvents:25,finalLpj:1,unverifiedLpj:24}:{completedEvents:0,finalLpj:0,unverifiedLpj:0},
+      financeEvidence:{exactSnapshots:year===2024?1:0,missingSnapshots:0,mismatchedSnapshots:0,frozenApprovedBudgetIdr:null},
       next:year===2024&&!after?{afterStartMs:1732932000000,afterId:'pora-1'}:null,
       events:year===2024&&after?[{eventId:'pora-2',eventName:'Kegiatan halaman berikutnya',programId:'Latihan',lpj:'missing',reportVersion:null,finance:null}]:year===2024?[{eventId:'pora-1',eventName:'Pelatihan sintetis',programId:'Latihan',lpj:'final',reportVersion:3,finance:{
         state:'differs_from_current_book',frozen:workbook,observed:{...workbook,acceptedExpense:'7'},
@@ -37,6 +39,8 @@ test('requests scoped annual PORA coverage on demand and distinguishes LPJ value
   await panel.getByLabel('Tahun LPJ PORA').fill('2024')
   await panel.getByRole('button',{name:'Tampilkan cakupan'}).click()
   await expect(panel.getByText('Sebagian kegiatan belum memiliki LPJ final terverifikasi.')).toBeVisible()
+  await expect(panel.getByText(/Bukti keuangan LPJ se-tahun: 1 cocok/)).toBeVisible()
+  await expect(panel.getByText('Total RAB belum tersedia sampai tahun selesai dan semua bukti LPJ final cocok.')).toBeVisible()
   await panel.getByText('Pelatihan sintetis · LPJ final',{exact:true}).click()
   await expect(panel.getByText('LPJ final berbeda dari buku kini.')).toBeVisible()
   await expect(panel.getByText(/Rp\s*7 · Buku kini/)).toBeVisible()

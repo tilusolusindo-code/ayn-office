@@ -9,6 +9,8 @@ import type {DeskNavigate} from './desk-system'
 import {executiveReportMandates,reportAgenda,reportMonthAgenda,reportApprovals,reportBalance,reportScope,reportTasks} from './executive-report-model'
 import {useOfficePage} from './office-page'
 import {ExecutiveAgendaAnalytics} from './executive-agenda-analytics'
+import {executiveBriefingSignals} from './executive-briefing-signals'
+import type {Briefing} from './executive-briefing-signals'
 import {executiveApprovalQueue,executiveQueueLimit,executiveTaskQueue} from './executive-queue'
 import type {ExecutiveDestination,ExecutiveTarget} from './executive-queue'
 
@@ -64,6 +66,25 @@ function NextActions({title,rows,dateLabel,onOpen}:{
     </li>)}</ul>
   </section>
 }
+function BriefingSignals({result,go}:{result:QueryResult<Briefing>;go:DeskNavigate}) {
+  const snapshot=result.loading||result.error?undefined:result.page
+  const summary=executiveBriefingSignals(snapshot)
+  return <DeskSection title="Perlu perhatian" kicker="Briefing saat ini · Mandat aktif">
+    {result.loading?<DeskState kind="loading" title="Memuat ringkasan perhatian"/>:
+      summary.state==='unavailable'||!snapshot?
+        <DeskState kind="error" title="Ringkasan perhatian belum tersedia" detail="Jumlah dari daftar yang belum lengkap tidak digunakan." action="Coba lagi" onAction={result.refresh}/>:
+        <>
+          <p className="desk-page-description">Tugas dan Persetujuan · Per <time dateTime={snapshot.asOf}>{formatWib(snapshot.asOf)}</time>.
+            Ringkasan ini bukan hasil filter tanggal di bawah.</p>
+          {summary.signals.length===0?<DeskState kind="empty" title="Tidak ada tugas lewat tenggat atau pengajuan yang perlu keputusan Anda"/>:
+            <ul className="desk-worklist">{summary.signals.map(signal=><li key={signal.id}>
+              <strong>{signal.count.toLocaleString('id-ID')} · {signal.fact}</strong>
+              <p className="desk-page-description">{signal.caption}</p>
+              <DeskLink to={signal.destination} go={go}>{signal.action}</DeskLink>
+            </li>)}</ul>}
+        </>}
+  </DeskSection>
+}
 function WorkspaceReport({mandate,go,drill}:{mandate:AccessMandate;go:DeskNavigate;drill:Drill}) {
   const [asOf,setAsOf]=useState(()=>new Date())
   const [day,setDay]=useState(()=>dateInput(new Date()))
@@ -76,9 +97,10 @@ function WorkspaceReport({mandate,go,drill}:{mandate:AccessMandate;go:DeskNaviga
   const tasks=useOfficePage(teamPath(mandate.id)+'/tasks',teamTasksPage)
   const approvals=useOfficePage(approvalPath(mandate.id),approvalsPage)
   const briefing=useOfficePage(executiveBriefingPath(mandate.workspaceId)+'?'+new URLSearchParams({mandateId:mandate.id}),executiveBriefingRuntimeResponse)
-  const totals=briefing.loading?undefined:briefing.page
+  const totals=briefing.loading||briefing.error?undefined:briefing.page
   return <>
     <button className="native-secondary" type="button" onClick={()=>{setAsOf(new Date());agenda.refresh();tasks.refresh();approvals.refresh();briefing.refresh()}}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Perbarui agenda dan antrean</span></button>
+    <BriefingSignals result={briefing} go={go}/>
     <DeskSection title="Agenda resmi" kicker={agendaView==='day'?'Hari pilihan · WIB':'Bulan pilihan · WIB'} action={<DeskLink to="agenda-title" go={go}>Sumber: Agenda</DeskLink>}>
       <label className="executive-report-date">Tanggal laporan agenda <input type="date" value={dateDraft}
         required min={firstReportDay} max={lastReportDay} aria-invalid={dateInvalid||undefined}

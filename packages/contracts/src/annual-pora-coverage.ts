@@ -24,6 +24,7 @@ export const annualPoraCoverageQuery=z.strictObject({
   year:z.string().regex(/^20[0-9]{2}$/).transform(Number).pipe(year),
   afterStartMs:z.string().regex(/^[0-9]{12,13}$/).transform(Number).pipe(startMs).optional(),
   afterId:exactId.optional(),
+  evidence:z.literal('finance').optional(),
 }).refine(q=>(q.afterStartMs===undefined)===(q.afterId===undefined))
 export const annualPoraCoverageResponse=z.strictObject({
   year,timezone:z.literal('Asia/Jakarta'),from:z.iso.date(),toExclusive:z.iso.date(),
@@ -37,11 +38,20 @@ export const annualPoraCoverageResponse=z.strictObject({
     finance:discrepancy.nullable(),
   })).max(20),
   next:annualPoraCoverageCursor.nullable(),
+  financeEvidence:z.strictObject({exactSnapshots:count,missingSnapshots:count,mismatchedSnapshots:count,
+    frozenApprovedBudgetIdr:integer.nullable(),
+  }).nullable().optional(),
   annualCash:z.strictObject({state:z.literal('withheld'),
     reason:z.literal('event_snapshots_not_annual_books_and_transfer_provenance_missing'),
   }).nullable(),
+}).refine(r=>{
+  const e=r.financeEvidence
+  if(!e)return true
+  return r.annualCash!==null&&e.exactSnapshots+e.missingSnapshots+e.mismatchedSnapshots===r.counts.finalLpj
+    &&(e.frozenApprovedBudgetIdr!==null)===(r.coverage==='all_lpj_final'&&r.counts.completedEvents>0
+      &&e.exactSnapshots===r.counts.completedEvents)
 })
 export type AnnualPoraCoverageResponse=z.infer<typeof annualPoraCoverageResponse>
-export const annualPoraCoveragePath=(workspaceId:string,mandateId:string,year:number,cursor?:AnnualPoraCoverageCursor)=>
-  `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/analytics/annual-pora-coverage?${new URLSearchParams({mandateId,year:String(year),
+export const annualPoraCoveragePath=(workspaceId:string,mandateId:string,year:number,cursor?:AnnualPoraCoverageCursor,includeFinanceEvidence=false)=>
+  `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/analytics/annual-pora-coverage?${new URLSearchParams({mandateId,year:String(year),...(includeFinanceEvidence?{evidence:'finance'}:{}),
     ...(cursor?{afterStartMs:String(cursor.afterStartMs),afterId:cursor.afterId}:{})})}`

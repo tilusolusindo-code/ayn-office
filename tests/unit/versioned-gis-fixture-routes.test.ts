@@ -9,8 +9,10 @@ import {checksumGeographicBoundaryFixture} from '../../packages/contracts/src/ge
 
 import {sessionCookie} from '../../apps/api/src/access/auth'
 import {fixtureAreaAggregateReleases} from '../../apps/api/src/gis/fixture-area-aggregate-release'
+import {createPostgresGisLocal} from '../../apps/api/src/postgres-gis-local'
+import {createPostgresStaging} from '../../apps/api/src/postgres-staging'
 import {versionedGisFixtureRoutes} from '../../apps/api/src/gis/versioned-gis-fixture-routes'
-import {versionedGisAggregateResponse,versionedGisPairResponse,versionedGisPath,versionedGisReplayResponse} from '../../packages/contracts/src/versioned-gis-fixture'
+import {versionedGisAggregateResponse,versionedGisFixtureIndex,versionedGisPairResponse,versionedGisPath,versionedGisReplayResponse} from '../../packages/contracts/src/versioned-gis-fixture'
 
 let db:PGlite
 let requestId:string
@@ -47,7 +49,8 @@ const initial={workspaceId,revision:1,sourceRef:'fixture-ingest',precisionM:6,re
 
 beforeAll(async()=>{
   db=new PGlite()
-  for(const name of ['0001_iam_foundation','0003_iam_lifecycle'])
+  for(const name of ['0001_iam_foundation','0003_iam_lifecycle','0004_pora_events','0005_agenda',
+    '0009_staging_iam_agenda_role','0022_staging_request_scope'])
     await db.exec(await readFile(new URL('../../database/postgres/'+name+'.sql',import.meta.url),'utf8'))
   for(const name of ['gis-location-ledger','gis-boundary-registry','gis-geographic-replay-snapshot','gis-area-aggregate-release'])
     await db.exec(await readFile(new URL('../fixtures/'+name+'.sql',import.meta.url),'utf8'))
@@ -91,7 +94,7 @@ beforeAll(async()=>{
   })).toEqual({status:'recorded'})
   const verify=async(subject?:string)=>subject&&Object.hasOwn(tokens,subject)?actor(subject).identity:undefined
   app=versionedGisFixtureRoutes(verify,db)
-},20000)
+},45000)
 afterAll(async()=>{await db?.close()})
 
 const origin='https://ayn-gis-fixture.example.invalid'
@@ -156,3 +159,64 @@ it('keeps screened aggregate layers separate and denies paths outside the authen
   expect((await request(ownerReplay())).status).toBe(404)
   expect((await request(aggregatePath)).status).toBe(404)
 })
+
+
+it('serves the persisted index, pair, replay and screened release through the local-only Worker fetch',async()=>{
+  await db.exec('RESET ROLE')
+  await db.query('UPDATE ayn_office.sessions SET revoked_at=NULL WHERE subject=$1',[owner])
+  await db.exec(await readFile(new URL('../fixtures/gis-versioned-runtime-reader.sql',import.meta.url),'utf8'))
+  await db.exec('SET ROLE ayn_staging_iam_agenda')
+  expect((await db.query('SELECT request_id FROM ayn_gis_fixture.geographic_replay_snapshots')).rows).toEqual([])
+  await expect(db.query('SELECT * FROM ayn_gis_fixture.location_facts')).rejects.toMatchObject({code:'42501'})
+  await expect(db.query('DELETE FROM ayn_gis_fixture.geographic_replay_snapshots')).rejects.toMatchObject({code:'42501'})
+
+  const verify=async(subject?:string)=>subject&&Object.hasOwn(tokens,subject)?actor(subject).identity:undefined
+  let connections=0
+  const connect=()=>{
+    connections++
+    return {query:db.query.bind(db),transaction:db.transaction.bind(db),close:async()=>{}}
+  }
+  const regular=createPostgresStaging(verify,connect)
+  const rehearsal=createPostgresGisLocal(createPostgresStaging(verify,connect,undefined,undefined,'development',{gisFixtureReads:true}))
+  const bindings={...env,AYN_HYPERDRIVE:{connectionString:'isolated-fixture'}}
+  const local='http://127.0.0.1:4173'
+  function fetchFrom(path:string,options:{subject?:string|null; host?:string; method?:string; worker?:typeof regular}={}){
+    const {subject=owner,host=local,method='GET',worker=rehearsal}=options
+    const headers=new Headers({'X-Forwarded-Host':'localhost'})
+    if(subject){headers.set('Cf-Access-Jwt-Assertion',subject);headers.set('Cookie',sessionCookie+'='+token(subject))}
+    return worker.fetch(new Request(host+path,{method,headers}),bindings)
+  }
+  const indexResponse=await fetchFrom(base)
+  expect(indexResponse.status).toBe(200)
+  expect(indexResponse.headers.get('Cache-Control')).toBe('no-store')
+  expect(indexResponse.headers.get('X-Robots-Tag')).toBe('noindex, nofollow')
+  expect(versionedGisFixtureIndex.parse(await indexResponse.json())).toMatchObject({
+    synthetic:true,official:false,moreBoundaries:false,moreReplays:false,
+    boundaries:[{...before,step:'archived'},{...after,step:'published'}],
+    replays:[{requestId,period:{from:input.from,toExclusive:input.toExclusive}}],
+  })
+  expect(versionedGisPairResponse.parse(await (await fetchFrom(pair())).json())).toMatchObject({
+    before:{official:false,areaIds:['fixture-west']},after:{official:false,areaIds:['fixture-east']},
+  })
+  expect(versionedGisReplayResponse.parse(await (await fetchFrom(ownerReplay())).json())).toMatchObject({
+    requestId,payload:{factsCutoff:cutoff,before:{mapped:1},after:{mapped:1},changed:{movedBetweenAreas:1}},
+  })
+  expect(versionedGisAggregateResponse.parse(await (await fetchFrom(aggregatePath)).json())).toMatchObject({
+    cells:[{areaId:'fixture-east',state:'suppressed',count:null}],
+  })
+  const previousConnections=connections
+  for(const response of [
+    await fetchFrom('/api/v1/access/session',{method:'POST'}),
+    await fetchFrom('/api/v1/access/session'),
+    await fetchFrom(base+'/replays',{method:'POST'}),
+    await fetchFrom(base,{host:origin}),
+  ])expect(response.status).toBe(404)
+  expect(connections).toBe(previousConnections)
+  for(const [label,response,status] of [
+    ['standard Worker fallback',await fetchFrom(base,{worker:regular}),503],
+    ['no Access identity',await fetchFrom(base,{subject:null}),401],
+    ['cross-workspace',await fetchFrom(base,{subject:other}),404],
+    ['wrong selected mandate',await fetchFrom(base,{subject:pa}),404],
+    ['unknown query',await fetchFrom(base+'?unknown=1'),400],
+  ] as const)expect(response.status,label).toBe(status)
+},20_000)

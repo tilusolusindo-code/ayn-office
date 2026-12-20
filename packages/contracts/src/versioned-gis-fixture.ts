@@ -62,5 +62,16 @@ export const versionedGisAggregateResponse=z.strictObject({
   boundary:z.strictObject({datasetId:versionedGisFixtureId,versionId:versionedGisFixtureId,checksumSha256:versionedGisChecksum}),
   cells:z.array(screenedCell).min(1).max(64),
 })
+const fixtureListedBoundary=z.strictObject({
+  datasetId:versionedGisFixtureId,versionId:versionedGisFixtureId,step:z.enum(['published','archived']),
+})
+const fixtureListedReplay=z.strictObject({
+  requestId:versionedGisChecksum,period,processedAt:instant,
+})
+export const versionedGisFixtureIndex=z.strictObject({
+  synthetic:z.literal(true),official:z.literal(false),timezone:z.literal('Asia/Jakarta'),
+  boundaries:z.array(fixtureListedBoundary).max(16),moreBoundaries:z.boolean(),
+  replays:z.array(fixtureListedReplay).max(16),moreReplays:z.boolean(),
+})
 export const versionedGisPath=(mandate:string,workspace:string)=>
   '/api/v1/workspaces/'+encodeURIComponent(workspace)+'/gis/fixture/'+encodeURIComponent(mandate)

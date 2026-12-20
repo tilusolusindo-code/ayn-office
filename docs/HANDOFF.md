@@ -1,5 +1,15 @@
 # Development Handoff
 
+## Completion Sprint · briefing non-AI, rekonsiliasi LPJ, dan GIS lokal
+
+**54,5/85 (64%)**. V2-12 selesai pada cakupan briefing non-AI kandidat lokal. Panel Perlu Perhatian menggunakan dua aturan yang bisa dibaca: tugas terbuka yang melewati tenggat serta persetujuan actionable pada mandat aktif. Sumber, waktu WIB dan batas cakupan ditampilkan; saat agregat tidak tersedia, panel tidak menebak dari halaman. Tautan hanya membuka modul sumber, bukan mengeksekusi tindakan. Kontrak menolak tanggal bisnis yang tidak cocok dengan stempel waktu WIB; 10 tes unit/Worker PostgreSQL dan 2 Chromium sintetis lulus. V2-08 diperkuat dengan satu uji Worker PostgreSQL melalui dua mandat divisi, tugas/checklist, keputusan eksplisit, audit dan isolasi; tidak menguji routing otomatis atau UAT lintas dokumen.
+
+- **A07:** [cakupan LPJ/RAB tahunan](V33_PORA_COVERAGE_PAGING.md) opsional untuk Pimpinan mengelompokkan bukti seluruh tahun, bukan 20 baris halaman ini. Total RAB beku muncul hanya saat periode WIB tutup dan seluruh LPJ final memiliki snapshot persis. Nol berwenang berbeda dari total tertahan. PA tetap tanpa nominal; snapshot event tidak dipakai menjumlahkan kas atau membuktikan transfer/lampiran. Lulus 5 tes Worker/PostgreSQL dan 2 Chromium.
+- **G01/G04/G05/G07/G08:** [entry point GIS loopback](V33_GIS_LOCAL_RUNTIME_READS.md) hanya GET inventaris, pasangan versi, receipt replay yang sudah tersimpan dan agregat tersaring. Mandat/sesi/RLS membatasi ruang; metode/rute lain ditolak sebelum membuka koneksi. Standar staging dan production tidak memasang jalur ini. Lulus 3 tes Worker/PostgreSQL. Batas resmi, mandat per Dapil, UI/UAT staging, dan rilis resmi tetap terbuka.
+- **A01/A05:** pembanding arsip Agenda tahunan hanya menerima dua arsip dengan rantai pengesahan yang tervalidasi, sama seperti PDF/XLSX/manifest. Uji Worker membuktikan perubahan sumber yang melintasi batas tahun WIB tidak mengubah hasil arsip; arsip dengan jejak seal tidak sah ditolak. Histori lintas modul dan komparasi resmi masih terbuka.
+- Tidak ada migrasi cloud, provider live, jadwal baru pada aplikasi, perubahan Rekhastha atau deployment. Production **NO-GO**. Bukti ini bukan regresi final atau validasi cloud.
+
+
 ## Completion Sprint · bukti penerimaan, cakupan dan pengamanan provider
 
 Matriks naik ke **54/85 (64%)**. V1-27 selesai sebatas latihan sintetis: 68 tabel sumber diklasifikasikan, backup SQLite dan PostgreSQL serta 5 objek dipulihkan independen; kesetaraan namespace, skema, proteksi, data dan digest objek diperiksa. Perubahan byte pada salinan pemulihan ditolak; sumber tidak berubah. Bukan cutover atau bukti restore cloud. C01 selesai untuk register sintetis lewat Worker nyata + PostgreSQL lokal: periode WIB, aktivitas dan kunjungan, status, tautan Agenda kantor/Tugas/katalog yang berizin tanpa isi privat, dan tanpa membuat PORA otomatis.
