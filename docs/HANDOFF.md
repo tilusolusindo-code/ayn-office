@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Google Calendar staging · akun terpisah sebelum consent
+
+Pemilik melaporkan proyek `ayn-office-staging`, Calendar API aktif, klien Web, redirect dan test user tersedia. Akun itu juga memiliki kalender pribadi/kuliah. [Kode scope](../apps/api/src/google/client.ts) melakukan penemuan kalender, dan izin `calendar.events.owned` tidak terbatas pada kalender terpilih. [Callback](../apps/api/src/google/routes.ts) mewajibkan email grant sama dengan sesi AYN Office. Gunakan akun khusus sintetis dan allowlist staging minimum berizin; jangan consent atau memasang binding pada versi aktif. Pemeriksaan baca-saja: versi aktif staging tetap sama, tanpa binding Google, Cron kosong, preview mati. V1-05 parsial, V1-06 terblokir; lihat [runbook pemilik](OWNER_ACTION_RUNBOOK_V1_V3_3.md#a2-siapkan-akun-dan-klien-oauth-google--v1-05-parsial-v1-06-terblokir). Tidak ada perubahan Cloudflare atau consent.
+
 ## Persiapan pemilik dan pemeriksaan staging · 20 Desember WIB
 
 [Runbook lengkap pemilik/operator](docs/OWNER_ACTION_RUNBOOK_V1_V3_3.md) memisahkan tindakan sekarang (UAT delta, persiapan akun/kalender, perangkat, scope, host dan keputusan) dari tindakan menunggu backend/otorisasi. Pemeriksaan baca-saja: `3e206fe` tetap 100%, Access satu owner + TOTP, preview mati, Cron kosong, Google/Push live tidak terpasang, Hyperdrive terpisah; proyek Supabase Free sehat dan bucket `ayn-office-private` nonpublik. Tidak ada konfigurasi cloud yang perlu atau aman diubah dalam mandat saat ini.
