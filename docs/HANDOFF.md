@@ -1,5 +1,9 @@
 # Development Handoff
 
+## V3.1 · provenance dua versi batas sintetis
+
+[Validator G03](../packages/contracts/src/geographic-boundary-provenance.ts) mewajibkan metadata rilis fixture, versi/periode/CRS/atribusi, geometri persegi terbatas dan checksum konten. Wrapper memvalidasi **kedua versi** sebelum replay dan membawa provenance keduanya bersama keluaran. Checksum bukan tanda tangan penerbit; status keluaran tidak pernah resmi. Tidak mengubah koordinat/histori sumber, tidak ada proteksi akses baru, endpoint, impor nyata atau migrasi. Bukti 5 tes terfokus, lint dan typecheck. G03 parsial, G09 tetap terblokir. [Matriks](V1_V3_ACCEPTANCE_MATRIX.md) menjadi **45/85 poin (53%)**; V3.1 **28%**, kelompok lain tetap. Staging runtime tidak memakai helper offline ini.
+
 ## Matriks 85 kriteria dan persiapan integrasi
 
 [Matriks 85 kriteria](V1_V3_ACCEPTANCE_MATRIX.md) mempertahankan baseline 61 serta 24 ekstensi. Status bukti: V1 **75%**, V2 **61%**, V3 baseline **50%**, V3.1 **22%**, V3.2 **0%**, V3.3 **27%**; total **44,5/85 poin (52%)**, bukan readiness production. Bukti sintetis, UAT perangkat, staging aktif, dan kandidat GitHub dibedakan.

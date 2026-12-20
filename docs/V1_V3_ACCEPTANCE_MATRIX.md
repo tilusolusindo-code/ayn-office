@@ -9,13 +9,15 @@ Satu baris berbobot satu. Selesai = 1; sebagian selesai/parsial = 0,5; belum dik
 | V1 | 30 | 20 | 5 | 0 | 5 | 22,5 | 75% |
 | V2 | 14 | 7 | 3 | 1 | 3 | 8,5 | 61% |
 | V3 | 17 | 6 | 5 | 0 | 6 | 8,5 | 50% |
-| V3.1 | 9 | 0 | 4 | 4 | 1 | 2 | 22% |
+| V3.1 | 9 | 0 | 5 | 3 | 1 | 2,5 | 28% |
 | V3.2 | 4 | 0 | 0 | 4 | 0 | 0 | 0% |
 | V3.3 | 11 | 0 | 6 | 5 | 0 | 3 | 27% |
-| Total | 85 | 33 | 23 | 14 | 15 | 44,5 | 52% |
+| Total | 85 | 33 | 24 | 13 | 15 | 45 | 53% |
 
 
 ## Bukti yang ditambahkan setelah laporan baseline
+
+- Validasi G03 fixture: checksum/metadata rilis diuji pada dua versi sebelum replay. Checksum bukan sertifikasi penerbit atau persetujuan input resmi.
 
 - `4bba853` (staging): tampilan Agenda kantor bulanan WIB dari API yang sudah ada; jika hasil dipaginasi, angka bukan total. Aplikasi tidak menghitung Agenda pribadi atau yang dibatalkan.
 - `97231ff` (backend, uji PostgreSQL sintetis): agregat Agenda kantor 12/4/1 bucket bulan/kuartal/tahun WIB, tidak dibatasi halaman 30 baris; tidak mencakup modul lain atau histori laporan.
@@ -106,7 +108,7 @@ Lihat [roadmap](V2_V3_PRODUCT_ROADMAP.md), [HANDOFF](HANDOFF.md), [kontrak Codex
 | --- | --- | --- |
 | G01 | Pengelola berizin dapat membuat, memeriksa dan mengarsipkan konfigurasi Dapil tanpa menyentuh fakta. Multi-Dapil bisa dipilih dan dibatasi per mandat. Uji lintas workspace dan mandat ditolak. | Belum, 0 |
 | G02 | Status sementara dan resmi dibedakan jelas. Promosi resmi memerlukan referensi resmi, tanggal berlaku, persetujuan dan audit; versi lama tetap bisa dibuka. Tidak ada aktivasi resmi otomatis. | Belum, 0 |
-| G03 | Setiap batas menyimpan versi, periode berlaku, CRS, atribusi, checksum, dan dataset. Validasi geometri; titik tepi/tumpang tindih/tanpa padanan ditangani dengan aturan eksplisit dan tidak terhitung diam-diam. | Belum, 0 |
+| G03 | Setiap batas menyimpan versi, periode berlaku, CRS, atribusi, checksum, dan dataset. Validasi geometri; titik tepi/tumpang tindih/tanpa padanan ditangani dengan aturan eksplisit dan tidak terhitung diam-diam. | Parsial, 0,5: dua amplop fixture diverifikasi checksum, versi, periode, CRS, rilis dan atribusi sebelum replay. Belum ada geometri resmi, verifikasi penerbit atau penyimpanan versi. |
 | G04 | Pilih dua versi dari Dapil yang sama atau terkait; tampilkan wilayah yang ditambah/dihapus serta hasil yang tidak dapat dipetakan. Uji fixture split/merge dan perubahan batas tanpa mengedit fakta. | Parsial, 0,5: perbandingan split dan arah balik pada adapter fixture. Belum ada pemilih versi dalam aplikasi atau geometri resmi. |
 | G05 | Jalankan ulang statistik historis untuk periode dan versi batas tertentu; hasil paralel memuat versi sumber/area, definisi, waktu proses dan jumlah tak terpetakan. Hasil lama dan hash fakta tetap, dan re-run tidak menambah duplikat. | Parsial, 0,5: periode WIB dan proyeksi deterministik dengan provenance sumber/versi; belum ada snapshot simpan, hash fakta, atau job. |
 | G06 | Koordinat (atau alasan tidak tersedia) dan wilayah administratif dasar tersimpan independen dari versi Dapil dengan sumber, tanggal, presisi dan riwayat koreksi; transformasi batas tidak melakukan update/delete fakta. | Parsial, 0,5: ID lokasi sintetis sudah dipakai, belum ada penyimpanan dasar mandiri. |

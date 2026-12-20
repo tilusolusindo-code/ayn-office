@@ -98,7 +98,7 @@ Tujuan: statistik geografis yang dapat dihitung ulang. Data dasar fakta kegiatan
 | --- | --- | --- |
 | G01 | Pengelola berizin dapat membuat, memeriksa dan mengarsipkan konfigurasi Dapil tanpa menyentuh fakta. Multi-Dapil bisa dipilih dan dibatasi per mandat. Uji lintas workspace dan mandat ditolak. | Belum, 0 |
 | G02 | Status sementara dan resmi dibedakan jelas. Promosi resmi memerlukan referensi resmi, tanggal berlaku, persetujuan dan audit; versi lama tetap bisa dibuka. Tidak ada aktivasi resmi otomatis. | Belum, 0 |
-| G03 | Setiap batas menyimpan versi, periode berlaku, CRS, atribusi, checksum, dan dataset. Validasi geometri; titik tepi/tumpang tindih/tanpa padanan ditangani dengan aturan eksplisit dan tidak terhitung diam-diam. | Belum, 0 |
+| G03 | Setiap batas menyimpan versi, periode berlaku, CRS, atribusi, checksum, dan dataset. Validasi geometri; titik tepi/tumpang tindih/tanpa padanan ditangani dengan aturan eksplisit dan tidak terhitung diam-diam. | Parsial, 0,5: dua amplop fixture diverifikasi checksum, versi, periode, CRS, rilis dan atribusi sebelum replay. Belum ada geometri resmi, verifikasi penerbit atau penyimpanan versi. |
 | G04 | Pilih dua versi dari Dapil yang sama atau terkait; tampilkan wilayah yang ditambah/dihapus serta hasil yang tidak dapat dipetakan. Uji fixture split/merge dan perubahan batas tanpa mengedit fakta. | Parsial, 0,5: perbandingan split dan arah balik pada adapter fixture. Belum ada pemilih versi dalam aplikasi atau geometri resmi. |
 | G05 | Jalankan ulang statistik historis untuk periode dan versi batas tertentu; hasil paralel memuat versi sumber/area, definisi, waktu proses dan jumlah tak terpetakan. Hasil lama dan hash fakta tetap, dan re-run tidak menambah duplikat. | Parsial, 0,5: periode WIB dan proyeksi deterministik dengan provenance sumber/versi; belum ada snapshot simpan, hash fakta, atau job. |
 | G06 | Koordinat (atau alasan tidak tersedia) dan wilayah administratif dasar tersimpan independen dari versi Dapil dengan sumber, tanggal, presisi dan riwayat koreksi; transformasi batas tidak melakukan update/delete fakta. | Parsial, 0,5: ID lokasi sintetis sudah dipakai, belum ada penyimpanan dasar mandiri. |
@@ -137,10 +137,10 @@ Pertahankan jalur operasional kampanye terpisah dari PORA dan agenda privat. Spe
 
 | Ekstensi | Kriteria | Selesai | Parsial | Belum | Terblokir | Skor |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| V3.1 GIS & Electoral Intelligence | 9 | 0 | 4 | 4 | 1 | 2/9 (**22%**) |
+| V3.1 GIS & Electoral Intelligence | 9 | 0 | 5 | 3 | 1 | 2,5/9 (**28%**) |
 | V3.2 Campaign Operations | 4 | 0 | 0 | 4 | 0 | 0/4 (**0%**) |
 | V3.3 Organizational Performance & Annual Report | 11 | 0 | 6 | 5 | 0 | 3/11 (**27%**) |
-| Total ekstensi | **24** | **0** | **10** | **13** | **1** | 5/24 (**21%**) |
+| Total ekstensi | **24** | **0** | **11** | **12** | **1** | 5,5/24 (**23%**) |
 
 ### Urutan berdasarkan dependensi
 
