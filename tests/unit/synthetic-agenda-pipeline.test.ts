@@ -1,7 +1,7 @@
 import {readFile} from 'node:fs/promises'
 import {PGlite} from '@electric-sql/pglite'
 import {afterAll,beforeAll,expect,it} from 'vitest'
-import {syntheticAgendaPipeline} from '../../apps/api/src/analytics/synthetic-agenda-pipeline'
+import {previewFixtureExecutiveCorrection,syntheticAgendaPipeline} from '../../apps/api/src/analytics/synthetic-agenda-pipeline'
 import {wibRehearsalSchedule} from '../../apps/api/src/analytics/wib-snapshot-rehearsal'
 
 const day='2027-01-01', clock=wibRehearsalSchedule(day)
@@ -85,4 +85,37 @@ it('retains the original report when a later source revision is complete and sco
   expect(await pipeline.executiveReport(run('fixture-other-space',revisedAt))).toMatchObject({status:'waiting_for_snapshot',previousReportDate:null})
   await expect(db.query('UPDATE ayn_analytics_rehearsal.source_manifests SET expected_ids=\'[]\'')).rejects.toMatchObject({code:'42501'})
   await expect(db.query("INSERT INTO ayn_analytics_rehearsal.source_manifests VALUES ('fixture-write',$1,1,$2,$2,'[]')",[day,clock.toMs])).rejects.toMatchObject({code:'42501'})
+})
+
+it('offers a read-only comparison for a completed revision and does not publish while previewing',async()=>{
+  const ws='fixture-correction'
+  const changedAt=clock.reportAtMs+5_000
+  await deliver(ws,1,['fixture-one'],[{id:'fixture-one'}])
+  await pipeline.capture(run(ws))
+  expect(await previewFixtureExecutiveCorrection(db,run(ws,clock.reportAtMs)))
+    .toEqual({status:'no_published_report',businessDate:day})
+  expect((await db.query('SELECT count(*)::int AS n FROM ayn_analytics_rehearsal.reports WHERE workspace_id=$1',[ws])).rows)
+    .toEqual([{n:0}])
+  const original=await pipeline.executiveReport(run(ws,clock.reportAtMs))
+  expect(await previewFixtureExecutiveCorrection(db,run(ws,clock.reportAtMs))).toMatchObject({status:'unchanged',countDelta:0})
+  await deliver(ws,2,['fixture-one','fixture-two'],[{id:'fixture-one'},{id:'fixture-two',received:changedAt+1}],{announced:changedAt})
+  expect(await previewFixtureExecutiveCorrection(db,run(ws,changedAt)))
+    .toMatchObject({status:'source_not_ready',reason:'waiting_for_source',original:{count:1,sourceRevision:'fixture-rev-1'}})
+  expect(await previewFixtureExecutiveCorrection(db,run(ws,changedAt+1)))
+    .toMatchObject({status:'count_changed',countDelta:1,original:{count:1,sourceRevision:'fixture-rev-1'},
+      candidate:{count:2,sourceRevision:'fixture-rev-2'}})
+  expect(await pipeline.executiveReport(run(ws,changedAt+2))).toEqual({...original,status:'replayed'})
+  for(const table of ['reports','snapshots']){
+    expect((await db.query('SELECT count(*)::int AS n FROM ayn_analytics_rehearsal.'+table+' WHERE workspace_id=$1',[ws])).rows).toEqual([{n:1}])
+  }
+})
+
+it('flags provenance-only changes rather than calling the report identical',async()=>{
+  const ws='fixture-same-count'
+  await deliver(ws,1,['fixture-old'],[{id:'fixture-old'}])
+  await pipeline.capture(run(ws))
+  await pipeline.executiveReport(run(ws,clock.reportAtMs))
+  await deliver(ws,2,['fixture-new'],[{id:'fixture-new'}],{announced:clock.reportAtMs+1})
+  expect(await previewFixtureExecutiveCorrection(db,run(ws,clock.reportAtMs+1)))
+    .toMatchObject({status:'provenance_changed',countDelta:0,original:{sourceRevision:'fixture-rev-1'},candidate:{sourceRevision:'fixture-rev-2'}})
 })

@@ -54,6 +54,25 @@ export async function readVerifiedFixtureAgenda(db:QueryClient,input:unknown) {
   }} as const
 }
 
+async function readPublishedReport(db:QueryClient,run:ReturnType<typeof parseWibRehearsalJob>):Promise<SnapshotExecutiveReport|null> {
+  // Always read the exact published snapshot, never reaggregate today's source.
+  const {rows}=await db.query<{window_from_ms:number;window_to_ms:number;published_at_ms:number;source_revision:string;agenda_count:number}>(`
+    SELECT s.window_from_ms::double precision,s.window_to_ms::double precision,
+      p.published_at_ms::double precision,s.source_revision,s.agenda_count
+    FROM ayn_analytics_rehearsal.reports p JOIN ayn_analytics_rehearsal.snapshots s
+      USING (workspace_id,business_date,metric_version)
+    WHERE p.workspace_id=$1 AND p.business_date=$2::date AND p.metric_version=$3 AND p.published_at_ms<=$4
+  `,[run.workspaceId,run.businessDate,run.metricVersion,Date.parse(run.runAt)])
+  const row=rows[0]
+  if(!row)return null
+  const report:SnapshotExecutiveReport={
+    metric:activeOfficeAgendaMetric,businessDate:run.businessDate,metricVersion:run.metricVersion,timezone:'Asia/Jakarta',
+    dataWindow:{from:iso(row.window_from_ms),toExclusive:iso(row.window_to_ms)},
+    count:row.agenda_count,sourceRevision:row.source_revision,publishedAt:iso(row.published_at_ms),
+  }
+  return report
+}
+
 export function syntheticAgendaPipeline(db:QueryClient) {
   const rehearsal=createWibSnapshotRehearsal(db)
   return {
@@ -68,22 +87,24 @@ export function syntheticAgendaPipeline(db:QueryClient) {
       const run=parseWibRehearsalJob(input)
       const result=await rehearsal.publish(input)
       if(result.status!=='published'&&result.status!=='replayed')return result
-      // Always read the exact published snapshot, never reaggregate today's source.
-      const {rows}=await db.query<{window_from_ms:number;window_to_ms:number;published_at_ms:number;source_revision:string;agenda_count:number}>(`
-        SELECT s.window_from_ms::double precision,s.window_to_ms::double precision,
-          p.published_at_ms::double precision,s.source_revision,s.agenda_count
-        FROM ayn_analytics_rehearsal.reports p JOIN ayn_analytics_rehearsal.snapshots s
-          USING (workspace_id,business_date,metric_version)
-        WHERE p.workspace_id=$1 AND p.business_date=$2::date AND p.metric_version=$3 AND p.published_at_ms<=$4
-      `,[run.workspaceId,run.businessDate,run.metricVersion,Date.parse(run.runAt)])
-      const row=rows[0]
-      if(!row)throw new Error('Published snapshot unavailable')
-      const report:SnapshotExecutiveReport={
-        metric:activeOfficeAgendaMetric,businessDate:run.businessDate,metricVersion:run.metricVersion,timezone:'Asia/Jakarta',
-        dataWindow:{from:iso(row.window_from_ms),toExclusive:iso(row.window_to_ms)},
-        count:row.agenda_count,sourceRevision:row.source_revision,publishedAt:iso(row.published_at_ms),
-      }
+      const report=await readPublishedReport(db,run)
+      if(!report)throw new Error('Published snapshot unavailable')
       return {status:result.status,report}
     },
   }
+}
+
+/** Read-only correction review. Never publishes, applies or supersedes a report. */
+export async function previewFixtureExecutiveCorrection(db:QueryClient,input:unknown) {
+  const run=parseWibRehearsalJob(input)
+  const original=await readPublishedReport(db,run)
+  if(!original)return {status:'no_published_report',businessDate:run.businessDate} as const
+  const latest=await readVerifiedFixtureAgenda(db,input)
+  if(latest.status!=='verified')return {status:'source_not_ready',reason:latest.status,original} as const
+
+  const candidate={count:latest.source.count,sourceRevision:latest.source.sourceRevision,
+    coverageThrough:latest.source.completedThrough,observedAsOf:run.runAt}
+  const countDelta=candidate.count-original.count
+  const status=countDelta!==0?'count_changed':candidate.sourceRevision!==original.sourceRevision?'provenance_changed':'unchanged'
+  return {status,original,candidate,countDelta} as const
 }

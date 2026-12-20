@@ -1,5 +1,11 @@
 # Development Handoff
 
+## V3.3 · tinjauan selisih revisi sumber (baca-saja)
+
+[Preview revisi](../apps/api/src/analytics/synthetic-agenda-pipeline.ts) membandingkan snapshot yang telah diterbitkan dengan manifest terbaru yang lengkap pada waktu peninjauan. Status dibedakan: belum ada laporan, sumber belum siap, tidak berubah, angka berubah, atau sumber berubah walau angka sama. Preview tidak menerbitkan/menerapkan koreksi, tidak membuat catatan publikasi, dan tidak menimpa hasil lama. Kebijakan koreksi resmi/pengesahan tetap terbuka; fixture statistik tidak dipakai untuk klaim dampak.
+
+Bukti: enam tes pipeline PGlite lulus (termasuk dua uji preview), lint dan typecheck lulus. Tidak ada perubahan kontrak API Codex, frontend, cloud, jadwal atau staging; A10/A11 tetap parsial dan **production NO-GO**.
+
 ## V3.3 · sumber sintetis → snapshot → Executive Report
 
 [Pipeline](../apps/api/src/analytics/synthetic-agenda-pipeline.ts) menghubungkan ledger Agenda fixture ke snapshot 03.00 WIB dan payload Executive Report 06.00 WIB. Manifest mencatat revisi, daftar ID yang diharapkan, cakupan waktu dan waktu pengumuman. Verifikasi satu query mencocokkan himpunan ID, bukan sekadar jumlah. ID ekstra, duplikat, dan fakta di luar hari WIB ditolak; baris yang belum masuk atau watermark belum menutup periode menghasilkan status menunggu, bukan nol. Nol yang lengkap tetap sah. Runner hanya bisa membaca sumber fixture; tidak bisa mengarang kelengkapan dengan menulis ke ledger.
