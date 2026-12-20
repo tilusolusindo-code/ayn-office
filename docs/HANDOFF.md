@@ -1,5 +1,9 @@
 # Development Handoff
 
+## UI V1 — UAT alur native setelah ebbd70f
+
+Beranda dan logo dipertahankan, judul Ringkasan hari ini. Modul lain memakai alur kerja berbeda sesuai fungsi, sesuai [panduan UAT](V1_PREMIUM_NATIVE_UAT.md). [Staging privat](https://ayn-office-postgres-staging.adityaluthfifatih.workers.dev/?build=0d9a017) 100%, sumber 0d9a01718beeac8c9b2fb3c1a83b282ec0199a9c, versi Worker e6ec702b-6a87-4b51-8ec3-62f3f15b3bd6, deployment 5874f222-5f15-4d03-910c-ba0f9e586d88, rollback 66d8b77a-566d-478f-adfa-fe51db2ad609. Lima rute anonim tetap meminta Cloudflare Access, TOTP dan satu pemilik. 26 skenario browser lulus setelah retest. Peta sintetis berbasis SVG tidak memerlukan GPU; warna bar Android pada PWA yang sudah terpasang masih menunggu UAT fisik. Backend, database, keamanan, dan production tidak diubah.
+
 ## UI V1 — Workspace Desk, UAT terpadu
 
 Beranda 94d7ecf disetujui sebagai fondasi visual dan tidak dirombak. Seluruh modul internal memakai alur Desk sesuai pekerjaannya; lihat [cakupan dan checklist UAT](V1_DESK_WORKSPACE_UAT.md). [Buka staging privat](https://ayn-office-postgres-staging.adityaluthfifatih.workers.dev/?build=ebbd70f). Deployment 100% dari ebbd70f4a38540da2bb4b6d531f785930b456cae; Worker 66d8b77a-566d-478f-adfa-fe51db2ad609; deployment 78467e64-d5c9-4eef-82e5-9784d01a8c2f; rollback afd4515a-5a12-43e8-8c9a-46e9f7a7f6c7. Root, JS versi baru, manifest, dan health tetap di balik Access dengan TOTP. 34 tes browser desktop/mobile lulus setelah retest; UAT fisik belum menyetujui build ini. Tidak ada perubahan backend, secret, data production, atau pengaktifan penyedia berbayar.
