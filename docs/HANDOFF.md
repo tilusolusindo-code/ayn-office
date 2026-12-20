@@ -1,5 +1,10 @@
 # Development Handoff
 
+## Bukti staging saat ini dan probe katalog kandidat
+
+Pemeriksaan metadata **baca-saja** 20 Desember 2026 sesudah 13.50 WIB: Worker privat tetap `3e206fe` versi Cloudflare 45 (100% trafik); Cron 0. Supabase staging punya Agenda native dan role grup dibatasi; objek yang diperiksa untuk 0038–0043, 0045 dan 0046 belum ada. Tidak ada pembacaan baris kantor atau perubahan cloud. [Probe katalog](../tools/release/staging-v33-catalog-probe.sql) baru memeriksa skema, RLS, role sesi, fungsi dan grant; 1 tes PGlite lulus untuk baseline hilang, bentuk lengkap, `SET ROLE` yang bukan autentikasi nyata, transaksi tulis, serta perubahan grant/RLS. Tidak mengganti receipt asli Hyperdrive, restore/cutover, atau UAT. Jangan mempromosikan artifact V3.3 pada skema lama. Regresi kandidat kode `a8f5cb0` belum selesai dan staging tidak dipromosikan.
+
+
 ## Completion Sprint · cakupan lokasi, kesiapan snapshot dan pengamanan cutover
 
 - C03 native GET + panel on-demand: hanya cakupan lokasi katalog sintetis dari tautan Agenda kantor eksplisit pada entri selesai, 1–32 hari WIB. Jalur berizin dari PostgreSQL, rincian per area tidak tersedia untuk mandat terbatas, tautan bersama dikeluarkan, hasil parsial mempertahankan nilai belum diketahui. Ini bukan bukti kunjungan, heatmap atau metrik elektoral.
