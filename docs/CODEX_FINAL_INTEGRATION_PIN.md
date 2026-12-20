@@ -50,3 +50,6 @@ HEAD Codex bergeser satu commit ke `f5f0b6ee3a31c5282ea391651f0dc31a07b21356`. T
 - `apps/office/src/gis-boundary-replay.tsx` · `3590f53d277b1fe8f10048a324aea1ff943930f8`
 - `apps/office/src/gis-panel.tsx` · `6e6527d02043323f60de817db3713c312782e966`
 - `tests/e2e/v3-local-bridge.spec.ts` · `a66fa1e96dd2a3fc47dff1b6ca63e03d96f1a8c2`
+
+
+Lihat [hasil QA Chromium dan build lokal](CODEX_CANDIDATE_LOCAL_QA.md). `f5f0b6e` diterima sebagai pin **pengujian lokal** setelah perbaikan dependency backend. Ini belum persetujuan rilis atau pemasangan API fixture baru ke cloud.

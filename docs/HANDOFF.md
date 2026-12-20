@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Completion Sprint · QA kandidat lokal 13.00 WIB
+
+[Rekap dan provenance tes](CODEX_CANDIDATE_LOCAL_QA.md): Codex `f5f0b6e` lulus 8 browser compiled-preview + 2 GIS dev + 2 bridge dev setelah dependency `zod` dikoreksi. Kandidat gabungan source backend `569a574` lulus typecheck, 4 tes jadwal provider, dan build staging-profile **lokal**; budget 108.443 B JS / 6.269 B CSS gzip, tanpa rute/panel fixture, Cron atau provider. V3-10 ditutup untuk fungsi filter rentang WIB 1–32 hari dan wilayah pada fixture desktop/mobile; bukan geometri resmi atau UAT fisik. [Matriks](V1_V3_ACCEPTANCE_MATRIX.md) **52/85 (61%)**, V3 **53%**. Belum merupakan regresi menyeluruh pada kandidat final: UI Codex belum menggunakan semua API fixture baru, dan route/schema operasional, izin dan sumber yang tersisa, serta UAT final tidak dianggap selesai. Staging tidak diubah; production NO-GO.
+
 ## Completion Sprint · typecheck monorepo pada kandidat lokal
 
 Typecheck gabungan exact backend `c9e889c` + overlay frontend/test Codex `f5f0b6e` menemukan modul fixture yang mengimpor `zod` tanpa dependency langsung di `@ayn/api`. Menambahkan **versi 4.6.7 yang sudah dipakai dan terkunci di workspace**, hanya satu deklarasi dan importer lock; pnpm 11.25.0 `--lockfile-only --offline` lulus. `tsc -p tsconfig.json` kemudian exit 0 pada sumber kandidat dan subset tes yang dimaterialkan. Regresi jadwal Google/Push **4/4** lulus pada worktree gabungan, termasuk pin kalender wajib, tanpa Cron, Secret atau provider nyata. Ini belum regresi browser lengkap atau izin promosi staging. Matriks tetap **51,5/85 (61%)**.

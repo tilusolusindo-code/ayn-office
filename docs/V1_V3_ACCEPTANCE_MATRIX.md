@@ -8,11 +8,11 @@ Satu baris berbobot satu. Selesai = 1; sebagian selesai/parsial = 0,5; belum dik
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | V1 | 30 | 20 | 5 | 0 | 5 | 22,5 | 75% |
 | V2 | 14 | 7 | 4 | 0 | 3 | 9 | 64% |
-| V3 | 17 | 6 | 5 | 0 | 6 | 8,5 | 50% |
+| V3 | 17 | 7 | 4 | 0 | 6 | 9 | 53% |
 | V3.1 | 9 | 0 | 8 | 0 | 1 | 4 | 44% |
 | V3.2 | 4 | 0 | 4 | 0 | 0 | 2 | 50% |
 | V3.3 | 11 | 0 | 11 | 0 | 0 | 5,5 | 50% |
-| Total | 85 | 33 | 37 | 0 | 15 | 51,5 | 61% |
+| Total | 85 | 34 | 36 | 0 | 15 | 52 | 61% |
 
 
 ## Bukti yang ditambahkan setelah laporan baseline
@@ -95,7 +95,7 @@ Lihat [roadmap](V2_V3_PRODUCT_ROADMAP.md), [HANDOFF](HANDOFF.md), [kontrak Codex
 | V3-07 | V3.2 · Organizational Management lanjutan | Sebagian selesai | Ringkasan mandat langsung, tenggat 7/30 hari, status serah terima dan masa berlaku tautan dari riwayat undangan berizin. Endpoint PostgreSQL kini membuktikan penerus aktif/tidak aktif melalui sesi dan mandat induk, bukan status penerimaan saja. Belum diuji dengan runtime staging/UI, belum seluruh organisasi. | 4620310; 05d5fbb |
 | V3-08 | V3.2 · Orkestrasi aksi lintas modul | Terblokir | Belum berjalan. Butuh kontrak dan KPI lintas modul, kewenangan, persetujuan eksplisit, idempotensi dan audit. Retry draf Tugas tidak membuktikan orkestrasi lintas domain. | V2_V3_PRODUCT_ROADMAP |
 | V3-09 | V3.3 · Peta tanpa WebGL dan layer | Selesai | Schematic SVG interaktif/fallback daftar, layer batas/titik, marker/detail, sumber Agenda kantor/PORA, opsi wilayah/status sesuai view. MapLibre tersedia pada jalur peta terkait; tidak memakai geocoding/tile eksternal. | GIS_AGENDA_CATALOG; pora-map.tsx |
-| V3-10 | V3.3 · Filter waktu dan wilayah | Sebagian selesai | Satu tanggal WIB pada perbandingan; PORA dapat semua tanggal atau tanggal pilihan, Agenda kantor hari ini/tanggal pilihan. Filter wilayah dan lapisan ada; bukan pemilih rentang arbitrer atau laporan mingguan/bulanan GIS. | gis-panel.tsx; V3_SMART_GIS_INCREMENT |
+| V3-10 | V3.3 · Filter waktu dan wilayah | Selesai | Rentang 1–32 hari WIB inklusif serta pilih wilayah/lapisan pada peta dan tabel, dengan batas dan fokus dialog teruji Chromium desktop/mobile (kandidat lokal Codex `f5f0b6e`). Data sintetis dan hitungan sesuai cakupan sumber, bukan total workspace atau bukti geometri resmi/UAT fisik. | CODEX_CANDIDATE_LOCAL_QA; tests/e2e/gis-comparison.spec.ts |
 | V3-11 | V3.3 · Agregat per wilayah | Selesai | Komparasi hitung PORA, Agenda dan titik unik pada Utara/Selatan sintetis, dari halaman yang dimuat dan memiliki titik katalog. Tombol dua sumber sesuai mandat, paginasi independen, tidak memunculkan agregat saat salah satu sumber belum berhasil. Selesai untuk kriteria fixture, bukan total workspace. | 0593501; V3_SMART_GIS_INCREMENT |
 | V3-12 | V3.3 · Batas/geografi operasional | Terblokir | Belum ada poligon administratif resmi/geometri wilayah aktual. Perlu wilayah, sumber, tahun, CRS, lisensi, atribusi dan hak redistribusi. Tidak ada navigasi, pelacakan orang atau perluasan akses data. | GIS_AGENDA_CATALOG; V1_V3_MANUAL_GATES |
 | V3-13 | V3.3 · Digital Secretariat | Sebagian selesai | Jejak versi/sumber template, referensi, compare lokal, disposisi dan register tersedia; retensi/arsip menyeluruh, jaminan scan dan UAT end-to-end belum tuntas. | 7019cfb; 05d5fbb |
