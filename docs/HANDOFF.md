@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Koreksi perangkat dan dua alur independen
+
+Temuan angka titik kalender direproduksi pada CSS, lalu dibatasi ke tanggal yang benar-benar aktif. Hitung staging baca-saja menemukan 19 dan 20 Desember pada filter Ruang kerja. Date field laporan/tenggat ditahan pada kontainer, fokus tetap tersedia untuk kontrol, judul internal tidak punya bingkai merah, teks/ikon/cap WIB dirapikan. Label build disisipkan hanya pada HTML staging dengan SHA sumber lengkap. Beranda dan design system V1 tetap menjadi acuan. V2 menambah perbandingan dua versi dokumen tersimpan yang diverifikasi ulang berdasarkan mandat; V3 memperjelas status serah terima dan tautan kedaluwarsa dari halaman yang diizinkan. Tidak ada model, OCR, aksi otomatis, migrasi nyata, atau deployment production.
+
 ## UAT fisik Android dan iPhone 11 · 20 Desember, 09.40 WIB
 
 [Bukti pemilik dan identifikasi build](V1_V3_PHYSICAL_UAT_2026-12-20.md). Android: scroll dengan keyboard, penghitung Tugas saya dan waktu Notifikasi lulus; bar OS dan kalender staging tetap terbuka. iPhone: safe area/dark mode, peta komparatif, laporan, draf dan drill-down lulus; temuan visual perangkat ditangani terarah. Tidak mengulang aksi simpan atau keputusan. Production NO-GO.

@@ -1,4 +1,4 @@
-# AYN Office V1–V3 · satu daftar tindakan manual
+| Retest temuan fisik Android + iPhone | [UAT 09.40 WIB](V1_V3_PHYSICAL_UAT_2026-12-20.md) mencatat semua yang lulus. Android: bar OS dan indikator Desember pada filter Ruang kerja; iPhone: koreksi field tanggal/tenggat, fokus dan tipografi saja. Catat label build aktual di Keamanan dan bantuan. | Bukti setelah koreksi. Tidak mengulang instalasi, Storage, scroll keyboard yang lulus, penyimpanan tugas atau pemberian keputusan tanpa regresi. |ndakan manual
 
 Ini daftar keputusan/pengujian yang belum bisa dibuktikan secara mandiri. Bukan permintaan untuk membuka production. Jangan kirim password, OTP, OAuth secret, VAPID private key, token, dokumen asli, atau dump di chat.
 

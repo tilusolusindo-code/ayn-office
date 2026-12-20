@@ -1,4 +1,7 @@
 import {DeskPageHeader,DeskState} from './desk-system'
+import {handoverContinuity} from './handover-continuity'
+import type {HandoverHistoryFilter} from './handover-continuity'
+import {formatWib} from './wib-display'
 import './desk-admin.css'
 import './premium-operations.css'
 import { OfficeIcon } from './office-icon'
@@ -54,6 +57,7 @@ export function InvitationPanel({ mandates, active }: { mandates: AccessMandate[
 function MandateInvitations({ mandate, handoverRevision }: { mandate: AccessMandate; handoverRevision: number }) {
   const [scopes, setScopes] = useState<DelegationScopes>()
   const [list, setList] = useState<DelegatedInvitationList>()
+  const [historyFilter,setHistoryFilter]=useState<HandoverHistoryFilter>('all')
   const [role, setRole] = useState('')
   const [creating, setCreating] = useState(false)
   const [issued, setIssued] = useState<{ id: string; url: string; expiresAt: string }>()
@@ -76,9 +80,13 @@ function MandateInvitations({ mandate, handoverRevision }: { mandate: AccessMand
           fetch(base + '/scopes', options),
           fetch(base + '/invitations', options),
         ])
-        if ([scopeResponse, listResponse].some(({ status }) => status === 401 || status === 404)) setIssued(undefined)
+        if (controller.signal.aborted) return
+        if ([scopeResponse, listResponse].some(({ status }) => [401,403,404].includes(status))) {
+          setIssued(undefined);setConfirming(undefined);setCreating(false)
+        }
         if (!scopeResponse.ok || !listResponse.ok) throw new Error('Undangan tidak tersedia')
         const [available, history] = await Promise.all([scopeResponse.json(), listResponse.json()])
+        if (controller.signal.aborted) return
         setScopes(delegationScopes.parse(available))
         setList(delegatedInvitationList.parse(history))
       } catch {
@@ -111,6 +119,10 @@ function MandateInvitations({ mandate, handoverRevision }: { mandate: AccessMand
       if (kind === 'invitations' && list?.next) {
         const query = new URLSearchParams({ beforeAt: list.next.at, beforeId: list.next.id })
         const response = await fetch(base + '/invitations?' + query, { cache: 'no-store' })
+        if ([401,403,404].includes(response.status)) {
+          setList(undefined);setScopes(undefined);setIssued(undefined);setConfirming(undefined);setCreating(false)
+          setMessage('Akses undangan berubah. Muat ulang daftar.');return
+        }
         if (!response.ok) throw new Error('Cannot load invitations')
         const page = delegatedInvitationList.parse(await response.json())
         setList({ ...page, entries: [...list.entries, ...page.entries] })
@@ -202,6 +214,7 @@ function MandateInvitations({ mandate, handoverRevision }: { mandate: AccessMand
     }
   }
 
+  const continuity=list&&!loading?handoverContinuity(list.entries,historyFilter):undefined
   return (
     <>
       {!creating && message && <p className="agenda-caption" role="status">{message}</p>}
@@ -250,21 +263,32 @@ function MandateInvitations({ mandate, handoverRevision }: { mandate: AccessMand
         </div>
       )}
       {!list&&selected && <button type="button" className="agenda-primary" disabled={busy} onClick={()=>{setMessage('');setCreating(true)}}>Buat undangan</button>}
-      {list && (
+      {list&&continuity&& (
         <section className="agenda-list" aria-labelledby="invitation-history">
           <div className="native-ops-toolbar">
             <h3 id="invitation-history">Riwayat undangan</h3>
             {selected && <button type="button" className="agenda-primary" disabled={busy} onClick={()=>{setMessage('');setCreating(true)}}>Buat undangan</button>}
             <button type="button" disabled={busy} onClick={() => { setMessage(''); refresh() }}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Perbarui riwayat</span></button>
           </div>
-          {!list.entries.length && <DeskState kind="empty" title="Belum ada undangan dari mandat ini."/>}
+          {list.entries.length>0&&<section aria-label="Status serah terima pada riwayat yang dimuat">
+            <p><strong>Serah terima jabatan</strong></p>
+            <p>{continuity.pending} menunggu · {continuity.accepted} diterima · {continuity.closed} ditutup tanpa diterima</p>
+            <p className="desk-page-description">Riwayat yang dimuat saja. Diterima tidak berarti akses penerus masih aktif.</p>
+            <div className="agenda-actions" role="group" aria-label="Filter riwayat undangan">
+              <button type="button" aria-pressed={historyFilter==='all'} disabled={busy} onClick={()=>setHistoryFilter('all')}>Semua undangan</button>
+              <button type="button" aria-pressed={historyFilter==='handover'} disabled={busy} onClick={()=>setHistoryFilter('handover')}>Serah terima</button>
+              <button type="button" aria-pressed={historyFilter==='pending'} disabled={busy} onClick={()=>setHistoryFilter('pending')}>Menunggu penerus</button>
+            </div>
+          </section>}
+          {!continuity.visible.length&&<DeskState kind="empty" title={list.entries.length?'Tidak ada serah terima dalam pilihan ini.':'Belum ada undangan dari mandat ini.'}
+            detail={list.next?'Masih ada halaman riwayat berikutnya.':undefined}/>}
           <ul className="native-ops-list">
-            {list.entries.map((entry) => (
+            {continuity.visible.map((entry) => (
               <li className="agenda-item desk-admin-row desk-admin-access-row" key={entry.id}>
                 <div>
                   <h4>{entry.email}</h4>
                   <p>{[roleNames[entry.role], entry.eventName, entry.divisionName].filter(Boolean).join(' · ')}</p>
-                  {entry.replacesMandateId && <p>Serah terima jabatan</p>}
+                  {entry.replacesMandateId && <p>Serah terima jabatan{entry.status==='active'&&<> · Tautan sampai <time dateTime={entry.expiresAt}>{formatWib(entry.expiresAt)}</time></>}</p>}
                   <p><span className="desk-tag">{statusNames[entry.status]}</span> · Akhir akses {dateTime.format(new Date(entry.membershipExpiresAt))}</p>
                 </div>
                 {entry.status === 'active' && (

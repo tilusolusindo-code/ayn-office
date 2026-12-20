@@ -11,3 +11,10 @@
 **Retest terfokus berikutnya:** catat kode dari Profil dan pengaturan → Keamanan dan bantuan pada build yang sudah menampilkan label. Android: bandingkan bar di Chrome biasa dan ikon PWA tanpa instal ulang; kalender: satu hari dengan agenda aktif, satu hari kosong, dan satu agenda yang berakhir tepat 00.00 WIB bila ada fixture. iPhone: cek kedua field tanggal, fokus saat navigasi/keyboard, ikon, baris panjang dan tipografi dengan pengaturan aksesibilitas pribadi tetap dihormati. Bar OS, efek Bold Text, dan keputusan Kalender pada data staging tidak disimpulkan dari pengujian browser desktop.
 
 [Daftar tindakan manual V1–V3](V1_V3_MANUAL_GATES.md). Production NO-GO.
+
+## Pemeriksaan lanjutan
+
+- Bulan Desember 2026, filter **Ruang kerja**: query terbatas baca-saja pada satu workspace sintetis di PostgreSQL staging menemukan 19 Desember (1 agenda aktif) dan 20 Desember (2 agenda aktif); 29 tanggal lain tidak punya agenda kantor aktif. Tidak ada judul, catatan, atau agenda pribadi yang diambil. Angka bisa berubah bila fixture diubah.
+- Browser mereproduksi akar masalah: indikator dengan `data-agenda=false` memiliki warna merah hasil aturan CSS umum (`rgb(185, 28, 28)`). Koreksi membatasi indikator berwarna hanya pada hari aktif dan menguji warna CSS, bukan hanya atribut. Tanggal luar bulan menyatakan perlu dibuka untuk memuat jadwal.
+- Aplikasi memakai metadata grafit/putih, tetapi warna bar Android yang terpasang masih perlu verifikasi fisik. [Chromium](https://chromium.googlesource.com/chromium/src/%2B/refs/heads/main/chrome/android/java/src/org/chromium/chrome/browser/customtabs/BaseCustomTabActivity.java) membedakan pengaturan bar oleh Chrome/WebAPK; [panduan pembaruan manifest](https://web.dev/articles/manifest-updates) menjelaskan kapan perubahan sampai ke aplikasi terpasang. Tidak ada perubahan keamanan atau instruksi instal ulang.
+- Ketebalan judul/row hanya disesuaikan di modul internal pada layar kecil. Tidak mematikan zoom, pengaturan [Bold Text iOS](https://support.apple.com/guide/iphone/make-text-easier-to-read-iph3c076905a/ios), atau indikator fokus kontrol. WebKit lokal bukan pengganti setting iOS fisik.
