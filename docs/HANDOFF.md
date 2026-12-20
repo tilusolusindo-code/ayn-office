@@ -6,6 +6,14 @@ Branch `feat/codex-frontend` berangkat dari HEAD GitHub `6e76122` pada `feat/v2-
 
 Bukti lokal: 14/14 skenario Chromium desktop dan emulasi mobile (`skip-navigation`, `premium-ui`, `executive-agenda-period`, `uat-device-polish`), termasuk dua tema dan lima lebar layar. Lint terfokus, typecheck, build, dan anggaran startup (104.688 B JS / 5.647 B CSS gzip) lulus. Dev server Vite gagal memuat `uat-window.ts`; Playwright memakai artefak build dan fixture sintetis melalui `node --experimental-transform-types tests/tools/executive-preview.mjs 4173` sebagai web server lokal. Tidak ada UAT perangkat fisik baru. Staging tetap merujuk pada bukti di bawah. Tidak ada deployment atau merge. Production **NO-GO**.
 
+## V3.3 · API Analytics Agenda dan serah terima Codex
+
+[Kontrak frontend/backend](CODEX_FRONTEND_API_HANDOFF.md) memisahkan branch backend `feat/v2-v3-staging` dan frontend `feat/codex-frontend`; branch frontend tidak diubah. Codex dapat menggunakan skema, mock dan skenario uji tanpa menunggu promosi backend. Tidak ada perubahan `apps/office`, migrasi, provider, desain, atau deployment pada checkpoint ini.
+
+API PostgreSQL development menghitung seluruh baris Agenda kantor aktif yang dimulai pada satu tahun WIB dan mengelompokkan bulan, kuartal atau tahun. Memakai sesi dan mandat pimpinan/PA existing, query bertanda workspace dan menggunakan rentang dari indeks Agenda. Tidak mengembalikan data event individual. Respons nol untuk hasil kosong terotorisasi, tidak untuk kegagalan akses. Rute tidak terpasang pada profil production. Ini data saat permintaan, bukan snapshot atau bukti histori lengkap (A03 tetap parsial).
+
+Bukti: 4 uji HTTP menggunakan PGlite dengan peran staging terbatas, mencakup >30 baris, batas WIB, rekonsiliasi kuartal/tahun, penyaringan agenda privat/batal, workspace/role/sesi yang ditolak dan query invalid. Typecheck dan lint terfokus lulus. Staging tetap `4bba853`; promosi API bersama menunggu integrasi terarah dengan Codex. [Daftar blocker manual](V1_V3_MANUAL_GATES.md) tetap berlaku. Production **NO-GO**.
+
 ## Staging privat · Agenda bulanan WIB
 
 [Staging](https://ayn-office-postgres-staging.adityaluthfifatih.workers.dev/?build=4bba853) aktif 100% dari `4bba8537af2a08317bfa7a8bb353dd62f71fa8c4`, Worker `1d0a76a0-db0e-4899-94da-4c4f68cbab2b`, deployment `2df83eac-8e77-42ff-8ecc-105420c3689c`. Rollback aplikasi ke `4c057ba5-2ce3-4f84-ae46-b1215e8dc7c2` (sumber `05d5fbb`); tidak mengembalikan basis data.

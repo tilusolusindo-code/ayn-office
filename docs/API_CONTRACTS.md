@@ -10,6 +10,15 @@ Namespace API awal adalah `/api/v1`. Paket `@ayn/contracts` menyediakan path dan
 
 Respons API memakai `Cache-Control: no-store`. Health menunjukkan status runtime scaffold dan tidak memeriksa D1 maupun layanan eksternal.
 
+## V3.3 · Analytics Agenda kantor
+
+`GET /api/v1/workspaces/:workspaceId/analytics/agenda?year=2026&cadence=year` adalah rute baca-saja untuk profil PostgreSQL development. `year` wajib, 2000–2099 (empat digit); `cadence` wajib: `month`, `quarter` atau `year`. Tidak menerima parameter lain atau berulang. Path dan skema: [agenda-analytics.ts](../packages/contracts/src/agenda-analytics.ts).
+
+- Akses: Cloudflare Access, sesi aplikasi dan mandat level workspace aktif (pimpinan/PA); workspace tanpa mandat yang sesuai, sesi yang dicabut atau salah sesi/identitas mengembalikan 404 generik. Jika kredensial dasar tidak ada, 401 (Cloudflare Access dapat mengarahkan login sebelum Worker). Query invalid 400; kegagalan runtime 503. Respons privat `no-store`. Tidak terpasang di runtime production.
+- 200: `metric: "active_office_agenda_starts"`, `coverage: "all_matching_current_rows"`, `timezone: "Asia/Jakarta"`, `year`, `cadence`, dan `periods`. Elemen berurutan berisi `key` (`2026-01`, `2026-Q1`, atau `2026`), `from`, `toExclusive` (`YYYY-MM-DD`, waktu lokal WIB), dan `count` (integer ≥ 0). Selalu 12/4/1 bucket sesuai cadence, termasuk nol. Tidak ada pagination maupun rincian judul, catatan, ID agenda dan koordinat.
+- Statistik menghitung **awal** agenda dengan `visibility=office` dan `status=scheduled` pada batas `[from, toExclusive)`. Agenda dimulai periode sebelumnya tidak dihitung ulang; agenda pribadi dan dibatalkan tidak ikut bahkan bagi pimpinan. Cakupan berarti seluruh baris yang cocok saat permintaan, bukan histori lengkap, snapshot masa lalu, hasil migrasi, atau dampak program.
+- Implementasi backend terverifikasi dengan fixture lokal; **belum tersedia di staging bersama**. [Contoh untuk Codex dan urutan integrasi](CODEX_FRONTEND_API_HANDOFF.md).
+
 ## Identity and Access
 
 Mutasi membutuhkan header `Origin` yang sama dengan origin aplikasi. Identitas browser berasal dari header `Cf-Access-Jwt-Assertion` yang diteruskan Cloudflare Access. JWT dan cookie sesi dibutuhkan pada pembacaan privat.
