@@ -37,6 +37,26 @@
 - Tampilkan tahun dan periode WIB, serta jelaskan bahwa statistik ini merangkum entri Agenda kantor yang **dimulai** pada periode pilihan dan masih aktif. Jangan interpretasikan angka sebagai dampak program, dukungan politik atau indikator cakupan geografi.
 - Pertahankan fallback saat endpoint tidak tersedia. UAT autentik kandidat masih terbuka.
 
+## Bridge lokal untuk Codex
+
+`tests/support/v3-codex-api-fixture.ts` menjalankan **router backend asli** V3.2/V3.3 pada satu database PGlite sintetis, tanpa port, credential browser, Worker, atau layanan baru. Gunakan dengan intersep Playwright untuk keempat GET yang sudah disepakati. Pilih persona fixture secara eksplisit; jangan meneruskan cookie/Access dari browser. Modul hanya untuk tes/dev.
+
+```ts
+import {openV3CodexApiFixture} from '../support/v3-codex-api-fixture'
+
+const data = await openV3CodexApiFixture()
+try {
+  // Dalam callback page.route yang sudah difilter to path register/mandate/snapshot/status:
+  const sample = await data.request('/api/v1/campaigns/fixture-owner/fixture-campaign/mandate')
+  // await route.fulfill({status: sample.status, headers: Object.fromEntries(sample.headers),
+  //   body: await sample.text()})
+} finally {
+  await data.close()
+}
+```
+
+`fixture-office` punya snapshot 2027-01-01 terbit dengan count 1; status 2027-01-02 menunggu snapshot dan menyebut tanggal sebelumnya tanpa angka. Register `fixture-campaign` punya dua baris pada bulan Desember 2026. Uji `pnpm exec vitest run tests/unit/v3-codex-api-fixture.test.ts`. Bridge tidak me-mount mutation C02 atau manifest A09: keduanya internal. Staging bersama masih build `3e206fe`; jangan membuat fallback nol ketika endpoint cloud belum dipasang.
+
 ## Gerbang sebelum integrasi
 
 1. Samakan commit backend/frontend dan daftar kontrak yang dipakai; pertahankan fallback bila backend staging belum diperbarui.

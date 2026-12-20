@@ -32,6 +32,8 @@ Respons API memakai `Cache-Control: no-store`. Health menunjukkan status runtime
 
 [Path, query, schema dan mock Codex](V3_2_CAMPAIGN_REGISTER_CONTRACT.md). Dua GET teruji pada fixture lokal, belum dipasang di staging/cloud. Mandat harus efektif pada sesi dan scope yang sama dan dibaca ulang; hasil tidak berisi rincian Agenda privat atau sumber tak terverifikasi. `Cache-Control: no-store`. Tidak ada route tulis, grant baru pada cloud, tautan Agenda/Tugas aktif, data pemilih atau publikasi.
 
+[Harness lokal yang memakai router sebenarnya](CODEX_FRONTEND_API_HANDOFF.md#bridge-lokal-untuk-codex) tersedia untuk kedua domain fixture. Rute tulis campaign dan manifest laporan belum menjadi API publik.
+
 ## Identity and Access
 
 Mutasi membutuhkan header `Origin` yang sama dengan origin aplikasi. Identitas browser berasal dari header `Cf-Access-Jwt-Assertion` yang diteruskan Cloudflare Access. JWT dan cookie sesi dibutuhkan pada pembacaan privat.

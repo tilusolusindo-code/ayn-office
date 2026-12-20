@@ -1,5 +1,15 @@
 # Development Handoff
 
+## Batch backend · bridge V3.2/V3.3, realisasi C02 dan manifest A09
+
+[Bridge Codex](CODEX_FRONTEND_API_HANDOFF.md#bridge-lokal-untuk-codex) menjalankan empat GET lewat router nyata pada satu PGlite sementara; status snapshot berasal dari sumber fixture yang diproses pipeline. Tidak ada port, role cloud atau kredensial nyata. Dua tes integrasi menguji izin, register, snapshot terbit dan status tertunda.
+
+- C02: [penyelesaian fixture](../apps/api/src/campaign/fixture-completion.ts) menerapkan transaksi dan audit append-only dengan mandat aktif, versi asal, bukti nonpersonal dan retry idempotent. Empat tes PGlite lulus; belum ada API tulis/proyeksi status baru di register. Tidak mengklaim konkurensi lintas koneksi cloud.
+- A09: [manifest sumber](../apps/api/src/analytics/fixture-report-manifest.ts) membaca hanya publikasi yang cocok, mengikat identitas artefak, periode, revisi sumber, versi metrik dan watermark; tetap stabil setelah feed berubah. Tiga tes PGlite lulus. Batasannya: satu hari Agenda fixture, tidak membuktikan kelengkapan identitas dari snapshot saja; belum ada manifest tahunan, lampiran, pengesahan, atau audit ekspor.
+- [Matriks 85](V1_V3_ACCEPTANCE_MATRIX.md): 47/85 (**55%**). V3.2 25%, V3.3 36%; baseline dan V3.1 tetap. [Gerbang manual](V1_V3_MANUAL_GATES.md) V1 tidak dianggap tertutup oleh fixture.
+
+[Rencana integrasi staging berikutnya](STAGING_NEXT_INTEGRATION.md) memisahkan delta Codex yang dipin dari backend; tahap ini belum promosi. Belum ada deployment API V3.2/V3.3 atau perubahan frontend. Staging tetap `3e206fe`, snapshot lama dipertahankan, jadwal cloud tidak aktif, dan production **NO-GO**.
+
 ## V3.2 · register dan mandat fixture untuk Codex
 
 [Kontrak dan contoh](V3_2_CAMPAIGN_REGISTER_CONTRACT.md) serta adapter lokal `campaignRegisterFixtureRoutes` menyediakan GET register dan mandat efektif. Query satu cakupan berdasarkan workspace, campaign, sesi dan mandat. Pimpinan/PA workspace atau ketua event yang cocok saja; tidak menambah role/grant cloud. Status dan periode WIB/pagination cursor diuji dengan PGlite. Tautan sumber sengaja kosong sampai pemeriksaan akses dari domain asal tersedia. Lima tes kontrak dan empat tes HTTP PGlite lulus, termasuk scope, paging, dan mode production yang ditolak. Router snapshot juga kini menolak profil non-development sebelum membaca data (tiga regresi HTTP lulus). Lint/typecheck lulus. Tidak ada route tulis, perubahan frontend, pemasangan Worker, migrasi, penjadwalan atau penggunaan data nyata.

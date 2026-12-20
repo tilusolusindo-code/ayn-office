@@ -113,7 +113,7 @@ Pertahankan jalur operasional kampanye terpisah dari PORA dan agenda privat. Spe
 | ID | Penerimaan | Status/bukti awal |
 | --- | --- | --- |
 | C01 | Ruang kampanye sintetis punya register kegiatan/kunjungan, periode dan status terpisah. Menautkan ke Agenda/Tugas/lokasi yang diizinkan tanpa copy data privat; kampanye tidak otomatis membuat kegiatan PORA. | Parsial, 0,5: register/mandat GET lokal teruji dengan fixture PostgreSQL, scope dan pagination. Tautan ke sumber belum tersedia; tidak ada mutation, deployment atau data nyata. |
-| C02 | Petugas berizin mencatat rencana, realisasi dan bukti kunjungan nonpersonal. Perubahan status/mandat, hasil edit dan retry tercatat; pengulangan submit tidak menggandakan kunjungan. | Belum, 0 |
+| C02 | Petugas berizin mencatat rencana, realisasi dan bukti kunjungan nonpersonal. Perubahan status/mandat, hasil edit dan retry tercatat; pengulangan submit tidak menggandakan kunjungan. | Parsial, 0,5: transaksi fixture lokal mencatat realisasi/audit append-only dengan mandat efektif. Retry identik tidak menulis ulang; konflik payload/aktor ditolak. Belum ada write API atau proyeksi register terhubung. |
 | C03 | Peta menampilkan jumlah kegiatan per area/periode dan, jika heatmap diaktifkan, intensitas **kegiatan**, bukan elektabilitas. Cakupan/pemerataan kunjungan menampilkan penyebut yang eksplisit (wilayah dalam rencana yang sebanding), yang dikunjungi, nol kunjungan serta data tanpa lokasi. Filter periode/regresi total diuji dengan fixture V3.1. | Belum, 0 |
 | C04 | Pengelola dapat merekonsiliasi rencana vs realisasi dari ringkasan ke sumber berizin; jumlah berbeda atau data belum lengkap ditandai; tidak ada aksi otomatis atau pembukaan data lintas kampanye/mandat. | Belum, 0 |
 
@@ -129,7 +129,7 @@ Pertahankan jalur operasional kampanye terpisah dari PORA dan agenda privat. Spe
 | A06 | Annual Executive Report menampilkan ringkasan, definisi, sumber dan keterbatasan. Hasil tahunan mempunyai draf, tinjauan eksplisit dan snapshot final yang tidak ditimpa oleh data terlambat; ikuti mandat pimpinan/PA. | Parsial, 0,5: laporan eksekutif berizin tersedia, bukan laporan tahunan berversi. |
 | A07 | Laporan tahunan PORA dan pertanggungjawaban keuangan menjumlahkan kegiatan/LPJ yang relevan, merekonsiliasi buku kas/RAB dan bukti; batasi rincian keuangan per mandat dan hindari hitung ganda transfer. | Parsial, 0,5: LPJ/snapshot keuangan per event tersedia; konsolidasi/rekonsiliasi tahunan belum ada. |
 | A08 | Ekspor **PDF dan Excel (.xlsx)** dari snapshot dan izin yang sama; totals, tahun, sumber dan redaksi konsisten; aman membuka sel yang berasal dari input pengguna. Uji file secara offline dan di HP. | Parsial, 0,5: PDF LPJ berizin tersedia; belum ada kedua format laporan tahunan. |
-| A09 | Manifest laporan mendokumentasikan sumber dan versi data, boundary, KPI, cakupan, lampiran berizin, perubahan, pengesah dan audit trail unduh. Uji replay snapshot dan penolakan lampiran lintas workspace. | Belum, 0: audit domain dan versi dokumen ada, manifest tahunan belum tersedia. |
+| A09 | Manifest laporan mendokumentasikan sumber dan versi data, boundary, KPI, cakupan, lampiran berizin, perubahan, pengesah dan audit trail unduh. Uji replay snapshot dan penolakan lampiran lintas workspace. | Parsial, 0,5: manifest Agenda yang sudah terbit mengikat artefak, periode WIB, metrik, sumber/versi dan watermark asli; bukan manifest tahunan. Lampiran, pengesahan, dan audit unduh belum tersedia. |
 | A10 | Analitik otomatis **03.00 WIB** menghasilkan snapshot berdasarkan tanggal bisnis WIB; retry idempotent per workspace/tanggal/versi metrik; watermark, data terlambat, dan status gagal terlihat. | Parsial, 0,5: rehearsal PostgreSQL lokal memverifikasi jadwal WIB, batas cakupan, retry, dan penolakan revisi yang akan menimpa snapshot. Manifest sintetis sekarang mencocokkan ID, waktu masuk, revisi dan rentang sumber sampai tertutup; runner cloud, telemetry dan migrasi belum aktif. |
 | A11 | Laporan eksekutif otomatis **06.00 WIB** hanya memakai snapshot 03.00 yang tervalidasi. Jika gagal/telat, tampilkan status tertunda atau label snapshot terakhir beserta tanggal, bukan laporan terkini palsu. Retry tidak menerbitkan duplikat. | Parsial, 0,5: rehearsal PostgreSQL lokal menunggu snapshot dengan kunci yang sama, tidak menduplikasi penerbitan dan melabeli hari laporan sebelumnya. Payload Executive Report lokal membaca snapshot yang direferensikan; preview terpisah bisa membandingkan angka dan provenance dengan sumber terbaru tanpa menerbitkan koreksi. Router snapshot/status baca-saja teruji lokal (waktu tunggu, publikasi dan RBAC); belum ada endpoint, penerbitan atau job cloud. |
 
@@ -138,9 +138,9 @@ Pertahankan jalur operasional kampanye terpisah dari PORA dan agenda privat. Spe
 | Ekstensi | Kriteria | Selesai | Parsial | Belum | Terblokir | Skor |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | V3.1 GIS & Electoral Intelligence | 9 | 0 | 5 | 3 | 1 | 2,5/9 (**28%**) |
-| V3.2 Campaign Operations | 4 | 0 | 1 | 3 | 0 | 0,5/4 (**13%**) |
-| V3.3 Organizational Performance & Annual Report | 11 | 0 | 7 | 4 | 0 | 3,5/11 (**32%**) |
-| Total ekstensi | **24** | **0** | **13** | **10** | **1** | 6,5/24 (**27%**) |
+| V3.2 Campaign Operations | 4 | 0 | 2 | 2 | 0 | 1/4 (**25%**) |
+| V3.3 Organizational Performance & Annual Report | 11 | 0 | 8 | 3 | 0 | 4/11 (**36%**) |
+| Total ekstensi | **24** | **0** | **15** | **8** | **1** | 7,5/24 (**31%**) |
 
 ### Urutan berdasarkan dependensi
 
