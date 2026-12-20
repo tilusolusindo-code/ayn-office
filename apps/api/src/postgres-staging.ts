@@ -38,6 +38,7 @@ import { postgresLetters } from './secretariat/postgres-letters'
 import { secretariatDocumentRoutes } from './secretariat/routes'
 import { postgresDocuments } from './secretariat/postgres-documents'
 import { archiveRoutes } from './archive-routes'
+import { passiveArchiveRoutes } from './attachment-gateway/routes'
 import { postgresArchive } from './postgres-archive'
 import { cmsRoutes } from './cms/routes'
 import { postgresCms } from './cms/postgres-cms'
@@ -104,7 +105,7 @@ export function createPostgresStaging(
   googleFetch:typeof fetch = fetch,
   storageFetch?:typeof fetch,
   profile:'development'|'production'='development',
-  localFeatures:{gisFixtureReads?:boolean;googleAllDayImports?:boolean;googleTimedRecurrence?:boolean;googleRecurringImports?:boolean;googleRecurringDayImports?:boolean}={},
+  localFeatures:{gisFixtureReads?:boolean;googleAllDayImports?:boolean;googleTimedRecurrence?:boolean;googleRecurringImports?:boolean;googleRecurringDayImports?:boolean;passiveArchiveGateway?:boolean}={},
 ) {
   // Internal maps attach runtime objects to the binding snapshot of one request only.
   const requests = new WeakMap<WorkerBindings,{client:Client;requestURL:URL;sessionToken?:string;identity:NonNullable<Awaited<ReturnType<typeof verify>>>}>()
@@ -221,7 +222,10 @@ export function createPostgresStaging(
       ?attachmentStore(env,storageFetch):undefined
     return postgresAttachments(scopedDatabase(env,mandate),[hash,identity.subject,identity.email,mandate],bucket)
   }))
-  app.route('/',archiveRoutes(requestIdentity,(env,_identity,_hash,mandate,kind)=>{
+  if(profile==='development'&&localFeatures.passiveArchiveGateway===true)
+    app.route('/',passiveArchiveRoutes(requestIdentity,database,env=>
+      env.ATTACHMENT_PROVIDER==='supabase'&&env.SUPABASE_STORAGE_SECRET_KEY?attachmentStore(env,storageFetch):undefined))
+  else app.route('/',archiveRoutes(requestIdentity,(env,_identity,_hash,mandate,kind)=>{
     const bucket=env.ATTACHMENT_PROVIDER==='supabase'&&env.SUPABASE_STORAGE_SECRET_KEY
       ?attachmentStore(env,storageFetch):undefined
     return postgresArchive(scopedDatabase(env,mandate),kind,bucket)

@@ -1,5 +1,9 @@
 # Development Handoff
 
+## V1-29 · Secure File Gateway, keputusan Product Owner
+
+TXT UTF-8 hingga 64 KiB pada kandidat arsip lokal: karantina otomatis, klasifikasi terbatas, sealed copy privat, audit sebelum keluarnya preview/download, dan status untuk administrator. Format lain ditahan. Gateway bukan antivirus; transport ClamAV tetap opsional dan tidak diaktifkan. 11 tes terarah lulus: filter, adapter Storage terisolasi, serta alur native Worker/PostgreSQL untuk Sekretariat dan PORA dengan Supabase palsu; termasuk karantina sebelum akses, penolakan format, segel berbeda, replay, ACL lintas workspace/mandat, bukti audit, pencabutan akses saat membaca, dan kegagalan integritas. **61/85**, V1-29 parsial; V3-14 tidak dihitung ulang. [Kebijakan risiko, kontrol dan batas rilis](PASSIVE_ATTACHMENT_GATEWAY_2026-12-20.md). Production **NO-GO**, staging tidak diubah. Lampiran finance/team dan Storage aktual belum tercakup.
+
 ## Calendar · seri seharian permanen dan integrasi UI
 
 - **Discovery:** `POST /changes/series-discovery` memakai `{fromDate,toDateExclusive}` dan mengembalikan `{series:[{seriesId,title,shape}],complete}`. Hanya kalender sekunder yang dipin, terverifikasi owner dan memakai `Asia/Jakarta`; parent privat/managed atau tidak terverifikasi dikecualikan. Hasil berlabel terpotong jika mencapai batas; persempit jendela. UI tidak perlu mengetik ID sendiri.

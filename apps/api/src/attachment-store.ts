@@ -1,7 +1,9 @@
 import type { AttachmentBucket, WorkerBindings } from './env'
+import { PASSIVE_TEXT_MAX_BYTES } from './attachment-gateway/passive-policy'
 
 const maxBytes = 5 * 1024 * 1024
 const bucket = 'ayn-office-private'
+const storageLimit = (key:string) => /^gate-(?:quarantine|sealed)\//.test(key) ? PASSIVE_TEXT_MAX_BYTES : maxBytes
 
 type StorageOperation = 'upload'|'download'|'cleanup'|'configuration'
 type StorageTransportIssue = 'TIMEOUT'|'REDIRECT'|'TLS'|'DNS'|'INVOCATION'|'NETWORK'
@@ -24,7 +26,7 @@ export class SupabaseAttachmentError extends Error {
 }
 
 function objectPath(key:string) {
-  if (!/^(?:(?:finance|archive)\/)?[a-f0-9-]{36}$/i.test(key)) throw new Error('Invalid attachment key')
+  if (!/^(?:(?:finance|archive|gate-quarantine|gate-sealed)\/)?[a-f0-9-]{36}$/i.test(key)) throw new Error('Invalid attachment key')
   return key.split('/').map(encodeURIComponent).join('/')
 }
 
@@ -45,7 +47,7 @@ function supabaseAttachments(projectRef:string,secret:string,request:typeof fetc
 
   return {
     async put(key,bytes) {
-      if (!bytes.byteLength || bytes.byteLength>maxBytes) throw new Error('Invalid attachment size')
+      if (!bytes.byteLength || bytes.byteLength>storageLimit(key)) throw new Error('Invalid attachment size')
       const response = await send(bucket+'/'+objectPath(key),'POST',bytes,
         {'Content-Type':'application/octet-stream','x-upsert':'false'})
       if (!response.ok) throw new SupabaseAttachmentError('upload',response.status)
@@ -69,7 +71,7 @@ function supabaseAttachments(projectRef:string,secret:string,request:typeof fetc
           const {done,value} = await reader.read()
           if (done) break
           size += value.byteLength
-          if (size>maxBytes) {
+          if (size>storageLimit(key)) {
             await reader.cancel()
             throw new Error('Invalid attachment size')
           }

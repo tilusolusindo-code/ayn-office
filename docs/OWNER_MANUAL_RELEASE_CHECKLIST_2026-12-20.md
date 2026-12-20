@@ -1,5 +1,7 @@
 # AYN Office · satu checklist manual V1–V3.3
 
+**Lampiran:** syarat host scanner tidak berlaku untuk profil TXT pasif yang disetujui 20 Desember; lihat [kebijakan dan syarat verifikasi runtime](PASSIVE_ATTACHMENT_GATEWAY_2026-12-20.md). Jangan kirim berkas pengguna, pasang host, atau mengaktifkan staging/production sekarang. Gerbang retensi, ACL Storage, restore dan UAT tetap ada.
+
 Status: **tidak ada tindakan yang perlu pemilik lakukan sekarang**. Ini daftar tunggu, bukan instruksi menjalankan Termux, membuka izin baru, membeli layanan, atau mengubah staging. [Detail operator](OWNER_ACTION_RUNBOOK_V1_V3_3.md) tetap dipakai untuk pelaksanaan setelah prasyarat; tabel ini menggantikan urutan tindakan pemilik yang lebih lama. Staging aktif tetap `3e206fe`; production **NO-GO**.
 
 | Urutan / pemicu | Yang benar-benar membutuhkan pemilik atau pengesah | Yang dikerjakan operator / bukti lulus |

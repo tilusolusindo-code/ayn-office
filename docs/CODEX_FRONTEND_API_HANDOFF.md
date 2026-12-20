@@ -1,5 +1,13 @@
 # Handoff Frontend–Backend · V1–V3.3
 
+
+## Secure File Gateway · integrasi UI kandidat lokal
+
+Modul arsip Sekretariat dan laporan PORA memakai endpoint `.../:id/attachments?version=<versi persis>` pada konstruktor development loopback `passiveArchiveGateway:true`, bukan deployment. Mulai hanya dengan allowlist `.txt` UTF-8, maksimal 64 KiB. `POST` multipart field `id` UUID dan `file`; 201 sealed / 200 replay, 422 blocked dengan alasan terkode, 409 konflik, 429 kuota, 503 proses gagal, 404 scope tidak ditemukan. Ambil ulang status lewat GET: `{canUpload,entries:[{id,name,size,status,reason,policy,createdAt,checkedAt}]}`. Pemilik izin lihat dokumen dapat melihat sealed; pengunggah dan Pimpinan sesuai mandat juga dapat meninjau karantina/gagal. Jangan kirim key, URL objek, digest atau file ke AI eksternal.
+
+Tampilkan tombol preview/download hanya untuk `sealed`. Preview pakai `GET .../attachments/:id/preview?version=...` lewat iframe sandbox tanpa `allow-scripts` dan tanpa `allow-same-origin`, atau tampilkan halaman backend pasif langsung. Jangan render HTML mentah via `dangerouslySetInnerHTML`, jangan pakai blob/file asli untuk inline preview. `/download` terpisah untuk pengguna yang benar-benar meminta unduh. Gunakan teks tampilan biasa dan state kosong/tidak berizin/gagal sesuai design system. Jangan hidupkan staging, production atau backend pihak ketiga.
+
+
 ## Calendar · seri seharian permanen dan integrasi UI
 
 - **Discovery:** `POST /changes/series-discovery` memakai `{fromDate,toDateExclusive}` dan mengembalikan `{series:[{seriesId,title,shape}],complete}`. Hanya kalender sekunder yang dipin, terverifikasi owner dan memakai `Asia/Jakarta`; parent privat/managed atau tidak terverifikasi dikecualikan. Hasil berlabel terpotong jika mencapai batas; persempit jendela. UI tidak perlu mengetik ID sendiri.
