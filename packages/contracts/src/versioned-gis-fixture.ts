@@ -63,7 +63,7 @@ export const versionedGisReplayResponse=z.strictObject({
 })
 export const versionedGisAggregateLayer=z.enum(['registered_electors','polling_places','population'])
 const screenedCell=z.discriminatedUnion('state',[
-  z.strictObject({areaId:id,state:z.literal('provided'),count:z.int().min(10)}),
+  z.strictObject({areaId:id,state:z.literal('provided'),count:z.int().min(10).max(1_000_000_000)}),
   z.strictObject({areaId:id,state:z.literal('suppressed'),count:z.null()}),
   z.strictObject({areaId:id,state:z.literal('not_supplied'),count:z.null()}),
 ])
@@ -78,7 +78,10 @@ export const versionedGisAggregateResponse=z.strictObject({
   }),
   boundary:z.strictObject({datasetId:versionedGisFixtureId,versionId:versionedGisFixtureId,checksumSha256:versionedGisChecksum}),
   cells:z.array(screenedCell).min(1).max(64),
-})
+}).refine(({cells,coverage,layer,unit})=>
+  new Set(cells.map(cell=>cell.areaId)).size===cells.length&&
+  (coverage==='partial')===cells.some(cell=>cell.state==='not_supplied')&&
+  unit===(layer==='polling_places'?'places':'people_count'))
 const fixtureListedBoundary=z.strictObject({
   datasetId:versionedGisFixtureId,versionId:versionedGisFixtureId,step:z.enum(['published','archived']),
 })

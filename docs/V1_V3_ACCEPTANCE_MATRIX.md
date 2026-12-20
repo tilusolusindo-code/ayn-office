@@ -19,6 +19,8 @@ Satu baris berbobot satu. Selesai = 1; sebagian selesai/parsial = 0,5; belum dik
 
 ## Bukti yang ditambahkan setelah laporan baseline
 
+- Batch tanpa restore (V1-04/V1-26, G08, A06/A09): Agenda menambah regresi batas WIB milidetik dan penolakan sesi/visibilitas; pembaca agregat menolak rilis/fakta tersaring yang tidak konsisten; arsip Agenda tidak menampilkan segel final yang cacat. Uji lokal dan build kandidat tidak membuktikan izin resmi, artefak staging, restore, atau UAT provider; status baris tetap.
+
 - [PR #1 dan rencana migrasi 0048](STAGING_PR1_0048_RELEASE.md) memperbaiki inklusi LPJ berakhir sah (A03/A06), akses arsip Agenda historis (A05/A06/A08), retry tangkapan dan tahun cakupan LPJ (A07). Ini bukti sintetis pada kandidat integrasi, bukan UAT/perubahan skor, restore aktual, atau promosi runtime.
 
 - [Gerbang staging v6](STAGING_PROMOTION_HANDOFF.md): 8/8 uji probe dan pemeriksa artefak di lokal. Login asli dibedakan dari grup grant dan `SET ROLE` tidak boleh menjadi receipt. Ini memperjelas bukti untuk V1-26, V3-04 dan V3-17; tidak menaikkan skor atau menutup V3-05. Backup/restore aktual ditangani Codex di branch terpisah; tidak ada perubahan cloud.

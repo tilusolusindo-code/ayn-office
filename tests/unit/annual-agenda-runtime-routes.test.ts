@@ -159,6 +159,17 @@ it('freezes native Agenda, requires separate review, and never finalizes an open
     await db.exec('SET ROLE ayn_staging_iam_agenda')
     expect((await diff('owner','older','closed')).status).toBe(404)
     expect((await diff('owner','closed','older')).status).toBe(404)
+    // Archive browse must agree with the comparison/export seal guard. Under a
+    // malformed restored final, never expose it as final or reopen it as a draft.
+    const rejectedDetail=await request('older','owner')
+    expect(rejectedDetail.status).toBe(404)
+    expect(await rejectedDetail.json()).toEqual({error:{code:'not_found'}})
+    const intact=annualAgendaRuntimeListResponse.parse(await (await listRequest('pa','&paged=1&state=final')).json())
+    expect(intact.entries.map(x=>x.id)).toEqual(['closed'])
+    for(const status of ['draft','approved','review_requested']) {
+      const visible=annualAgendaRuntimeListResponse.parse(await (await listRequest('owner','&paged=1&state='+status)).json())
+      expect(visible.entries.map(x=>x.id)).not.toContain('older')
+    }
     const dark=annualAgendaRuntimeRoutes(verify,()=>{throw new Error('must not query when disabled')})
     expect((await dark.request(origin+path('closed','owner'),undefined,env)).status).toBe(404)
   } finally { await db.close() }

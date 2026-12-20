@@ -7,6 +7,7 @@ import type {AccessEnv,AccessVerifier} from '../access/auth'
 import type {QueryClient,TransactionClient} from '../access/postgres-delegation'
 import type {WorkerBindings} from '../env'
 import {scopePostgres} from '../postgres/request-scope'
+import {annualAgendaSealPredicate} from './annual-agenda-seal'
 
 const listPath='/api/v1/workspaces/:workspaceId/analytics/annual-agenda'
 const path=listPath+'/:artifactId'
@@ -32,7 +33,8 @@ const draftSelect=`
   LEFT JOIN ayn_office.annual_agenda_review_requests q USING (workspace_id,artifact_id)
   LEFT JOIN ayn_office.annual_agenda_reviews r USING (workspace_id,artifact_id)
   LEFT JOIN ayn_office.annual_agenda_finals f USING (workspace_id,artifact_id)
-  WHERE d.workspace_id=$1`
+  WHERE d.workspace_id=$1
+    AND (f.artifact_id IS NULL OR (f.year=d.year AND ${annualAgendaSealPredicate}) IS TRUE)`
 const actorQuery=`SELECT a.id,a.subject,a.role FROM ayn_office.annual_agenda_actor() a
   JOIN ayn_office.identities i ON i.subject=a.subject WHERE a.workspace_id=$1 AND i.email=$2`
 

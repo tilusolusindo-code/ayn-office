@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {versionedGisAggregateResponse} from '../../../../packages/contracts/src/versioned-gis-fixture'
 import type {QueryClient} from '../access/postgres-delegation'
 import {fixtureBoundaryRegistry} from './fixture-boundary-registry'
 
@@ -52,7 +53,6 @@ function screen(q:z.infer<typeof input>,areas:string[]) {
     }),
   }
 }
-type Screened=ReturnType<typeof screen>
 
 /**
  * Fixture-only administrative layer loader. It cannot ingest real releases,
@@ -99,10 +99,16 @@ export function fixtureAreaAggregateReleases(db:QueryClient) {
       const parsed=ref.safeParse(data)
       if(!parsed.success)return invalid
       const {layer:kind,releaseId}=parsed.data
-      const {rows:[result]}=await db.query<{screened:Screened}>(`${scopeSql}
+      const {rows:[result]}=await db.query<{screened:unknown}>(`${scopeSql}
         SELECT s.screened FROM actor a JOIN ayn_gis_fixture.area_aggregate_releases s
           ON s.workspace_id=a.workspace_id AND s.layer=$6 AND s.release_id=$7`,[...bind(actor),kind,releaseId])
-      return result?{status:'ok',aggregate:result.screened} as const:unavailable
+      if(!result)return unavailable
+      const screened=versionedGisAggregateResponse.safeParse(result.screened)
+      // Verify persisted metadata against the row addressed by this request.
+      // Do not publish inconsistent receipts or fall back to unscreened data.
+      if(!screened.success||screened.data.layer!==kind||screened.data.releaseId!==releaseId)
+        return unavailable
+      return {status:'ok',aggregate:screened.data} as const
     },
   }
 }

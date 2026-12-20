@@ -101,6 +101,49 @@ it('agrees with D1 on agenda privacy, briefing, cursor and mutations',async()=>{
   await pg.exec('ALTER TABLE agenda_audit DROP CONSTRAINT force_audit_fail')
 },25000)
 
+it('keeps the WIB day boundary, conflict hint and session revocation consistent in PostgreSQL',async()=>{
+  const day = 24*60*60*1000
+  const wib = 7*60*60*1000
+  const midnight = (Math.floor((expiry*1000+wib)/day)+2)*day-wib
+  const iso = (offset:number) => new Date(midnight+offset).toISOString()
+  const range = {from:iso(0),to:iso(day)}
+  const owner = postgresAgenda(pg,identity('owner'),token('owner'),'office')
+  const assistant = postgresAgenda(pg,identity('assistant'),token('assistant'),'office')
+  const outsider = postgresAgenda(pg,identity('outsider'),token('outsider'),'other')
+  const slot = (suffix:string,starts:number,ends:number,visibility:'office'|'principal'='office') => ({
+    id:'agenda-wib-'+suffix,visibility,title:'Jadwal WIB sintetis',location:'',notes:'',startsAt:iso(starts),endsAt:iso(ends),
+  })
+  for (const item of [slot('prior',-1000,0),slot('cross',-1,1),slot('adjacent',1,2),slot('next',day,day+1000),
+    slot('private',1,2,'principal'),slot('cancelled',0,2)]) {
+    expect(await owner.create(item)).toMatchObject({status:'created'})
+  }
+  expect(await owner.update('agenda-wib-cancelled',{version:1})).toMatchObject({status:'updated'})
+  expect(await outsider.create(slot('other-workspace',0,2))).toMatchObject({status:'created'})
+  // The crossed entry overlaps an office entry just before midnight; conflict is about the full event.
+  // The adjacent entry does not overlap it and its only active overlap is private to the owner.
+  const list = await assistant.list(range)
+  expect(list?.entries.map(({id,status,hasConflict})=>({id,status,hasConflict}))).toEqual([
+    {id:'agenda-wib-cross',status:'scheduled',hasConflict:true},
+    {id:'agenda-wib-cancelled',status:'cancelled',hasConflict:false},
+    {id:'agenda-wib-adjacent',status:'scheduled',hasConflict:false},
+  ])
+  expect(await assistant.briefing(range)).toMatchObject({scheduled:2,cancelled:1,conflicts:1})
+  expect(await owner.briefing(range)).toMatchObject({scheduled:3,cancelled:1,conflicts:3})
+  expect(await owner.get('agenda-wib-cross')).toMatchObject({hasConflict:true})
+  expect(await owner.get('agenda-wib-adjacent')).toMatchObject({hasConflict:true})
+
+  const temporarySession = 'a'.repeat(64)
+  await pg.query('INSERT INTO ayn_office.sessions(id_hash,subject,started_at,expires_at) VALUES ($1,$2,1,$3)',
+    [temporarySession,'assistant',expiry])
+  const revoked = postgresAgenda(pg,identity('assistant'),temporarySession,'office')
+  expect(await revoked.get('agenda-wib-adjacent')).not.toBeNull()
+  await pg.query('UPDATE ayn_office.sessions SET revoked_at=ayn_office.epoch_seconds() WHERE id_hash=$1',[temporarySession])
+  expect(await revoked.list(range)).toBeNull()
+  expect(await revoked.briefing(range)).toBeNull()
+  expect(await revoked.update('agenda-wib-adjacent',{version:1})).toEqual({status:'hidden'})
+  expect(await owner.get('agenda-wib-adjacent')).toMatchObject({status:'scheduled',version:1})
+},25000)
+
 it('matches D1 OAuth state and guarded revocation using synthetic sealed values',async()=>{
   for (const repository of [
     (s:Subject) => googleRepository(local.database,identity(s),token(s)),

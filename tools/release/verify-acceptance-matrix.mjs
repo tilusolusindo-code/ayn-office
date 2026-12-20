@@ -52,7 +52,7 @@ export function verifyAcceptanceMatrix(document) {
       headers.set(id, cells.slice(1));
       continue;
     }
-    if (!/^(?:V[123]-\d+|[GCA]\d+)$/.test(id ?? '')) continue;
+    if (!/^(?:V\d+(?:\.\d+)?-\d+|[GCA]\d+)$/.test(id ?? '')) continue;
     const group = expected.get(id);
     if (!group) throw new Error('ID di luar cakupan: ' + id);
     if (found.has(id)) throw new Error('ID duplikat: ' + id);

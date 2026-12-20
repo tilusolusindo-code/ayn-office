@@ -2,7 +2,13 @@
 
 ## Jalur pengembangan tanpa restore aktual · 20 Desember 2026 WIB
 
-Branch kandidat terpisah dari aplikasi aktif. [Checklist tunggal pemilik](OWNER_MANUAL_RELEASE_CHECKLIST_2026-12-20.md) menetapkan urutan berdasarkan kesiapan; tidak ada permintaan manual saat ini. Audit GPG berada di branch ops, tidak mengubah kandidat, staging atau source. Matriks dihitung ulang dari baris: **57,5/85 (68%)**, bukan status rilis. Selisih dari angka lama hanya rekonsiliasi ringkasan V3.1; tidak ada bukti yang dibatalkan atau status kriteria yang ditingkatkan. `node tools/release/verify-acceptance-matrix.mjs` memeriksa 85 ID/bobot/ringkasan; 5 uji alat lulus. Staging aktif `3e206fe`; promosi, migrasi dan production **NO-GO**.
+Kandidat kerja terpisah; staging aktif tetap `3e206fe` dan production **NO-GO**. [Checklist tunggal pemilik](OWNER_MANUAL_RELEASE_CHECKLIST_2026-12-20.md) menetapkan pemicu mulai; tidak ada tindakan sekarang. Backup terenkripsi sudah ada, tetapi PG17/DDL, ACL Storage aktual dan receipt login runtime v7 masih terbuka. Tidak ada perubahan cloud, provider, migrasi, desain ataupun Rekhastha.
+
+Matriks dihitung ulang dari 85 baris: **57,5/85 (68%)**. V3.1 memiliki 3 selesai, 5 parsial, 1 terblokir. Angka lama 58,5/85 berasal dari ringkasan V3.1 yang tidak cocok, bukan penurunan fitur. `node tools/release/verify-acceptance-matrix.mjs`; 5/5 uji alat lulus. V2-10 ditinjau tanpa patch: katalog/taksonomi sintetis sudah menguji cap dan batas izin; aktivasi native menunggu kebijakan taksonomi dan grant.
+
+Delta kode: V1-04/26 menambah regresi Agenda PostgreSQL untuk batas WIB milidetik, konflik acara kantor yang berwenang, acara privat/batal/bersebelahan/lintas workspace, serta sesi dicabut (1 uji terfokus lulus). A06/A09 menyamakan proteksi daftar/detail arsip Agenda dengan perbandingan/ekspor: segel rusak tidak dianggap final atau dibuka kembali sebagai draf; fixture merah 200, hijau 404 (1/1). G08 memvalidasi ulang JSON rilis tersaring (identitas layer/rilis, cakupan, unit, duplikat dan ambang); tidak menambah grant atau fallback ke data mentah (3 uji baru + 2 PGlite terkait lulus). Tidak mengubah status penerimaan.
+
+Integrasi di atas seluruh blob non-dokumen `9f0f86a` terverifikasi: typecheck penuh dan lint delta lulus; build offline profil staging sintetis lulus dengan startup gzip 113.547 B JS / 5.655 B CSS, batas 115.000 / 6.500 B. Ini bukan deployment/receipt runtime. Suite lama yang tidak terdampak tidak diulang.
 
 ## Integrasi PR #1 dan gerbang 0048 · 20 Desember 2026 WIB
 

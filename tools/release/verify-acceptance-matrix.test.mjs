@@ -41,5 +41,7 @@ test('rejects a changed status when the score has not been recomputed', () => {
 
 test('rejects newly inserted IDs outside the approved scope', () => {
   const row = matrix.match(match('V1-01'))[0];
-  assert.throws(() => verifyAcceptanceMatrix(matrix + '\n' + row.replace('V1-01', 'V1-31')), /ID di luar cakupan: V1-31/);
+  for (const id of ['V1-31', 'V4-01']) {
+    assert.throws(() => verifyAcceptanceMatrix(matrix + '\n' + row.replace('V1-01', id)), /ID di luar cakupan/);
+  }
 });
