@@ -4,7 +4,7 @@ import {agendaAnalyticsQuery,agendaAnalyticsResponse} from '../../packages/contr
 const endpoint=/\/api\/v1\/workspaces\/[^/]+\/analytics\/agenda\?/
 const sizes={month:12,quarter:4,year:1}
 
-test('Analitik beralih periode WIB, memisahkan data kosong dari kegagalan dan memuat ulang',async({page},info)=>{
+test('Grafik dan KPI agenda merekonsiliasi jumlah WIB serta memisahkan kegagalan dari data kosong',async({page},info)=>{
   let yearlyAttempts=0
   let releaseQuarter:()=>void=()=>{}
   const delayedQuarter=new Promise<void>(resolve=>{releaseQuarter=resolve})
@@ -21,7 +21,8 @@ test('Analitik beralih periode WIB, memisahkan data kosong dari kegagalan dan me
     const boundary=(i:number)=>new Date(Date.UTC(query.year,i*12/rows,1)).toISOString().slice(0,10)
     const periods=Array.from({length:rows},(_,i)=>({
       key:String(i),from:boundary(i),toExclusive:boundary(i+1),
-      count:query.year===2021||i>0?0:31,
+      count:query.year===2021?0:query.cadence==='year'?(query.year===2020?5:2):
+        (i===0||i===(query.cadence==='month'?3:1)?1:0),
     }))
     if(query.year===2022) periods.pop()
     await route.fulfill({json:agendaAnalyticsResponse.parse({
@@ -39,9 +40,13 @@ test('Analitik beralih periode WIB, memisahkan data kosong dari kegagalan dan me
   const year=analytics.getByLabel('Tahun analitik')
   const period=analytics.getByLabel('Periode analitik')
   await year.selectOption('2026')
-  await expect(analytics.getByRole('status')).toContainText('Bulanan · 2026 WIB')
-  await expect(analytics.getByText('Januari',{exact:true}).locator('..')).toContainText('31')
-  await expect(analytics.locator('dt')).toHaveCount(12)
+  await expect(analytics.getByRole('status')).toContainText('Bulanan · 2026 WIB · 2 agenda')
+  const chart=analytics.getByRole('figure')
+  await expect(chart.getByText('Januari',{exact:true})).toBeAttached()
+  await expect(chart.locator('dd')).toHaveText(['1','0','0','1','0','0','0','0','0','0','0','0'])
+  await expect(chart.locator('svg rect').nth(0)).toHaveAttribute('height','100')
+  await expect(chart.locator('svg rect').nth(1)).toHaveAttribute('height','0')
+  await expect(chart.locator('svg').first()).toHaveAttribute('aria-hidden','true')
   await expect(page.getByRole('region',{name:'Agenda resmi'}).getByLabel('Periode agenda')).toHaveValue('day')
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1)
 
@@ -49,9 +54,8 @@ test('Analitik beralih periode WIB, memisahkan data kosong dari kegagalan dan me
   await expect(analytics.getByRole('status')).toHaveText('Memuat analitik agenda…')
   await expect(analytics.locator('dl')).toHaveCount(0)
   releaseQuarter()
-  await expect(analytics.getByRole('status')).toContainText('Kuartalan · 2026 WIB')
-  await expect(analytics.getByText('Kuartal 1',{exact:true}).locator('..')).toContainText('31')
-  await expect(analytics.locator('dt')).toHaveCount(4)
+  await expect(analytics.getByRole('status')).toContainText('Kuartalan · 2026 WIB · 2 agenda')
+  await expect(chart.locator('dd')).toHaveText(['1','1','0','0'])
   await year.selectOption('2021')
   await expect(analytics.getByText('Tidak ada agenda kantor aktif pada 2021 (WIB).')).toBeVisible()
 
@@ -60,8 +64,16 @@ test('Analitik beralih periode WIB, memisahkan data kosong dari kegagalan dan me
   await expect(analytics.getByRole('alert')).toContainText('Analitik agenda gagal dimuat')
   await expect(analytics.locator('dl')).toHaveCount(0)
   await analytics.getByRole('button',{name:'Coba lagi'}).click()
-  await expect(analytics.getByRole('status')).toContainText('Tahunan · 2026 WIB')
-  await expect(analytics.locator('dd')).toHaveText('31')
+  await expect(analytics.getByRole('status').filter({hasText:'Tahunan'})).toContainText('Tahunan · 2026 WIB')
+  await expect(analytics.locator('dd')).toHaveText(['2','2 dari 12','1 Januari, April'])
+  await expect(chart).toHaveCount(0)
+
+  await year.selectOption('2020')
+  await expect(analytics.getByText(/Rincian bulanan berbeda/)).toBeVisible()
+  await expect(analytics.locator('dd')).toHaveText(['5'])
+  await expect(analytics.getByText('Bulan beragenda')).toHaveCount(0)
+  await expect(analytics.getByRole('button',{name:'Muat ulang analitik'})).toBeVisible()
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1)
 
   await period.selectOption('month')
   for(const [value,message] of [

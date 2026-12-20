@@ -12,10 +12,17 @@
 .executive-analytics-filters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 12px; max-inline-size:26rem; margin-block:12px; }
 .executive-analytics-filters label { display:grid; gap:4px; min-inline-size:0; }
 .executive-analytics-filters select { inline-size:100%; min-inline-size:0; min-block-size:44px; font-size:1rem; }
-.executive-analytics-periods { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(8rem,100%),1fr)); gap:4px 16px; margin-block:8px; }
-.executive-analytics-periods div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 12px; min-inline-size:0; border-block-end:1px solid var(--desk-line); padding-block:8px; }
-.executive-analytics-periods dt { color:var(--desk-muted); }
-.executive-analytics-periods dd { margin:0; font-variant-numeric:tabular-nums; font-weight:650; }
+.executive-analytics-chart { margin:12px 0 0; }
+.executive-analytics-bars { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px 6px; margin:0; text-align:center; }
+.executive-analytics-bars[data-monthly="true"] { grid-template-columns:repeat(6,minmax(0,1fr)); }
+.executive-analytics-bars > div { display:grid; grid-template-rows:1fr auto; min-inline-size:0; }
+.executive-analytics-bars dt { grid-row:2; color:var(--desk-muted); font-size:.75rem; }
+.executive-analytics-bars dd { grid-row:1; display:grid; grid-template-rows:1fr 70px; align-items:end; justify-items:center; gap:4px; min-inline-size:0; margin:0; padding-block-end:4px; border-block-end:1px solid var(--desk-line); font-variant-numeric:tabular-nums; font-size:.8125rem; font-weight:650; overflow-wrap:anywhere; }
+.executive-analytics-bars svg { display:block; inline-size:min(64%,2.5rem); block-size:100%; fill:var(--desk-accent); }
+.executive-analytics-kpis small { display:block; color:var(--desk-muted); font-size:.8125rem; font-weight:500; line-height:1.5; }
+@media(min-width:768px) {
+ .executive-analytics-bars[data-monthly="true"] { grid-template-columns:repeat(12,minmax(0,1fr)); }
+}
 @media(max-width:639px) {
  .workspace-content button.executive-action-row { grid-template-columns:minmax(0,1fr) 16px; }
  .executive-action-date { grid-column:1; grid-row:2; }

@@ -1,5 +1,15 @@
 # Development Handoff
 
+## Frontend Codex · visualisasi Laporan Eksekutif
+
+UAT yang dilaporkan pemilik melalui PWA Android dengan peran Pimpinan mencatat total 2 agenda secara konsisten untuk periode bulanan, kuartalan, dan tahunan terkait. Bukti itu berlaku pada UI staging yang diuji pemilik, sebelum perubahan visual di checkpoint ini.
+
+Analitik Agenda memakai grafik batang berlabel untuk bulan/kuartal. KPI tahunan mempertahankan total dari agregat tahunan, serta menunjukkan bulan beragenda dan semua bulan dengan jumlah tertinggi jika rincian bulanan berizin merekonsiliasi total. Bila kedua permintaan berbeda, tampilkan total tahunan dan tawarkan muat ulang. Ringkasan **Agenda resmi** dan arti indikator tetap sama. [Peta kriteria](CODEX_FRONTEND_CRITERIA.md).
+
+Bukti lokal: 4/4 skenario Chromium pada desktop terang dan mobile gelap 320 px, mencakup grafik 12/4 batang, KPI tahunan, selisih dua respons, status kosong/galat dan regresi ringkasan Agenda resmi. Screenshot render diperiksa. Lint terfokus, typecheck, build dan anggaran startup lulus (105.788 B JS / 5.647 B CSS gzip).
+
+Kandidat GIS `3ee7ff2` tetap berbasis `941165b`. Integrasi berikutnya perlu memakai basis Dot yang memuat validator provenance `512b705`, menerapkan delta frontend tanpa mengulang `8312d7e`, dan menguji replay fixture serta tampilan bersama sebelum koordinasi staging. V3.2 masih menunggu register/mandat. V3.3 masih menunggu kontrak publikasi snapshot, status dan koreksi. Tidak ada merge, deployment, perubahan API, atau perubahan pada branch Dot. Production **NO-GO**.
+
 ## Frontend Codex · Vite, GIS sintetis, dan kandidat integrasi
 
 [Peta cakupan 85 kriteria](CODEX_FRONTEND_CRITERIA.md) mencatat bukti frontend, batas skor roadmap dan dependensi. G04/G05 kini dapat ditinjau melalui **Peta wilayah → Bandingkan versi batas sintetis**. Tahun WIB dapat diubah, urutan dua versi dibalik, dan selisih serta sebab lokasi tanpa padanan ditampilkan dari kontrak replay yang sudah ada. Data lokal hanya untuk simulasi. G04/G05 tetap parsial dan desain V1 dipertahankan.
