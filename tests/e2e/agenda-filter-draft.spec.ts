@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test'
+import {expect,test} from '../support/office-test'
 
 test('Filter Agenda menerapkan draf valid dan membuang perubahan saat dialog ditutup',async({page})=>{
   await page.goto('/#agenda-title')

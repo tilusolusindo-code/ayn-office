@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test'
+import {expect,test} from '../support/office-test'
 
 test('Organization shows direct scoped expiry and preserves the explicit renewal dialog',async({page})=>{
   const expiry=(days:number)=>new Date(Date.now()+days*86_400_000).toISOString()

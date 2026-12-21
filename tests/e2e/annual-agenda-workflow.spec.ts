@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test'
+import {expect,test} from '../support/office-test'
 import {
   annualAgendaArtifactCommand,annualAgendaRuntimeListPath,annualAgendaRuntimeListResponse,
 } from '../../packages/contracts/src/annual-agenda-runtime'

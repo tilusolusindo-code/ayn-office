@@ -1,11 +1,11 @@
-import {expect,test} from '@playwright/test'
+import {expect,test} from '../support/office-test'
 
 test('Executive Report switches daily to monthly WIB without counting private, cancelled or carry-over agenda',async({page})=>{
   await page.route(/\/api\/v1\/workspaces\/[^/]+\/agenda\?/,async route=>{
     const req=new URL(route.request().url())
     const from=req.searchParams.get('from')??''
     const to=req.searchParams.get('to')??''
-    if(from!=='2026-11-30T17:00:00.000Z'||to!=='2026-12-31T17:00:00.000Z')return route.continue()
+    if(from!=='2026-11-30T17:00:00.000Z'||to!=='2026-12-31T17:00:00.000Z')return route.fallback()
     const entry=(n:number,startsAt:string,endsAt:string,visibility='office',status='scheduled')=>({
       id:'a00d0030-47e6-4445-94bb-0d0abbd8829'+n,title:'Agenda sintetis '+n,
       location:'',notes:'',startsAt,endsAt,visibility,status,version:1,hasConflict:false,
@@ -48,3 +48,4 @@ test('Executive Report switches daily to monthly WIB without counting private, c
   await expect(page.getByText('Agenda aktif mulai bulan ini',{exact:true})).toHaveCount(0)
   await expect(page.getByText('Agenda aktif',{exact:true})).toBeVisible()
 })
+

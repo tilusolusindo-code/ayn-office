@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test'
+import {expect,test} from '../support/office-test'
 
 test('Campaign appears only for an active runtime capability on the current mandate',async({page},info)=>{
   let enabled=true

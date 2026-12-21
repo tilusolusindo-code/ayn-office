@@ -55,7 +55,7 @@ test('workspace dapat dinavigasi dengan keyboard dan muat pada 320px tanpa gulir
     for (const scheme of ['light','dark'] as const) {
       await page.emulateMedia({colorScheme:scheme})
       const heading=page.getByRole('heading',{name:'Ringkasan hari ini'})
-      await expect(heading).toHaveCSS('color',scheme==='dark'?'rgb(245, 245, 245)':'rgb(23, 23, 23)')
+      await expect(heading).toHaveCSS('color',scheme==='dark'?'rgb(248, 242, 239)':'rgb(32, 29, 29)')
       await expect(page.locator('body')).toHaveCSS('background-color',scheme==='dark'?'rgb(16, 17, 19)':'rgb(245, 246, 248)')
     }
     await expect(page.locator('.office-wordmark')).toHaveJSProperty('naturalWidth',265)
@@ -126,3 +126,5 @@ test('layar masuk hanya menawarkan pemeriksaan jaringan saat ada gangguan',async
   await expect(page.getByRole('button',{name:'Periksa ulang'})).toHaveCount(0)
   await expect(page.getByText('Cara memasang aplikasi')).toHaveCount(0)
 })
+
+

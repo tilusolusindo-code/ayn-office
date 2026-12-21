@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test'
+import {expect,test} from '../support/office-test'
 
 test('Compare shows only two exact versions and hides stale results when access changes',async({page})=>{
   const id='00000000-0000-4000-8000-000000000004'

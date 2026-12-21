@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test'
+import {expect,test} from '../support/office-test'
 import {annualAgendaRuntimeListPath} from '../../packages/contracts/src/annual-agenda-runtime'
 import {nativeSnapshotReadinessPath,nativeSnapshotReadinessResponse} from '../../packages/contracts/src/native-snapshot-readiness'
 
