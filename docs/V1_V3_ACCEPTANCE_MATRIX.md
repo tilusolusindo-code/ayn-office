@@ -19,6 +19,8 @@ Satu baris berbobot satu. Selesai = 1; sebagian selesai/parsial = 0,5; belum dik
 
 ## Bukti yang ditambahkan setelah laporan baseline
 
+- Batch Codex di atas `3ccddc0` (Issue #4): UI loopback discovery, preview, consent dan impor seri berulang, diverifikasi 4/4 skenario browser desktop dan mobile. **Nilai kriteria tidak berubah**: V1-05 tetap parsial, V1-06 tetap terblokir, tanpa Google live atau UAT perangkat. [Handoff](HANDOFF.md).
+
 - Batch setelah `3a240bf`: guard pemisahan build dan uji browser Calendar, guard pembaca dokumen dan audit basis arsip. Nilai kriteria tidak berubah; bukti eksternal masih dibutuhkan. [Handoff](HANDOFF.md).
 
 - Batch setelah `f5f6ad1`: **G05 dan A05** selesai untuk ruang lingkup fixture yang tertulis (+1). Gerbang data resmi, operasi staging dan UAT aktual tidak berubah. [Rincian dan bukti](HANDOFF.md).

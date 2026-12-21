@@ -20,8 +20,9 @@ async function failure(response: Response) {
   return 'Google Calendar belum dapat diproses. Coba lagi.'
 }
 
-export function GoogleCalendarPanel({ workspace, onConnected, onImported }: {
+export function GoogleCalendarPanel({ workspace, mandateId, onConnected, onImported }: {
   workspace: string
+  mandateId?: string
   onConnected: (workspace: string) => void
   onImported: () => void
 }) {
@@ -65,12 +66,12 @@ export function GoogleCalendarPanel({ workspace, onConnected, onImported }: {
       <h3 id="google-calendar-title">Google Calendar</h3>
       {completing && <p aria-live="polite">Memeriksa izin Google…</p>}
       {returnMessage && <p aria-live="polite">{returnMessage}</p>}
-      {!completing && <Connection key={`${workspace}/${revision}`} workspace={workspace} onImported={onImported} />}
+      {!completing && <Connection key={`${workspace}/${revision}`} workspace={workspace} mandateId={mandateId} onImported={onImported} />}
     </section>
   )
 }
 
-function Connection({ workspace, onImported }: { workspace: string; onImported: () => void }) {
+function Connection({ workspace, mandateId, onImported }: { workspace: string; mandateId?: string; onImported: () => void }) {
   const endpoint = googleCalendarPath(workspace)
   const [status, setStatus] = useState<Status>()
   const [revision, setRevision] = useState(0)
@@ -184,7 +185,7 @@ function Connection({ workspace, onImported }: { workspace: string; onImported: 
             <button type="button" disabled={busy} onClick={() => load()}>Pilih kalender</button>
             <button type="button" disabled={busy} onClick={disconnect}>Putuskan Google Calendar</button>
           </div>
-          {status.calendar && <GoogleImport key={JSON.stringify([endpoint, status.calendar.id])} endpoint={endpoint} onImported={onImported} />}
+          {status.calendar && <GoogleImport key={JSON.stringify([endpoint, status.calendar.id])} endpoint={endpoint} mandateId={mandateId} onImported={onImported} />}
         </>
       )}
       {page && (
