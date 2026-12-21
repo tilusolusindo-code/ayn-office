@@ -1,5 +1,7 @@
 # Gerbang lampiran production
 
+**Keputusan terbaru 20 Desember 2026:** untuk `.txt` UTF-8 yang tervalidasi, gunakan [Secure File Gateway dan pratinjau pasif](PASSIVE_ATTACHMENT_GATEWAY_2026-12-20.md), bukan syarat host ClamAV tambahan. Bagian lama di bawah adalah rekam rancangan host/scanning, bukan izin aktivasi. Format di luar profil, bukti ACL/retensi/rollback, UAT dan production tetap tertahan.
+
 **Tetap nonaktif.** Tidak ada scanner yang dikonfigurasi untuk Worker,
 rute, binding, atau perubahan cloud dalam checkpoint ini. Pemeriksaan ekstensi,
 MIME, dan magic bytes yang sudah ada hanya validasi format, bukan antivirus.

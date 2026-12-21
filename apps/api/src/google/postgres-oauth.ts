@@ -86,8 +86,8 @@ export function postgresGoogle(db: QueryClient, identity: AccessIdentity, sessio
     },
 
     async grant(workspace: string) {
-      return first<{ refresh_sealed: string }>(`
-        SELECT refresh_sealed FROM ayn_office.google_calendar_connections
+      return first<{ refresh_sealed: string; calendar_id: string | null; google_subject: string; google_email: string; sync_generation: string }>(`
+        SELECT refresh_sealed, calendar_id, google_subject, google_email, sync_generation FROM ayn_office.google_calendar_connections
         WHERE subject = $2 AND workspace_id = $4 AND revoking = 0 AND ${allowed('$4')}
       `, [...actor, workspace])
     },

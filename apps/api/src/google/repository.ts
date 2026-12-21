@@ -82,9 +82,9 @@ export function googleRepository(db: D1Database, identity: AccessIdentity, sessi
 
     async grant(workspace: string) {
       return db.prepare(`
-        SELECT refresh_sealed FROM google_calendar_connections
+        SELECT refresh_sealed, calendar_id, google_subject, google_email, sync_generation FROM google_calendar_connections
         WHERE subject = ?2 AND workspace_id = ?4 AND revoking = 0 AND ${allowed('?4')}
-      `).bind(...actor, workspace).first<{ refresh_sealed: string }>()
+      `).bind(...actor, workspace).first<{ refresh_sealed: string; calendar_id: string | null; google_subject: string; google_email: string; sync_generation: string }>()
     },
 
     async select(workspace: string, sealed: string, option: GoogleCalendarOption) {

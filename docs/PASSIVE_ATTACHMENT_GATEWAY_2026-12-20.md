@@ -1,0 +1,21 @@
+# Kebijakan Secure File Gateway dan Secure Preview · 20 Desember 2026
+
+**Keputusan Product Owner:** host ClamAV tambahan bukan syarat untuk format yang telah dibuktikan aman dirender secara pasif. Ini pengganti **syarat implementasi host**, bukan pengecualian dari keamanan, audit, recovery atau persetujuan production. Gateway ini **bukan antivirus dan tidak menjamin bebas malware**. Rekhastha tetap independen. Rujukan read-only `ee9128795e432e78603cecb8095450aa71f9ef9e` (`secure-file-gateway.ts`, `job-attachments.ts`, `private-antivirus.ts`, dan tesnya) digunakan untuk prinsip quarantine → screened → sealed, bukan sebagai bukti AYN atau untuk menyalin ACL/redirect/kredensial.
+
+| Keputusan format | Batas dan kontrol |
+| --- | --- |
+| .txt UTF-8 | Maksimum 64 KiB; MIME `text/plain` dengan charset UTF-8 opsional; ekstensi dan nama allowlist, decoder UTF-8 fatal tanpa BOM; validasi seluruh byte (plaintext tidak punya magic byte tetap). Filter ketat untuk karakter kontrol, markup, penanda aktif/command/macro, URL/jaringan, dan bentuk normalisasi; SHA-256 mengikat byte asli. File teks berbahaya secara sosial atau data tersandi tetap mungkin, tetapi tidak diinterpretasi sebagai program. |
+| PDF, gambar, Office, arsip, SVG/HTML, executable, format lain | Tidak dirilis, walaupun mengaku MIME teks. Magic bytes saja tidak cukup untuk keamanan parser atau konten aktif. Perlu kontrol format khusus dan bukti runtime; konektor antivirus privat tetap tersedia jika suatu profil memerlukannya. Bukti teks tidak berlaku untuk format lain atau OCR. |
+
+## Alur dan ancaman yang ditahan
+
+1. Payload terbatas dan mandat diperiksa pada versi dokumen/laporan yang persis. Database merekam reservasi dan `quarantined` sebelum byte masuk jalur privat. Batas percobaan berlaku per workspace dan pengunggah; per versi maksimal 32 reservasi pada rehearsal. ID uji yang sama tidak membuat publikasi kedua dan replay hanya untuk digest/metadata identik.
+2. Object quarantine privat, tanpa signed redirect ke browser. Worker membaca ulang byte dan ukuran yang sebenarnya, menyaring deklarasi MIME/format dan SHA-256, lalu membuat salinan privat pada key baru tanpa overwrite dan membaca ulang digest sebelum status `sealed`. Bukti dan status dicatat atomik. Jika Storage, kebijakan, audit, scope, atau integritas gagal, jangan keluarkan byte. Indikasi gagal/tolak tersedia untuk pengunggah atau Pimpinan yang masih berhak; tidak ada tombol melewati karantina. Tidak ada penghapusan otomatis saat status commit/pemulihan tidak pasti.
+3. Setiap preview/download memerlukan ulang sesi aktif, mandat, versi dan status sealed. Setelah I/O, revalidasi digest/ukuran/format/policy serta scope, dan tulis audit sebelum respons keluar. Ketidakcocokan integritas menutup salinan. Preview adalah HTML statis ter-escape tanpa aset/sumber jaringan dan dengan CSP sandbox, tidak menyediakan viewer dokumen mentah. Download eksplisit tetap attachment `application/octet-stream`, `nosniff`, `no-store`. Tidak ada eksekusi isi, macro, JavaScript dokumen, embedded command atau akses jaringan dari preview. Tetap larang otomasi membuka/mengeksekusi file unduhan di perangkat pengguna.
+4. Kandidat lokal opt-in mengganti rute arsip lama, bukan menyediakan jalur bypass paralel. Tidak ada penyimpanan/database/kredensial berbagi dengan Rekhastha. Worker bawaan, deployment dan aturan Access tetap tidak berubah.
+
+## Bukti kandidat dan gerbang rilis
+
+11 tes terarah lulus: filter, adapter Storage terisolasi, serta alur native Worker/PostgreSQL untuk Sekretariat dan PORA dengan Supabase palsu; termasuk karantina sebelum akses, penolakan format, segel berbeda, replay, ACL lintas workspace/mandat, bukti audit, pencabutan akses saat membaca, dan kegagalan integritas.
+
+V1-29 menjadi parsial hanya jika kode dan bukti format tersebut lulus di fixture. V3-14 tetap menunggu bukti independen production-candidate: ACL Storage privat dan penegakan gateway tanpa rute legacy yang dapat memintas, audit/quarantine lintas mandat/versi setelah I/O, UI/preview sandbox dan UAT fisik, kebijakan kuota/retensi/legal hold serta pemulihan kedua salinan. Finance/Team belum dihubungkan ke jalur ini; jangan longgarkan kontrolnya. Kunci lama/staging dan data nyata tidak dipindah. Biaya tambahan Rp0. Production **NO-GO**.

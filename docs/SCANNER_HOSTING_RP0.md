@@ -1,5 +1,7 @@
 # Keputusan hosting scanner privat · target Rp0
 
+**Keputusan terbaru:** ClamAV privat tetap opsi untuk profil yang membutuhkannya, bukan syarat tahap awal teks pasif. [Kebijakan pengganti dan kontrol kompensasi](PASSIVE_ATTACHMENT_GATEWAY_2026-12-20.md). Penilaian opsi di bawah dipelihara sebagai jalur opsional, bukan permintaan membuat host.
+
 **Tidak ada host production yang sudah tervalidasi.** ClamAV native dan
 gateway lolos dengan fixture lokal; itu bukan pembuktian uptime, definisi
 resmi segar, tagihan, atau koneksi staging. Tidak ada signup, upgrade,
