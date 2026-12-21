@@ -1,5 +1,13 @@
 # Development Handoff
 
+## V1-29 / V3-14 · Gateway pasif pada Storage privat nyata, 22 Desember 2026
+
+Proyek Supabase khusus `ayn-office-private-storage` (Free, Rp0, ap-southeast-1), bucket non-publik `ayn-office-private` (5 MiB), RLS aktif pada `storage.objects` dengan nol policy. Staging `ayn-office` tidak disentuh.
+
+- **Bukti (dijalankan pemilik, Windows, Node 24.22.1):** `tests/unit/passive-gateway-live-storage.test.ts` 2/2 lulus (5,7 dtk). Worker, kebijakan dan skema PostgreSQL asli (PGlite); Storage nyata. Tercakup: karantina lalu segel (`gate-quarantine` → `gate-sealed`), replay 200 dan konflik 409, preview (CSP sandbox, no-store, tanpa kunci Storage), unduh (attachment, nosniff), blokir PDF 422, akses silang 404, manipulasi objek sealed langsung di Storage (unduh 503, preview 404, status `failed`/`integrity`), audit, dan pembersihan objek. Setelah uji, `storage.objects` pada bucket berisi 0 baris (diperiksa lewat SQL). Probe adapter terpisah (PR #10) lulus 3/3 pada 21 Desember 2026.
+- **Belum dicakup:** kebijakan retensi/legal hold, pemulihan dan rollback, ACL operator, UAT perangkat nyata, lampiran finance/team, jalur PORA pada Storage nyata (hanya jalur Sekretariat yang diuji), cabang kunci publishable pada probe adapter.
+- **Skor tidak berubah** (61/85): V1-29 tetap parsial (retensi/rollback terbuka), V3-14 tetap terblokir. Production **NO-GO**. Kunci secret lama pernah terlihat di percakapan dan harus sudah dicabut; uji memakai kunci baru.
+
 ## V1-29 / V3-14 · Bukti Storage privat nyata (probe live), 21 Desember 2026
 
 Proyek Supabase khusus `ayn-office-private-storage` (Free, Rp0, ap-southeast-1) dengan bucket non-publik `ayn-office-private` (batas 5 MiB), RLS aktif pada `storage.objects` dan nol policy (anon/authenticated ditolak). Staging `ayn-office` tidak disentuh.
