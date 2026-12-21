@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test'
+import {expect,test} from '../support/office-test'
 import {delegatedHandoverContinuity,delegatedHandoverContinuityPath,delegatedInvitationList} from '../../packages/contracts/src/delegation'
 
 const delegate='/api/v1/access/delegation/ui-owner'

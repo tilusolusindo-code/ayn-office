@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test'
+import {expect,test} from '../support/office-test'
 import {dateInput,shiftDay} from '../../apps/office/src/agenda-period'
 
 test('GIS compares authorized catalog counts without replacing paged map markers or trusting out-of-scope totals',async({page})=>{

@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test'
+import {expect,test} from '../support/office-test'
 
 test.describe.configure({timeout:60_000}) // Budget includes mobile Chromium fixture startup.
 

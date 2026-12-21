@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test'
+import {expect,test} from '../support/office-test'
 import {runtimeCampaignRegisterPage,runtimeCampaignReconciliationResponse,runtimeCampaignSourceLinks,runtimeCampaignAreaCoverage} from '../../packages/contracts/src/index'
 
 const campaign='12345678-1234-4234-8234-123456789abc'

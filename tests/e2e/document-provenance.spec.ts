@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test'
+import {expect,test} from '../support/office-test'
 
 test('Secretariat inspects exact source metadata only on request and fails closed if denied',async({page})=>{
   const sourceId='00000000-0000-4000-8000-000000000001'

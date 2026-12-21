@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test'
+import {expect,test} from '../support/office-test'
 
 test('Briefing memeriksa agenda tersisa saat halaman awal hanya berisi agenda yang sudah lewat',async({page})=>{
   await page.clock.setFixedTime(new Date('2026-12-20T05:00:00Z'))

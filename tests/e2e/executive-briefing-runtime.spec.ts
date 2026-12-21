@@ -1,4 +1,4 @@
-import {expect as playwrightExpect,test} from '@playwright/test'
+import {expect as playwrightExpect,test} from '../support/office-test'
 import {executiveBriefingRuntimeResponse} from '../../packages/contracts/src/index'
 
 const expect=playwrightExpect.configure({timeout:15_000})

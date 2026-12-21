@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test'
+import {expect,test} from '../support/office-test'
 import {agendaAnalyticsQuery,agendaAnalyticsResponse} from '../../packages/contracts/src/index'
 
 const endpoint=/\/api\/v1\/workspaces\/[^/]+\/analytics\/agenda\?/

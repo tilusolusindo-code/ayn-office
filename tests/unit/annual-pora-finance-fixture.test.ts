@@ -7,7 +7,7 @@ import { reviewAnnualPoraFinanceFixture } from '../../apps/api/src/analytics/ann
 const migrations = [
   '0001_iam_foundation','0003_iam_lifecycle','0004_pora_events','0005_agenda','0009_staging_iam_agenda_role',
   '0011_staging_delegation_role','0018_pora_report_metadata','0022_staging_request_scope','0023_staging_pora_scoped','0026_finance_cash_ledger',
-  '0027_finance_budgets','0028_pora_finance_snapshot',
+  '0027_finance_budgets','0028_pora_finance_snapshot','0048_pora_report_finalized_at_ms',
 ]
 const workspace='fixture-office'
 const owner='fixture-owner',assistant='fixture-assistant',other='fixture-other-owner'

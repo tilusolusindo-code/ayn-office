@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test'
+import {expect,test} from '../support/office-test'
 
 const taskTitle='Tugas koordinasi sintetis'
 test('Tugas restores focus to the same opener after the detail switches between panel and sheet',async({page},testInfo)=>{

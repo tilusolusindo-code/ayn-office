@@ -16,7 +16,8 @@ export default defineConfig({
   ],
   webServer: {
     cwd: fileURLToPath(new URL('./apps/office/', import.meta.url)),
-    command: 'exec node ./node_modules/vite/bin/vite.js --host 127.0.0.1 --port 4173 --strictPort',
+    // `exec` exists only in POSIX shells; Windows cmd/PowerShell cannot run it.
+    command: (process.platform==='win32'?'':'exec ')+'node ./node_modules/vite/bin/vite.js --host 127.0.0.1 --port 4173 --strictPort',
     url: `${baseURL}/api/v1/health`,
   },
 })

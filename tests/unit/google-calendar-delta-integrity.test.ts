@@ -68,5 +68,5 @@ it('releases the pull lease without staging any changes; retries from the previo
     .resolves.toEqual({ status: 'current' })
   expect(eventCalls.map(url => [url.searchParams.get('syncToken'), url.searchParams.get('pageToken')]))
     .toEqual([['fixture-sync', 'fixture-page'], ['fixture-sync', 'fixture-page']])
-  expect(stage).toHaveBeenCalledExactlyOnceWith(expect.any(String), 1, [], null, 'fixture-final')
+  expect(stage).toHaveBeenCalledExactlyOnceWith(expect.any(String), 1, [], null, 'fixture-final', [])
 })
