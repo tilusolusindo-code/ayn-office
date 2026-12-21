@@ -4,7 +4,7 @@ import './native-agenda-tasks.css'
 import './premium-planning.css'
 import './team-mobile.css'
 import { OfficeIcon } from './office-icon'
-import { teamMembersPage, teamPath, teamTaskCreate, teamTasksPage } from '@ayn/contracts'
+import { teamMembersPage, teamPath, teamTaskCreate, teamTaskView, teamTasksPage } from '@ayn/contracts'
 import type { TeamMembersPage, TeamTaskCreate, TeamTasksPage } from '@ayn/contracts'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {followUpTitle} from './task-follow-up'
@@ -69,7 +69,8 @@ function TeamPanelBody({mandates,initialTarget,lastMandate,rememberMandate}:{
 function TeamWorkspace({mandate,initialItemId}:{mandate:AccessMandate;initialItemId?:string}) {
   const wide=useWorkspaceWide()
   const [selected,setSelected]=useState<string>()
-  const initialItem=useRef(initialItemId)
+  const target=useRef(initialItemId)
+  const [targetTask,setTargetTask]=useState<Task>()
   const [missingTarget,setMissingTarget]=useState(false)
   const [sheet,setSheet]=useState<'new'|'members'|'filter'>()
   const [search,setSearch]=useState('')
@@ -105,11 +106,19 @@ function TeamWorkspace({mandate,initialItemId}:{mandate:AccessMandate;initialIte
         if (controller.signal.aborted) return
         const firstTasks=teamTasksPage.parse(work)
         setTasks(firstTasks)
-        if (initialItem.current&&!cursor) {
-          const wanted=initialItem.current
-          initialItem.current=undefined
-          if (firstTasks.entries.some(task=>task.id===wanted)) setSelected(wanted)
-          else setMissingTarget(true)
+        const wanted=target.current
+        if(wanted){
+          const onPage=firstTasks.entries.find(task=>task.id===wanted)
+          const task=onPage??await fetch(base+'/tasks/'+encodeURIComponent(wanted),{cache:'no-store',signal:controller.signal})
+            .then(async result=>result.ok?teamTaskView.parse(await result.json()):undefined)
+            .catch(()=>undefined)
+          if(controller.signal.aborted)return
+          if(target.current===wanted){
+            const found=task?.id===wanted
+            setTargetTask(found&&!onPage?task:undefined)
+            setSelected(found?wanted:undefined)
+            setMissingTarget(!found)
+          }
         }
         if (directory) setTeam(previous=>{
           const first=teamMembersPage.parse(people)
@@ -118,6 +127,7 @@ function TeamWorkspace({mandate,initialItemId}:{mandate:AccessMandate;initialIte
       } catch {
         if (!controller.signal.aborted) {
           setTasks(undefined)
+          setTargetTask(undefined)
           setError('Tugas belum bisa dimuat.')
         }
       } finally {
@@ -275,7 +285,12 @@ function TeamWorkspace({mandate,initialItemId}:{mandate:AccessMandate;initialIte
     (!query||[task.title,task.assigneeEmail].some(value=>value.toLocaleLowerCase('id').includes(query))))
     .sort((a,b)=>Number(a.status==='completed')-Number(b.status==='completed')||Date.parse(a.dueAt)-Date.parse(b.dueAt)||a.id.localeCompare(b.id))
 
-  const selectedTask=tasks?.entries.find(task=>task.id===selected)
+  function closeTask() {
+    target.current=undefined
+    setTargetTask(undefined)
+    setSelected(undefined)
+  }
+  const selectedTask=tasks?.entries.find(task=>task.id===selected)??(targetTask?.id===selected?targetTask:undefined)
   const {groups,overdue,active:unfinished}=taskGroups(visibleTasks,Date.now())
 
   return <>
@@ -290,7 +305,7 @@ function TeamWorkspace({mandate,initialItemId}:{mandate:AccessMandate;initialIte
       </div>
     </div>
     {loading&&<DeskState kind="loading" title="Memuat tugas…"/>}
-    {missingTarget&&<p role="status" className="queue-notice">Tugas tidak tersedia pada halaman awal mandat ini.</p>}
+    {missingTarget&&<p role="status" className="queue-notice">Tugas tidak tersedia untuk mandat ini atau belum berhasil dimuat.</p>}
     {error&&!selectedTask&&!sheet&&<DeskState kind="error" title={error} action="Coba lagi" onAction={()=>reload(cursor)}/>}
     {message&&!selectedTask&&!sheet&&<p role="status" className="queue-notice">{message}</p>}
     <div className={'task-workspace'+(selectedTask&&wide?' with-task-detail':'')}>
@@ -312,7 +327,7 @@ function TeamWorkspace({mandate,initialItemId}:{mandate:AccessMandate;initialIte
           <ul>{group.items.map(task=>{
             const complete=task.checklist.filter(item=>item.completed).length
             return <li key={task.id}><button type="button" className="queue-record queue-task-record"
-              aria-expanded={selected===task.id} onClick={()=>{setMissingTarget(false);setSelected(task.id)}}>
+              aria-expanded={selected===task.id} onClick={()=>{closeTask();setMissingTarget(false);setSelected(task.id)}}>
               <i className="queue-status" data-status={task.status} aria-hidden="true"/>
               <span className="queue-record-copy"><strong>{task.title}</strong>
                 <small><span className="queue-person">{task.assigneeEmail}</span><span className="queue-task-state">{labels[task.status]}</span></small>
@@ -330,7 +345,7 @@ function TeamWorkspace({mandate,initialItemId}:{mandate:AccessMandate;initialIte
           {tasks?.next&&<button className="queue-quiet" type="button" disabled={loading} onClick={()=>{setSelected(undefined);reload(tasks.next)}}>Halaman tugas berikutnya</button>}
         </div>
       </div>
-      {selectedTask&&<WorkspaceDetail title={selectedTask.title} context="Detail tugas" inline={wide} onClose={()=>setSelected(undefined)}>
+      {selectedTask&&<WorkspaceDetail title={selectedTask.title} context="Detail tugas" inline={wide} onClose={closeTask}>
         <dl className="slice-detail-facts">
           <div><dt>Penanggung jawab</dt><dd className="queue-person">{selectedTask.assigneeEmail}</dd></div>
           <div><dt>Tenggat</dt><dd>{formatWib(selectedTask.dueAt)}</dd></div>

@@ -33,6 +33,7 @@ import {postgresDelegation,postgresInvitationAcceptance} from './access/postgres
 import {postgresNotifications} from './access/postgres-notifications'
 import {postgresSessions} from './access/postgres-sessions'
 import {approvalRoutes} from './approvals/routes'
+import {approvalTaskFollowUpRoutes} from './approvals/approval-task-follow-up-routes'
 import { secretariatLetterRoutes } from './secretariat/letter-routes'
 import { postgresLetters } from './secretariat/postgres-letters'
 import { secretariatDocumentRoutes } from './secretariat/routes'
@@ -154,6 +155,7 @@ export function createPostgresStaging(
     app.route('/',executiveBriefingRoutes(requestIdentity,database))
     const enableV33=(env:WorkerBindings)=>env.ENABLE_POSTGRES_STAGING_V33==='true'
     app.route('/',v33CapabilityRoutes(requestIdentity,database,enableV33))
+    app.route('/',approvalTaskFollowUpRoutes(requestIdentity,scopedDatabase,env=>env.ENABLE_POSTGRES_STAGING_APPROVAL_FOLLOW_UP==='true'))
     app.route('/',campaignRuntimeRoutes(requestIdentity,(env,_identity,_hash,mandate)=>
       postgresCampaignRegister(scopedDatabase(env,mandate)),enableV33))
     app.route('/',catalogGisRoutes(requestIdentity,database,enableV33))
