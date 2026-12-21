@@ -1,4 +1,4 @@
-﻿import {expect,test} from '../support/office-test'
+import {expect,test} from '../support/office-test'
 
 test('Notifikasi keeps a consistent WIB timestamp position for short and long labels', async ({page}) => {
   const stamp='2026-12-20T17:05:00.000Z'

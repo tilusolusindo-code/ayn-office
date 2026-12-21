@@ -1,4 +1,4 @@
-﻿import { expect, test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { startAccessHarness, testEmail } from '../support/access'
 
 test('pengelola mengalihkan tugas dan penerima lama kehilangan akses', async ({ page, browser }) => {

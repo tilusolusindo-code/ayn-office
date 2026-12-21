@@ -1,4 +1,4 @@
-﻿import { expect,test } from '@playwright/test'
+import { expect,test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { hashToken } from '../../apps/api/src/access/repository'
 import { startAccessHarness } from '../support/access'

@@ -1,4 +1,4 @@
-﻿import {expect,test} from '../support/office-test'
+import {expect,test} from '../support/office-test'
 
 test('Executive Report switches daily to monthly WIB without counting private, cancelled or carry-over agenda',async({page})=>{
   await page.route(/\/api\/v1\/workspaces\/[^/]+\/agenda\?/,async route=>{
