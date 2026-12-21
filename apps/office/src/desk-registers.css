@@ -43,6 +43,9 @@
 .desk-file-evidence { margin-block-start:10px; padding:11px; display:grid; gap:6px; min-width:0; justify-items:start; background:var(--desk-subtle,var(--office-soft)); border:1px solid var(--desk-line,var(--office-line)); border-radius:10px; }
 .desk-file-evidence-body { min-width:0; width:100%; display:grid; gap:6px; justify-items:start; }
 .desk-file-entry { overflow-wrap:anywhere; padding-block:4px; }
+.desk-file-actions { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.desk-file-preview { width:100%; min-width:0; display:grid; gap:6px; }
+.desk-file-preview iframe { width:100%; min-height:14rem; max-height:60vh; background:Canvas; border:1px solid var(--desk-line,var(--office-line)); border-radius:8px; }
 @media (min-width:1060px) {
   .desk-ledger-layout:has(>.desk-ledger-budget) { grid-template-columns:minmax(0,1fr) minmax(180px,.46fr); }
   .desk-document-layout[data-reading="true"] { grid-template-columns:minmax(230px,.8fr) minmax(0,1.2fr); }

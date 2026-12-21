@@ -1,5 +1,17 @@
 # Development Handoff
 
+## Secure Preview · UI lampiran gateway pasif (Issue #5), kandidat loopback · 21 Desember 2026
+
+Basis `0d538d7`, branch `feat/ayn-secure-preview-ui` (terpisah dari Issue #4). Hanya sisi UI: tidak ada perubahan SQL, rute, adapter, atau kebijakan gateway. Kontrak bertambah satu berkas (`packages/contracts/src/archive-attachment-view.ts`, union halaman pasif/legacy) dan `index.ts` mengekspor `passive-archive-gateway`.
+
+- **Komponen:** `apps/office/src/archive-attachments.tsx` diperluas, bukan diganti. Halaman pasif dirender oleh `PassiveAttachments`; halaman legacy tetap lewat jalur lama (unduh blob 5 MiB) sehingga `secretariat.spec` dan `pora.spec` tidak berubah.
+- **Perilaku:** status Indonesia (`Menunggu pemeriksaan`, `Tersegel · aman dipratinjau`, `Ditolak`, `Gagal diperiksa`) dengan alasan terpetakan; hanya entri `sealed` yang punya aksi. Pratinjau memakai `<iframe sandbox="" referrerPolicy="no-referrer">` ke rute `/preview` server (HTML statis dengan CSP sandbox) dan tertutup otomatis bila entri tidak lagi sealed. Unduh memakai tautan `download` ke rute `/download`. Tidak ada blob byte asli maupun kunci Storage di UI. Unggah hanya `.txt` hingga 64 KiB di sisi klien; respons 201/200/422/409/429/404/400-413-415/503/jaringan dipetakan, id unggah dirotasi setelah jawaban pasti dan dipakai ulang setelah kegagalan jaringan.
+- **Peran:** owner melihat semua status; asisten hanya sealed. Sesi dicabut terbaca 404 `not_found` (bukan 401); runtime tanpa flag membalas 503.
+- **Menjalankan:** `PLAYWRIGHT_CHROMIUM_EXECUTABLE=<chrome> pnpm exec playwright test -c playwright.passive-gateway.config.ts` (PGlite + runtime native `passiveArchiveGateway:true` + Storage palsu dalam proses; tanpa Supabase, Cloudflare, staging, atau production). Playwright tidak dapat mencegat `<a download>`, jadi tes hanya menegaskan atribut `download` lalu menghapusnya di dalam tes; produksi tetap memakainya.
+- **Bukti:** 8/8 (4 skenario × desktop dan Pixel 7) lulus; dua mutasi (sandbox `allow-scripts`; aksi pada status non-sealed) membuat tes gagal sebagaimana mestinya; `tsc --noEmit` dan lint bersih; `secretariat.spec` dan `pora.spec` lulus 4/4; build produksi dan `qa:ui-budget` lulus (JS 100.238 B, batas 115.000).
+- **Belum teruji:** Storage Supabase nyata (ACL, retensi, rollback), UAT perangkat nyata, lampiran finance/team, dan tes unit backend (tidak terdampak).
+- **Skor tidak berubah** (61/85): V1-29 tetap parsial, V3-14 tetap terblokir. Production **NO-GO**.
+
 ## Calendar · UI seri berulang (Issue #4), kandidat loopback · 21 Desember 2026
 
 Basis `3ccddc0`, branch `feat/ayn-calendar-ui`. Hanya sisi UI (kepemilikan Codex): tidak ada perubahan SQL, rute, adapter, atau kontrak request/receipt yang sudah ada. Kontrak bertambah satu berkas skema respons (`packages/contracts/src/google-series-response.ts`), dan `index.ts` kini mengekspor kontrak recurrence dan seharian yang sebelumnya hanya diimpor lewat path relatif oleh API.
