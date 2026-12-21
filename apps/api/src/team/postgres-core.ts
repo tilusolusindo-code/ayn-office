@@ -26,6 +26,42 @@ export function postgresTeamCore(db:QueryClient & TransactionClient,identity:Acc
   const lock=(task:string,tx:QueryClient)=>first(visibleTask+' FOR UPDATE OF t',[task],tx)
   const unavailable=(visible:unknown)=>visible?'conflict' as const:'not_found' as const
 
+  async function tasks(cursor:TeamTasksQuery,exactId?:string):Promise<TeamTasksPage|null> {
+    const result=await first<{page:Task[]}>(`
+      , page AS (
+        SELECT t.id,t.title,t.description,t.due_at,t.status,t.version,t.created_at,
+          t.assignee_mandate_id AS "assigneeMandateId",i.email AS "assigneeEmail",t.assignment_generation AS "assignmentGeneration",
+          (SELECT COALESCE(jsonb_agg(r.next_status ORDER BY r.position),'[]')
+            FROM ayn_office.team_task_transitions r
+            WHERE r.can_review=p.can_review AND r.previous_status=t.status AND active.id IS NOT NULL
+              AND (r.next_status<>'submitted' OR NOT EXISTS (
+                SELECT 1 FROM ayn_office.team_task_checklist WHERE task_id=t.id AND state='open'))) AS "allowedStatuses",
+          (SELECT COALESCE(jsonb_agg(jsonb_build_object('id',c.id,'label',c.label,'completed',c.state='done')
+              ORDER BY c.created_version,c.id COLLATE "C"),'[]')
+            FROM ayn_office.team_task_checklist c WHERE c.task_id=t.id AND c.state<>'removed') AS checklist,
+          (p.can_review=1 AND active.id IS NOT NULL AND t.status IN ('assigned','in_progress')) AS "canManageChecklist",
+          (p.can_review=0 AND active.id IS NOT NULL AND t.status='in_progress') AS "canCheckItems",
+          (p.can_review=1 AND t.status<>'completed') AS "canTransfer"
+        FROM permitted p JOIN ayn_office.team_tasks t ON t.assignee_mandate_id=p.id
+        JOIN ayn_office.mandates m ON m.id=p.id JOIN ayn_office.identities i ON i.subject=m.subject
+        LEFT JOIN ayn_office.active_mandates active ON active.id=p.id
+        WHERE ($5::numeric IS NULL OR (t.created_at,t.id COLLATE "C")<($5::numeric,$6::text))
+          AND ($8::text IS NULL OR t.id=$8)
+        ORDER BY t.created_at DESC,t.id COLLATE "C" DESC LIMIT $7
+      )
+      SELECT (SELECT COALESCE(jsonb_agg(to_jsonb(page) ORDER BY created_at DESC,id COLLATE "C" DESC),'[]') FROM page) AS page FROM actor
+    `,[cursor.beforeAt?Date.parse(cursor.beforeAt)/1000:null,cursor.beforeId??null,exactId?1:pageSize+1,exactId??null])
+    if (!result) return null
+    const entries=result.page.slice(0,pageSize).map(task=>({
+      id:task.id,title:task.title,description:task.description,dueAt:utc(task.due_at),
+      assigneeMandateId:task.assigneeMandateId,assigneeEmail:task.assigneeEmail,status:task.status,version:task.version,
+      allowedStatuses:task.allowedStatuses,checklist:task.checklist,canManageChecklist:task.canManageChecklist,
+      canCheckItems:task.canCheckItems,assignmentGeneration:task.assignmentGeneration,canTransfer:task.canTransfer,
+    }))
+    const last=result.page.length>pageSize?result.page[pageSize-1]:undefined
+    return {entries,next:last?{at:utc(last.created_at),id:last.id}:null}
+  }
+
   return {
     async members(after?:string):Promise<TeamMembersPage|null> {
       const result=await first<{page:Member[]}>(`
@@ -45,39 +81,9 @@ export function postgresTeamCore(db:QueryClient & TransactionClient,identity:Acc
       return {entries,next:result.page.length>pageSize?entries.at(-1)!.mandateId:null}
     },
 
-    async tasks(cursor:TeamTasksQuery):Promise<TeamTasksPage|null> {
-      const result=await first<{page:Task[]}>(`
-        , page AS (
-          SELECT t.id,t.title,t.description,t.due_at,t.status,t.version,t.created_at,
-            t.assignee_mandate_id AS "assigneeMandateId",i.email AS "assigneeEmail",t.assignment_generation AS "assignmentGeneration",
-            (SELECT COALESCE(jsonb_agg(r.next_status ORDER BY r.position),'[]')
-              FROM ayn_office.team_task_transitions r
-              WHERE r.can_review=p.can_review AND r.previous_status=t.status AND active.id IS NOT NULL
-                AND (r.next_status<>'submitted' OR NOT EXISTS (
-                  SELECT 1 FROM ayn_office.team_task_checklist WHERE task_id=t.id AND state='open'))) AS "allowedStatuses",
-            (SELECT COALESCE(jsonb_agg(jsonb_build_object('id',c.id,'label',c.label,'completed',c.state='done')
-                ORDER BY c.created_version,c.id COLLATE "C"),'[]')
-              FROM ayn_office.team_task_checklist c WHERE c.task_id=t.id AND c.state<>'removed') AS checklist,
-            (p.can_review=1 AND active.id IS NOT NULL AND t.status IN ('assigned','in_progress')) AS "canManageChecklist",
-            (p.can_review=0 AND active.id IS NOT NULL AND t.status='in_progress') AS "canCheckItems",
-            (p.can_review=1 AND t.status<>'completed') AS "canTransfer"
-          FROM permitted p JOIN ayn_office.team_tasks t ON t.assignee_mandate_id=p.id
-          JOIN ayn_office.mandates m ON m.id=p.id JOIN ayn_office.identities i ON i.subject=m.subject
-          LEFT JOIN ayn_office.active_mandates active ON active.id=p.id
-          WHERE $5::numeric IS NULL OR (t.created_at,t.id COLLATE "C")<($5::numeric,$6::text)
-          ORDER BY t.created_at DESC,t.id COLLATE "C" DESC LIMIT $7
-        )
-        SELECT (SELECT COALESCE(jsonb_agg(to_jsonb(page) ORDER BY created_at DESC,id COLLATE "C" DESC),'[]') FROM page) AS page FROM actor
-      `,[cursor.beforeAt?Date.parse(cursor.beforeAt)/1000:null,cursor.beforeId??null,pageSize+1])
-      if (!result) return null
-      const entries=result.page.slice(0,pageSize).map(task=>({
-        id:task.id,title:task.title,description:task.description,dueAt:utc(task.due_at),
-        assigneeMandateId:task.assigneeMandateId,assigneeEmail:task.assigneeEmail,status:task.status,version:task.version,
-        allowedStatuses:task.allowedStatuses,checklist:task.checklist,canManageChecklist:task.canManageChecklist,
-        canCheckItems:task.canCheckItems,assignmentGeneration:task.assignmentGeneration,canTransfer:task.canTransfer,
-      }))
-      const last=result.page.length>pageSize?result.page[pageSize-1]:undefined
-      return {entries,next:last?{at:utc(last.created_at),id:last.id}:null}
+    tasks,
+    async task(id:string) {
+      return (await tasks({},id))?.entries[0]??null
     },
 
     async create(input:TeamTaskCreate) {

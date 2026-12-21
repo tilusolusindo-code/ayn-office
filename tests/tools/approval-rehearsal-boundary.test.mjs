@@ -47,3 +47,12 @@ test('an unexpected browser subdirectory cannot hide the rehearsal entry point',
   await writeFile(join(path,'index.html'),'ayn-local-approval-follow-up')
   await assert.rejects(()=>verifyApprovalRehearsalExcluded(root),/Unexpected approval rehearsal/)
 })
+
+test('rejects the Calendar series rehearsal marker and chunk in deployable output',async t=>{
+  const root=await build(t)
+  await writeFile(join(root,'assets/index.html'),'ayn-local-google-series')
+  await assert.rejects(()=>verifyApprovalRehearsalExcluded(root),/Unexpected approval rehearsal/)
+  await writeFile(join(root,'assets/index.html'),'normal artifact')
+  await writeFile(join(root,'assets/assets/google-series-import-A.js'),'normal artifact')
+  await assert.rejects(()=>verifyApprovalRehearsalExcluded(root),/Unexpected approval rehearsal/)
+})

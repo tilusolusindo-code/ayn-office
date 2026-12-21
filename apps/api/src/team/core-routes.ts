@@ -1,5 +1,5 @@
 import {delegationId,delegationScopesQuery,teamChecklistCreate,teamChecklistChange,teamChecklistItemId,
-  teamTaskCreate,teamTaskId,teamTasksQuery,teamTaskTransition} from '@ayn/contracts'
+  teamTaskCreate,teamTaskId,teamTasksQuery,teamTaskTransition,teamTaskView} from '@ayn/contracts'
 import {Hono} from 'hono'
 import {bodyLimit} from 'hono/body-limit'
 import {createMiddleware} from 'hono/factory'
@@ -9,7 +9,9 @@ import type {AccessIdentity} from '../access/identity'
 import type {WorkerBindings} from '../env'
 import {teamRepository} from './repository'
 
-type Repository = Pick<ReturnType<typeof teamRepository>,'members'|'tasks'|'create'|'transition'|'addChecklistItem'|'changeChecklistItem'>
+type Repository = Pick<ReturnType<typeof teamRepository>,'members'|'tasks'|'create'|'transition'|'addChecklistItem'|'changeChecklistItem'> & {
+  task?(id:string):Promise<ReturnType<typeof teamTaskView.parse>|null>
+}
 type TeamEnv=AccessEnv & {Variables:{team:Repository}}
 const base='/api/v1/team/:mandateId'
 
@@ -43,6 +45,14 @@ export function teamCoreRoutes(
     if (!query.success) return context.json({ error: { code: 'invalid_request' } }, 400)
     const result = await context.var.team.tasks(query.data)
     return result ? context.json(result) : context.json({ error: { code: 'not_found' } }, 404)
+  })
+
+  router.get(base + '/tasks/:id', authorize, async (context) => {
+    context.header('Cache-Control','no-store')
+    const id=teamTaskId.safeParse(context.req.param('id'))
+    if(!id.success||new URL(context.req.url).searchParams.size)return context.json({error:{code:'invalid_request'}},400)
+    const result=await context.var.team.task?.(id.data)
+    return result?context.json(result):context.json({error:{code:'not_found'}},404)
   })
 
   router.post(base + '/tasks', authorize, limit, async (context) => {
