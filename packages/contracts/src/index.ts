@@ -9,6 +9,8 @@ export * from './google-calendar'
 export * from './google-recurring-import'
 export * from './google-all-day-import'
 export * from './google-series-response'
+export * from './passive-archive-gateway'
+export * from './archive-attachment-view'
 
 export * from './delegation'
 
