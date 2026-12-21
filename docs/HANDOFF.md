@@ -1,5 +1,13 @@
 # Development Handoff
 
+## V1-29 / V3-14 · Bukti Storage privat nyata (probe live), 21 Desember 2026
+
+Proyek Supabase khusus `ayn-office-private-storage` (Free, Rp0, ap-southeast-1) dengan bucket non-publik `ayn-office-private` (batas 5 MiB), RLS aktif pada `storage.objects` dan nol policy (anon/authenticated ditolak). Staging `ayn-office` tidak disentuh.
+
+- **Bukti (dijalankan pemilik di Windows, Node 24.22.1):** `tests/unit/supabase-storage-live.test.ts` 3/3 lulus terhadap adapter `attachmentStore` nyata: simpan dan baca ulang objek `gate-quarantine/` dan `gate-sealed/`, timpa ditolak (`x-upsert:false`), hapus lalu baca ulang menghasilkan `null`, dan URL publik tidak menyajikan objek. Setelah tes, `storage.objects` pada bucket berisi 0 baris (diperiksa lewat SQL).
+- **Tidak dicakup:** cabang kunci publishable tidak dijalankan (`SUPABASE_PUBLISHABLE_KEY` tidak diisi); alur gateway lengkap (karantina, segel, audit, preview) terhadap Storage nyata; retensi/legal hold; pemulihan dan rollback; UAT perangkat; lampiran finance/team.
+- **Skor tidak berubah** (61/85): V1-29 tetap parsial, V3-14 tetap terblokir. Production **NO-GO**. Kunci secret pernah terlihat di percakapan dan harus dianggap bocor serta diganti; kunci baru dipakai untuk uji ini.
+
 ## Codex · pengujian mobile Sekretariat dan Persetujuan
 
 Kandidat Codex terpisah memakai baseline `20c80a7`, lalu mengikuti `20e9c9a` yang membawa perubahan Calendar Dot di luar batch ini.
