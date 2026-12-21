@@ -164,7 +164,7 @@ it('matches D1 OAuth state and guarded revocation using synthetic sealed values'
     expect(await owner.save('other',state,'google-owner','google@example.invalid','synthetic-refresh')).toBeNull()
     expect(await owner.save('office',state,'google-owner','google@example.invalid','synthetic-refresh')).toEqual({workspace_id:'office'})
     await owner.discardState(state)
-    expect(await owner.grant('office')).toEqual({refresh_sealed:'synthetic-refresh'})
+    expect(await owner.grant('office')).toMatchObject({refresh_sealed:'synthetic-refresh',calendar_id:null,google_subject:'google-owner',google_email:'google@example.invalid',sync_generation:expect.stringMatching(/^[a-f0-9]{32}$/)})
     expect(await outsider.grant('office')).toBeNull()
     const calendar = {id:'calendar',name:'Kalender Sintetis',timeZone:'Asia/Jakarta',primary:false}
     expect(await owner.select('office','bad-sealed',calendar)).toBeNull()
