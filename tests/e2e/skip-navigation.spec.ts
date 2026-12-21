@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test'
+import {expect,test} from '../support/office-test'
 
 test('Pintasan keyboard melewati navigasi tanpa mengubah rute atau riwayat',async({page},info)=>{
   await page.goto('/')

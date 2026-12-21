@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+﻿import { expect, test } from '@playwright/test'
 import { startAccessHarness, testEmail } from '../support/access'
 
 test('pengelola mengalihkan tugas dan penerima lama kehilangan akses', async ({ page, browser }) => {
@@ -73,8 +73,7 @@ test('pengelola mengalihkan tugas dan penerima lama kehilangan akses', async ({ 
     await nextTask.getByRole('button',{name:'Buka lampiran'}).click()
     await expect(nextTask.getByRole('link',{name:'bukti.txt'})).toHaveAttribute('href', /generation=2$/)
     await next.evaluate(()=>{window.location.hash='access-notifications-title'})
-    await next.getByRole('button',{name:'Lihat notifikasi'}).click()
-    const notification = next.getByRole('region',{name:'Notifikasi akses, tugas dan persetujuan'})
+    const notification = next.getByRole('region',{name:'Notifikasi',exact:true})
       .getByRole('listitem').filter({hasText:'Tugas dialihkan kepada Anda'})
     await expect(notification).toContainText('Tugas pengalihan sintetis')
   } finally {
@@ -83,3 +82,4 @@ test('pengelola mengalihkan tugas dan penerima lama kehilangan akses', async ({ 
     await harness.runtime.dispose()
   }
 })
+

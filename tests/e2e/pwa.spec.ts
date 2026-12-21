@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+﻿import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
 async function installFixture(page:Page) {
@@ -17,7 +17,10 @@ async function installFixture(page:Page) {
 async function enterOffice(page:Page) {
   await page.getByRole('button',{name:'Masuk',exact:true}).click()
   await page.getByRole('navigation',{name:'Pintasan akun'}).getByRole('link',{name:'Profil dan pengaturan'}).click()
+  await page.getByRole('button',{name:'Keamanan dan bantuan'}).click()
   await expect(page.getByRole('button',{name:'Akhiri sesi aplikasi'})).toBeVisible()
+  await page.getByRole('dialog',{name:'Keamanan dan bantuan'}).getByRole('button',{name:'Tutup panel'}).click()
+  await page.getByRole('button',{name:'Pemasangan aplikasi'}).click()
 }
 
 test('manifest dan ikon tersedia serta service worker aktif tanpa cache aplikasi', async ({ page, request }) => {
@@ -131,3 +134,6 @@ test('panduan pemasangan tampil untuk iPhone tanpa prompt instalasi', async ({ p
   await page.getByText('Cara memasang aplikasi').click()
   await expect(page.getByText('Tambahkan ke Layar Utama', { exact: true })).toBeVisible()
 })
+
+
+

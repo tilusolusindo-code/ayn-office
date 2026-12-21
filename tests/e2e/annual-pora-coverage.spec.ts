@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test'
+import {expect,test} from '../support/office-test'
 import {annualAgendaRuntimeListPath} from '../../packages/contracts/src/annual-agenda-runtime'
 import {annualPoraCoveragePath} from '../../packages/contracts/src/annual-pora-coverage'
 

@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test'
+import {expect,test} from '../support/office-test'
 
 for(const colorScheme of ['light','dark'] as const) {
   test('Agenda preserves calendar contrast and fits date controls in '+colorScheme,async({page},info)=>{

@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test'
+﻿import {expect,test} from '../support/office-test'
 
 test('Executive actions reopen the fresh authorized approval and never perform a decision',async({page})=>{
   const writes:string[]=[]

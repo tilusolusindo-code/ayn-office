@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test'
+import {expect,test} from '../support/office-test'
 
 test('ruang kerja native menjaga warna sistem, navigasi, dan lembar modal',async({page,request},info)=>{
   await page.setViewportSize(info.project.name==='mobile'?{width:360,height:800}:{width:1280,height:900})

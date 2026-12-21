@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test'
+import {expect,test} from '../support/office-test'
 
 test('shows scoped KPI period, measured zero and unavailable counts only when opened',async({page},info)=>{
   if(info.project.name==='mobile')await page.setViewportSize({width:320,height:720})

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+﻿import {expect,test} from '../support/office-test'
 
 test('Notifikasi keeps a consistent WIB timestamp position for short and long labels', async ({page}) => {
   const stamp='2026-12-20T17:05:00.000Z'
@@ -52,7 +52,8 @@ test('Peta switches office data layers and keeps local area/list controls',async
   await expect(page.getByText(/kegiatan PORA pada halaman ini/)).toBeVisible()
   await source.selectOption('agenda')
   await expect(page.getByText(/agenda kantor aktif berlokasi di halaman ini/)).toBeVisible()
-  await expect(page.getByLabel('Tanggal kegiatan (WIB)')).not.toHaveValue('')
+  await expect(filters.getByLabel('Tanggal mulai (WIB)')).not.toHaveValue('')
+  await expect(filters.getByLabel('Tanggal akhir (WIB)')).not.toHaveValue('')
   await source.selectOption('pora')
   await expect(page.getByText(/kegiatan PORA pada halaman ini/)).toBeVisible()
   await filters.getByRole('button',{name:'Tutup panel'}).click()
@@ -72,3 +73,4 @@ test('Laporan shows authorized sources without mounting report on Beranda',async
   await expect(report.getByText('Saldo yang tercatat',{exact:true})).toBeVisible()
   await expect(report.getByRole('link',{name:'Sumber: Tugas'})).toHaveAttribute('href','#team-office-title')
 })
+

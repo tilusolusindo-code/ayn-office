@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test'
+import {expect,test} from '../support/office-test'
 
 test('Date controls and action rows stay inside narrow report; keyboard focus remains visible',async({page})=>{
   await page.setViewportSize({width:320,height:680})

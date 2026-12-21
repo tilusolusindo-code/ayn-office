@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test'
+import {expect,test} from '../support/office-test'
 
 test('chooses two distinct, checksum-verified synthetic versions for split and merge',async({page})=>{
   await page.goto('/#gis-title')
