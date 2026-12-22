@@ -43,3 +43,7 @@ Ringkas: opt-in di kedua perangkat (Menu, Pengaturan notifikasi simulasi, izinka
 ## Bukti yang dikirim kembali
 
 Label build, waktu tick UTC, OS, skenario dan hasil, serta status generik. Jangan kirim isi file, token, endpoint Push, kredensial, cookie, atau PII.
+
+## Keputusan pemilik, 22 Desember 2026 16.42 WIB
+
+Pemasangan staging **DITUNDA** (Jalur B). Backup logis staging sudah diambil (65 tabel, 66 baris, sesi dikecualikan, SHA-256 `7676b052b9a5d0462cdb9cc7b749e37af58bfdeaccd8ccd1056f6bed43fb8ffd`); berkas disimpan pemilik, tidak di GitHub. Backup objek Storage staging (1 objek, 55 byte) dan latihan restore belum ada. Staging tetap pada Worker `37eb32ba` (build `3e206fe`, 23 migrasi), sementara repo sudah sampai 0048. Web Push nyata ikut ditunda karena butuh build staging baru. UAT HP berlanjut pada build yang ada. **Skor tidak berubah** (61/85); production **NO-GO**.
