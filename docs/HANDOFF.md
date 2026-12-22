@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Retensi dan pemulihan lampiran · default dikonfirmasi PO, 22 Desember 2026
+
+[Kebijakan retensi, legal hold dan pemulihan](ATTACHMENT_RETENTION_RECOVERY_2026-12-22.md) menetapkan default (sealed tidak dihapus otomatis, karantina 90 hari sebagai kandidat tinjau, blocked/failed 30 hari, audit tidak dihapus) dan memisahkan yang ditegakkan kode dari yang belum ada (penanda legal hold, jalur pemasangan ulang, latihan pemulihan, cadangan Storage). Dikonfirmasi Product Owner pada 22 Desember 2026. **Skor tidak berubah** (61/85); production **NO-GO**.
+
 ## V1-29 / V3-14 · Gateway pasif pada Storage privat nyata, 22 Desember 2026
 
 Proyek Supabase khusus `ayn-office-private-storage` (Free, Rp0, ap-southeast-1), bucket non-publik `ayn-office-private` (5 MiB), RLS aktif pada `storage.objects` dengan nol policy. Staging `ayn-office` tidak disentuh.
