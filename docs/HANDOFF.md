@@ -1,8 +1,8 @@
 # Development Handoff
 
-## Latihan backup/restore logis (disiapkan, belum dijalankan) · 22 Desember 2026
+## Latihan backup/restore logis (2/2 lulus) · 22 Desember 2026
 
-`tests/unit/passive-gateway-restore-live-storage.test.ts` (opt-in `AYN_LIVE_STORAGE=1`, menolak ref staging, objek dibersihkan): unggah ke Storage nyata, ekspor baris `passive_archive_files` dan audit beserta byte objek, hapus objek, bangun database baru yang kosong, pulihkan baris lalu objek di kunci asli (tanpa timpa), `reconcile` melaporkan hilang sebelum dan bersih sesudah pemulihan, lalu gateway melayani unduh/preview lagi dengan digest terverifikasi. Ini latihan **logis**, bukan backup provider: backup Storage Free plan tidak diasumsikan. Divalidasi hanya terhadap Storage tiruan di memori (bukan bukti); typecheck/eslint lulus; terlewati tanpa opt-in. **Status: NOT TESTED pada Storage nyata.** **Skor tidak berubah** (61/85); production **NO-GO**.
+`tests/unit/passive-gateway-restore-live-storage.test.ts` (opt-in `AYN_LIVE_STORAGE=1`, menolak ref staging, objek dibersihkan): unggah ke Storage nyata, ekspor baris `passive_archive_files` dan audit beserta byte objek, hapus objek, bangun database baru yang kosong, pulihkan baris lalu objek di kunci asli (tanpa timpa), `reconcile` melaporkan hilang sebelum dan bersih sesudah pemulihan, lalu gateway melayani unduh/preview lagi dengan digest terverifikasi. Ini latihan **logis**, bukan backup provider: backup Storage Free plan tidak diasumsikan. Divalidasi hanya terhadap Storage tiruan di memori (bukan bukti); typecheck/eslint lulus; terlewati tanpa opt-in. **Status: PASS pada Storage nyata, 2/2** (dijalankan pemilik, 22 Desember 2026; bucket kembali 0 objek, diperiksa lewat SQL). Cakupan terbatas pada latihan logis: backup provider (database dan Storage), pemulihan operator, dan UAT perangkat tetap terbuka. **Skor tidak berubah** (61/85); production **NO-GO**.
 
 ## Uji live alat rekonsiliasi (2/2 lulus) · 22 Desember 2026
 
