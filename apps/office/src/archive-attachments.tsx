@@ -1,6 +1,7 @@
 import {OfficeIcon} from './office-icon'
 import {
-  archiveAttachmentLimit, archiveAttachmentMaxBytes, archiveAttachmentView, passiveArchiveMaxBytes, passiveArchiveUploadResponse,
+  archiveAttachmentLimit, archiveAttachmentMaxBytes, archiveAttachmentView, passiveArchiveHoldResponse, passiveArchiveMaxBytes,
+  passiveArchiveResealResponse, passiveArchiveUploadResponse,
 } from '@ayn/contracts'
 import type { ArchiveAttachmentView, PassiveArchiveReason, PassiveArchiveView } from '@ayn/contracts'
 import { useState } from 'react'
@@ -120,7 +121,47 @@ function PassiveAttachments({endpoint,search,page,loading,refresh}:{
   const [busy,setBusy] = useState(false)
   const [notice,setNotice] = useState('')
   const [previewId,setPreviewId] = useState<string>()
+  const [confirmReseal,setConfirmReseal] = useState<string>()
   const shown = page.entries.find((file)=>file.id===previewId && file.status==='sealed')
+
+  // Owner-only controls: the server decides authorization (others get 404); `legalHold` is only present for owners.
+  async function setHold(file:PassiveArchiveView['entries'][number]) {
+    const hold=!file.legalHold
+    setBusy(true)
+    setNotice('')
+    try {
+      const response=await fetch(endpoint+'/'+file.id+'/hold'+search,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hold})})
+      const body=response.ok?passiveArchiveHoldResponse.safeParse(await response.json().catch(()=>null)):null
+      if (body?.success) setNotice(body.data.legalHold?'Legal hold dipasang untuk '+file.name+'.':'Legal hold dilepas untuk '+file.name+'.')
+      else if (response.status===404) setNotice('Lampiran atau akses tidak ditemukan.')
+      else if (response.status===403) setNotice('Permintaan ditolak karena asal halaman tidak sesuai.')
+      else setNotice('Legal hold belum dapat diubah. Perbarui daftar untuk memeriksa status.')
+      refresh()
+    } catch {
+      setNotice('Perubahan belum terkonfirmasi. Perbarui lampiran untuk memeriksa.')
+    } finally {setBusy(false)}
+  }
+
+  async function reseal(file:PassiveArchiveView['entries'][number]) {
+    setConfirmReseal(undefined)
+    setPreviewId(undefined) // a recovered copy is opened only by an explicit click
+    setBusy(true)
+    setNotice('')
+    try {
+      const response=await fetch(endpoint+'/'+file.id+'/reseal'+search,{method:'POST'})
+      const body=response.ok?passiveArchiveResealResponse.safeParse(await response.json().catch(()=>null)):null
+      if (body?.success) setNotice(body.data.status==='resealed'
+        ?'Salinan tersegel dipasang ulang dari karantina yang terverifikasi. Salinan lama tetap disimpan sebagai bukti.'
+        :'Salinan tersegel masih sehat; tidak ada yang diubah.')
+      else if (response.status===409) setNotice('Salinan karantina tidak dapat diverifikasi. Pemulihan dibatalkan; unggah ulang berkas asli.')
+      else if (response.status===404) setNotice('Lampiran atau akses tidak ditemukan.')
+      else if (response.status===403) setNotice('Permintaan ditolak karena asal halaman tidak sesuai.')
+      else setNotice('Pemulihan belum dapat dijalankan. Tidak ada yang diubah; perbarui daftar untuk memeriksa status.')
+      refresh()
+    } catch {
+      setNotice('Pemulihan belum terkonfirmasi. Perbarui lampiran untuk memeriksa.')
+    } finally {setBusy(false)}
+  }
 
   async function upload(event:FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -172,6 +213,18 @@ function PassiveAttachments({endpoint,search,page,loading,refresh}:{
       <span className="register-meta"> Diterima {formatWib(file.createdAt)}{file.checkedAt?' · Diperiksa '+formatWib(file.checkedAt):''}</span>
       {file.status==='quarantined' && <p className="register-meta">Belum dapat dibuka sampai pemeriksaan selesai.</p>}
       {(file.status==='blocked' || file.status==='failed') && <p className="register-meta">Salinan ini tidak dapat dibuka. Unggah ulang setelah penyebabnya diperiksa.</p>}
+      {file.legalHold && <p className="register-meta" data-legal-hold="true">Legal hold aktif: salinan ini tidak boleh menjadi kandidat pembersihan.</p>}
+      {file.legalHold!==undefined && <div className="desk-file-actions">
+        <button type="button" aria-pressed={file.legalHold} disabled={busy} onClick={()=>void setHold(file)}>
+          {file.legalHold?'Lepas legal hold ':'Pasang legal hold '}{file.name}</button>
+        {file.status==='failed' && (file.reason==='integrity' || file.reason==='storage') && (confirmReseal===file.id
+          ? <>
+            <span className="register-meta">Salinan tersegel baru dibuat dari karantina yang diverifikasi; salinan lama tidak dihapus.</span>
+            <button type="button" disabled={busy} onClick={()=>void reseal(file)}>Ya, pasang ulang {file.name}</button>
+            <button type="button" disabled={busy} onClick={()=>setConfirmReseal(undefined)}>Batal</button>
+          </>
+          : <button type="button" disabled={busy} onClick={()=>setConfirmReseal(file.id)}>Pasang ulang salinan tersegel {file.name}</button>)}
+      </div>}
       {file.status==='sealed' && <div className="desk-file-actions">
         <button type="button" aria-pressed={previewId===file.id} disabled={busy} onClick={()=>setPreviewId(previewId===file.id?undefined:file.id)}>Pratinjau {file.name}</button>
         <a href={endpoint+'/'+file.id+'/download'+search} download rel="noopener">Unduh {file.name}</a>

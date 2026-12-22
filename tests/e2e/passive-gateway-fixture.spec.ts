@@ -142,7 +142,7 @@ test('owner: refused, failed and uncertain uploads never open a file, and tamper
     await expect(files.getByText(/^Ditolak: .+\. File tidak dapat dibuka\.$/)).toBeVisible()
     await expect(row('aktif.txt').getByText('Ditolak',{exact:true})).toBeVisible()
     await expect(row('aktif.txt').getByText('Salinan ini tidak dapat dibuka.',{exact:false})).toBeVisible()
-    await expect(row('aktif.txt').getByRole('button')).toHaveCount(0)
+    await expect(row('aktif.txt').getByRole('button',{name:/Pratinjau|Unduh|Pasang ulang/})).toHaveCount(0) // a refused file can carry a legal hold, never an open or recovery action
     await expect(row('aktif.txt').getByRole('link')).toHaveCount(0)
 
     // Private storage refusing the sealed copy: 503, state is `failed`, still nothing to open.
@@ -151,7 +151,8 @@ test('owner: refused, failed and uncertain uploads never open a file, and tamper
     await expect(files.getByText('Penyimpanan privat belum tersedia. Lampiran tidak dibuka; perbarui daftar untuk memeriksa status.')).toBeVisible()
     runtime.control.failSeal=false
     await expect(row('gagal.txt').getByText('Gagal diperiksa')).toBeVisible()
-    await expect(row('gagal.txt').getByRole('button')).toHaveCount(0)
+    await expect(row('gagal.txt').getByRole('button',{name:/Pratinjau|Unduh/})).toHaveCount(0) // only the owner's recovery action may remain
+    await expect(row('gagal.txt').getByRole('link')).toHaveCount(0)
 
     // Server answers that are mapped without touching storage: conflict, rate limit and an uncertain network.
     override.next={status:409,body:{error:{code:'conflict'}}}
@@ -258,4 +259,66 @@ test('attachments belong to the exact document version',async({page})=>{
     await expect(first.getByRole('listitem').filter({hasText:'versi-satu.txt'})).toBeVisible()
     await noOverflow(page)
   }finally{await runtime.dispose()}
+})
+
+test('owner-only legal hold and reseal: the assistant has no controls, and a tampered copy is rebuilt from verified quarantine',async({page,browser})=>{
+  test.skip(process.env.AYN_PASSIVE_GATEWAY_REHEARSAL!=='1',skip)
+  test.setTimeout(120_000)
+  const runtime=await openPassiveGatewayRuntime()
+  const calls:Call[]=[]
+  const assistantContext=await browser.newContext(page.viewportSize()?{viewport:page.viewportSize()!}:undefined)
+  try{
+    await bridge(page,runtime,'owner',calls)
+    const files=await openAttachments(page)
+    const row=files.getByRole('listitem').filter({hasText:'aman.txt'})
+    await files.getByLabel(/File lampiran arsip/).setInputFiles(txt('aman.txt',sample))
+    await files.getByRole('button',{name:'Unggah lampiran arsip'}).click()
+    await expect(row.getByText('Tersegel · aman dipratinjau')).toBeVisible()
+    await expect(files.getByRole('button',{name:/Pasang ulang salinan tersegel/})).toHaveCount(0) // healthy copies need no recovery
+
+    // The assistant sees the sealed copy but no owner controls at all.
+    const assistantPage=await assistantContext.newPage()
+    await bridge(assistantPage,runtime,'pa',calls)
+    const assistant=await openAttachments(assistantPage)
+    await expect(assistant.getByRole('listitem').filter({hasText:'aman.txt'})).toBeVisible()
+    await expect(assistant.getByRole('button',{name:/legal hold/i})).toHaveCount(0)
+
+    // Legal hold: set, shown, released.
+    const hold=files.getByRole('button',{name:'Pasang legal hold aman.txt'})
+    await expect(hold).toHaveAttribute('aria-pressed','false')
+    await hold.click()
+    await expect(files.getByText('Legal hold dipasang untuk aman.txt.')).toBeVisible()
+    await expect(row.locator('[data-legal-hold="true"]')).toBeVisible()
+    await expect(files.getByRole('button',{name:'Lepas legal hold aman.txt'})).toHaveAttribute('aria-pressed','true')
+    await files.getByRole('button',{name:'Lepas legal hold aman.txt'}).click()
+    await expect(files.getByText('Legal hold dilepas untuk aman.txt.')).toBeVisible()
+    await expect(row.locator('[data-legal-hold="true"]')).toHaveCount(0)
+
+    // Tamper with the sealed object: the copy fails closed, and only the owner is offered recovery.
+    const sealedKey=[...runtime.objects.keys()].find(key=>key.startsWith('gate-sealed/'))!
+    const altered=Uint8Array.from(runtime.objects.get(sealedKey)!);altered[0]=65;runtime.objects.set(sealedKey,altered)
+    await files.getByRole('button',{name:'Pratinjau aman.txt'}).click()
+    await files.getByRole('button',{name:'Perbarui lampiran arsip'}).click()
+    await expect(row.getByText('Gagal diperiksa')).toBeVisible()
+    await assistant.getByRole('button',{name:'Perbarui lampiran arsip'}).click()
+    await expect(assistant.getByText('0 lampiran untuk versi ini')).toBeVisible()
+    await expect(assistant.getByRole('button',{name:/Pasang ulang/})).toHaveCount(0)
+
+    // Two-step confirmation, then a new sealed copy; the tampered object is kept.
+    await files.getByRole('button',{name:'Pasang ulang salinan tersegel aman.txt'}).click()
+    await expect(files.getByText(/salinan lama tidak dihapus/)).toBeVisible()
+    await files.getByRole('button',{name:'Batal'}).click()
+    await expect(files.getByRole('button',{name:'Ya, pasang ulang aman.txt'})).toHaveCount(0)
+    await files.getByRole('button',{name:'Pasang ulang salinan tersegel aman.txt'}).click()
+    await files.getByRole('button',{name:'Ya, pasang ulang aman.txt'}).click()
+    await expect(files.getByText(/Salinan tersegel dipasang ulang dari karantina yang terverifikasi/)).toBeVisible()
+    await expect(row.getByText('Tersegel · aman dipratinjau')).toBeVisible()
+    expect(runtime.objects.get(sealedKey)![0]).toBe(65)
+    expect([...runtime.objects.keys()].filter(key=>key.startsWith('gate-sealed/'))).toHaveLength(2)
+    await files.getByRole('button',{name:'Pratinjau aman.txt'}).click()
+    await expect(files.frameLocator('iframe[title="Pratinjau aman.txt"]').locator('pre')).toContainText('Notula sintetis rapat AYN.')
+    expect(await files.innerText()).not.toMatch(/gate-|sha256|supabase|\/authenticated\//i)
+    expect(await runtime.audit()).toMatchObject({hold:1,release:1,resealed:1,integrity_failed:1})
+    await noOverflow(page)
+  }finally{await assistantContext.close();await runtime.dispose()}
 })
