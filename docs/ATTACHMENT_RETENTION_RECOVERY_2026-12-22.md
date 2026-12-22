@@ -1,6 +1,6 @@
 # Retensi, legal hold dan pemulihan lampiran (Secure File Gateway)
 
-**Status: default yang ditetapkan Lead Engineer atas delegasi Product Owner (22 Desember 2026), menunggu konfirmasi eksplisit Product Owner.** Dokumen ini mencatat kebijakan dan membedakan yang sudah ditegakkan kode dari yang masih berupa prosedur. Tidak ada klaim bahwa retensi atau pemulihan sudah terbukti. Production tetap **NO-GO**.
+**Status: default yang ditetapkan Lead Engineer atas delegasi Product Owner dan dikonfirmasi Product Owner pada 22 Desember 2026.** Dokumen ini mencatat kebijakan dan membedakan yang sudah ditegakkan kode dari yang masih berupa prosedur. Tidak ada klaim bahwa retensi atau pemulihan sudah terbukti. Production tetap **NO-GO**.
 
 Berlaku untuk `.txt` UTF-8 ≤ 64 KiB pada bucket privat `ayn-office-private` (proyek Supabase khusus AYN Office), kebijakan `ayn-passive-text-v1`. Lampiran finance/team dan format lain berada di luar cakupan.
 

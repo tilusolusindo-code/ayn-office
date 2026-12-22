@@ -1,8 +1,8 @@
 # Development Handoff
 
-## Retensi dan pemulihan lampiran · default menunggu konfirmasi, 22 Desember 2026
+## Retensi dan pemulihan lampiran · default dikonfirmasi PO, 22 Desember 2026
 
-[Kebijakan retensi, legal hold dan pemulihan](ATTACHMENT_RETENTION_RECOVERY_2026-12-22.md) menetapkan default (sealed tidak dihapus otomatis, karantina 90 hari sebagai kandidat tinjau, blocked/failed 30 hari, audit tidak dihapus) dan memisahkan yang ditegakkan kode dari yang belum ada (penanda legal hold, jalur pemasangan ulang, latihan pemulihan, cadangan Storage). Menunggu konfirmasi Product Owner. **Skor tidak berubah** (61/85); production **NO-GO**.
+[Kebijakan retensi, legal hold dan pemulihan](ATTACHMENT_RETENTION_RECOVERY_2026-12-22.md) menetapkan default (sealed tidak dihapus otomatis, karantina 90 hari sebagai kandidat tinjau, blocked/failed 30 hari, audit tidak dihapus) dan memisahkan yang ditegakkan kode dari yang belum ada (penanda legal hold, jalur pemasangan ulang, latihan pemulihan, cadangan Storage). Dikonfirmasi Product Owner pada 22 Desember 2026. **Skor tidak berubah** (61/85); production **NO-GO**.
 
 ## V1-29 / V3-14 · Gateway pasif pada Storage privat nyata, 22 Desember 2026
 
