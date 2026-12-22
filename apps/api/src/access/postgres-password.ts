@@ -1,4 +1,3 @@
-import { hashPassword, verifyPassword } from './password'
 import { hashToken, opaqueToken } from './repository'
 
 interface QueryClient {
@@ -9,6 +8,10 @@ const sessionSeconds = 8 * 60 * 60
 const tokenSeconds = 24 * 60 * 60
 const now = 'ayn_office.epoch_seconds()'
 let decoy: Promise<string> | undefined
+/** bcrypt ignores everything after 72 bytes, so longer passwords are refused instead of silently cut. */
+export const passwordMaxBytes = 72
+const tooLong = (password: string) => new TextEncoder().encode(password).length > passwordMaxBytes
+const normalized = (password: string) => password.normalize('NFC')
 
 /** PostgreSQL counterpart of the D1 password flow. Every write is a single atomic statement. */
 export function postgresPasswords(client: QueryClient) {
@@ -45,12 +48,17 @@ export function postgresPasswords(client: QueryClient) {
         RETURNING email`, [email])
       if (!allowed.rows.length) return { status: 'limited' } as const
 
-      const account = (await client.query<{ subject: string; password_hash: string }>(`
-        SELECT i.subject,c.password_hash FROM ayn_office.identities i
-        JOIN ayn_office.password_credentials c ON c.subject=i.subject WHERE i.email=$1`, [email])).rows[0]
-      decoy ??= hashPassword(opaqueToken())
-      const valid = await verifyPassword(password, account?.password_hash ?? await decoy)
-      if (!account || !valid) return { status: 'rejected' } as const
+      if (tooLong(password)) return { status: 'rejected' } as const
+      // Hashing and comparing happen in the database; unknown accounts are checked against a decoy hash.
+      decoy ??= client.query<{ hash: string }>('SELECT ayn_office.hash_password($1) AS hash', [opaqueToken()])
+        .then(result => result.rows[0]!.hash)
+      const account = (await client.query<{ subject: string | null; password_hash: string | null; valid: boolean }>(`
+        SELECT i.subject,c.password_hash,ayn_office.check_password($2,COALESCE(c.password_hash,$3)) AS valid
+        FROM (SELECT $1::text AS email) q
+        LEFT JOIN ayn_office.identities i ON i.email=q.email
+        LEFT JOIN ayn_office.password_credentials c ON c.subject=i.subject`,
+        [email, normalized(password), await decoy])).rows[0]
+      if (!account?.subject || !account.password_hash || !account.valid) return { status: 'rejected' } as const
 
       const token = opaqueToken()
       const { rows } = await client.query(`
@@ -89,12 +97,13 @@ export function postgresPasswords(client: QueryClient) {
       const tokenHash = await hashToken(token)
       const usable = `token_hash=$1 AND used_at IS NULL AND expires_at>${now}`
       if (!(await client.query(`SELECT 1 FROM ayn_office.password_setup_tokens WHERE ${usable}`, [tokenHash])).rows.length) return false
+      if (tooLong(password)) return false
       const { rows } = await client.query(`
         WITH used AS (
           UPDATE ayn_office.password_setup_tokens SET used_at=${now} WHERE ${usable} RETURNING subject
         ), saved AS (
           INSERT INTO ayn_office.password_credentials(subject,password_hash,updated_at)
-          SELECT subject,$2,${now} FROM used
+          SELECT subject,ayn_office.hash_password($2),${now} FROM used
           ON CONFLICT(subject) DO UPDATE SET password_hash=excluded.password_hash,updated_at=excluded.updated_at
         ), revoked AS (
           UPDATE ayn_office.sessions SET revoked_at=${now}
@@ -103,7 +112,7 @@ export function postgresPasswords(client: QueryClient) {
           INSERT INTO ayn_office.access_audit(action,actor_subject,target_id,occurred_at)
           SELECT 'password.set',subject,subject,${now} FROM used
         )
-        SELECT subject FROM used`, [tokenHash, await hashPassword(password)])
+        SELECT subject FROM used`, [tokenHash, normalized(password)])
       return rows.length === 1
     },
   }

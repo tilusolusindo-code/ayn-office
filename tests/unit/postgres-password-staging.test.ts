@@ -1,5 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto'
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { expect, it } from 'vitest'
 import { SESSION_PATH } from '../../packages/contracts/src/index'
@@ -14,10 +15,10 @@ const env = { APP_MODE: 'development', ACCESS_TEAM_DOMAIN: team, ACCESS_AUDIENCE
   AYN_HYPERDRIVE: { connectionString: 'isolated-fixture' } }
 
 it('runs link, password and login on staging with only the restricted role', async () => {
-  const db = new PGlite()
+  const db = new PGlite({ extensions: { pgcrypto } })
   try {
     const folder = new URL('../../database/postgres/', import.meta.url)
-    const wanted = /^(0001|0003|0004|0005|0006|0007|0008|0009|0010|0011|0022|0050|0051)_/
+    const wanted = /^(0001|0003|0004|0005|0006|0007|0008|0009|0010|0011|0022|0050|0051|0052)_/
     for (const name of (await readdir(folder)).filter((file) => wanted.test(file)).sort()) {
       await db.exec(await readFile(new URL(name, folder), 'utf8'))
     }
@@ -54,6 +55,7 @@ it('runs link, password and login on staging with only the restricted role', asy
     expect(link.status).toBe(201)
     const { token } = await link.json() as { token: string }
     const password = 'kata sandi panjang'
+    expect((await send('staff', passwordPaths.set, { token, password: 'z'.repeat(73) })).status).toBe(400)
     expect((await send('staff', passwordPaths.set, { token, password })).status).toBe(204)
     expect((await send('staff', passwordPaths.login, { email: 'staff@example.invalid', password })).status).toBe(204)
     // Another Access identity cannot read the hash, so it cannot sign in as this account.
