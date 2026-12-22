@@ -13,6 +13,17 @@ let decoy: Promise<string> | undefined
 /** PostgreSQL counterpart of the D1 password flow. Every write is a single atomic statement. */
 export function postgresPasswords(client: QueryClient) {
   return {
+    async linkTarget(actorSubject: string, idHash: string, email: string) {
+      const { rows } = await client.query<{ subject: string }>(`
+        SELECT target.subject FROM ayn_office.sessions s
+        JOIN ayn_office.active_mandates owner ON owner.subject=s.subject AND owner.role='owner'
+        JOIN ayn_office.active_mandates member ON member.workspace_id=owner.workspace_id
+        JOIN ayn_office.identities target ON target.subject=member.subject
+        WHERE s.id_hash=$1 AND s.subject=$2 AND s.revoked_at IS NULL AND s.expires_at>${now}
+          AND target.email=$3 LIMIT 1`, [idHash, actorSubject, email])
+      return rows[0]?.subject
+    },
+
     async login(email: string, password: string) {
       const allowed = await client.query(`
         INSERT INTO ayn_office.login_throttle AS t(email,window_started_at,attempts) VALUES ($1,${now},1)

@@ -9,6 +9,7 @@ import type { AccessEnv } from './auth'
 import { createAccessVerifier } from './identity'
 import { passwordLength } from './password'
 import { linkTarget, passwordLogin, sessionSeconds } from './password-login'
+import type { postgresPasswords } from './postgres-password'
 import { issueSetupToken, redeemSetupToken, setupTokenSeconds } from './password-setup'
 
 export const passwordPaths = {
@@ -16,6 +17,18 @@ export const passwordPaths = {
   set: `${API_V1}/auth/password`,
   login: `${API_V1}/auth/login`,
 } as const
+
+export type PasswordStore = ReturnType<typeof postgresPasswords>
+
+function d1Passwords(env: AccessEnv['Bindings']): PasswordStore {
+  const db = () => requireD1(env)
+  return {
+    login: (email, password) => passwordLogin(db(), email, password),
+    linkTarget: (actor, idHash, email) => linkTarget(db(), actor, idHash, email),
+    issueSetupToken: (subject, issuedBy) => issueSetupToken(db(), subject, issuedBy),
+    redeemSetupToken: (token, password) => redeemSetupToken(db(), token, password),
+  }
+}
 
 async function fields(context: Context<AccessEnv>, names: string[]) {
   if (context.req.header('Content-Type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') return undefined
@@ -26,7 +39,7 @@ async function fields(context: Context<AccessEnv>, names: string[]) {
 }
 const normalizeEmail = (email: string) => email.trim().toLowerCase()
 
-export function passwordRoutes(verifyAccess = createAccessVerifier()) {
+export function passwordRoutes(verifyAccess = createAccessVerifier(), passwords = d1Passwords) {
   const router = new Hono<AccessEnv>()
   const { session } = accessIdentityAuth(verifyAccess)
   const invalid = { error: { code: 'invalid_request' } }
@@ -45,10 +58,10 @@ export function passwordRoutes(verifyAccess = createAccessVerifier()) {
     if (!access) return context.json({ error: { code: 'unauthorized' } }, 401)
     const body = await fields(context, ['email'])
     if (!body) return context.json(invalid, 400)
-    const db = requireD1(context.env)
-    const target = await linkTarget(db, access.identity.subject, access.idHash, normalizeEmail(body[0]!))
+    const store = passwords(context.env)
+    const target = await store.linkTarget(access.identity.subject, access.idHash, normalizeEmail(body[0]!))
     if (!target) return context.json({ error: { code: 'forbidden' } }, 403)
-    const token = await issueSetupToken(db, target, access.identity.subject)
+    const token = await store.issueSetupToken(target, access.identity.subject)
     return context.json({ token, expiresInSeconds: setupTokenSeconds }, 201)
   })
 
@@ -57,7 +70,7 @@ export function passwordRoutes(verifyAccess = createAccessVerifier()) {
     if (!body) return context.json(invalid, 400)
     const [token, password] = body as [string, string]
     if (password.length < passwordLength.min || password.length > passwordLength.max) return context.json(invalid, 400)
-    if (!/^[a-f0-9]{64}$/.test(token) || !await redeemSetupToken(requireD1(context.env), token, password)) {
+    if (!/^[a-f0-9]{64}$/.test(token) || !await passwords(context.env).redeemSetupToken(token, password)) {
       return context.json({ error: { code: 'invalid_link' } }, 403)
     }
     return context.body(null, 204)
@@ -66,7 +79,7 @@ export function passwordRoutes(verifyAccess = createAccessVerifier()) {
   router.post(passwordPaths.login, async (context) => {
     const body = await fields(context, ['email', 'password'])
     if (!body || body[0]!.length > 254 || body[1]!.length > passwordLength.max) return context.json(invalid, 400)
-    const result = await passwordLogin(requireD1(context.env), normalizeEmail(body[0]!), body[1]!)
+    const result = await passwords(context.env).login(normalizeEmail(body[0]!), body[1]!)
     if (result.status === 'limited') return context.json({ error: { code: 'too_many_attempts' } }, 429)
     if (result.status === 'rejected') return context.json({ error: { code: 'unauthorized' } }, 401)
     setCookie(context, sessionCookie, result.token,
