@@ -83,6 +83,45 @@ export function passiveArchiveGateway(db:QueryClient,store:AttachmentBucket|unde
         return {status:'unavailable' as const}
       }
     },
+    /** Owner-only legal-hold marker. It only records intent; the gateway never deletes objects. */
+    async setHold(target:GatewayTarget,id:string,hold:boolean){
+      return (await first<{ok:boolean}>(
+        'SELECT ayn_office.passive_archive_set_hold($1,$2,$3,$4::uuid,$5::boolean) AS ok',[...identity(target),id,hold?'true':'false']))?.ok===true
+    },
+    /**
+     * Owner-only recovery. Re-creates the sealed copy from the verified quarantine copy under a new key.
+     * Never overwrites or deletes: an unreadable or tampered old sealed object is left in place as evidence.
+     */
+    async reseal(target:GatewayTarget,id:string){
+      if(!store)return {status:'unavailable' as const}
+      const row=await first<{quarantineKey:string;oldSealedKey:string;newSealedKey:string;name:string;size:number;digest:string}>(
+        'SELECT * FROM ayn_office.passive_archive_reseal_begin($1,$2,$3,$4::uuid)',[...identity(target),id])
+      if(!row)return {status:'not_found' as const}
+      if(!key('gate-quarantine/',row.quarantineKey)||!key('gate-sealed/',row.oldSealedKey)||!key('gate-sealed/',row.newSealedKey)
+        ||!hash.test(row.digest)||!Number.isSafeInteger(row.size)||row.size<1||row.size>PASSIVE_TEXT_MAX_BYTES)
+        return {status:'unavailable' as const}
+      try{
+        const current=await readObject(row.oldSealedKey,row.size)
+        if(current.status==='ok'){
+          const check=await inspectPassiveText(row.name,'text/plain',new Uint8Array(current.bytes))
+          if(check.ok&&check.sha256===row.digest){
+            // A healthy sealed copy needs no recovery; failed entries with a healthy object stay failed (investigate).
+            return {status:'not_needed' as const}
+          }
+        }
+        const source=await readObject(row.quarantineKey,row.size)
+        if(source.status!=='ok')return {status:'unrecoverable' as const}
+        const verified=await inspectPassiveText(row.name,'text/plain',new Uint8Array(source.bytes))
+        if(!verified.ok||verified.sha256!==row.digest)return {status:'unrecoverable' as const}
+        await store.put(row.newSealedKey,source.bytes)
+        const copy=await readObject(row.newSealedKey,row.size)
+        if(copy.status!=='ok'||await attachmentDigest(copy.bytes)!==row.digest)return {status:'unrecoverable' as const}
+        const committed=await first<{ok:boolean}>(
+          'SELECT ayn_office.passive_archive_reseal_commit($1,$2,$3,$4::uuid,$5,$6,$7) AS ok',
+          [...identity(target),id,row.oldSealedKey,row.newSealedKey,row.digest])
+        return committed?.ok===true?{status:'resealed' as const}:{status:'not_found' as const}
+      }catch{return {status:'unavailable' as const}}
+    },
     async read(target:GatewayTarget,id:string,mode:'preview'|'download'){
       const row=await first<{sealedKey:string;name:string;size:number;digest:string}>(
         'SELECT * FROM ayn_office.passive_archive_get($1,$2,$3,$4::uuid)',[...identity(target),id])

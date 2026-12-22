@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Legal hold dan reseal gateway pasif (API), kandidat loopback · 22 Desember 2026
+
+Proposal `passive_archive_hold_reseal.sql`, rute `POST .../:attachmentId/hold` dan `/reseal` (owner kantor saja), dan kontrak opsional `legalHold`. Reseal non-destruktif: salinan sealed baru dari karantina terverifikasi, objek lama dipertahankan. Bukti: `passive-archive-hold-reseal-native.test.ts` lulus, regresi gateway (native 1/1, kebijakan 4/4, e2e UI 8/8), tsc/eslint/build/ui-budget lulus; uji live `passive-gateway-hold-reseal-live-storage.test.ts` **2/2 lulus pada Storage nyata** (pemilik, 22 Desember 2026; bucket kembali 0 objek). Tanpa UI. **Skor tidak berubah** (61/85); production **NO-GO**. Rincian: [retensi dan pemulihan](ATTACHMENT_RETENTION_RECOVERY_2026-12-22.md).
+
 ## Retensi dan pemulihan lampiran · default dikonfirmasi PO, 22 Desember 2026
 
 [Kebijakan retensi, legal hold dan pemulihan](ATTACHMENT_RETENTION_RECOVERY_2026-12-22.md) menetapkan default (sealed tidak dihapus otomatis, karantina 90 hari sebagai kandidat tinjau, blocked/failed 30 hari, audit tidak dihapus) dan memisahkan yang ditegakkan kode dari yang belum ada (penanda legal hold, jalur pemasangan ulang, latihan pemulihan, cadangan Storage). Dikonfirmasi Product Owner pada 22 Desember 2026. **Skor tidak berubah** (61/85); production **NO-GO**.
