@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Uji live jalur PORA pada Storage nyata (disiapkan, belum dijalankan) · 22 Desember 2026
+
+`tests/unit/passive-gateway-pora-live-storage.test.ts` (opt-in `AYN_LIVE_STORAGE=1`, menolak ref staging, objek dibersihkan) mencakup jalur `kind:'report'`: lingkup (orang luar 404, owner tidak bisa menulis pada laporan buatan asisten), karantina lalu segel, replay/409, preview CSP, unduh, blokir PDF, perubahan byte langsung di Storage (503/404/`failed integrity`), audit. Divalidasi hanya terhadap Storage tiruan di memori (bukan bukti), typecheck/eslint lulus, terlewati tanpa opt-in. **Status: NOT TESTED pada Storage nyata** sampai pemilik menjalankannya. **Skor tidak berubah** (61/85); production **NO-GO**.
+
 ## Alat rekonsiliasi manifes versus Storage (baca-saja), kandidat loopback · 22 Desember 2026
 
 `tools/release/reconcile-passive-storage.mjs` membandingkan baris `passive_archive_files` (diekspor owner sebagai JSON: `state, bytes, sha256, quarantineKey, sealedKey`) dengan Storage privat: objek hilang, ukuran atau digest berbeda, kunci tidak valid, dan yatim. Hanya list dan baca, tanpa tulis/hapus; laporan hanya berisi hitungan dan nomor baris, tanpa kunci, nama, digest atau kredensial. Salinan sealed lama yang dipertahankan kebijakan reseal akan terhitung yatim (disengaja). Bukti: `node --test tools/release/reconcile-passive-storage.test.mjs` 4/4 lulus, mutasi (hapus cek digest) tertangkap, eslint bersih. Belum dijalankan pada Storage nyata (perlu ekspor manifes dan kunci Anda). **Skor tidak berubah** (61/85); production **NO-GO**.
