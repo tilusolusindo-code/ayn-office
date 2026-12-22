@@ -1,8 +1,12 @@
 # Development Handoff
 
+## UI legal hold dan reseal untuk owner, kandidat loopback · 22 Desember 2026
+
+`PassiveAttachments` memakai rute `hold` dan `reseal` yang sudah ada (tanpa API baru). Hanya owner yang menerima `legalHold`, sehingga tombol hanya muncul untuk owner: pasang/lepas legal hold (`aria-pressed`, lencana `Legal hold aktif`) dan, untuk entri `failed` dengan alasan integritas/penyimpanan, `Pasang ulang salinan tersegel` dengan konfirmasi dua langkah. Pratinjau yang terbuka ditutup saat reseal. Asisten tidak melihat kontrol apa pun. Bukti: e2e `passive-gateway-fixture` **10/10** (desktop+mobile, termasuk skenario baru: salinan lama yang diubah tetap ada, 2 objek sealed, audit `hold`/`release`/`resealed`/`integrity_failed`, tanpa kebocoran kunci), tsc/eslint/build/ui-budget lulus. Belum diuji: perangkat nyata, jalur PORA. **Skor tidak berubah** (61/85); production **NO-GO**.
+
 ## Legal hold dan reseal gateway pasif (API), kandidat loopback · 22 Desember 2026
 
-Proposal `passive_archive_hold_reseal.sql`, rute `POST .../:attachmentId/hold` dan `/reseal` (owner kantor saja), dan kontrak opsional `legalHold`. Reseal non-destruktif: salinan sealed baru dari karantina terverifikasi, objek lama dipertahankan. Bukti: `passive-archive-hold-reseal-native.test.ts` lulus, regresi gateway (native 1/1, kebijakan 4/4, e2e UI 8/8), tsc/eslint/build/ui-budget lulus; uji live `passive-gateway-hold-reseal-live-storage.test.ts` **2/2 lulus pada Storage nyata** (pemilik, 22 Desember 2026; bucket kembali 0 objek). Tanpa UI. **Skor tidak berubah** (61/85); production **NO-GO**. Rincian: [retensi dan pemulihan](ATTACHMENT_RETENTION_RECOVERY_2026-12-22.md).
+Proposal `passive_archive_hold_reseal.sql`, rute `POST .../:attachmentId/hold` dan `/reseal` (owner kantor saja), dan kontrak opsional `legalHold`. Reseal non-destruktif: salinan sealed baru dari karantina terverifikasi, objek lama dipertahankan. Bukti: `passive-archive-hold-reseal-native.test.ts` lulus, regresi gateway (native 1/1, kebijakan 4/4, e2e UI 8/8), tsc/eslint/build/ui-budget lulus; uji live `passive-gateway-hold-reseal-live-storage.test.ts` **2/2 lulus pada Storage nyata** (pemilik, 22 Desember 2026; bucket kembali 0 objek). UI owner: lihat bagian di atas. **Skor tidak berubah** (61/85); production **NO-GO**. Rincian: [retensi dan pemulihan](ATTACHMENT_RETENTION_RECOVERY_2026-12-22.md).
 
 ## Retensi dan pemulihan lampiran · default dikonfirmasi PO, 22 Desember 2026
 
