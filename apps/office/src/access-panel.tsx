@@ -1,4 +1,5 @@
 import { ACCEPT_INVITATION_PATH, SESSION_PATH, invitationClaim, sessionResponse } from '../../../packages/contracts/src/session-shell'
+import { ChangePasswordForm, PasswordLinkForm, PasswordLoginForm, SetPasswordForm } from './password-forms'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import {OfficeIcon} from './office-icon'
@@ -37,6 +38,7 @@ interface AccessPanelProps {
 export function AccessPanel({connectionProblem,retrying,retryConnection,onSessionChange}:AccessPanelProps) {
   const [invitation, setInvitation] = useState<string>()
   const [session, setSession] = useState<AccessSession>()
+  const [setupToken, setSetupToken] = useState<string>()
   const installation=useInstallApp(Boolean(session))
   const [busy, setBusy] = useState(true)
   const [message, setMessage] = useState('')
@@ -51,6 +53,13 @@ export function AccessPanel({connectionProblem,retrying,retryConnection,onSessio
     }
   },[busy,session])
 
+  // A link pasted into an open tab only changes the hash, so reload to read it.
+  useEffect(()=>{
+    const reloadForLink=()=>{ if (window.location.hash.startsWith('#password=')) window.location.reload() }
+    window.addEventListener('hashchange',reloadForLink)
+    return ()=>window.removeEventListener('hashchange',reloadForLink)
+  },[])
+
   useEffect(() => {
     const fragment = new URLSearchParams(window.location.hash.slice(1))
     if (fragment.has('undangan')) {
@@ -58,6 +67,13 @@ export function AccessPanel({connectionProblem,retrying,retryConnection,onSessio
       history.replaceState(history.state, '', window.location.pathname + window.location.search)
       if (claim.success) setInvitation(claim.data.token)
       else setMessage('Tautan undangan tidak valid.')
+    }
+
+    if (fragment.has('password')) {
+      const token = fragment.get('password') ?? ''
+      history.replaceState(history.state, '', window.location.pathname + window.location.search)
+      if (/^[a-f0-9]{64}$/.test(token)) setSetupToken(token)
+      else setMessage('Tautan password tidak valid.')
     }
 
     const controller = new AbortController()
@@ -127,6 +143,14 @@ export function AccessPanel({connectionProblem,retrying,retryConnection,onSessio
     }
   }
 
+  async function openPasswordSession() {
+    const result = await boundedRequest(SESSION_PATH, { cache: 'no-store' })
+    if (!result.ok) { setMessage('Sesi belum dapat dibuka. Masuk Cloudflare Access harus memakai email yang sama.'); return }
+    const data = sessionResponse.parse(await result.json())
+    setFocusWorkspace(true)
+    setSession(data)
+  }
+
   async function signOut() {
     setBusy(true)
     setMessage('')
@@ -157,6 +181,9 @@ export function AccessPanel({connectionProblem,retrying,retryConnection,onSessio
             {busy ? 'Memeriksa akses…' : invitation ? 'Terima undangan' : 'Masuk'}
           </button>
           <p className="entry-message" aria-live="polite">{message}</p>
+          {setupToken
+            ? <SetPasswordForm token={setupToken} onDone={()=>setSetupToken(undefined)} />
+            : !invitation && <details className="entry-help"><summary>Masuk dengan email dan password</summary><PasswordLoginForm onSignedIn={openPasswordSession} /></details>}
           {!invitation && (
             <details className="entry-help">
               <summary>Belum punya akses?</summary>
@@ -193,6 +220,9 @@ export function AccessPanel({connectionProblem,retrying,retryConnection,onSessio
                   <SettingsRecord title="Workspace dan mandat" icon="approval">
                     <ul className="premium-settings-mandates">{session.mandates.map(mandate=><li key={mandate.id}>{mandateLabel(mandate)}</li>)}</ul>
                   </SettingsRecord>
+                  {session.mandates.some(m=>m.role==='owner')&&
+                    <SettingsRecord title="Link password" icon="invite"><PasswordLinkForm /></SettingsRecord>}
+                  <SettingsRecord title="Ganti password" icon="invite"><ChangePasswordForm /></SettingsRecord>
                   <SettingsRecord title="Pemasangan aplikasi" icon="download">{installation}</SettingsRecord>
                   <SettingsRecord title="Keamanan dan bantuan" icon="shield" color="neutral">
                     <p>Sesi aplikasi mengikuti akun Cloudflare Access yang diizinkan.</p>

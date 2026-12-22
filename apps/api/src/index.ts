@@ -3,6 +3,7 @@ import type { ApiError, HealthResponse } from '@ayn/contracts'
 import { resolveModule } from '@ayn/core'
 import { Hono } from 'hono'
 import { accessRoutes } from './access/routes'
+import { passwordRoutes } from './access/password-routes'
 import { delegationRoutes } from './access/delegation-routes'
 import { notificationRoutes } from './access/notification-routes'
 import { teamRoutes } from './team/routes'
@@ -48,6 +49,7 @@ export function createApp(verifyAccess?: ReturnType<typeof createAccessVerifier>
   })
 
   app.route('/', accessRoutes(verifyAccess))
+  app.route('/', passwordRoutes(verifyAccess))
   app.route('/', delegationRoutes(verifyAccess))
   app.route('/', notificationRoutes(verifyAccess))
   app.route('/', teamRoutes(verifyAccess))

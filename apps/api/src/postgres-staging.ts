@@ -27,6 +27,8 @@ import {createAccessVerifier} from './access/identity'
 import {sessionId} from './access/auth'
 import {scopePostgres} from './postgres/request-scope'
 import {accessRoutes} from './access/routes'
+import {passwordRoutes} from './access/password-routes'
+import {postgresPasswords} from './access/postgres-password'
 import {notificationRoutes} from './access/notification-routes'
 import {delegationRoutes} from './access/delegation-routes'
 import {postgresDelegation,postgresInvitationAcceptance} from './access/postgres-delegation'
@@ -134,6 +136,8 @@ export function createPostgresStaging(
     const db = database(env)
     return {...postgresSessions(db),acceptInvitation:postgresInvitationAcceptance(db)}
   }))
+  // Password sign-in stays out of production until staging has been verified.
+  if (profile==='development') app.route('/',passwordRoutes(requestIdentity,env=>postgresPasswords(scopedDatabase(env))))
   app.route('/',delegationRoutes(requestIdentity,(env,identity,hash,mandate)=>{
     const repository=postgresDelegation(scopedDatabase(env,mandate),identity,hash,mandate)
     return {...repository,revoke:repository.revokeInvitation,async issueHandover(id,input){
