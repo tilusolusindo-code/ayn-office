@@ -14,6 +14,7 @@ export default target==='postgres-staging' ? (await import('../postgres-staging/
     name: 'ayn-office',
     entrypoint,
     compatibilityDate: '2026-12-17',
+    compatibilityFlags: ['nodejs_compat'],
     triggers: [triggers.scheduled({ schedule: '*/10 * * * *' })],
     workersDev: false,
     previewUrls: false,

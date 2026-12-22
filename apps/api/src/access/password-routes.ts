@@ -1,0 +1,78 @@
+import { API_V1 } from '@ayn/contracts'
+import { Hono } from 'hono'
+import type { Context } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
+import { setCookie } from 'hono/cookie'
+import { validateEnv } from '../env'
+import { accessIdentityAuth, requireD1, sameOrigin, sessionCookie } from './auth'
+import type { AccessEnv } from './auth'
+import { createAccessVerifier } from './identity'
+import { passwordLength } from './password'
+import { linkTarget, passwordLogin, sessionSeconds } from './password-login'
+import { issueSetupToken, redeemSetupToken, setupTokenSeconds } from './password-setup'
+
+export const passwordPaths = {
+  link: `${API_V1}/auth/password-links`,
+  set: `${API_V1}/auth/password`,
+  login: `${API_V1}/auth/login`,
+} as const
+
+async function fields(context: Context<AccessEnv>, names: string[]) {
+  if (context.req.header('Content-Type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') return undefined
+  const body: unknown = await context.req.json().catch(() => null)
+  if (!body || typeof body !== 'object') return undefined
+  const values = names.map((name) => (body as Record<string, unknown>)[name])
+  return values.every((value) => typeof value === 'string') ? values as string[] : undefined
+}
+const normalizeEmail = (email: string) => email.trim().toLowerCase()
+
+export function passwordRoutes(verifyAccess = createAccessVerifier()) {
+  const router = new Hono<AccessEnv>()
+  const { session } = accessIdentityAuth(verifyAccess)
+  const invalid = { error: { code: 'invalid_request' } }
+
+  for (const path of Object.values(passwordPaths)) {
+    router.use(path, bodyLimit({ maxSize: 2048, onError: (context) => context.json(invalid, 413) }))
+    router.use(path, async (context, next) => {
+      if (!sameOrigin(context)) return context.json({ error: { code: 'forbidden' } }, 403)
+      validateEnv(context.env)
+      await next()
+    })
+  }
+
+  router.post(passwordPaths.link, async (context) => {
+    const access = await session(context)
+    if (!access) return context.json({ error: { code: 'unauthorized' } }, 401)
+    const body = await fields(context, ['email'])
+    if (!body) return context.json(invalid, 400)
+    const db = requireD1(context.env)
+    const target = await linkTarget(db, access.identity.subject, access.idHash, normalizeEmail(body[0]!))
+    if (!target) return context.json({ error: { code: 'forbidden' } }, 403)
+    const token = await issueSetupToken(db, target, access.identity.subject)
+    return context.json({ token, expiresInSeconds: setupTokenSeconds }, 201)
+  })
+
+  router.post(passwordPaths.set, async (context) => {
+    const body = await fields(context, ['token', 'password'])
+    if (!body) return context.json(invalid, 400)
+    const [token, password] = body as [string, string]
+    if (password.length < passwordLength.min || password.length > passwordLength.max) return context.json(invalid, 400)
+    if (!/^[a-f0-9]{64}$/.test(token) || !await redeemSetupToken(requireD1(context.env), token, password)) {
+      return context.json({ error: { code: 'invalid_link' } }, 403)
+    }
+    return context.body(null, 204)
+  })
+
+  router.post(passwordPaths.login, async (context) => {
+    const body = await fields(context, ['email', 'password'])
+    if (!body || body[0]!.length > 254 || body[1]!.length > passwordLength.max) return context.json(invalid, 400)
+    const result = await passwordLogin(requireD1(context.env), normalizeEmail(body[0]!), body[1]!)
+    if (result.status === 'limited') return context.json({ error: { code: 'too_many_attempts' } }, 429)
+    if (result.status === 'rejected') return context.json({ error: { code: 'unauthorized' } }, 401)
+    setCookie(context, sessionCookie, result.token,
+      { httpOnly: true, secure: true, sameSite: 'Strict', path: '/', maxAge: sessionSeconds })
+    return context.body(null, 204)
+  })
+
+  return router
+}
