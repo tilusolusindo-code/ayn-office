@@ -53,6 +53,13 @@ export function AccessPanel({connectionProblem,retrying,retryConnection,onSessio
     }
   },[busy,session])
 
+  // A link pasted into an open tab only changes the hash, so reload to read it.
+  useEffect(()=>{
+    const reloadForLink=()=>{ if (window.location.hash.startsWith('#password=')) window.location.reload() }
+    window.addEventListener('hashchange',reloadForLink)
+    return ()=>window.removeEventListener('hashchange',reloadForLink)
+  },[])
+
   useEffect(() => {
     const fragment = new URLSearchParams(window.location.hash.slice(1))
     if (fragment.has('undangan')) {
