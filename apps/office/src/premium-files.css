@@ -1,0 +1,60 @@
+/* Private, flat file-browser surfaces; no visual changes outside Sekretariat. */
+.desk-theme .files-page {background:transparent;border:0;padding:16px 0;box-shadow:none;color:var(--desk-ink)}
+.files-heading,.files-toolbar {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;min-width:0}
+.files-heading h2 {font-size:clamp(1.7rem,5vw,2.8rem);font-weight:760;letter-spacing:-.045em;line-height:1.2;margin:0}
+.files-mandate {max-width:min(100%,24rem)}
+.files-segments {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;padding:3px;margin-block:16px 18px;border-radius:14px;background:var(--desk-subtle);width:min(100%,25rem)}
+.files-page button:is(.files-icon-button,.files-text-button),.files-page :is(.files-segments,.files-folder-strip) button {background:transparent;border:0;box-shadow:none;color:var(--desk-ink)}
+.files-page .files-segments button {display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;border-radius:11px;padding:4px;font-size:.82rem;font-weight:690;line-height:1.15}
+.files-page .files-segments button[aria-pressed=true] {background:var(--desk-surface);box-shadow:0 1px 3px #0002}
+.files-glyph {flex:none;vertical-align:middle}
+.files-browse {display:grid;gap:12px;min-width:0}
+.files-toolbar {justify-content:start}
+.files-toolbar h3 {flex:1;font-size:1rem;font-weight:720;margin:0}
+.files-page .files-icon-button {display:inline-grid;place-items:center;min-width:44px;min-height:44px;padding:0;border-radius:50%}
+.files-page .files-primary {display:inline-flex;align-items:center;gap:4px;border-radius:999px;min-height:44px;white-space:nowrap}
+.files-page .files-text-button {min-height:44px;color:var(--office-accent);font-weight:680}
+.files-folder-strip {display:flex;flex-wrap:wrap;gap:5px}
+.files-page .files-folder-strip button {display:flex;align-items:center;gap:4px;padding:0 7px;border-radius:9px;min-height:44px;color:var(--desk-muted);font-size:.8rem}
+.files-folder-strip .files-glyph {width:16px;height:16px}
+.files-page .files-folder-strip button[aria-pressed=true] {background:var(--desk-subtle);color:var(--desk-ink)}
+.files-folder-strip small {font-variant-numeric:tabular-nums}
+.files-rows {list-style:none;padding:0;margin:0;border-top:1px solid var(--desk-line)}
+.files-rows:empty {display:none}
+.files-rows > li {border-bottom:1px solid var(--desk-line)}
+.files-page button.files-row {display:grid;grid-template-columns:36px minmax(0,1fr) auto 12px;gap:8px;align-items:center;border:0;border-radius:0;background:transparent;box-shadow:none;text-align:start;width:100%;min-height:68px;padding:7px 2px;color:var(--desk-ink)}
+.files-page button.files-row:is(:hover,[aria-pressed=true]),.files-page button.files-icon-button:hover {background:var(--desk-subtle)}
+.files-thumbnail {display:grid;place-items:center;width:36px;height:40px;border-radius:7px;background:var(--desk-subtle)}
+.files-thumbnail:is([data-kind=confidential],[data-kind=incoming]) {color:var(--office-accent)}
+.files-row-copy strong,.files-row-copy small,.files-row-end small,.files-row-end time {display:block}
+.files-row-copy strong {line-height:1.32;font-size:.9rem;overflow-wrap:anywhere}
+.files-row-copy small,.files-row-end {line-height:1.2;font-size:.72rem;color:var(--desk-muted)}
+.files-row-copy small {margin-top:3px;overflow-wrap:anywhere}
+.files-row-end {text-align:end}
+.files-row-end small {margin-top:3px}
+.files-row-end [data-emphasis=true] {color:var(--office-accent);font-weight:680}
+.files-row > .files-glyph {width:13px;height:13px;color:var(--desk-muted)}
+.files-reader {padding:12px;background:var(--desk-surface)}
+.files-list-pane {min-width:0}
+@media (min-width:64rem) {.files-page .desk-document-layout[data-reading=true] {grid-template-columns:minmax(235px,.8fr) minmax(310px,1.2fr)}}
+@media (max-width:390px) {.files-page .files-folder-strip button {padding-inline:4px}.files-folder-strip {gap:2px}.files-folder-strip .files-glyph {width:13px;height:13px}}
+
+
+/* Keep record controls reachable at narrow widths and with unbroken metadata. */
+.files-toolbar h3 {min-width:9ch;overflow-wrap:anywhere}
+.files-page .files-mandate select {max-inline-size:100%;min-inline-size:0;text-overflow:ellipsis}
+.files-row-copy {min-inline-size:0}
+.files-row-end {max-inline-size:12ch;overflow-wrap:anywhere}
+.files-page :is(.files-reader,.workspace-sheet) :is(dd,p,a,.desk-file-entry) {overflow-wrap:anywhere}
+.files-page :is(.files-reader,.workspace-sheet) :is(fieldset,input,textarea,select,button) {min-inline-size:0;max-inline-size:100%}
+.files-page :is(.files-reader,.workspace-sheet) button {white-space:normal;overflow-wrap:anywhere}
+.files-history {margin:0;padding:0;list-style:none}
+.files-history li+li {border-block-start:1px solid var(--desk-line)}
+.files-history button {text-align:start}
+
+/* Search on the currently authorized page only. */
+.files-list-search {display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;margin-block:4px 8px;min-inline-size:0}
+.files-page .files-search-field {display:flex;align-items:center;gap:7px;flex:1 1 16rem;min-inline-size:0;max-inline-size:28rem;padding-inline:10px;border-radius:10px;background:var(--desk-subtle);color:var(--desk-muted)}
+.files-search-field .files-glyph {inline-size:16px;block-size:16px;flex:none}
+.files-page .files-search-field input {min-inline-size:0;inline-size:100%;min-block-size:44px;padding:0;border:0;background:transparent;color:var(--desk-ink);font-size:1rem}
+.files-search-scope {color:var(--desk-muted);font-size:.78rem;margin-block:2px 5px}

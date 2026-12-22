@@ -44,7 +44,7 @@ export function AgendaGoogle({ endpoint, scheduled }: { endpoint: string; schedu
   }
 
   return (
-    <details className="agenda-google" onToggle={(event) => {
+    <details className="agenda-google desk-planning-disclosure" onToggle={(event) => {
       if (event.currentTarget.open) void operation('read')
     }}>
       <summary>Google Calendar</summary>

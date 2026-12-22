@@ -1,3 +1,4 @@
+import {OfficeIcon} from './office-icon'
 import { ArchiveAttachments } from './archive-attachments'
 import { poraReportDraft, poraReportView } from '@ayn/contracts'
 import { useState } from 'react'
@@ -59,9 +60,9 @@ export function PoraReport({ endpoint }: { endpoint: string }) {
     else setFeedback('Isi hasil kegiatan dan evaluasi.')
   }
 
-  return <section className="agenda-editor" aria-label="Laporan pertanggungjawaban">
+  return <section className="ops-report" aria-label="Laporan pertanggungjawaban">
     <div className="agenda-heading"><h5>LPJ event</h5>
-      <button type="button" disabled={busy||loading} onClick={()=>{setConfirm(false);refresh()}}>Muat ulang LPJ</button>
+      <button type="button" disabled={busy||loading} onClick={()=>{setConfirm(false);refresh()}}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Muat ulang LPJ</span></button>
     </div>
     {feedback && <p role="status">{feedback}</p>}
     {error && <p role="alert">{error}</p>}
@@ -69,19 +70,19 @@ export function PoraReport({ endpoint }: { endpoint: string }) {
     {!loading && page && <>
       {!report && <p>Belum ada LPJ. PA dapat mencatat hasil dan evaluasi kegiatan.</p>}
       {report && <p>{report.status === 'draft' ? 'Draf' : 'Disahkan'} · Versi {report.version}</p>}
-      {page.canEdit ? <form key={report?.version ?? 0} onSubmit={save}>
+      {page.canEdit ? <form className="native-ops-report-form" key={report?.version ?? 0} onSubmit={save}>
         <fieldset className="agenda-fields" disabled={busy}>
           <label className="agenda-span">Hasil kegiatan<textarea name="results" rows={2} required maxLength={1500} defaultValue={report?.results} /></label>
           <label className="agenda-span">Evaluasi kegiatan<textarea name="evaluation" rows={2} required maxLength={1500} defaultValue={report?.evaluation} /></label>
           <label className="agenda-span">Tindak lanjut<textarea name="followUp" rows={2} maxLength={1000} defaultValue={report?.followUp} /></label>
         </fieldset>
-        <button type="submit" disabled={busy}>Simpan draf LPJ</button>
+        <button type="submit" className="agenda-primary" disabled={busy}>Simpan draf LPJ</button>
       </form> : report && <dl>
         <dt>Hasil kegiatan</dt><dd className="agenda-notes">{report.results}</dd>
         <dt>Evaluasi kegiatan</dt><dd className="agenda-notes">{report.evaluation}</dd>
         {report.followUp && <><dt>Tindak lanjut</dt><dd className="agenda-notes">{report.followUp}</dd></>}
       </dl>}
-      {page.finance && <section aria-label="Realisasi keuangan saat pengesahan">
+      {page.finance && <section className="ops-recon" aria-label="Realisasi keuangan saat pengesahan">
         <h6>Realisasi keuangan saat pengesahan</h6>
         <dl>
           <dt>Anggaran disetujui</dt><dd>{rupiah.format(BigInt(page.finance.approvedBudget))}</dd>

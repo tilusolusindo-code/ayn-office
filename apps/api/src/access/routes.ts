@@ -6,12 +6,15 @@ import { validateEnv } from '../env'
 import { createAccessVerifier } from './identity'
 import { accessRepository, hashToken, opaqueToken } from './repository'
 
-import { accessAuth, sameOrigin, sessionCookie, sessionId } from './auth'
+import { accessIdentityAuth, requireD1, sameOrigin, sessionCookie, sessionId } from './auth'
 import type { AccessEnv } from './auth'
 const cookieOptions = { httpOnly: true, secure: true, sameSite: 'Strict', path: '/' } as const
-export function accessRoutes(verifyAccess = createAccessVerifier()) {
+export function accessRoutes(
+  verifyAccess = createAccessVerifier(),
+  repository: (env:AccessEnv['Bindings'])=>ReturnType<typeof accessRepository> = env=>accessRepository(requireD1(env)),
+) {
   const router = new Hono<AccessEnv>()
-  const { identify, session } = accessAuth(verifyAccess)
+  const { identify, session } = accessIdentityAuth(verifyAccess)
 
   router.use(`${API_V1}/auth/*`, async (context, next) => {
     if (context.req.method !== 'GET' && context.req.method !== 'HEAD'
@@ -33,7 +36,7 @@ export function accessRoutes(verifyAccess = createAccessVerifier()) {
 
       const claim = invitationClaim.safeParse(await context.req.json().catch(() => null))
       if (!claim.success) return context.json({ error: { code: 'invalid_request' } }, 400)
-      if (!await accessRepository(access.db).acceptInvitation(access.identity, claim.data.token)) {
+      if (!await repository(context.env).acceptInvitation(access.identity, claim.data.token)) {
         return context.json({ error: { code: 'invalid_invitation' } }, 403)
       }
       return context.body(null, 204)
@@ -47,7 +50,7 @@ export function accessRoutes(verifyAccess = createAccessVerifier()) {
     const now = Math.floor(Date.now() / 1000)
     const expiresAt = Math.min(access.identity.expiresAt, now + 8 * 3600)
     const token = opaqueToken()
-    if (!await accessRepository(access.db).startSession(access.identity, await hashToken(token), expiresAt)) {
+    if (!await repository(context.env).startSession(access.identity, await hashToken(token), expiresAt)) {
       return context.json({ error: { code: 'forbidden' } }, 403)
     }
 
@@ -59,7 +62,7 @@ export function accessRoutes(verifyAccess = createAccessVerifier()) {
     const access = await session(context)
     if (!access) return context.json({ error: { code: 'unauthorized' } }, 401)
 
-    const mandates = await accessRepository(access.db).listMandates(access.identity, access.idHash)
+    const mandates = await repository(context.env).listMandates(access.identity, access.idHash)
     if (!mandates.length) return context.json({ error: { code: 'unauthorized' } }, 401)
     return context.json({ email: access.identity.email, mandates })
   })
@@ -68,9 +71,7 @@ export function accessRoutes(verifyAccess = createAccessVerifier()) {
     const token = sessionId(context)
     if (token) {
       validateEnv(context.env)
-      const db = context.env.DB
-      if (!db) throw new Error('D1 binding is required')
-      await accessRepository(db).revokeSession(await hashToken(token))
+      await repository(context.env).revokeSession(await hashToken(token))
     }
     setCookie(context, sessionCookie, '', { ...cookieOptions, maxAge: 0 })
     return context.body(null, 204)
@@ -88,7 +89,7 @@ export function accessRoutes(verifyAccess = createAccessVerifier()) {
       || (division !== null && (!event || !validId(division)))) {
       return context.json({ error: { code: 'invalid_request' } }, 400)
     }
-    if (!await accessRepository(access.db).canReadScope(access.identity, access.idHash, workspace, event, division)) {
+    if (!await repository(context.env).canReadScope(access.identity, access.idHash, workspace, event, division)) {
       return context.json({ error: { code: 'not_found' } }, 404)
     }
     return context.body(null, 204)

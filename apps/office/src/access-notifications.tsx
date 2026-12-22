@@ -1,8 +1,10 @@
 import { ACCESS_NOTIFICATIONS_PATH, accessNotificationRead, accessNotificationsPage } from '@ayn/contracts'
 import type { AccessNotificationsPage } from '@ayn/contracts'
 import { useEffect, useState } from 'react'
+import { DeskMark,DeskPageHeader,DeskState } from './desk-system'
+import { OfficeIcon } from './office-icon'
 
-const labels = {
+export const notificationLabels = {
   granted: 'Akses baru aktif',
   renewed: 'Mandat diperpanjang',
   handover: 'Serah terima diterima',
@@ -21,21 +23,13 @@ const labels = {
   approval_rejected: 'Pengajuan ditolak',
   approval_withdrawn: 'Pengajuan ditarik',
 }
-const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
+const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' })
 
-export function AccessNotifications() {
-  const [open, setOpen] = useState(false)
-  return (
-    <section className="agenda-panel" aria-labelledby="access-notifications-title">
-      <div className="agenda-heading">
-        <h2 id="access-notifications-title">Notifikasi akses, tugas dan persetujuan</h2>
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? 'Tutup notifikasi' : 'Lihat notifikasi'}
-        </button>
-      </div>
-      {open && <AccessNotificationList />}
-    </section>
-  )
+export function AccessNotifications({active}:{active:boolean}) {
+  return <section className="agenda-panel office-module desk-page desk-inbox" aria-labelledby="access-notifications-title">
+    <DeskPageHeader id="access-notifications-title" title="Notifikasi" kicker="Kotak masuk" icon="bell"/>
+    {active&&<AccessNotificationList />}
+  </section>
 }
 
 function AccessNotificationList() {
@@ -45,9 +39,11 @@ function AccessNotificationList() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState<string>()
   const [message, setMessage] = useState('')
+  const [error,setError] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
+    const timeout=window.setTimeout(()=>controller.abort('timeout'),12_000)
     const query = cursor ? '?' + new URLSearchParams({ beforeAt: cursor.at, beforeId: cursor.id }) : ''
     void (async () => {
       try {
@@ -56,15 +52,16 @@ function AccessNotificationList() {
         const result = accessNotificationsPage.parse(await response.json())
         if (!controller.signal.aborted) setPage(result)
       } catch {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted||controller.signal.reason==='timeout') {
           setPage(undefined)
-          setMessage('Notifikasi belum dapat dimuat. Periksa sesi Anda dan coba lagi.')
+          setError('Periksa sesi Anda, lalu coba lagi.')
         }
       } finally {
-        if (!controller.signal.aborted) setLoading(false)
+        window.clearTimeout(timeout)
+        if (!controller.signal.aborted||controller.signal.reason==='timeout') setLoading(false)
       }
     })()
-    return () => controller.abort()
+    return ()=>{window.clearTimeout(timeout);controller.abort()}
   }, [attempt, cursor])
 
   function load(next: AccessNotificationsPage['next'] = null) {
@@ -72,6 +69,7 @@ function AccessNotificationList() {
     setAttempt((current) => current + 1)
     setMessage('')
     setLoading(true)
+    setError('')
   }
 
   async function markRead(id: string) {
@@ -96,35 +94,37 @@ function AccessNotificationList() {
     }
   }
 
-  return (
-    <>
-      <div className="agenda-actions">
-        <button type="button" disabled={loading || Boolean(saving)} onClick={() => load()}>Perbarui notifikasi</button>
-        {page?.next && (
-          <button type="button" disabled={loading || Boolean(saving)} onClick={() => load(page.next)}>Halaman notifikasi berikutnya</button>
-        )}
-      </div>
-      {message && <p className="agenda-caption" role="status">{message}</p>}
-      {loading && <p className="agenda-caption" role="status">Memuat notifikasi…</p>}
-      {page && !loading && (page.entries.length ? (
-        <ul className="agenda-list mt-3">
-          {page.entries.map(({ id, kind, scope, task, approval, createdAt, readAt }) => (
-            <li className="agenda-item" key={id}>
-              <div>
-                <h3>{labels[kind]}</h3>
-                <p><time dateTime={createdAt}>{dateTime.format(new Date(createdAt))}</time> · {readAt ? 'Dibaca' : 'Belum dibaca'}</p>
-                {task && <p>{task.title} · Tenggat <time dateTime={task.dueAt}>{dateTime.format(new Date(task.dueAt))}</time></p>}
-                {approval && <p>{approval.title}</p>}
-                {scope && <p>{[scope.workspaceName, scope.eventName, scope.divisionName].filter(Boolean).join(' / ')}</p>}
-              </div>
-              <div className="agenda-actions">
-                <a className="min-h-10 content-center text-sm font-semibold text-burgundy underline" href={approval ? '#approval-title' : task ? '#team-office-title' : '#access-title'}>{approval ? 'Buka persetujuan' : task ? 'Buka Team Office' : 'Buka akses ruang kerja'}</a>
-                {!readAt && <button type="button" disabled={Boolean(saving)} onClick={() => void markRead(id)}>Tandai dibaca</button>}
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : <p className="agenda-caption">Belum ada notifikasi.</p>)}
-    </>
-  )
+  const [filter,setFilter]=useState<'all'|'unread'>('all')
+  const unread=page?.entries.filter(entry=>!entry.readAt).length
+  const visible=page?.entries.filter(entry=>filter==='all'||!entry.readAt)
+  return <>
+    <div className="premium-inbox-toolbar">
+      <div className="premium-segments" role="group" aria-label="Tampilan kotak masuk"><button type="button" aria-pressed={filter==='all'} onClick={()=>setFilter('all')}>Semua</button>
+      <button type="button" aria-pressed={filter==='unread'} onClick={()=>setFilter('unread')}>Belum dibaca{!loading&&unread!==undefined&&' · '+unread}</button></div>
+      <button type="button" className="premium-icon-button" aria-label="Perbarui notifikasi" disabled={loading||Boolean(saving)} onClick={()=>load()}><OfficeIcon name="refresh"/></button>
+    </div>
+    {message&&<p className="agenda-caption" role="status">{message}</p>}
+    {error&&<DeskState kind="error" title="Notifikasi belum dapat dimuat" detail={error} action="Coba lagi" onAction={()=>load(cursor)}/>}
+    {loading&&<DeskState kind="loading" title="Memuat notifikasi…"/>}
+    {visible&&!loading&&(visible.length?<ul className="premium-inbox-list">
+      {visible.map(({id,kind,scope,task,approval,createdAt,readAt})=><li className="desk-inbox-row" key={id} data-unread={!readAt}>
+        <DeskMark name={approval?'approval':task?'task':'bell'} tone={readAt?'neutral':'accent'}/>
+        <div>
+          <header className="premium-inbox-meta">
+            <h3>{notificationLabels[kind]}</h3>
+            <time dateTime={createdAt}>{dateTime.format(new Date(createdAt))} WIB</time>
+          </header>
+          <span className="premium-read-label" data-read={Boolean(readAt)}>{readAt?'Dibaca':'Belum dibaca'}</span>
+          {task&&<p>{task.title} · Tenggat <time dateTime={task.dueAt}>{dateTime.format(new Date(task.dueAt))} WIB</time></p>}
+          {approval&&<p>{approval.title}</p>}
+          {scope&&<p>{[scope.workspaceName,scope.eventName,scope.divisionName].filter(Boolean).join(' / ')}</p>}
+        </div>
+        <div className="desk-toolbar premium-inbox-actions">
+          <a href={approval?'#approval-title':task?'#team-office-title':'#workspace-account'}>{approval?'Buka persetujuan':task?'Buka Team Office':'Buka akses ruang kerja'}<OfficeIcon name="arrow"/></a>
+          {!readAt&&<button type="button" disabled={Boolean(saving)} onClick={()=>void markRead(id)}>Tandai dibaca</button>}
+        </div>
+      </li>)}
+    </ul>:<DeskState kind="empty" title={filter==='unread'?'Tidak ada notifikasi belum dibaca di halaman ini':'Belum ada notifikasi'}/>)}
+    {page?.next&&!loading&&<div className="desk-toolbar"><button type="button" disabled={Boolean(saving)} onClick={()=>load(page.next)}>Halaman notifikasi berikutnya</button></div>}
+  </>
 }

@@ -1,6 +1,11 @@
+import { OfficeIcon } from './office-icon'
+import './premium-operations.css'
+import {DeskPageHeader,DeskState} from './desk-system'
+import './desk-operations.css'
+import { NativeSheet } from './native-ui'
 import { poraEventCreate, poraEventsPage, poraEventUpdate, poraLocations, poraPath, poraProgramCreate, poraProgramsPage, poraProgramUpdate } from '@ayn/contracts'
 import type { PoraEventsPage, PoraProgramsPage, PoraStatus } from '@ayn/contracts'
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { mandateLabel } from './access-labels'
 import type { AccessMandate } from './access-labels'
@@ -15,25 +20,36 @@ const statuses: Record<PoraStatus, string> = { planned:'Direncanakan', active:'B
 const isOpen = (status: PoraStatus) => status === 'planned' || status === 'active'
 const managerRoles = ['owner','assistant']
 const eventRoles = ['event_lead','division_lead','member']
+const searchTerm = (value:string) => value.trim().toLocaleLowerCase('id-ID').replace(/\s+/g,' ')
+const matches = (query:string,...fields:(string|null|undefined)[]) =>
+  query.split(' ').every(word=>fields.some(field=>searchTerm(field??'').includes(word)))
+
+function PoraSearch({kind,value,onChange,visible,total}:{kind:'program'|'event';value:string;onChange:(value:string)=>void;visible:number;total:number}) {
+  const hint=useId()
+  const input=useRef<HTMLInputElement>(null)
+  const active=Boolean(searchTerm(value))
+  return <div className="native-ops-toolbar" role="search" aria-label={'Pencarian '+kind}>
+    <label>Cari {kind} pada halaman ini
+      <input ref={input} type="search" value={value} onChange={event=>onChange(event.target.value)}
+        placeholder={kind==='event'?'Nama atau lokasi':'Nama program'} aria-describedby={hint} />
+    </label>
+    {value&&<button type="button" onClick={()=>{onChange('');input.current?.focus()}}>Hapus pencarian {kind}</button>}
+    <p id={hint} className="agenda-caption" role="status">{active?visible+' dari '+total+' '+kind+' pada halaman ini.':'Pencarian hanya mencakup halaman ini.'}</p>
+  </div>
+}
 const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle:'medium',timeStyle:'short' })
 
-export function PoraPanel({ mandates }: { mandates: AccessMandate[] }) {
-  const [open,setOpen] = useState(false)
+export function PoraPanel({ mandates,active }: { mandates: AccessMandate[];active:boolean }) {
   const [selection,setSelection] = useState('')
   const candidates = mandates.filter((item) => managerRoles.includes(item.role) || eventRoles.includes(item.role))
   const mandate = candidates.find(({id}) => id === selection) ?? candidates[0]
   if (!mandate) return null
-  return <section className="agenda-panel" aria-labelledby="pora-title">
-    <div className="agenda-heading">
-      <h2 id="pora-title">PORA Office</h2>
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Tutup PORA Office' : 'Buka PORA Office'}</button>
-    </div>
-    {open && <div className="mt-4 grid gap-4">
-      <label>Mandat PORA<select value={mandate.id} onChange={(event) => setSelection(event.target.value)}>
-        {candidates.map((item) => <option key={item.id} value={item.id}>{mandateLabel(item)}</option>)}
-      </select></label>
-      <PoraWorkspace key={mandate.id} base={poraPath(mandate.id)} manager={managerRoles.includes(mandate.role)} />
-    </div>}
+  return <section className="agenda-panel office-module desk-page pora-desk native-ops" aria-labelledby="pora-title">
+    <DeskPageHeader id="pora-title" title="PORA Office" kicker="Operasional kegiatan" icon="folder"/>
+    {active&&<><div className="native-ops-scope"><label>Mandat PORA<select value={mandate.id} onChange={event=>setSelection(event.target.value)}>
+      {candidates.map(item=><option key={item.id} value={item.id}>{mandateLabel(item)}</option>)}
+    </select></label></div>
+    <PoraWorkspace key={mandate.id} base={poraPath(mandate.id)} manager={managerRoles.includes(mandate.role)}/></>}
   </section>
 }
 
@@ -42,38 +58,57 @@ function PoraWorkspace({ base,manager }: { base:string; manager:boolean }) {
 }
 
 function Programs({ base }: { base:string }) {
+  const [tab,setTab]=useState<'programs'|'events'>('programs')
+  const [query,setQuery]=useState('')
+  const [creating,setCreating] = useState(false)
   const [after,setAfter] = useState<string>()
   const [selected,setSelected] = useState('')
   const [editing,setEditing] = useState('')
   const {page,loading,error,refresh} = useOfficePage(base + '/programs' + (after ? '?after=' + after : ''),poraProgramsPage)
   const program = page?.entries.find(({id}) => id === selected)
+  const term=searchTerm(query)
+  const visible=page?.entries.filter(item=>matches(term,item.name))??[]
   function move(cursor?: string) {
     setEditing(''); setSelected('')
     if (cursor === after) refresh()
     else { setAfter(cursor); refresh() }
   }
   return <>
-    <div className="agenda-heading">
-      <h3 className="font-semibold">Program</h3>
-      <button type="button" disabled={loading} onClick={() => move()}>Perbarui program</button>
+    <div className="native-ops-tabs" role="group" aria-label="Bagian PORA">
+      <button type="button" aria-pressed={tab==='programs'} onClick={()=>setTab('programs')}><OfficeIcon name="folder"/> Program</button>
+      <button type="button" aria-pressed={tab==='events'} onClick={()=>{setSelected('');setTab('events')}}><OfficeIcon name="calendar"/> Event</button>
     </div>
-    {error && <p role="alert">{error}</p>}
-    {loading && <p role="status">Memuat program…</p>}
+    <div className="pora-stream" hidden={tab!=='programs'}>
+    <div className="native-ops-toolbar">
+      <h3>Program</h3><div className="native-ops-toolbar">
+      <button type="button" disabled={loading} onClick={() => move()}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Perbarui program</span></button>
+      {page&&!loading&&<button type="button" className="agenda-primary" onClick={()=>setCreating(true)}>Buat program</button>}
+    </div></div>
+    {error&&<DeskState kind="error" title="Daftar program belum tersedia" detail={error} action="Coba lagi" onAction={refresh}/>}
+    {loading&&<DeskState kind="loading" title="Memuat program…"/>}
     {!loading && page && <>
-      <ProgramEditor endpoint={base + '/programs'} onSaved={() => move()} />
-      <ul className="agenda-list">
-        {page.entries.length === 0 && <li>Belum ada program.</li>}
-        {page.entries.map((item) => <li key={item.id} className="agenda-item">
+      <PoraCounts kind="Program" entries={page.entries}/>
+      <PoraSearch kind="program" value={query} onChange={setQuery} visible={visible.length} total={page.entries.length}/>
+      <NativeSheet open={creating} title="Buat program" onClose={()=>setCreating(false)}>
+        <ProgramEditor endpoint={base + '/programs'} onSaved={() => {setCreating(false);move()}} />
+      </NativeSheet>
+      <ul className="agenda-list native-ops-list">
+        {page.entries.length === 0 && <li><DeskState kind="empty" title="Belum ada program" detail="Buat program sebelum menjadwalkan event."/></li>}
+        {page.entries.length>0&&visible.length===0&&<li><DeskState kind="empty" title="Tidak ada program yang cocok pada halaman ini."/></li>}
+        {visible.map((item) => <li key={item.id} className="agenda-item" data-selected={selected===item.id}>
           <div className="w-full">
-            <h4 className="font-semibold">{item.name}</h4>
-            <p>{statuses[item.status]} · {item.finalReports} LPJ disahkan</p>
-            {item.description && <p className="agenda-notes">{item.description}</p>}
-            <div className="agenda-actions flex flex-wrap gap-2">
-              <button type="button" aria-pressed={selected === item.id} onClick={() => setSelected(item.id)}>Lihat event program</button>
+            <button type="button" className="native-ops-row" aria-label={'Lihat event program: '+item.name} onClick={()=>{setSelected(item.id);setTab('events')}}>
+              <span className="native-ops-icon"><OfficeIcon name="folder"/></span>
+              <span className="native-ops-row-copy"><strong>{item.name}</strong><small>{statuses[item.status]} · {item.finalReports} LPJ disahkan</small></span>
+              <OfficeIcon name="arrow"/>
+            </button>
+            {item.description && <p className="agenda-notes native-ops-inline-copy">{item.description}</p>}
+            <div className="native-ops-toolbar native-ops-inline-copy">
               {isOpen(item.status) && <button type="button" onClick={() => setEditing(editing === item.id ? '' : item.id)}>{editing === item.id ? 'Tutup editor' : 'Ubah program'}</button>}
             </div>
-            {editing === item.id && <ProgramEditor key={item.version} endpoint={base + '/programs/' + item.id} item={item}
-              onSaved={() => { setEditing(''); refresh() }} />}
+            <NativeSheet open={editing===item.id} title="Ubah program" eyebrow="PORA Office" description={item.name} onClose={()=>setEditing('')}>
+              <ProgramEditor key={item.version} endpoint={base+'/programs/'+item.id} item={item} onSaved={()=>{setEditing('');refresh()}}/>
+            </NativeSheet>
           </div>
         </li>)}
       </ul>
@@ -81,13 +116,26 @@ function Programs({ base }: { base:string }) {
         {after && <button type="button" onClick={() => move()}>Program halaman awal</button>}
         {page.next && <button type="button" onClick={() => move(page.next!)}>Program berikutnya</button>}
       </div>
-      {program && <button type="button" onClick={() => setSelected('')}>Tampilkan semua event</button>}
-      <Events key={program?.id ?? 'all'} base={base} program={program} />
     </>}
+    </div>
+    {tab==='events'&&<div className="native-ops-body">
+      {program&&<button className="native-ops-back" type="button" onClick={()=>setSelected('')}><OfficeIcon name="arrow"/> Tampilkan semua event</button>}
+      <Events key={program?.id ?? 'all'} base={base} program={program} />
+    </div>}
   </>
 }
 
+function PoraCounts({entries,kind}:{entries:ReadonlyArray<{status:PoraStatus}>;kind:string}) {
+  return <dl className="ops-strip" aria-label={kind+' pada halaman ini'}>
+    <div><dt>{kind} dimuat</dt><dd>{entries.length}</dd></div>
+    <div><dt>Berjalan</dt><dd>{entries.filter(e=>e.status==='active').length}</dd></div>
+    <div><dt>Selesai</dt><dd>{entries.filter(e=>e.status==='completed').length}</dd></div>
+  </dl>
+}
+
 function Events({ base,program }: {base:string;program?:Program}) {
+  const [query,setQuery]=useState('')
+  const [creating,setCreating] = useState(false)
   const [after,setAfter] = useState<string>()
   const [editing,setEditing] = useState('')
   const [committee,setCommittee] = useState('')
@@ -98,30 +146,43 @@ function Events({ base,program }: {base:string;program?:Program}) {
   if (after) params.set('after',after)
   const endpoint = base + '/events'
   const {page,loading,error,refresh} = useOfficePage(endpoint + '?' + params,poraEventsPage)
-  function move(cursor?: string) { setAfter(cursor); setEditing(''); setCommittee(''); setMap(''); refresh() }
-  return <section aria-label="Event administratif">
-    <div className="agenda-heading">
-      <h3 className="font-semibold">{program ? 'Event · ' + program.name : 'Event administratif'}</h3>
-      <div className="agenda-actions">
-        <button type="button" disabled={loading} onClick={() => move()}>Perbarui event</button>
+  const term=searchTerm(query)
+  const visible=page?.entries.filter(item=>matches(term,item.name,item.programName,item.venue))??[]
+  function move(cursor?: string) { setAfter(cursor); setEditing(''); setCommittee(''); setReport(''); setMap(''); refresh() }
+  return <section className="pora-stream" aria-label="Event administratif">
+    <div className="native-ops-toolbar">
+      <h3>{program ? program.name : 'Event administratif'}</h3>
+      <div className="native-ops-toolbar">
+        {page?.canManage&&program&&isOpen(program.status)&&<button type="button" className="agenda-primary" onClick={()=>setCreating(true)}>Buat event</button>}
+        <button type="button" disabled={loading} onClick={() => move()}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Perbarui event</span></button>
         {page && <button type="button" aria-expanded={map === 'all'} onClick={() => setMap(map === 'all' ? '' : 'all')}>
           {map === 'all' ? 'Tutup peta administratif' : 'Buka peta administratif'}
         </button>}
       </div>
     </div>
-    {error && <p role="alert">{error}</p>}
-    {loading && <p role="status">Memuat event…</p>}
+    {error&&<DeskState kind="error" title="Daftar event belum tersedia" detail={error} action="Coba lagi" onAction={refresh}/>}
+    {loading&&<DeskState kind="loading" title="Memuat event…"/>}
     {!loading && page && <>
-      {map === 'all' && <Suspense fallback={<p role="status">Memuat peta…</p>}><PoraMap events={page.entries} /></Suspense>}
+      <PoraCounts kind="Event" entries={page.entries}/>
+      <PoraSearch kind="event" value={query} onChange={setQuery} visible={visible.length} total={page.entries.length}/>
+      <NativeSheet open={map==='all'} title="Peta kegiatan PORA" eyebrow="PORA Office" onClose={()=>setMap('')}>
+        <Suspense fallback={<DeskState kind="loading" title="Memuat peta…"/>}><PoraMap events={page.entries}/></Suspense>
+      </NativeSheet>
       {page.canManage && (program && isOpen(program.status) ?
-        <EventEditor endpoint={endpoint} programId={program.id} onSaved={() => move()} />
+        <>
+          <NativeSheet open={creating} title="Buat event" onClose={()=>setCreating(false)}>
+            <EventEditor endpoint={endpoint} programId={program.id} onSaved={() => {setCreating(false);move()}} />
+          </NativeSheet>
+        </>
         : !program && <p>Pilih program untuk membuat event.</p>)}
-      <ul className="agenda-list">
-        {page.entries.length === 0 && <li>Belum ada event administratif pada cakupan ini.</li>}
-        {page.entries.map((item) => <li key={item.id} className="agenda-item">
+      <ul className="agenda-list native-ops-list">
+        {page.entries.length === 0 && <li><DeskState kind="empty" title="Belum ada event administratif pada cakupan ini."/></li>}
+        {page.entries.length>0&&visible.length===0&&<li><DeskState kind="empty" title="Tidak ada event yang cocok pada halaman ini."/></li>}
+        {visible.map((item) => <li key={item.id} className="agenda-item">
           <div className="w-full">
-            <h4 className="font-semibold">{item.name}</h4>
-            <p>{item.programName} · {statuses[item.status]}</p>
+            <div className="native-ops-event-title"><span className="native-ops-icon"><OfficeIcon name="calendar"/></span>
+              <div><h4 className="font-semibold">{item.name}</h4><p>{item.programName} · {statuses[item.status]}</p></div>
+            </div>
             <p><time dateTime={item.startsAt}>{dateTime.format(new Date(item.startsAt))}</time> – <time dateTime={item.endsAt}>{dateTime.format(new Date(item.endsAt))}</time></p>
             {item.venue && <p>{item.venue}</p>}
             {item.description && <p className="agenda-notes">{item.description}</p>}
@@ -136,11 +197,18 @@ function Events({ base,program }: {base:string;program?:Program}) {
                 {map === item.id ? 'Tutup peta lokasi' : 'Lihat peta lokasi'}
               </button>}
             </div>
-            {map === item.id && <Suspense fallback={<p role="status">Memuat peta…</p>}><PoraMap events={[item]} mini /></Suspense>}
-            {page.canManage && report === item.id && <PoraReport endpoint={endpoint + '/' + item.id + '/report'} />}
-            {committee === item.id && <PoraCommittee endpoint={endpoint + '/' + item.id + '/committee'} history={page.canManage && !isOpen(item.status)} />}
-            {editing === item.id && <EventEditor key={item.version} endpoint={endpoint + '/' + item.id} programId={item.programId} item={item}
-              onSaved={() => { setEditing(''); refresh() }} />}
+            <NativeSheet open={map===item.id} title="Lokasi event" eyebrow="PORA Office" description={item.name} onClose={()=>setMap('')}>
+              <Suspense fallback={<DeskState kind="loading" title="Memuat peta…"/>}><PoraMap events={[item]} mini/></Suspense>
+            </NativeSheet>
+            <NativeSheet open={page.canManage&&report===item.id} title="LPJ event" eyebrow="PORA Office" description={item.name} onClose={()=>setReport('')}>
+              <PoraReport endpoint={endpoint+'/'+item.id+'/report'}/>
+            </NativeSheet>
+            <NativeSheet open={committee===item.id} title="Kepanitiaan" eyebrow="PORA Office" description={item.name} onClose={()=>setCommittee('')}>
+              <PoraCommittee endpoint={endpoint+'/'+item.id+'/committee'} history={page.canManage&&!isOpen(item.status)}/>
+            </NativeSheet>
+            <NativeSheet open={editing===item.id} title="Ubah event" eyebrow="PORA Office" description={item.name} onClose={()=>setEditing('')}>
+              <EventEditor key={item.version} endpoint={endpoint+'/'+item.id} programId={item.programId} item={item} onSaved={()=>{setEditing('');refresh()}}/>
+            </NativeSheet>
           </div>
         </li>)}
       </ul>
@@ -200,8 +268,8 @@ function ProgramEditor({ endpoint,item,onSaved }: { endpoint:string;item?:Progra
     if (!result.success) { setError('Isi nama dan rincian program yang valid.');return }
     if (await save(result.data) && !item) { form.reset();setId(crypto.randomUUID()) }
   }
-  return <form className="agenda-editor" onSubmit={submit}>
-    <h3>{item ? 'Ubah program' : 'Buat program'}</h3>
+  return <form className="agenda-editor native-ops-form" onSubmit={submit}>
+    {item && <h3>Ubah program</h3>}
     <fieldset disabled={busy} className="agenda-fields">
       <label className="agenda-span">Nama program<input name="name" required maxLength={160} defaultValue={item?.name} /></label>
       <label className="agenda-span">Rincian program<textarea name="description" maxLength={2000} rows={3} defaultValue={item?.description} /></label>
@@ -235,8 +303,8 @@ function EventEditor({ endpoint,programId,item,onSaved }: {endpoint:string;progr
     if (!result.success) { setError('Isi nama event dan waktu selesai setelah waktu mulai.');return }
     if (await save(result.data) && !item) { form.reset();setId(crypto.randomUUID()) }
   }
-  return <form className="agenda-editor" onSubmit={submit}>
-    <h3>{item ? 'Ubah event' : 'Buat event'}</h3>
+  return <form className="agenda-editor native-ops-form" onSubmit={submit}>
+    {item && <h3>Ubah event</h3>}
     <fieldset disabled={busy} className="agenda-fields">
       <label className="agenda-span">Nama event<input name="name" required maxLength={160} defaultValue={item?.name} /></label>
       <label>Mulai (waktu perangkat)<input name="startsAt" type="datetime-local" step="0.001" required defaultValue={localValue(item?.startsAt)} /></label>

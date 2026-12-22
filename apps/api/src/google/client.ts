@@ -1,6 +1,13 @@
 import { googleCalendarOption, googleCalendarId } from '@ayn/contracts'
 import type { WorkerBindings } from '../env'
+import { POSTGRES_STAGING_ORIGIN } from '../postgres-staging-origin'
 import { pkceChallenge } from './crypto'
+import { validGoogleCalendarPin } from './calendar-pin'
+import { readTimedGoogleOccurrences } from './recurrence'
+import { DateOccurrenceError, readAllDayGoogleOccurrences } from './date-occurrences'
+import { discoverGoogleSeries } from './series-discovery'
+
+export const googleRequestTimeoutMs = 7_000
 
 export const scopes = [
   'openid',
@@ -11,14 +18,17 @@ export const scopes = [
 
 export function googleSettings(bindings: WorkerBindings, origin: string) {
   const { GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: secret,
-    GOOGLE_REDIRECT_URI: redirect, GOOGLE_TOKEN_KEY: tokenKey } = bindings
+    GOOGLE_REDIRECT_URI: redirect, GOOGLE_TOKEN_KEY: tokenKey, GOOGLE_ALLOWED_CALENDAR_ID: allowedCalendarId } = bindings
   if (!clientId || !secret || !redirect || !tokenKey || !/^[A-Za-z0-9_-]{43}$/.test(tokenKey)) return
   const expected = new URL('/', origin)
+  const stagingEnabled = bindings.ENABLE_POSTGRES_STAGING_GOOGLE === 'true'
+  if (expected.origin === POSTGRES_STAGING_ORIGIN && !stagingEnabled) return
+  if ((allowedCalendarId !== undefined || stagingEnabled) && !validGoogleCalendarPin(allowedCalendarId)) return
   if (redirect !== expected.href) return
   if (expected.protocol !== 'https:'
     && !(bindings.APP_MODE === 'development'
       && expected.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(expected.hostname))) return
-  return { clientId, secret, redirect, tokenKey }
+  return { clientId, secret, redirect, tokenKey, ...(allowedCalendarId === undefined ? {} : { allowedCalendarId }) }
 }
 
 export type GoogleSettings = NonNullable<ReturnType<typeof googleSettings>>
@@ -54,10 +64,16 @@ async function checkQuota(response: Response) {
 export class GoogleSyncCursorExpired extends Error {}
 
 export function googleClient(settings: GoogleSettings, request: typeof fetch) {
+  const pin = settings.allowedCalendarId
+  const permittedCalendar = (id: string) => pin === undefined || pin === id
+  const requirePermittedCalendar = (id: string) => {
+    if (!permittedCalendar(id)) throw new GoogleProviderError('access_denied')
+  }
   const refreshed = new Map<string, { token: string; expiresAt: number }>()
 
   async function send(url: string, init: RequestInit = {}) {
-    const response = await request(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(7_000) })
+    const response = await request(url, { ...init, redirect: 'manual', signal: AbortSignal.timeout(googleRequestTimeoutMs) })
+    if (response.status >= 300 && response.status < 400) throw new GoogleProviderError('unavailable')
     await checkQuota(response)
     return response
   }
@@ -119,6 +135,38 @@ export function googleClient(settings: GoogleSettings, request: typeof fetch) {
     return method === 'DELETE' ? null : await response.json() as GoogleEvent
   }
 
+  async function getOwned(refresh: string, id: string) {
+    if (!permittedCalendar(id)) return null
+    const access = await refreshAccess(refresh)
+    const response = await send(`${calendarApi}/${encodeURIComponent(id)}`, bearer(access))
+    if (response.status === 403 || response.status === 404) return null
+    if (!response.ok) throw new GoogleProviderError('unavailable')
+    const body = await response.json() as (Parameters<typeof option>[0] & { primary?: boolean }) | null
+    if (!body || (pin !== undefined && body.primary === true)) return null
+    const selected = option(body)
+    return selected?.id === id ? selected : null
+  }
+
+  async function pinnedReader(refresh:string,calendar:string,assertCurrentGrant:()=>Promise<void>){
+    requirePermittedCalendar(calendar)
+    if(!pin||!validGoogleCalendarPin(pin)||pin!==calendar)throw new GoogleProviderError('access_denied')
+    await assertCurrentGrant()
+    const verifiedCalendar=await getOwned(refresh,calendar)
+    if(!verifiedCalendar)throw new DateOccurrenceError('series_not_available')
+    await assertCurrentGrant()
+    const access=await refreshAccess(refresh)
+    return {
+      scope:{pinnedSecondaryCalendarId:pin,connectionCalendarId:calendar,verifiedCalendar},
+      async read(url:URL){
+        await assertCurrentGrant()
+        const response=await send(url.href,{method:'GET',...bearer(access)})
+        if(response.status===403||response.status===404||response.status===410)return undefined
+        if(!response.ok)throw new GoogleProviderError('unavailable')
+        return response.json().catch(()=>null)
+      },
+    }
+  }
+
   return {
     async authorizationUrl(state: string, verifier: string) {
       const url = new URL('https://accounts.google.com/o/oauth2/v2/auth')
@@ -148,6 +196,10 @@ export function googleClient(settings: GoogleSettings, request: typeof fetch) {
     },
 
     async list(refresh: string, after?: string) {
+      if (pin !== undefined) {
+        const selected = after ? null : await getOwned(refresh, pin)
+        return { calendars: selected ? [selected] : [], next: null }
+      }
       const access = await refreshAccess(refresh)
       const query = new URLSearchParams({ minAccessRole: 'owner', maxResults: '50' })
       if (after) query.set('pageToken', after)
@@ -160,16 +212,44 @@ export function googleClient(settings: GoogleSettings, request: typeof fetch) {
       }
     },
 
-    async getOwned(refresh: string, id: string) {
-      const access = await refreshAccess(refresh)
-      const response = await send(`${calendarApi}/${encodeURIComponent(id)}`, bearer(access))
-      if (response.status === 403 || response.status === 404) return null
-      if (!response.ok) throw new GoogleProviderError('unavailable')
-      const selected = option(await response.json())
-      return selected?.id === id ? selected : null
+    getOwned,
+
+    async timedOccurrences(refresh: string, calendar: string, window: {
+      seriesId: string; from: string; toExclusive: string
+    }, assertCurrentGrant: () => Promise<void>) {
+      requirePermittedCalendar(calendar)
+      if (!pin || !validGoogleCalendarPin(pin)) throw new GoogleProviderError('access_denied')
+      let access: string | undefined
+      return readTimedGoogleOccurrences({ ...window, pinnedSecondaryCalendarId: pin, connectionCalendarId: calendar }, async url => {
+        await assertCurrentGrant()
+        if (access === undefined) {
+          if (!await getOwned(refresh, calendar)) return undefined
+          await assertCurrentGrant()
+          access = await refreshAccess(refresh)
+        }
+        const response = await send(url.href, { method: 'GET', ...bearer(access) })
+        if (response.status === 403 || response.status === 404 || response.status === 410) return undefined
+        if (!response.ok) throw new GoogleProviderError('unavailable')
+        return response.json().catch(() => null)
+      })
+    },
+
+    async allDayOccurrences(refresh: string, calendar: string, window: {
+      seriesId: string; fromDate: string; toDateExclusive: string
+    }, assertCurrentGrant: () => Promise<void>) {
+      const owned=await pinnedReader(refresh,calendar,assertCurrentGrant)
+      return readAllDayGoogleOccurrences({...window,...owned.scope},owned.read)
+    },
+
+    async recurringSeries(refresh: string, calendar: string, window: {
+      fromDate: string; toDateExclusive: string
+    }, assertCurrentGrant: () => Promise<void>){
+      const owned=await pinnedReader(refresh,calendar,assertCurrentGrant)
+      return discoverGoogleSeries({...window,...owned.scope},owned.read)
     },
 
     async events(refresh: string, calendar: string) {
+      requirePermittedCalendar(calendar)
       const access = await refreshAccess(refresh)
       return {
         get: (id: string) => eventRequest(access, calendar, id, 'GET'),
@@ -180,22 +260,33 @@ export function googleClient(settings: GoogleSettings, request: typeof fetch) {
     },
 
     async changes(refresh: string, calendar: string, cursor: { sync_token: string | null; page_token: string | null }) {
+      requirePermittedCalendar(calendar)
       const access = await refreshAccess(refresh)
       const url = new URL(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendar)}/events`)
+      // Keep the field mask stable across full sync and delta pulls; opt-in only controls the app response.
+      const timingFields = pin === calendar ? 'dateTime,date' : 'dateTime'
       url.search = new URLSearchParams({
         maxResults: '40', showDeleted: 'true', singleEvents: 'false',
-        fields: 'items(id,etag,updated,status,visibility,eventType,summary,start(dateTime),end(dateTime),recurrence,recurringEventId,extendedProperties(private(aynLink,aynFingerprint))),nextPageToken,nextSyncToken',
+        fields: 'items(id,etag,updated,status,visibility,eventType,summary,start('+timingFields+'),end('+timingFields+'),recurrence,recurringEventId,extendedProperties(private(aynLink,aynFingerprint))),nextPageToken,nextSyncToken',
       }).toString()
       if (cursor.sync_token) url.searchParams.set('syncToken', cursor.sync_token)
       if (cursor.page_token) url.searchParams.set('pageToken', cursor.page_token)
       const response = await send(url.href, bearer(access))
       if (response.status === 410 && (cursor.sync_token || cursor.page_token)) throw new GoogleSyncCursorExpired()
       if (!response.ok) throw new GoogleProviderError('unavailable')
-      const page = await response.json() as { items?: unknown; nextPageToken?: unknown; nextSyncToken?: unknown }
+      const payload: unknown = await response.json().catch(() => null)
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new GoogleProviderError('unavailable')
+      const page = payload as { items?: unknown; nextPageToken?: unknown; nextSyncToken?: unknown }
       if ((page.items !== undefined && !Array.isArray(page.items)) || (Array.isArray(page.items) && page.items.length > 40)) {
         throw new GoogleProviderError('unavailable')
       }
       const validToken = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 4096
+      // A malformed explicit cursor is not an omitted cursor. Never finalize an
+      // ambiguous page: that could advance the sync token past unread changes.
+      if ((page.nextPageToken !== undefined && !validToken(page.nextPageToken))
+        || (page.nextSyncToken !== undefined && !validToken(page.nextSyncToken))) {
+        throw new GoogleProviderError('unavailable')
+      }
       const nextPage = validToken(page.nextPageToken) ? page.nextPageToken : null
       const nextSync = validToken(page.nextSyncToken) ? page.nextSyncToken : null
       if ((nextPage === null) === (nextSync === null)
@@ -224,10 +315,11 @@ export interface GoogleEvent {
   id?: string
   etag?: string
   summary?: string
-  start?: { dateTime?: string }
-  end?: { dateTime?: string }
+  start?: { dateTime?: string; date?: string }
+  end?: { dateTime?: string; date?: string }
   status?: string
   attendees?: unknown[]
+  attendeesOmitted?: boolean
   hangoutLink?: string
   extendedProperties?: { private?: Record<string, string> }
   conferenceData?: {

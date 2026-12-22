@@ -1,18 +1,33 @@
-import { API_V1, delegatedInvitationCreate, delegatedInvitationsQuery, delegatedMandateHandover, delegatedMandateRenewal, delegationId, delegationScopesQuery } from '@ayn/contracts'
+import { API_V1, delegatedHandoverContinuity, delegatedHandoverContinuityQuery, delegatedInvitationCreate, delegatedInvitationsQuery, delegatedMandateHandover, delegatedMandateRenewal, delegationId, delegationScopesQuery } from '@ayn/contracts'
+import type { DelegatedHandoverContinuity } from '@ayn/contracts'
 import { Hono } from 'hono'
+import { z } from 'zod'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
-import { accessAuth, sameOrigin } from './auth'
+import type {WorkerBindings} from '../env'
+import { accessIdentityAuth, requireD1, sameOrigin } from './auth'
 import type { AccessEnv, AccessVerifier } from './auth'
 import { createAccessVerifier } from './identity'
+import type { AccessIdentity } from './identity'
 import { delegationRepository } from './delegation-repository'
 
-type DelegationEnv = AccessEnv & { Variables: { delegation: ReturnType<typeof delegationRepository> } }
+type LegacyDelegationRepository = ReturnType<typeof delegationRepository>
+type DelegationRepository = Omit<LegacyDelegationRepository,'listMandates'> & {
+  listMandates(after?:string, includeSummary?:boolean): ReturnType<LegacyDelegationRepository['listMandates']>
+  handoverContinuity?(id: string, includePredecessor?: boolean): Promise<DelegatedHandoverContinuity | null>
+}
+type DelegationEnv = AccessEnv & { Variables: { delegation: DelegationRepository } }
 const base = `${API_V1}/access/delegation/:mandateId`
+const mandateListQuery=delegationScopesQuery.extend({includeSummary:z.literal('yes').optional()})
 
-export function delegationRoutes(verify: AccessVerifier = createAccessVerifier()) {
+type Repositories = (env:WorkerBindings,identity:AccessIdentity,hash:string,mandate:string)=>DelegationRepository
+
+export function delegationRoutes(
+  verify: AccessVerifier = createAccessVerifier(),
+  repository: Repositories = (env,identity,hash,mandate)=>delegationRepository(requireD1(env),identity,hash,mandate),
+) {
   const router = new Hono<DelegationEnv>()
-  const { session } = accessAuth(verify)
+  const { session } = accessIdentityAuth(verify)
 
   const authorize = createMiddleware<DelegationEnv>(async (context, next) => {
     if (context.req.method !== 'GET' && !sameOrigin(context)) {
@@ -22,7 +37,7 @@ export function delegationRoutes(verify: AccessVerifier = createAccessVerifier()
     if (!access) return context.json({ error: { code: 'unauthorized' } }, 401)
     const mandate = delegationId.safeParse(context.req.param('mandateId'))
     if (!mandate.success) return context.json({ error: { code: 'invalid_request' } }, 400)
-    context.set('delegation', delegationRepository(access.db, access.identity, access.idHash, mandate.data))
+    context.set('delegation', repository(context.env, access.identity, access.idHash, mandate.data))
     await next()
   })
 
@@ -67,11 +82,35 @@ export function delegationRoutes(verify: AccessVerifier = createAccessVerifier()
       : context.json({ error: { code: 'not_found' } }, 404)
   })
 
-  router.get(`${base}/mandates`, authorize, async (context) => {
-    const page = delegationScopesQuery.safeParse(context.req.query())
-    if (!page.success) return context.json({ error: { code: 'invalid_request' } }, 400)
-    const mandates = await context.var.delegation.listMandates(page.data.after)
-    return mandates ? context.json(mandates) : context.json({ error: { code: 'not_found' } }, 404)
+  // Retained history does not grant a new live access path. D1 has no continuity adapter.
+  router.get(`${base}/invitations/:invitationId/continuity`, async (context, next) => {
+    context.header('Cache-Control', 'no-store')
+    await next()
+  }, authorize, async (context) => {
+    const invitation = delegationId.safeParse(context.req.param('invitationId'))
+    const params = new URL(context.req.url).searchParams
+    const query = delegatedHandoverContinuityQuery.safeParse(context.req.query())
+    if (!invitation.success || !query.success || params.getAll('includePredecessor').length > 1) {
+      return context.json({ error: { code: 'invalid_request' } }, 400)
+    }
+    const result = await context.var.delegation.handoverContinuity?.(invitation.data, query.data.includePredecessor === 'yes')
+    return result ? context.json(delegatedHandoverContinuity.parse(result))
+      : context.json({ error: { code: 'not_found' } }, 404)
+  })
+
+  router.get(`${base}/mandates`, async (context, next) => {
+    context.header('Cache-Control', 'no-store')
+    await next()
+  }, authorize, async (context) => {
+    const params = new URL(context.req.url).searchParams
+    const query = Object.fromEntries(params)
+    const page = mandateListQuery.safeParse(query)
+    if (!page.success || params.size !== Object.keys(query).length) return context.json({ error: { code: 'invalid_request' } }, 400)
+    const includeSummary=page.data.includeSummary==='yes'
+    const mandates = await context.var.delegation.listMandates(page.data.after,includeSummary)
+    if (!mandates) return context.json({ error: { code: 'not_found' } }, 404)
+    const {entries,next,summary}=mandates
+    return context.json({entries,next,...(includeSummary&&summary?{summary}:{})})
   })
 
   router.patch(`${base}/mandates/:childId`, authorize, limit, async (context) => {

@@ -1,0 +1,21 @@
+import {expect,test} from '@playwright/test'
+
+test('logo sumber asli menyatu dengan header gelap dan tetap asli pada tema terang',async({page},info)=>{
+  await page.setViewportSize(info.project.name==='mobile'?{width:390,height:844}:{width:1440,height:1000})
+  await page.emulateMedia({colorScheme:'dark'})
+  await page.goto('/')
+  const logo=page.getByAltText('Adiyoga Nusyirwan',{exact:true})
+  const header=page.locator('.header-content')
+  await expect(logo).toHaveAttribute('src','/brand/adiyoga-nusjirwan-compact.webp')
+  await expect.poll(()=>logo.evaluate(img=>(img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+  await expect(logo).toHaveCSS('mix-blend-mode','screen')
+  await expect(logo).toHaveCSS('background-color','rgba(0, 0, 0, 0)')
+  const box=await logo.boundingBox()
+  const frame=await header.boundingBox()
+  if(!box||!frame)throw Error('Missing header dimensions')
+  await page.screenshot({clip:{x:box.x-6,y:frame.y,width:190,height:frame.height},path:info.outputPath('logo-gelap.png'),animations:'disabled'})
+  await page.emulateMedia({colorScheme:'light'})
+  await expect(logo).toHaveCSS('mix-blend-mode','normal')
+  await expect(logo).toHaveCSS('filter','none')
+  await page.screenshot({clip:{x:box.x-6,y:frame.y,width:190,height:frame.height},path:info.outputPath('logo-terang.png'),animations:'disabled'})
+})

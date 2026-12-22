@@ -1,0 +1,33 @@
+# Review bukti Codex dan jalur backup dari HP
+
+**20 Desember 2026 WIB. Staging tetap 3e206fe; kandidat b435310 HOLD; production NO-GO.** Tidak ada perubahan aplikasi, skema, Storage, Cloudflare Access, atau Rekhastha. Bukti ini tidak mengubah skor penerimaan 58,5/85.
+
+## Hasil review Codex
+
+[Checkpoint 7d7b4c9](https://github.com/tilusolusindo-code/ayn-office/commit/7d7b4c96f037963981a1a993f8403b84cfadad9d) menambah runbook operator dan smoke test format custom PostgreSQL 17.12. Skrip yang direview memang menjalankan dua kontainer berbeda tanpa jaringan/port, mengalirkan dump custom terenkripsi, memulihkan ke kontainer kedua, membandingkan digest/baris/sequence/owner/ACL dan RLS, dan menuntut dua baris bagi pembaca fixture serta nol bagi role luar. Ini bukti sintetik yang sah dari Codex; tidak dijalankan ulang. Tidak mencakup backup sumber, kewenangan terminal, unduhan objek privat, restore aktual, atau login runtime. Catatan digest image yang diuji dicatat di runbook Codex; skrip memakai tag lokal `--pull never`, sehingga reproduksi ke depan perlu memastikan image yang dipakai sama, bukan menganggap tag saja sebagai pin.
+
+## Jalur dan keputusan
+
+- **Hyperdrive saat ini:** metadata Cloudflare mengonfirmasi origin langsung AYN Office port 5432, login `ayn_app_staging`. Binding diberikan kepada Worker dan memakai transaction pooling; grant aplikasi tidak sama dengan akses ekspor lengkap. Ia tetap relevan untuk verifikasi login runtime setelah backup, bukan pengganti terminal `pg_dump`. Jangan menambah izin, membuat Worker relay, atau menaruh kredensial backup di Worker.
+- **Konektor Supabase:** dapat membaca metadata melalui HTTPS dan menjadi alat verifikasi katalog. Kewenangan SQL konektor tidak memberi DSN ke terminal atau akses unduh byte Storage. Dump SQL saja tidak mencadangkan konten Storage. Terminal Codex belum mencapai kandidat Session Pooler, dan terminal Dot mendapat kegagalan resolusi DNS untuk origin langsung yang telah diverifikasi. Tidak ada percobaan autentikasi. Kegagalan terminal bukan klaim bahwa jalur dari HP atau seluruh layanan Supabase mati.
+- **Token database Supabase:** fitur preview tidak mengatasi jaringan atau akses Storage. Dokumentasi menyatakan perubahan aktivasi memutus sesi melalui shared pooler. Tidak diaktifkan. Jangan merotasi kata sandi, menambah akses publik/S3 key, atau membeli IPv4/layanan untuk melewati blocker.
+- **Jalur Rp0 yang dipilih:** browser pemilik di Android untuk Storage, dan terminal tepercaya yang bisa menjangkau Session Pooler untuk dump. Android bisa dipakai sebagai terminal kandidat, tetapi koneksi dan toolchain PostgreSQL 17 di perangkat harus diuji terlebih dulu. Browser saja tidak menggantikan `pg_dump`. Login Google pribadi tidak perlu dibagikan.
+
+## Uji endpoint yang dikonfirmasi pemilik · 17.10 WIB
+
+Pemilik mengonfirmasi Session Pooler `aws-1-ap-southeast-1.pooler.supabase.com:5432` di dashboard. Tes dari terminal cloud Dot gagal pada resolver lokal. Jawaban DNS publik melalui HTTPS berhasil mengembalikan tiga record IPv4; koneksi PostgreSQL/TLS ke ketiganya, tetap memakai nama host untuk validasi sertifikat, berhenti pada `Network is unreachable` sebelum handshake. Ini bukti keterbatasan jalur terminal, bukan kegagalan sandi, penolakan dari PostgreSQL, atau gangguan Supabase yang terkonfirmasi. Tidak ada login, file dibaca, backup dibuat atau perubahan konfigurasi.
+
+**Tidak perlu mengecek ulang menu Connect.** Tes berikutnya cukup dari terminal yang tepercaya di Android (tanpa kredensial). Jangan mengunduh Storage untuk paket backup sampai rute database berhasil agar keduanya bisa diambil selama jendela yang sama.
+
+## Konfirmasi Android · 17.27 WIB
+
+Pemilik sudah menguji dan mendapat **TCP OK** untuk Session Pooler 5432. Jangan ulang tes TCP awal. Termux Google Play 2026.10.09 belum memiliki OpenSSL dan verifikasi repositori gagal. Pastikan waktu Android benar, gunakan repositori bawaan distribusi APK yang resmi; bila kegagalan APT bertahan, selamatkan data privat lalu pindah ke Termux resmi F-Droid jika dapat. Jangan mencampur keturunan APK/keyring, mengubah verifikasi tanda tangan atau sertifikat. Klien yang disiapkan adalah PostgreSQL 17 Debian Trixie via PRoot; lanjutkan hanya setelah TLS hostname lulus dan masukkan sandi melalui prompt. [Dokumentasi instalasi Termux](https://github.com/termux/termux-app#installation) · [Klien 17 Debian](https://packages.debian.org/trixie/postgresql-client-17) · [TLS Supabase](https://supabase.com/docs/guides/database/psql). Backup aktual tetap belum tersedia.
+
+## Langkah operator dari Android
+
+1. Buka [proyek AYN Office](https://supabase.com/dashboard/project/nscbitmsewmixfcojaka) di browser sendiri, **Connect → Session pooler**. Siapkan **host dan port saja** untuk tes; bukan password, DSN lengkap, token atau API key. Jika meneruskan informasi ke Dot, cukup host/port yang ditampilkan.
+2. Dari terminal Android tepercaya, uji TLS tanpa kredensial, menggunakan host/port yang disalin. Contoh Termux bila sudah terpasang: `pkg install openssl-tool`, lalu `timeout 12 openssl s_client -starttls postgres -connect "HOST:PORT" -servername "HOST" -verify_hostname "HOST" -verify_return_error -brief </dev/null`. Ganti HOST dengan `aws-1-ap-southeast-1.pooler.supabase.com` dan PORT dengan `5432`. Bila CA tidak cocok, berhenti dan gunakan CA proyek yang sesuai; jangan menurunkan verifikasi TLS. Hasil tersambung hanya menguji rute dan TLS, bukan hak dump.
+3. Di [Storage AYN Office](https://supabase.com/dashboard/project/nscbitmsewmixfcojaka/storage/buckets/ayn-office-private), pastikan bucket `ayn-office-private` dan cocokkan hitungan objek (terakhir 1). Setelah rute DB siap dan jendela tanpa penulisan disepakati, gunakan Download pada dashboard milik sendiri, simpan byte di penyimpanan privat terenkripsi, dan catat hash/ukuran pada manifest privat. Jangan memakai link publik/signature untuk diteruskan. Jangan kirim file atau kredensial ke chat/Git.
+4. Baru lanjutkan runbook backup aktual: `pg_dump` 17 lewat Session Pooler TLS, ekspor cakupan aplikasi dan metadata izin yang dibutuhkan, pulihkan ke kelolaan terisolasi dan cocokkan isi/skema/akses/objek. Jangan restore ke sumber. Jadikan [handoff promosi](STAGING_PROMOTION_HANDOFF.md) sebagai urutan keputusan setelah kedua salinan terbukti bisa dipulihkan.
+
+Referensi: [Cloudflare Hyperdrive pooling](https://developers.cloudflare.com/hyperdrive/concepts/connection-pooling/), [Supabase koneksi PostgreSQL](https://supabase.com/docs/guides/database/connecting-to-postgres), [Supabase unduhan objek](https://supabase.com/docs/guides/storage/management/download-objects), [Supabase database token access](https://supabase.com/docs/guides/platform/database-token-access).

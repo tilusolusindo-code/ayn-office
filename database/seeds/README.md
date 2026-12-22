@@ -1,3 +1,3 @@
-# seeds
+# Seed sintetis AYN Office
 
-Paket seed sintetis terisolasi. Implementasi mengikuti milestone terkait.
+Jalankan `pnpm demo:local plan` sebelum seed. Implementasi dan fixture deklaratif berada di `database/demo/`. Lihat [pengelola demo dan latihan pemulihan](../../docs/DEMO_DATA.md).

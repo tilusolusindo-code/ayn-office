@@ -1,0 +1,26 @@
+# UAT fisik Android dan iPhone 11 · 20 Desember 2026, 09.40 WIB
+
+**Identifikasi build.** Metadata Cloudflare menunjukkan `46203105a035952b80b93731380a94c543f95ce3` aktif 100% sejak 09.26.50 WIB (versi Worker `068345d6-4d86-4915-bc30-b55a23503051`), didahului `7019cfb` sejak 09.18.48 WIB. Perbandingan PORA–Agenda, draf tindak lanjut dan pembukaan detail dari Laporan Eksekutif cocok dengan fitur `4620310` yang dilaporkan pada iPhone. Ini identifikasi kuat berdasarkan fitur dan waktu, bukan pembacaan versi dari perangkat. Android tidak melaporkan indikator unik versi; build di layar Android belum dapat disahkan hanya dari versi live atau parameter URL. Data pribadi tidak disalin.
+
+| Perangkat | Lulus sesuai laporan pemilik | Tetap terbuka |
+| --- | --- | --- |
+| Android | Scroll formulir hingga Simpan tanpa menutup keyboard; Tugas saya menunjukkan 0 aktif; tanggal/waktu Notifikasi rapi. | Bar navigasi OS merah; indikator kalender perlu dicocokkan dengan daftar agenda aktif dan batas hari WIB. |
+| iPhone 11 | Safe area atas, navigasi bawah, dark mode; komparasi PORA–Agenda; Laporan Eksekutif; draf tindak lanjut dibuka dengan judul otomatis; detail Persetujuan bisa dibuka dari laporan. | Overrun tanggal laporan/tenggat; ketebalan teks; outline merah; posisi ikon tambah; kepadatan baris persetujuan; teks cakupan, WIB dan refresh. |
+| Aksi | Instalasi PWA dan Storage sebelumnya sudah lulus. | Penyimpanan tugas dan pemberian keputusan tidak diuji ulang dalam sesi ini; tidak dihitung sebagai bukti fisik baru. |
+
+**Retest terfokus berikutnya:** catat kode dari Profil dan pengaturan → Keamanan dan bantuan pada build yang sudah menampilkan label. Android: bandingkan bar di Chrome biasa dan ikon PWA tanpa instal ulang; kalender: satu hari dengan agenda aktif, satu hari kosong, dan satu agenda yang berakhir tepat 00.00 WIB bila ada fixture. iPhone: cek kedua field tanggal, fokus saat navigasi/keyboard, ikon, baris panjang dan tipografi dengan pengaturan aksesibilitas pribadi tetap dihormati. Bar OS, efek Bold Text, dan keputusan Kalender pada data staging tidak disimpulkan dari pengujian browser desktop.
+
+[Daftar tindakan manual V1–V3](V1_V3_MANUAL_GATES.md). Production NO-GO.
+
+## Pemeriksaan lanjutan
+
+- Bulan Desember 2026, filter **Ruang kerja**: query terbatas baca-saja pada satu workspace sintetis di PostgreSQL staging menemukan 19 Desember (1 agenda aktif) dan 20 Desember (2 agenda aktif); 29 tanggal lain tidak punya agenda kantor aktif. Tidak ada judul, catatan, atau agenda pribadi yang diambil. Angka bisa berubah bila fixture diubah.
+- Browser mereproduksi akar masalah: indikator dengan `data-agenda=false` memiliki warna merah hasil aturan CSS umum (`rgb(185, 28, 28)`). Koreksi membatasi indikator berwarna hanya pada hari aktif dan menguji warna CSS, bukan hanya atribut. Tanggal luar bulan menyatakan perlu dibuka untuk memuat jadwal.
+- Aplikasi memakai metadata grafit/putih, tetapi warna bar Android yang terpasang masih perlu verifikasi fisik. [Chromium](https://chromium.googlesource.com/chromium/src/%2B/refs/heads/main/chrome/android/java/src/org/chromium/chrome/browser/customtabs/BaseCustomTabActivity.java) membedakan pengaturan bar oleh Chrome/WebAPK; [panduan pembaruan manifest](https://web.dev/articles/manifest-updates) menjelaskan kapan perubahan sampai ke aplikasi terpasang. Tidak ada perubahan keamanan atau instruksi instal ulang.
+- Ketebalan judul/row hanya disesuaikan di modul internal pada layar kecil. Tidak mematikan zoom, pengaturan [Bold Text iOS](https://support.apple.com/guide/iphone/make-text-easier-to-read-iph3c076905a/ios), atau indikator fokus kontrol. WebKit lokal bukan pengganti setting iOS fisik.
+
+## UAT Android PWA · Analytics Agenda 11.05 WIB
+
+20 Desember 2026, 11.05 WIB: pemilik menguji PWA Android sambil login dengan mandat Pimpinan pada UAT kandidat staging `3e206fe` (label build di HP tidak dilaporkan terpisah). Laporan Eksekutif tampil; harian 20 Desember = 2, bulanan Desember = 2, kuartal IV = 2, tahunan 2026 = 2. Dark mode dan filter periode berfungsi. Ini bukti positif fisik atas skenario/pengguna tersebut; bukan uji iPhone, mandat PA/lintas workspace, pesan gagal, jumlah bucket, fokus keyboard, atau hasil snapshot terjadwal.
+
+Jangan ulangi pemeriksaan ini, instalasi PWA, atau Storage tanpa dampak regresi. Analytics yang dilihat merupakan ringkasan Agenda kantor pada staging, bukan Annual Executive Report atau publikasi snapshot otomatis.

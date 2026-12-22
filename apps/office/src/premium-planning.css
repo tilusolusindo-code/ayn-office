@@ -1,0 +1,83 @@
+/* A single flat feed for decisions and work, with scope and actions outside the list. */
+.workspace-content .premium-queue {gap:10px}
+.premium-queue .queue-title {display:flex;align-items:center;min-inline-size:0}
+.premium-queue .queue-title h2 {font-size:clamp(1.5rem,4vw,2.1rem);font-weight:780;letter-spacing:-.042em;line-height:1.12}
+.premium-queue .approval-workspace {gap:8px}
+.premium-queue .queue-scope {display:flex;align-items:center;gap:6px;min-inline-size:0;max-inline-size:min(100%,30rem);color:var(--desk-muted)}
+.premium-queue .queue-scope svg {block-size:15px;inline-size:15px;flex:none}
+.premium-queue .queue-scope select {border:0;background:transparent;min-inline-size:0;max-inline-size:100%;padding-inline:2px 8px;min-block-size:44px;color:var(--desk-muted);font-size:.85rem}
+.premium-queue .queue-history-scope {margin-block-start:-4px}
+.queue-tools {display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;min-inline-size:0;gap:5px 10px;margin-block:4px 8px}
+.queue-segments,.queue-actions,.queue-footer {display:flex;align-items:center;flex-wrap:wrap;min-inline-size:0;gap:4px}
+.premium-queue button:is(.queue-quiet,.queue-main-action),.premium-queue .queue-segments button {min-block-size:44px;max-inline-size:100%}
+.premium-queue .queue-segments {gap:0;padding:0;background:var(--desk-subtle);border-radius:11px}
+.premium-queue .queue-segments button {border:0;padding:0 10px;border-radius:10px;background:transparent;color:var(--desk-muted);font-size:.82rem}
+.premium-queue .queue-segments button[aria-pressed=true] {background:var(--desk-surface);color:var(--desk-ink);box-shadow:inset 0 0 0 1px var(--desk-line);font-weight:720}
+.premium-queue .queue-main-action {display:flex;align-items:center;gap:6px;padding-inline:11px;border:0;border-radius:11px;font-size:.83rem}
+.queue-main-action span {font-size:1.2rem;line-height:1}
+.premium-queue button.queue-quiet {border:0;background:transparent;color:var(--desk-muted);padding-inline:9px;font-size:.81rem}
+.premium-queue button.queue-quiet:hover,.premium-queue button.queue-quiet[data-on=true] {background:var(--desk-subtle);color:var(--desk-ink)}
+.premium-queue button.queue-return {color:var(--desk-accent)}
+.premium-queue button.queue-icon {display:grid;place-items:center;min-inline-size:44px;padding:0}
+.premium-queue .queue-icon svg {inline-size:18px;block-size:18px}
+.queue-list {min-inline-size:0}
+.queue-find {display:flex;align-items:center;gap:6px;margin-block:3px 5px}
+.premium-queue .queue-search {display:flex;align-items:center;gap:5px;min-inline-size:0;inline-size:min(100%,28rem);padding-inline:9px;background:var(--desk-subtle);border-radius:10px;color:var(--desk-muted)}
+.queue-search svg {inline-size:16px;block-size:16px;flex:none}
+.premium-queue .queue-search input {min-inline-size:0;inline-size:100%;min-block-size:44px;padding:0 2px;border:0;background:transparent;color:var(--desk-ink);font-size:1rem}
+.queue-counts {padding:4px 0 6px;font-size:.8rem;color:var(--desk-muted)}
+.queue-counts strong {font-weight:700}
+.queue-counts strong[data-alert] {color:var(--desk-accent)}
+.queue-group {min-inline-size:0;margin-block-start:8px}
+.premium-queue .queue-group h3 {display:flex;align-items:center;gap:7px;margin:0;padding:6px 5px;background:var(--desk-subtle);color:var(--desk-muted);font-weight:700;font-size:.77rem;border-radius:6px}
+.queue-group h3 span {font-variant-numeric:tabular-nums}
+.queue-group ul {margin:0;padding:0;list-style:none;min-inline-size:0}
+.queue-group li+li {border-block-start:1px solid var(--desk-line)}
+.premium-queue button.queue-record {display:grid;grid-template-columns:15px minmax(0,1fr) minmax(0,auto);align-items:center;gap:2px 9px;inline-size:100%;min-inline-size:0;min-block-size:54px;border:0;border-radius:7px;background:transparent;color:var(--desk-ink);padding:6px 5px;text-align:start;font-weight:normal}
+.premium-queue button.queue-record:where(:hover,[aria-expanded=true]) {background:var(--desk-subtle)}
+.queue-status {display:block;box-sizing:border-box;inline-size:12px;block-size:12px;margin-inline-start:2px;border:1.5px solid var(--desk-muted);border-radius:50%;color:var(--desk-muted)}
+.queue-status[data-status=in_progress] {border-color:var(--desk-accent);background:linear-gradient(90deg,var(--desk-accent) 50%,transparent 50%)}
+.queue-status:is([data-status=submitted],[data-status=pending]) {border-color:var(--desk-accent);box-shadow:inset 0 0 0 2px var(--desk-paper);background:var(--desk-accent)}
+.queue-status:is([data-status=completed],[data-status=approved]) {position:relative;border-color:var(--desk-muted)}
+.queue-status:is([data-status=completed],[data-status=approved])::after {position:absolute;content:"";inline-size:5px;block-size:3px;inset:2px 0 0 2px;border-inline-start:1px solid currentColor;border-block-end:1px solid currentColor;transform:rotate(-45deg)}
+.queue-status[data-status=rejected] {border-color:var(--desk-accent);border-radius:3px}
+.queue-record-copy,.queue-record-end {display:grid;align-content:center;min-inline-size:0}
+.queue-record-copy strong {font-size:.92rem;line-height:1.23;font-weight:690;overflow-wrap:anywhere}
+.queue-record-copy small,.queue-record-end small,.queue-record-end time {display:block;color:var(--desk-muted);font-size:.75rem;line-height:1.25;overflow-wrap:anywhere}
+.queue-record-copy small {margin-block-start:3px}
+.queue-task-state::before {content:" · "}
+.queue-record-end {justify-items:end;gap:2px;white-space:normal;text-align:end;font-variant-numeric:tabular-nums}
+.queue-record-end time {max-inline-size:10em}
+.queue-review {color:var(--desk-muted);font-size:.76rem}
+.queue-review svg {inline-size:14px;block-size:14px}
+.queue-review[data-review=true] {color:var(--desk-accent);font-weight:740}
+.queue-footer {margin-block:4px 0}
+.premium-queue :is(.approval-decision,.approval-composer) {padding:10px 0 0;background:transparent;border:0;border-radius:0}
+.premium-queue .queue-approval-detail .approval-people {padding-block:10px;border-block:1px solid var(--desk-line)}
+.premium-queue .queue-detail-actions {margin-block:8px;gap:4px}
+@media(max-width:30rem){
+ .queue-record-end time {max-inline-size:7.1em}
+ .premium-queue .queue-task-record {align-items:start}
+ .queue-task-record .queue-status {margin-block-start:4px}
+ .queue-task-record .queue-task-state {display:block}
+ .queue-task-state::before {content:none}
+}
+
+/* Names and titles remain legible even when a validated email is the only identity. */
+.premium-queue .queue-person,
+.premium-queue .workspace-detail :is(.detail-heading h3,.agenda-notes,.approval-notes) {min-inline-size:0;overflow-wrap:anywhere}
+.premium-queue .queue-record-copy :is(strong,small) {text-wrap:pretty}
+.premium-queue .approval-people > div {flex:1 1 13rem;min-inline-size:0}
+.premium-queue .approval-people dt {font-weight:680}
+.premium-queue .queue-notice {margin:0;padding:6px 0;font-size:.82rem;color:var(--desk-muted);overflow-wrap:anywhere}
+@media(max-width:25rem){
+ .premium-queue button.queue-record {column-gap:6px;padding-inline:4px}
+ .premium-queue .queue-record-end time {max-inline-size:6.4em}
+}
+
+.queue-team-tools .queue-actions:empty {display:none}
+.queue-team-tools .queue-main-action {white-space:nowrap}
+.queue-team-tools .queue-main-action svg,.premium-queue .queue-refresh svg {inline-size:16px;block-size:16px;flex:none}
+.premium-queue .queue-team-find .queue-search {flex:1 1 auto;inline-size:auto;max-inline-size:28rem}
+.premium-queue .queue-team-find button.queue-icon {flex:none}
+.premium-queue button.queue-refresh {display:inline-flex;align-items:center;gap:5px}

@@ -1,14 +1,17 @@
-import type { D1Database } from '@cloudflare/workers-types'
 import { opaqueToken } from '../access/repository'
 import type { WorkerBindings } from '../env'
-import { GoogleEventConflict, GoogleProviderError, googleClient, googleSettings } from '../google/client'
+import { GoogleEventConflict, GoogleProviderError, googleClient, googleRequestTimeoutMs, googleSettings } from '../google/client'
 import type { GoogleEvent, GoogleSettings } from '../google/client'
-import { agendaFingerprint, supportedAgendaShape } from '../google/agenda-fingerprint'
+import { agendaFingerprint, isTimedAgendaShape, supportedAgendaShape } from '../google/agenda-fingerprint'
 import { googleTokenVault } from '../google/crypto'
 import { agendaSyncJobs } from './repository'
 import type { SyncJob } from './repository'
 
+// SQL clocks are second-granular. Leave one extra second beyond the request budget.
+const minimumMutationLeaseSeconds = Math.ceil(googleRequestTimeoutMs / 1000) + 1
+
 const noMeet = { meet: 'none' as const, url: null }
+const hasParticipants = (event: GoogleEvent) => Boolean(event.attendees?.length) || event.attendeesOmitted === true
 
 function meeting(event: GoogleEvent, requested: boolean) {
   if (!requested) return noMeet
@@ -33,13 +36,13 @@ async function push(
     const marker = remote.extendedProperties?.private
     remoteFingerprint = await agendaFingerprint(remote)
     if (remote.id !== job.remote_id || !remote.etag || marker?.aynLink !== job.remote_id
-      || !supportedAgendaShape(remote)
+      || !supportedAgendaShape(remote) || !isTimedAgendaShape(remote)
       || (marker.aynFingerprint !== remoteFingerprint && job.accepted_fingerprint !== remoteFingerprint)) {
       throw new GoogleEventConflict()
     }
 
     if (job.status === 'cancelled') {
-      if (remote.attendees?.length) throw new GoogleEventConflict()
+      if (hasParticipants(remote)) throw new GoogleEventConflict()
       if (!await isCurrent()) return null
       await calendar.remove(job.remote_id, remote.etag)
       return { ...noMeet, clearAccepted: true }
@@ -60,6 +63,9 @@ async function push(
   if (remote && remoteFingerprint === desiredFingerprint) {
     return { ...meeting(remote, Boolean(job.request_meet)), clearAccepted: marker?.aynFingerprint === remoteFingerprint }
   }
+
+  // Timing/title writes can affect attendees even when Google sends no update email.
+  if (remote && hasParticipants(remote)) throw new GoogleEventConflict()
 
   desired.extendedProperties = { private: {
     ...marker,
@@ -82,10 +88,9 @@ async function push(
 }
 
 async function processAgendaSync(
-  db: D1Database, settings: GoogleSettings, client: ReturnType<typeof googleClient>,
+  jobs: ReturnType<typeof agendaSyncJobs>, settings: GoogleSettings, client: ReturnType<typeof googleClient>,
   target?: { workspace: string; agenda: string; subject: string },
 ) {
-  const jobs = agendaSyncJobs(db)
   const lease = opaqueToken()
   const claimed = await jobs.claim(lease, target)
   if (!claimed) return 'idle'
@@ -96,9 +101,15 @@ async function processAgendaSync(
     return 'processed'
   }
 
+  // Old queued jobs may reference a pre-pin calendar. Block the version without opening its token or retrying.
+  if (settings.allowedCalendarId !== undefined && settings.allowedCalendarId !== job.calendar_id) {
+    await jobs.release(remote, lease, { error: 'remote_conflict', blockedVersion: job.version })
+    return 'processed'
+  }
+
   try {
     const result = await push(job, settings, client, async () => {
-      const current = await jobs.load(remote, lease)
+      const current = await jobs.load(remote, lease, minimumMutationLeaseSeconds)
       return current?.version === job.version
     })
     if (result) await jobs.finish(job, lease, result)
@@ -117,10 +128,20 @@ async function processAgendaSync(
 }
 
 export function runAgendaSync(
-  db: D1Database, settings: GoogleSettings, request: typeof fetch,
+  jobs: ReturnType<typeof agendaSyncJobs>, settings: GoogleSettings, request: typeof fetch,
   target?: { workspace: string; agenda: string; subject: string },
 ) {
-  return processAgendaSync(db, settings, googleClient(settings, request), target)
+  return processAgendaSync(jobs, settings, googleClient(settings, request), target)
+}
+
+export async function runAgendaSyncBatch(
+  jobs: ReturnType<typeof agendaSyncJobs>, settings: GoogleSettings, request: typeof fetch,
+) {
+  // Tokens are reused only within this bounded invocation and never persisted.
+  const client = googleClient(settings, request)
+  for (let processed = 0; processed < 4; processed += 1) {
+    if (await processAgendaSync(jobs, settings, client) !== 'processed') break
+  }
 }
 
 export async function runScheduledAgendaSync(env: WorkerBindings, request: typeof fetch = fetch) {
@@ -133,9 +154,5 @@ export async function runScheduledAgendaSync(env: WorkerBindings, request: typeo
   }
   const settings = googleSettings(env, origin)
   if (!settings) return
-  // Tokens are reused only within this bounded invocation and never persisted.
-  const client = googleClient(settings, request)
-  for (let processed = 0; processed < 4; processed += 1) {
-    if (await processAgendaSync(env.DB, settings, client) !== 'processed') break
-  }
+  await runAgendaSyncBatch(agendaSyncJobs(env.DB), settings, request)
 }

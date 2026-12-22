@@ -1,0 +1,47 @@
+/* Task-specific containment for the intrinsic size of native WebKit date/time editors. */
+.premium-queue .task-composer,
+.premium-queue .task-composer .agenda-fields > label,
+.premium-queue .task-deadline-field {
+  box-sizing:border-box;
+  min-inline-size:0;
+  max-inline-size:100%;
+}
+.premium-queue .task-deadline-field {
+  grid-template-columns:minmax(0,1fr);
+}
+.premium-queue .task-deadline-field > input[type="datetime-local"] {
+  display:block;
+  box-sizing:border-box;
+  inline-size:100%;
+  min-inline-size:0;
+  max-inline-size:100%;
+  min-block-size:44px;
+  font-size:16px;
+}
+.premium-queue .task-deadline-field > input::-webkit-date-and-time-value {
+  min-width:0;
+  margin:0;
+  text-align:start;
+}
+.premium-queue .task-deadline-field > input::-webkit-datetime-edit {min-width:0;}
+.premium-queue .queue-team-tools .queue-main-action,
+.premium-queue .queue-footer .queue-refresh,
+.premium-queue .queue-detail-actions .queue-refresh {
+  align-items:center;
+  justify-content:center;
+  line-height:1.15;
+}
+.premium-queue .queue-main-action .task-new-label {font-size:inherit;line-height:inherit}
+.premium-queue .queue-team-tools .queue-main-action svg,
+.premium-queue .queue-footer .queue-refresh svg,
+.premium-queue .queue-detail-actions .queue-refresh svg {
+  display:block;
+  flex:0 0 16px;
+}
+.premium-queue .queue-record-end .task-row-due {
+  display:grid;
+  justify-items:end;
+  gap:2px;
+  line-height:1.1;
+  white-space:nowrap;
+}

@@ -1,0 +1,79 @@
+/* Shared UI primitives: compose existing layouts from semantic component states. */
+.native-workspace {
+  --native-gutter:clamp(14px,3.45vw,32px);
+  --native-gap:clamp(12px,3.2vw,22px);
+  --native-radius:16px;
+  --native-touch:44px;
+  --native-strong:var(--office-ink);
+  --native-subtle:var(--office-muted);
+  --native-layer:var(--office-surface);
+  --native-border:var(--office-line);
+}
+.native-workspace :where(button,a,input,select,textarea):focus-visible { outline:2px solid var(--office-accent); outline-offset:2px; }
+.native-workspace :where(h1,h2,h3,h4,p,dt,dd,.native-list-row) { min-inline-size:0; overflow-wrap:anywhere; }
+.native-workspace :where(button,input,select) { min-block-size:var(--native-touch); }
+.native-workspace :where(input[type="checkbox"],input[type="radio"]) { min-block-size:initial; }
+.native-workspace :where(input:not([type="checkbox"],[type="radio"]),select,textarea) { font-size:1rem; line-height:1.4; }
+.native-workspace :where(input,select,textarea) { max-inline-size:100%; min-inline-size:0; }
+.native-kicker { color:var(--office-muted); font-size:.75rem; font-weight:700; letter-spacing:.06em; }
+.native-workspace .office-module { border-radius:var(--native-radius); }
+.native-workspace .office-module > .agenda-heading:first-child { padding-block-end:14px; margin-block-end:16px; }
+.native-workspace .office-module .agenda-heading h2 { font-size:clamp(1.42rem,3vw,1.8rem); letter-spacing:-.035em; }
+.native-state { background:var(--office-soft); border-block-start:1px solid var(--office-line); display:flex; flex-wrap:wrap; align-items:center; gap:10px 12px; border-radius:12px; padding:13px; margin-block:10px; }
+.native-state > div { flex:1 1 140px; }
+.native-state-title { color:var(--office-ink); font-weight:675; }
+.native-state-copy { color:var(--office-muted); font-size:.875rem; line-height:1.4; margin-block-start:3px; }
+.native-state-icon { width:38px; height:38px; border-radius:10px; display:grid; place-items:center; color:var(--office-muted); background:var(--office-surface); }
+.native-state[data-kind="error"] .native-state-icon { color:var(--office-danger); }
+.native-secondary { min-block-size:44px; padding-inline:12px; font-weight:650; border:1px solid var(--office-control); background:var(--office-surface); color:var(--office-ink); border-radius:10px; }
+.native-secondary:hover { background:var(--office-soft); }
+.native-workspace .workspace-detail { border:1px solid var(--office-line); overflow-wrap:anywhere; }
+.native-workspace .workspace-detail :where(button,input,select,textarea) { max-inline-size:100%; }
+.native-workspace .workspace-sheet { max-block-size:calc(100dvh - max(20px, env(safe-area-inset-top))); overscroll-behavior:contain; color-scheme:inherit; padding-inline:max(0px,env(safe-area-inset-left)) max(0px,env(safe-area-inset-right)); }
+.native-workspace .workspace-sheet .detail-heading { position:sticky; inset-block-start:0; z-index:1; background:var(--office-surface); border-block-end:1px solid var(--office-line); padding:14px 16px 10px; }
+.native-workspace .workspace-detail .detail-heading h3 { font-size:clamp(1.18rem,3vw,1.42rem); line-height:1.2; }
+.native-workspace .workspace-detail .detail-body { padding-block-start:14px; }
+.native-sheet-description { margin-block:0 14px; color:var(--office-muted); }
+.native-workspace .executive-bottom { padding-inline:max(4px,env(safe-area-inset-left)) max(4px,env(safe-area-inset-right)); padding-bottom:max(5px,env(safe-area-inset-bottom)); }
+.native-workspace .executive-bottom a { min-block-size:55px; font-size:clamp(.60rem,2.75vw,.74rem); gap:3px; line-height:1.12; }
+.native-workspace .executive-bottom a span { max-inline-size:100%; text-align:center; overflow-wrap:anywhere; }
+.native-workspace .executive-bottom [aria-current] .office-icon { border-radius:8px; box-shadow:0 0 0 4px var(--office-soft); background:var(--office-soft); }
+.native-workspace .executive-bottom [aria-current]::before { display:none; }
+.native-workspace .executive-menu ul { border-radius:14px; box-shadow:none; }
+.native-workspace .executive-menu li a { min-block-size:58px; }
+.native-workspace .executive-menu li a span { min-inline-size:0; overflow-wrap:anywhere; }
+.native-workspace .executive-menu small { margin-block-start:2px; line-height:1.25; }
+@media(max-width:739px) {
+  .office-shell main:has(.native-workspace) { padding-inline:max(14px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-right)); }
+  .native-workspace .workspace-sheet::before { content:""; display:block; width:36px; height:4px; border-radius:10px; background:var(--office-control); margin:8px auto 0; }
+  .native-workspace .office-module { padding:14px; }
+}
+@media(prefers-reduced-motion:reduce) { .native-workspace *, .native-workspace *::before { scroll-behavior:auto!important; } }
+
+/* Command center: compact briefing, prioritized entry points, and clear next actions. */
+.native-command .executive-masthead { gap:7px; padding-block:0 16px; }
+.native-command .executive-masthead h1 { font-size:clamp(1.85rem,5.8vw,2.72rem); }
+.native-command .executive-masthead a { padding-inline:9px; border:1px solid var(--office-line); border-radius:10px; background:var(--office-surface); }
+.native-command .executive-focus { padding:14px; border:1px solid var(--office-line); border-radius:16px; background:var(--office-surface); }
+.native-command .executive-focus header { display:flex; justify-content:space-between; flex-wrap:wrap; align-items:baseline; gap:4px 10px; }
+.native-command .executive-focus h2 { font-size:1.05rem; letter-spacing:-.025em; }
+.native-command .executive-focus header small { color:var(--office-muted); font-size:.77rem; }
+.native-command .executive-focus > div { gap:8px; margin-block-start:12px; }
+.native-command .executive-focus a { align-items:start; min-block-size:66px; border-radius:9px; background:var(--office-soft); padding:9px; }
+.native-command .executive-focus a small { margin-block-start:3px; line-height:1.3; overflow-wrap:anywhere; font-size:.75rem; }
+.native-command .executive-focus a[data-urgent] .focus-icon,.native-command .native-overdue { color:var(--office-danger); font-weight:680; }
+.native-command .executive-focus a[data-attention] .focus-icon { color:var(--office-warning); }
+.native-command .executive-daily-grid { gap:14px 22px; margin-block:16px; }
+.native-command .executive-schedule { padding:12px 14px; border:1px solid var(--office-line); border-radius:16px; }
+.native-command .briefing-timeline > li { grid-template-columns:55px minmax(0,1fr); align-items:stretch; border-block-end:1px solid var(--office-line); min-height:52px; }
+.native-command .briefing-timeline > li:last-child { border:0; }
+.native-command .briefing-timeline > li > .native-briefing-clock { display:grid; align-content:center; border:0; padding:6px 0; }
+.native-command .briefing-timeline > li > .native-briefing-item { border-color:transparent; padding-block:8px; }
+.native-command .briefing-timeline > li[data-when] > .native-briefing-item { border-inline-start-color:var(--office-active-mark); }
+.native-briefing-status:not(:empty) { margin-block-start:3px; }
+.native-command .executive-operations { padding-block-start:8px; }
+.native-command .briefing-list li+li { border-block-start:1px solid var(--office-line); }
+.native-home-cash { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.native-home-cash .native-balance { grid-column:1/-1; }
+.native-home-cash .native-balance dd { font-size:1.35rem; }
+@media(max-width:28rem) { .native-command .executive-focus a { gap:5px; padding:8px 6px; } .native-command .executive-focus .focus-icon { width:27px; height:27px; } }

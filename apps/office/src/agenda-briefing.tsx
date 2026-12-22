@@ -1,8 +1,8 @@
 import { agendaBriefing, agendaPath } from '@ayn/contracts'
 import { useEffect, useState } from 'react'
-import { agendaPeriod, dateInput } from './agenda-period'
+import { agendaPeriod, agendaZone, dateInput } from './agenda-period'
 
-const clock = new Intl.DateTimeFormat('id-ID', { timeStyle: 'short' })
+const clock = new Intl.DateTimeFormat('id-ID', { timeStyle: 'short',timeZone:agendaZone })
 type Briefing = ReturnType<typeof agendaBriefing.parse>
 
 export function AgendaBriefing({ workspace, revision }: { workspace: string; revision: number }) {

@@ -1,0 +1,22 @@
+import {expect,test} from '../support/office-test'
+
+test('chooses two distinct, checksum-verified synthetic versions for split and merge',async({page})=>{
+  await page.goto('/#gis-title')
+  await page.getByRole('button',{name:'Masuk',exact:true}).click()
+  await page.getByRole('button',{name:'Bandingkan versi batas sintetis'}).click()
+  const replay=page.getByRole('region',{name:'Perbandingan versi batas sintetis'})
+  const before=replay.getByLabel('Versi sebelum')
+  const after=replay.getByLabel('Versi sesudah')
+  await expect(before.getByRole('option',{name:'V2',exact:true})).toBeDisabled()
+  await expect(after.getByRole('option',{name:'V1',exact:true})).toBeDisabled()
+  await expect(replay.getByRole('status')).toContainText('V1 → V2')
+  await expect(replay.getByText('Wilayah ditambah · Timur')).toBeVisible()
+  await after.selectOption('2')
+  await before.selectOption('1')
+  await expect(replay.getByRole('status')).toContainText('V2 → V3')
+  await expect(replay.getByText('Wilayah dihapus · Timur')).toBeVisible()
+  await expect(replay.getByText('Rilis dan checksum V3',{exact:true})).toBeVisible()
+  await replay.getByRole('button',{name:'Tukar urutan versi'}).click()
+  await expect(replay.getByRole('status')).toContainText('V3 → V2')
+  await expect(replay.getByText('Wilayah ditambah · Timur')).toBeVisible()
+})

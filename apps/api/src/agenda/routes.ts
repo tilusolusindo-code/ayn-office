@@ -2,23 +2,28 @@ import { API_V1, agendaCancel, agendaCreate, agendaId, agendaRange, agendaUpdate
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
-import { accessAuth, sameOrigin } from '../access/auth'
+import { accessIdentityAuth, requireD1, sameOrigin } from '../access/auth'
 import type { AccessEnv, AccessVerifier } from '../access/auth'
 import { createAccessVerifier } from '../access/identity'
+import type { AccessIdentity } from '../access/identity'
 import { agendaRepository } from './repository'
 
 type AgendaEnv = AccessEnv & { Variables: { agenda: ReturnType<typeof agendaRepository> } }
 const base = `${API_V1}/workspaces/:workspaceId/agenda`
 
-export function agendaRoutes(verifyAccess: AccessVerifier = createAccessVerifier()) {
+export function agendaRoutes(
+  verifyAccess: AccessVerifier = createAccessVerifier(),
+  repository: (env:AccessEnv['Bindings'],identity:AccessIdentity,idHash:string, workspace: string)=>ReturnType<typeof agendaRepository> =
+    (env,identity,idHash, workspace)=>agendaRepository(requireD1(env),identity,idHash, workspace),
+) {
   const router = new Hono<AgendaEnv>()
-  const { session } = accessAuth(verifyAccess)
+  const { session } = accessIdentityAuth(verifyAccess)
   const authorize = createMiddleware<AgendaEnv>(async (context, next) => {
     const access = await session(context)
     if (!access) return context.json({ error: { code: 'unauthorized' } }, 401)
     const workspace = workspaceId.safeParse(context.req.param('workspaceId'))
     if (!workspace.success) return context.json({ error: { code: 'invalid_request' } }, 400)
-    context.set('agenda', agendaRepository(access.db, access.identity, access.idHash, workspace.data))
+    context.set('agenda', repository(context.env, access.identity, access.idHash, workspace.data))
     await next()
   })
 

@@ -10,6 +10,30 @@ Namespace API awal adalah `/api/v1`. Paket `@ayn/contracts` menyediakan path dan
 
 Respons API memakai `Cache-Control: no-store`. Health menunjukkan status runtime scaffold dan tidak memeriksa D1 maupun layanan eksternal.
 
+## V3.3 · Analytics Agenda kantor
+
+`GET /api/v1/workspaces/:workspaceId/analytics/agenda?year=2026&cadence=year` adalah rute baca-saja untuk profil PostgreSQL development. `year` wajib, 2000–2099 (empat digit); `cadence` wajib: `month`, `quarter` atau `year`. Tidak menerima parameter lain atau berulang. Path dan skema: [agenda-analytics.ts](../packages/contracts/src/agenda-analytics.ts).
+
+- Akses: Cloudflare Access, sesi aplikasi dan mandat level workspace aktif (pimpinan/PA); workspace tanpa mandat yang sesuai, sesi yang dicabut atau salah sesi/identitas mengembalikan 404 generik. Jika kredensial dasar tidak ada, 401 (Cloudflare Access dapat mengarahkan login sebelum Worker). Query invalid 400; kegagalan runtime 503. Respons privat `no-store`. Tidak terpasang di runtime production.
+- 200: `metric: "active_office_agenda_starts"`, `coverage: "all_matching_current_rows"`, `timezone: "Asia/Jakarta"`, `year`, `cadence`, dan `periods`. Elemen berurutan berisi `key` (`2026-01`, `2026-Q1`, atau `2026`), `from`, `toExclusive` (`YYYY-MM-DD`, waktu lokal WIB), dan `count` (integer ≥ 0). Selalu 12/4/1 bucket sesuai cadence, termasuk nol. Tidak ada pagination maupun rincian judul, catatan, ID agenda dan koordinat.
+- Statistik menghitung **awal** agenda dengan `visibility=office` dan `status=scheduled` pada batas `[from, toExclusive)`. Agenda dimulai periode sebelumnya tidak dihitung ulang; agenda pribadi dan dibatalkan tidak ikut bahkan bagi pimpinan. Cakupan berarti seluruh baris yang cocok saat permintaan, bukan histori lengkap, snapshot masa lalu, hasil migrasi, atau dampak program.
+- Terpasang pada staging privat build `3e206fe`. Bukti fungsional HTTP memakai PostgreSQL sintetis; smoke edge hanya membuktikan Access dan UAT autentik build baru masih terbuka. [Contoh untuk Codex dan urutan integrasi](CODEX_FRONTEND_API_HANDOFF.md).
+
+## V3.3 · snapshot eksekutif sintetis (kandidat backend)
+
+`GET /api/v1/workspaces/:workspaceId/analytics/executive-snapshot?date=2027-01-01&metricVersion=v1` dan path yang sama dengan akhiran `/status`. Query sama pada keduanya: tanggal bisnis WIB `YYYY-MM-DD`, versi metrik `vN`, tanpa parameter tambahan atau duplikat. Schema dan builder: `executiveSnapshotQuery`, `executiveSnapshotResponse`, `executiveSnapshotStatus`, `executiveSnapshotPath` dan `executiveSnapshotStatusPath` dari `@ayn/contracts`.
+
+- Kandidat router **baca-saja untuk fixture PostgreSQL lokal**, hanya profil development dan belum dipasang pada Worker staging bersama/production. Jangan arahkan UI nyata ke path ini sebelum ada bukti deployment; Codex dapat memakai mock sesuai schema.
+- Otorisasi memakai identitas Access, sesi aplikasi yang valid, dan mandat level workspace aktif milik pimpinan/PA. Tidak mengambil role dari query/body. Fixture hanya menerima workspace `fixture-*`. Tanpa kredensial dasar: 401. Query invalid: 400. Scope tidak berhak/tidak ditemukan: 404 generik. Kegagalan penyimpanan/validasi: 503, bukan angka nol. Respons `no-store`.
+- `/status`: 200 hanya untuk scope berizin, dengan `state`: `not_due`, `waiting_for_snapshot`, `waiting_for_publication`, atau `published`; `businessDate`, `metricVersion`, `timezone: "Asia/Jakarta"`, `synthetic: true`, `checkedAt`, `captureDueAt`, `publishDueAt`, dan `previousReportDate` atau null. Hanya `published` punya `publishedAt`. Waktu instan memakai UTC ISO; tanggal bisnis memakai WIB. Tanggal lama bukan data untuk hari ini dan status tidak berisi count.
+- Endpoint snapshot: 200 hanya bila ada publikasi yang cocok dengan workspace/tanggal/versi; bila belum, 404 dan pakai status untuk membedakan keadaan. Respons berisi identitas periode/versi yang sama, `metric: "active_office_agenda_starts"`, `sourceRevision`, `publishedAt`, `dataWindow: {from,toExclusive}` (UTC ISO, hari WIB sebelumnya) dan `count`. Nilai 0 valid hanya pada snapshot terbit. Reader tidak membaca ulang sumber atau menjalankan capture/publish/koreksi. Jangan cache respons privat dalam PWA.
+
+## V3.2 · register dan mandat kampanye sintetis (kandidat backend)
+
+[Path, query, schema dan mock Codex](V3_2_CAMPAIGN_REGISTER_CONTRACT.md). Dua GET teruji pada fixture lokal, belum dipasang di staging/cloud. Mandat harus efektif pada sesi dan scope yang sama dan dibaca ulang; hasil tidak berisi rincian Agenda privat atau sumber tak terverifikasi. `Cache-Control: no-store`. Tidak ada route tulis, grant baru pada cloud, tautan Agenda/Tugas aktif, data pemilih atau publikasi.
+
+[Harness lokal yang memakai router sebenarnya](CODEX_FRONTEND_API_HANDOFF.md#bridge-lokal-untuk-codex) tersedia untuk kedua domain fixture. Rute tulis campaign dan manifest laporan belum menjadi API publik.
+
 ## Identity and Access
 
 Mutasi membutuhkan header `Origin` yang sama dengan origin aplikasi. Identitas browser berasal dari header `Cf-Access-Jwt-Assertion` yang diteruskan Cloudflare Access. JWT dan cookie sesi dibutuhkan pada pembacaan privat.
@@ -100,8 +124,8 @@ Gunakan `/api/v1/workspaces/:workspaceId/agenda` dengan JWT Access dan cookie se
 | --- | --- |
 | `GET /agenda?from=…&to=…` | Mengembalikan `{entries,next}`, maksimal 30 entri per halaman, untuk interval yang beririsan dengan `[from,to)` hingga 32 hari. Jika `next` terisi, kirim kembali rentang yang sama dengan `afterStart=next.start` dan `afterId=next.id`. |
 | `GET /agenda/:id` | Mengembalikan satu agenda yang dapat diakses. |
-| `POST /agenda` | Membuat agenda dengan `id` UUID klien, `title`, `location`, `notes`, `startsAt`, `endsAt`, dan `visibility`. Ulangan payload yang sama saat versi masih pertama mengembalikan 200 dan ID yang sama. |
-| `PATCH /agenda/:id` | Mengubah judul, lokasi, catatan atau jadwal. Wajib mengirim seluruh field tersebut dan `version` yang sedang diedit. |
+| `POST /agenda` | Membuat agenda dengan `id` UUID klien, `title`, `location`, `notes`, `startsAt`, `endsAt`, dan `visibility`. `locationId` katalog sintetis opsional. Ulangan payload yang sama saat versi masih pertama mengembalikan 200 dan ID yang sama. |
+| `PATCH /agenda/:id` | Mengubah judul, lokasi, catatan atau jadwal. Wajib mengirim seluruh field tersebut dan `version` yang sedang diedit. `locationId:null` melepas titik; tanpa field itu, perubahan teks lokasi juga melepas titik. Lihat [kontrak katalog peta](GIS_AGENDA_CATALOG.md). |
 | `POST /agenda/:id/cancel` | Membatalkan agenda dengan body `{"version":1}` untuk contoh versi pertama. Pembatalan dari versi yang sama aman diulang. |
 
 Contoh waktu kanonis `2027-01-03T09:00:00.000Z`. Akhir harus setelah awal. Mutasi yang berhasil mengembalikan `{id,version}`. Jika versi telah berubah atau agenda dibatalkan, perubahan baru menghasilkan 409. Cakupan `office` dan `principal` dipilih saat membuat agenda. `hasConflict` hanya merepresentasikan agenda aktif lain yang boleh dibaca peminta, dan slot yang hanya bersentuhan di awal atau akhir tidak dianggap benturan.
@@ -248,3 +272,43 @@ Pengesahan LPJ baru mengisi `finance` untuk pembaca dengan mandat pimpinan aktif
 ## Pemisahan buku kas V0.5
 
 Daftar transaksi, pembuatan transaksi, dan ekspor buku kas menerima `book` dengan nilai `organization` (default), `personal`, `merchandise`, atau `aid`. Hanya organisasi menerima event atau divisi. Jurnal pribadi langsung tercatat bagi subjek pimpinan yang membuatnya. Merchandise dan dana bantuan mengikuti persetujuan serta rekonsiliasi buku kas bersama. Ekspor menyimpan jenis buku pada audit.
+
+## CMS privat V0.6
+
+`GET/POST /api/v1/cms/:mandateId/drafts`, `PATCH /drafts/:id`, `POST /drafts/:id/submit`, dan `POST /drafts/:id/decision` di bawah prefix CMS. Mandat workspace aktif milik Pimpinan/PA dapat melihat draf workspace-nya; mandat event/divisi dan peran lain tidak dapat membaca. PA membuat draf (UUID, slug unik per workspace, judul maksimal 120, teks maksimal 4000) dan hanya subjek pembuat yang mengubah atau mengajukan. Pimpinan dengan subjek berbeda memutuskan; alasan maksimal 500 dan wajib untuk permintaan revisi. PUT/DELETE, publikasi dan rute public-web tidak disediakan.
+
+Daftar memakai cursor UUID dengan maksimal 20 entri. Pembuatan menghasilkan 201, replay identik oleh mandat asal pada versi pertama 200, mutasi 204. Body bukan JSON ditolak 415; validasi 400, ukuran 413, tidak terautentikasi 401, asal mutasi salah 403, scope tersembunyi 404, versi/status/slug bentrok 409. Setiap perubahan menambah revisi dan menyimpan mandat aktor dalam transaksi yang sama. Persetujuan mengunci draf; status internal `approved` bukan terbit. Teks dirender sebagai teks biasa.
+
+### Ekspor snapshot CMS demo
+
+`POST /api/v1/cms/:mandateId/drafts/:id/export-demo` dengan `{version}` hanya tersedia di mode development dengan `ENABLE_DEMO=true`. Asal yang sama, sesi dan mandat workspace Pimpinan aktif wajib. Mengembalikan attachment JSON v1 berisi `schema`, `slug`, `title` dan `content` dari versi terakhir yang disetujui. Versi lama, status belum disetujui, target lintas-workspace dan mode non-demo menghasilkan 404. D1 mencatat ID ekspor, versi dan mandat tanpa menyalin teks ke tabel audit. Ekspor tidak melakukan publikasi; import/remove pada demo Worker adalah operasi operator lokal terpisah.
+
+## Perdagangan simulasi V0.6
+
+- `GET /api/v1/commerce-demo/:mandateId` memberi 20 kartu dan 20 pesanan terbaru dalam workspace. Hanya mandat Pimpinan/PA workspace aktif. Seluruh endpoint tertutup kecuali `APP_MODE=development` dan `ENABLE_DEMO=true`.
+- `POST /gifts` menerbitkan kartu simulasi oleh Pimpinan dengan `{id,credits}` (UUID, 25/50/100 kredit sintetis). `POST /orders` oleh Pimpinan/PA menerima `{id,giftId,items}`; satu sampai tiga SKU yang berbeda dan jumlah 1–5 per SKU. Harga ditetapkan server dari katalog polos; payload tidak menerima harga dari klien. Jika dipilih, satu gift card harus mencukupi total penuh; tanpa kartu, pesanan hanya dicatat sebagai simulasi. Tidak ada pembayaran, pengiriman fisik, voucher riil, atau saldo keuangan.
+- Mutasi memerlukan origin sama, JSON maksimal 4 KiB, dan sesi aktif. 201 baru, 200 pengulangan payload identik oleh mandat asal, 400 input salah, 401 sesi hilang, 403 origin tidak cocok, 404 di luar mode/scope, 409 ID bentrok atau kartu tidak tersedia/saldo kurang, 413 ukuran dan 415 tipe media. Urutan item diabaikan saat replay. Simpan selalu dengan UUID yang sama bila hasil percobaan belum pasti. Unit kredit tidak mempunyai nilai tukar.
+
+## Web Push V0.7 (simulasi dan adaptor development)
+
+`/api/v1/push-demo` hanya aktif dalam mode development dengan `ENABLE_DEMO=true` dan `ENABLE_PUSH_SIMULATION=true`. Sesi Access lokal dan mandat aktif wajib. `GET/PUT/DELETE /device` membaca, mendaftarkan, atau mencabut ID perangkat UUID yang diikat ke sesi. `PUT /preferences` mengatur kategori akses, tugas, persetujuan, agenda lokal dan briefing harian, jam tenang, offset menit perangkat, dan menit briefing lokal. Default kategori mati. `POST /open` menerima tag buram dari klik notifikasi dan hanya mengembalikan tujuan generik agenda/inbox bila sesi/perangkat/pengiriman dan akses sumber masih sesuai. Tag tidak ada di query parameter maupun detail payload yang ditampilkan.
+
+`GET/PUT /browser` tersendiri dan hanya aktif saat adaptor nyata development dikonfigurasi. GET mengembalikan kunci publik VAPID serta status tautan, tidak pernah kunci privat. PUT menerima subscription dari aksi izin perangkat, dengan pemeriksaan scheme, host/path provider dan format kunci. DELETE tersedia untuk mencabut dari perangkat yang sama walau adaptor dinonaktifkan. Mutasi hanya same-origin dan JSON terbatas. Pengiriman internal melalui Cron D1; tidak ada endpoint publik untuk memicu kirim.
+
+## Pencarian subkonsep dokumen (rehearsal, V2-10)
+
+Rute lokal `GET /api/v1/workspaces/:workspaceId/mandates/:mandateId/document-concepts` masih tidak dipasang pada Worker. Tambahkan `includeNarrower=yes` bersama `concept` untuk mencari konsep tepat dan turunannya (maksimal dua tingkat) pada taksonomi rehearsal tertutup. Setiap dokumen muncul satu kali; label tepat diutamakan, lalu turunan terdekat. Pada opt-in, entri memberi `match: { label, relation: "exact" | "narrower" }`. Tanpa opt-in, bentuk lama dan pencarian tepat tetap berlaku. `next` tetap cursor ID pada filter yang sama, bukan urutan relevansi. Cakupan menjadi parsial bila dokumen yang mungkin cocok belum berlabel dikenal pada versi yang dipilih.
+
+Pencarian tetap hanya dari versi terkini yang lolos RLS dokumen *dan* grant mandat persis. Tidak mengembalikan isi, lampiran, judul, identitas peninjau atau referensi internal. Tidak ada model AI, penyedia eksternal, perubahan kebijakan, migrasi yang diterapkan, ataupun aksi tulis. Taksonomi dan tata kelola operasional masih menunggu gerbang yang tercatat.
+
+## Pratinjau Google Calendar seharian (V1-05)
+
+Gunakan `POST /api/v1/workspaces/:workspaceId/integrations/google/changes/pull?previewAllDay=yes` dari origin yang sama, dengan sesi dan pin kalender sekunder yang persis. Opt-in tidak membuat permintaan Google tambahan. Tanpa pin, opt-in ditolak (400) sebelum provider dipanggil. Hanya respons halaman terakhir dapat berisi `allDayPreview: [{ title, startDate, endDateExclusive }]`; tanpa opt-in bentuk lama tetap. Mask field konsisten antarhalaman dalam sinkronisasi yang sama. Tanggal akhir eksklusif; front end menampilkan sampai tanggal sebelumnya. Hasil tidak disimpan atau diimpor, tidak memuat ID provider, dan tidak mengubah jadwal Google atau agenda ruang kerja. Acara privat, berulang dan bertipe tidak didukung dikecualikan. Ini belum dukungan impor acara seharian permanen.
+
+[Kontrak rehearsal Calendar date-only dan pembagian kepemilikan](CODEX_FRONTEND_API_HANDOFF.md). Rute lama tetap kompatibel.
+
+Kontrak hasil integrasi Calendar terbaru dan batas rilis: [handoff frontend–backend](CODEX_FRONTEND_API_HANDOFF.md). Rute impor bertimestamp lama tetap memakai bentuk asli.
+
+[Kontrak impor permanen kejadian berulang](CODEX_FRONTEND_API_HANDOFF.md) dipisah dari pratinjau baca-saja dan tetap hanya tersedia pada konstruktor PostgreSQL loopback yang diaktifkan eksplisit.
+
+[Discovery dan impor permanen seri seharian Calendar](CODEX_FRONTEND_API_HANDOFF.md): rute development loopback opt-in, tanpa perubahan bentuk endpoint timed sebelumnya.

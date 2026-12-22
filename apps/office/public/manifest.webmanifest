@@ -6,8 +6,8 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "theme_color": "#641d31",
-  "background_color": "#f7f5f3",
+  "theme_color": "#191b1f",
+  "background_color": "#191b1f",
   "icons": [
     {
       "src": "/icons/ayn-192.png",
@@ -21,5 +21,6 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
-  ]
+  ],
+  "description": "Ruang kerja AYN Office untuk mengelola tugas, agenda, dan persetujuan."
 }

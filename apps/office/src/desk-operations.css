@@ -1,0 +1,20 @@
+.ops-scope label {inline-size:min(100%,23rem);}
+.pora-stream {display:grid;gap:12px;min-inline-size:0;}
+.pora-stream .pora-stream {margin-block-start:14px;padding-block-start:15px;border-block-start:1px solid var(--desk-line);}
+.ops-toolbar {justify-content:space-between;align-items:center;}
+.ops-toolbar h3 {color:var(--desk-ink);font-weight:730;font-size:1.12rem;line-height:1.25;}
+.ops-strip {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;padding:8px 0;border-block:1px solid var(--desk-line);}
+.ops-strip > div {display:flex;flex-direction:column-reverse;min-width:0;padding:4px 9px;}
+.ops-strip > div+div {border-inline-start:1px solid var(--desk-line);}
+.ops-strip dt {font-size:.79rem;color:var(--desk-muted);overflow-wrap:anywhere;}
+.ops-strip dd {margin:0;font-size:1.28rem;font-weight:710;font-variant-numeric:tabular-nums;}
+.ops-worklist {margin:0;}
+.ops-worklist .agenda-item[data-selected="true"],.ops-approval .approval-record[data-needs-decision="true"] {background:var(--desk-paper);box-shadow:inset 3px 0 var(--desk-accent);}
+.ops-filter {display:flex;flex-wrap:wrap;gap:6px;margin-block:10px;}
+.ops-filter button[aria-pressed=true] {color:var(--desk-accent);background:var(--desk-accent-soft);border-color:currentColor;}
+.gis-desk .gis-map-viewport {border-radius:var(--desk-radius);overflow:hidden;background:var(--desk-subtle);}
+.gis-desk .gis-map-actions {padding-block:6px;border-block-end:1px solid var(--desk-line);}
+.ops-report,.ops-committee {display:grid;gap:10px;min-inline-size:0;}
+.ops-recon {padding:12px;border:1px solid var(--desk-line);border-radius:10px;background:var(--desk-paper);}
+.ops-recon dl {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,max-content);gap:6px 10px;}
+.ops-recon dt {color:var(--desk-muted);} .ops-recon dd {font-weight:710;text-align:end;}

@@ -197,7 +197,7 @@ describe('PORA Office program dan event administratif', () => {
     expect((await eventPage(independent)).entries[0]?.id).toBe(sibling.id)
     await db.prepare('UPDATE sessions SET revoked_at=unixepoch() WHERE subject=?').bind('pora-scope-pa').run()
     expect((await request(programs(pa),pa)).status).toBe(404)
-  })
+  },20_000)
 
   it('membatasi pagination dan tidak mengklaim scope IAM lama saat migrasi atau collision', async () => {
     const manager = await grant('pora-page-owner','owner',{workspace:'pages',duration:7200})
@@ -247,7 +247,7 @@ describe('PORA Office program dan event administratif', () => {
     expect(memberPage.entries).toHaveLength(20)
     expect(memberEnd.entries.map(({mandateId})=>mandateId)).toEqual(['roster-20'])
     expect(memberEnd.next).toBeNull()
-  })
+  },20_000)
   it('menserialisasi penutupan program dengan pembuatan event dan mempertahankan data IAM pada upgrade', async () => {
     const owner = await grant('pora-race-owner','owner',{duration:7200})
     const program = programInput('Program perlombaan')

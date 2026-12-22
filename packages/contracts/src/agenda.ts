@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { poraLocationId } from './pora-gis'
 
 const instant = z.iso.datetime({ precision: 3 }).refine(
   (value) => Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value,
@@ -11,6 +12,7 @@ const version = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
 const fields = {
   title: z.string().trim().min(1).max(160),
   location: z.string().trim().max(160),
+  locationId: poraLocationId.nullable().optional(),
   notes: z.string().trim().max(2000),
   startsAt: instant,
   endsAt: instant,

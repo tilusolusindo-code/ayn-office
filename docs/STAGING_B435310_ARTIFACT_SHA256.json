@@ -1,0 +1,151 @@
+{
+  "ref": "b43531074b714c1400f4434e2933edf19af4743d",
+  "gate": {
+    "status": "blocked",
+    "checks": [
+      "invalid-migration-receipt"
+    ]
+  },
+  "records": [
+    {
+      "path": "assets/_headers",
+      "bytes": 339,
+      "sha256": "ed634dedeb58edf1d406fa7f030ce79849758d4b99ac31852ac6897d89d99a56"
+    },
+    {
+      "path": "assets/assets/annual-agenda-workflow-ezfVb4VI.js",
+      "bytes": 25358,
+      "sha256": "42f65ac5a341ed96f48b6d126c65a966d238be3f9ef366c1dd2ee44253a49959"
+    },
+    {
+      "path": "assets/assets/annual-cash-panel-HgiYEMgB.js",
+      "bytes": 3605,
+      "sha256": "a90fd36254941198912f6e5479a80100c09e4870a7a457dfea2bdbee39940586"
+    },
+    {
+      "path": "assets/assets/campaign-runtime-panel-CHAgtLa9.js",
+      "bytes": 37003,
+      "sha256": "ab8810098f73bf96e45c526063b457f0c690f8e8ed4e3d4e23d0446fe6ce1c8c"
+    },
+    {
+      "path": "assets/assets/executive-report-DL9maZpD.css",
+      "bytes": 2721,
+      "sha256": "cdf3dd824a3a09a09fc4df6fb0c94a1ff4c491b426276aaa784dd37e32be6138"
+    },
+    {
+      "path": "assets/assets/executive-report-v6K4gjqV.js",
+      "bytes": 13814,
+      "sha256": "2c31baf8c7de0b8978fc9ef99286501bf542f4ecbcc11cd4f2df1473e61efe2e"
+    },
+    {
+      "path": "assets/assets/gis-panel-CwiKHmxS.js",
+      "bytes": 19219,
+      "sha256": "988b860f26c125a5a2d45113d8ee95bb4de5907b07795ae53d9479acd1ac0a7c"
+    },
+    {
+      "path": "assets/assets/index-CzQ-rmez.css",
+      "bytes": 29204,
+      "sha256": "cabcc53ec560cdbc95af73b503de6a5c052af1d4318884cf9e4710307eab60ad"
+    },
+    {
+      "path": "assets/assets/index-DvVOqW18.js",
+      "bytes": 376324,
+      "sha256": "f03fada5a21ab93b22e6a2d4ffec400c12a59cb7efc43ccccb3381ff9c68eee5"
+    },
+    {
+      "path": "assets/assets/maplibre-gl-B2k4QVOw.css",
+      "bytes": 69808,
+      "sha256": "250bbffd7789f7fc4abb05eec8d12a19dcba9c3426578e9ee1185934f4c8c238"
+    },
+    {
+      "path": "assets/assets/maplibre-gl-DWqwznlO.js",
+      "bytes": 1030109,
+      "sha256": "c3f32806e470d53a1d49f1fe5302fcc87667532c46ff8824602cbdff44c8d349"
+    },
+    {
+      "path": "assets/assets/maplibre-gl-csp-worker-DOayDhnu.js",
+      "bytes": 457974,
+      "sha256": "46c0bbcf88ecb561572360061be97f9dead0e97f2f3acb0f5b4d84e90ffb586c"
+    },
+    {
+      "path": "assets/assets/pora-map-p_b0D1ul.js",
+      "bytes": 12567,
+      "sha256": "914b0a2c960afe6ee30ce6c07b358b808a0509357dde4a924c92ac56cd739b89"
+    },
+    {
+      "path": "assets/assets/pora-map-zsyqQtmT.css",
+      "bytes": 9414,
+      "sha256": "62df30e48c5462fe444331cb4fa1b8ef769bbb9d4bb343a233466f53d3218640"
+    },
+    {
+      "path": "assets/assets/workspace-modules-BKeZiXIT.js",
+      "bytes": 239131,
+      "sha256": "c269b65002e882bb38f2dfd38606757c62dd771e7e84c6a297f741d963ff1c60"
+    },
+    {
+      "path": "assets/assets/workspace-modules-DcvHoxx1.css",
+      "bytes": 110844,
+      "sha256": "8ba9369117ace0995b7f3625c4de21af4d243a130dcec3ace7acbbf4fa4a338c"
+    },
+    {
+      "path": "assets/brand/adiyoga-nusjirwan-compact.webp",
+      "bytes": 34726,
+      "sha256": "b52ebe191407c194f2961023ef7c4290e1ccba600cafa573f12212dda1ad405c"
+    },
+    {
+      "path": "assets/brand/adiyoga-nusjirwan.webp",
+      "bytes": 35700,
+      "sha256": "172f078c6b6852d5528762abba4bb40d3ad640a24edb7b068fccc6dedc5aad27"
+    },
+    {
+      "path": "assets/icons/ayn-180.png",
+      "bytes": 17071,
+      "sha256": "dc9d73038fe82b4896cf0e0d2432f2a61c9ccc4cdbaa2a7773cda3e02ed37ec1"
+    },
+    {
+      "path": "assets/icons/ayn-192.png",
+      "bytes": 18822,
+      "sha256": "27832b50b9f78c0193f7253828e0cc997fdad0110bae6c01b165fe06db4a013f"
+    },
+    {
+      "path": "assets/icons/ayn-512.png",
+      "bytes": 90812,
+      "sha256": "65cce4175477e981f28f4f2a816289bb693b37d7a36697dc335c3727c37b03ec"
+    },
+    {
+      "path": "assets/index.html",
+      "bytes": 961,
+      "sha256": "303b0f164ccc080004f18fcaabfb51ecf65ebe53704809b1d3b7321c6a82b609"
+    },
+    {
+      "path": "assets/manifest.webmanifest",
+      "bytes": 575,
+      "sha256": "8346861b99c967789b0e0f5aa8426fb2de1fa9252e0305f6249d281950fc3f99"
+    },
+    {
+      "path": "assets/sw.js",
+      "bytes": 891,
+      "sha256": "8efcece918c684c27c300e01dd5335fcea3414624e645a2d7d8b215322f25e53"
+    },
+    {
+      "path": "bundle/assets/es-BfIujbTL.js",
+      "bytes": 914003,
+      "sha256": "ecb0631c546a717246d31888392423fe27ea4a96e703df9a254a94f2efc4f33a"
+    },
+    {
+      "path": "bundle/assets/pdf-BvSkub-B.js",
+      "bytes": 2257,
+      "sha256": "656ca59db748ffd029a496a6d2d82cb8d7ac0d3e2b28a20d012ee54ec8db794b"
+    },
+    {
+      "path": "bundle/index.js",
+      "bytes": 1162982,
+      "sha256": "bf53448ed11ab177e9205e0e24d46323aac33fa10d69cdc29e98dc5224b18e90"
+    },
+    {
+      "path": "worker.config.json",
+      "bytes": 891,
+      "sha256": "d88b9950c0d74411e856495d3ee3854dcabc9a830736e2e21ab75be756e7adf1"
+    }
+  ]
+}

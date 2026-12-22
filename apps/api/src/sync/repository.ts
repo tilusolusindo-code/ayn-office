@@ -129,13 +129,13 @@ export function agendaSyncJobs(db: D1Database) {
       `).bind(lease, target?.workspace ?? null, target?.agenda ?? null, target?.subject ?? null).first<{ remote_id: string }>()
     },
 
-    async load(remote: string, lease: string) {
+    async load(remote: string, lease: string, minimumLeaseSeconds = 0) {
       return db.prepare(`
         SELECT s.workspace_id, s.agenda_id, s.subject, s.calendar_id, s.remote_id, s.request_meet, s.applied_version,
           a.version, a.title, a.starts_at, a.ends_at, a.status, g.refresh_sealed, s.generation, s.accepted_fingerprint
         FROM agenda_google_sync AS s ${agendaJoin} ${grantJoin}
-        WHERE s.remote_id = ? AND s.lease = ? AND s.lease_expires_at > unixepoch() AND s.review_hold = 0 AND g.api_retry_at <= unixepoch() AND ${mandate}
-      `).bind(remote, lease).first<SyncJob>()
+        WHERE s.remote_id = ? AND s.lease = ? AND s.lease_expires_at > unixepoch() + ? AND s.review_hold = 0 AND g.api_retry_at <= unixepoch() AND ${mandate}
+      `).bind(remote, lease, minimumLeaseSeconds).first<SyncJob>()
     },
 
     async finish(job: SyncJob, lease: string, result: {

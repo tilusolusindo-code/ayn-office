@@ -13,12 +13,17 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
+    "test:release-local": "vitest run --no-file-parallelism --maxWorkers=1",
     "test:e2e": "playwright test",
     "db:migrate:local": "node database/local.mjs migrate",
-    "db:invite:local": "node database/local.mjs invite-owner"
+    "db:invite:local": "node database/local.mjs invite-owner",
+    "demo:local": "node database/demo/local.mjs",
+    "qa:ui-budget": "node tests/tools/office-ui-budget.mjs",
+    "qa:frontend-candidate": "pnpm typecheck && pnpm qa:ui-budget"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261214.1",
+    "@electric-sql/pglite": "0.6.3",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.0",
     "@types/node": "^24.0.0",

@@ -1,0 +1,26 @@
+.native-agenda .calendar-range { display:grid; min-inline-size:0; gap:2px; }
+.native-agenda .calendar-range small { color:var(--office-muted); }
+.native-agenda .timeline-record { grid-template-columns:clamp(3.75rem,12vw,4.5rem) minmax(0,1fr); align-items:stretch; column-gap:4px; border-block-end:1px solid var(--office-line); }
+.native-agenda .timeline-record:last-of-type { border-block-end:0; }
+.native-agenda-time { display:grid; align-content:center; gap:1px; padding-block:6px; color:var(--office-ink); font-size:.81rem; font-weight:650; font-variant-numeric:tabular-nums; }
+.native-agenda-time small,.native-agenda-time .native-agenda-end { color:var(--office-muted); font-size:.72rem; font-weight:500; }
+.agenda-panel.native-agenda .timeline-record .slice-record { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,auto); align-items:center; min-block-size:56px; }
+.native-agenda .timeline-state { justify-items:end; }
+.native-agenda .slice-timeline .slice-section-head { flex-wrap:wrap; }
+.native-tasks .task-group h3 { color:var(--office-ink); padding-block:8px; margin-block:14px 2px; border-block-start:1px solid var(--office-line); }
+.native-tasks .task-group h3 span { color:var(--office-muted); font-variant-numeric:tabular-nums; }
+.native-tasks .task-group li+li { border-block-start:1px solid var(--office-line); }
+.agenda-panel.native-tasks .task-record { display:grid; grid-template-columns:12px minmax(0,1fr) minmax(0,auto); align-items:center; padding-block:10px; }
+.native-tasks .task-record-meta { min-inline-size:0; max-width:none; justify-items:end; }
+.native-tasks .task-record .workspace-status,.native-agenda .timeline-state .workspace-status { white-space:normal; overflow-wrap:normal; text-overflow:unset; overflow:visible; text-align:start; margin:0; }
+.native-task-date { display:block; margin-block-start:2px; }
+@media (max-width:34rem) {
+  .native-agenda .calendar-navigation>* { width:100%; }
+  .native-agenda .calendar-navigation .slice-action-group { justify-content:space-between; }
+  .native-agenda .slice-timeline,.native-tasks .task-inbox { padding-inline:10px; }
+  .agenda-panel.native-agenda .timeline-record .slice-record { grid-template-columns:minmax(0,1fr); row-gap:4px; justify-items:start; }
+  .native-agenda .timeline-state { display:flex; gap:6px; align-items:center; }
+  .agenda-panel.native-tasks .task-record { grid-template-columns:12px minmax(0,1fr); gap:4px 8px; align-items:start; }
+  .native-tasks .task-status-dot { margin-block-start:.325rem; }
+  .native-tasks .task-record-meta { grid-column:2; display:flex; flex-wrap:wrap; align-items:center; gap:4px 7px; text-align:start; }
+}

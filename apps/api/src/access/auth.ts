@@ -18,14 +18,16 @@ export function sessionId<E extends AccessEnv>(context: Context<E>) {
   return token && /^[a-f0-9]{64}$/.test(token) ? token : undefined
 }
 
-export function accessAuth(verifyAccess: AccessVerifier) {
+export function requireD1(env:WorkerBindings) {
+  if (!env.DB) throw new Error('D1 binding is required')
+  return env.DB
+}
+
+export function accessIdentityAuth(verifyAccess: AccessVerifier) {
   async function identify<E extends AccessEnv>(context: Context<E>) {
     validateEnv(context.env)
     const identity = await verifyAccess(context.req.header('Cf-Access-Jwt-Assertion'), context.env)
-    if (!identity) return undefined
-    const db = context.env.DB
-    if (!db) throw new Error('D1 binding is required')
-    return { identity, db }
+    return identity ? { identity } : undefined
   }
 
   async function session<E extends AccessEnv>(context: Context<E>) {
@@ -35,4 +37,18 @@ export function accessAuth(verifyAccess: AccessVerifier) {
   }
 
   return { identify, session }
+}
+
+export function accessAuth(verifyAccess: AccessVerifier) {
+  const auth = accessIdentityAuth(verifyAccess)
+  return {
+    async identify<E extends AccessEnv>(context: Context<E>) {
+      const access = await auth.identify(context)
+      return access ? { ...access, db: requireD1(context.env) } : undefined
+    },
+    async session<E extends AccessEnv>(context: Context<E>) {
+      const access = await auth.session(context)
+      return access ? { ...access, db: requireD1(context.env) } : undefined
+    },
+  }
 }

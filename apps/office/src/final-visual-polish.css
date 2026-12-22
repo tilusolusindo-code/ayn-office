@@ -1,0 +1,56 @@
+/* Finishing layer. Only workbench routes receive the subnav and density changes;
+   the approved Beranda's composition and styles are unchanged. */
+.polish-subnav { min-height:39px; display:flex; align-items:center; padding-block-start:4px; }
+.polish-subnav button { display:inline-flex; min-height:44px; align-items:center; gap:4px; color:var(--desk-muted); font-size:.86rem; font-weight:650; padding-inline:0 9px; }
+.polish-subnav button:hover { color:var(--desk-accent); }
+.polish-subnav button:focus-visible { outline:2px solid var(--desk-accent);outline-offset:2px; }
+.polish-subnav svg { width:17px;height:17px; }
+.native-workspace[data-workbench] .desk-page,.native-workspace[data-workbench] .desk-menu { margin-block-start:clamp(1px,1.4vw,12px); }
+.native-workspace[data-workbench] .desk-page-header :is(h1,h2),.workspace-content .money-header h2 { font-weight:715; line-height:1.14; }
+.native-workspace[data-workbench] .desk-page-description,.native-workspace[data-workbench] .register-meta { line-height:1.48; text-wrap:pretty; }
+.workspace-content .desk-page :where(legend,.register-meta,.desk-page-description,small,li) { overflow-wrap:anywhere; }
+.workspace-content .workspace-detail .detail-heading > div { min-inline-size:0; }
+.workspace-content .workspace-detail .detail-heading h3 { font-weight:710; letter-spacing:-.015em; }
+.workspace-content .workspace-detail .detail-heading .slice-icon-action { flex:none; }
+.workspace-content .workspace-sheet {
+ overscroll-behavior:contain; scroll-padding-block:71px calc(16px + env(safe-area-inset-bottom)); 
+}
+.workspace-content .workspace-sheet :is(input,select,textarea) { font-size:1rem; }
+.workspace-content .workspace-sheet .agenda-fields { margin-block:8px 14px; }
+.workspace-content .workspace-sheet .agenda-editor { padding:10px 0; border:0; background:none; }
+.workspace-content .workspace-sheet .agenda-editor :is(button,input,select,textarea) { max-inline-size:100%; }
+@media(max-width:739px) {
+ .workspace-content .workspace-sheet {
+   margin-block-end:var(--sheet-occlusion,0px);
+   max-block-size:min(89dvh,calc(var(--sheet-viewport,100dvh) - max(12px,env(safe-area-inset-top))));
+ }
+ .workspace-content .workspace-sheet .detail-heading { padding-block-start:9px; }
+ .workspace-content .workspace-sheet .detail-body { padding-block-end:max(20px,env(safe-area-inset-bottom)); }
+}
+@media(min-width:740px) {
+ .workspace-content .workspace-sheet { max-block-size:min(86dvh,calc(var(--sheet-viewport,100dvh) - 24px)); }
+}
+@media(prefers-reduced-motion:no-preference) {
+ .native-workspace[data-workbench] .workspace-content>div:not([hidden]),
+ .native-workspace[data-workbench] .desk-menu { animation:ayn-polish-enter 140ms ease-out both; }
+ .workspace-content .workspace-sheet[open] { animation:ayn-polish-sheet 160ms ease-out both; }
+}
+@keyframes ayn-polish-enter { from { opacity:.72; transform:translateY(3px); } to { opacity:1; transform:translateY(0); } }
+@keyframes ayn-polish-sheet { from { opacity:.72; transform:translateY(9px); } to { opacity:1; transform:translateY(0); } }
+
+/* Primary tabs keep the original bottom navigation, without a duplicate back row. */
+.native-workspace[data-workbench][data-top-level] :is(.desk-page,.desk-menu) { margin-block-start:clamp(10px,3vw,23px); }
+.native-workspace[data-workbench] .desk-page-header :is(h1,h2),.workspace-content .money-header h2 { letter-spacing:-.033em; }
+.workspace-content .office-refresh-label { display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+.workspace-content :is(.office-refresh-label,.files-icon-button) .office-icon { width:16px; height:16px; flex:none; }
+
+/* Programmatic heading focus remains for screen readers; only interactive
+   controls retain a visible keyboard ring, in a neutral high-contrast color. */
+.native-workspace[data-workbench] :is(h1,h2,h3)[tabindex="-1"]:focus { outline:none; }
+.native-workspace[data-workbench] .workspace-content :is(input,select,textarea,summary):focus { outline:2px solid var(--desk-ink); outline-offset:2px; }
+.native-workspace[data-workbench] .premium-settings .theme-options label:has(input:focus-visible) { outline-color:var(--desk-ink); }
+@media(max-width:739px) {
+ .native-workspace[data-workbench] :is(.desk-page-header h2,.queue-title h2,.money-header h2) { font-weight:650; }
+ .native-workspace[data-workbench] .desk-section-heading h2 { font-weight:635; }
+ .native-workspace[data-workbench] .workspace-detail .detail-heading h3 { font-weight:630; }
+}

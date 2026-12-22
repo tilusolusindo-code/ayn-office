@@ -1,7 +1,7 @@
 import type { D1Database } from '@cloudflare/workers-types'
 import { officeDefaults } from '../../../configs/defaults'
 
-// Narrow R2 surface shared by the Worker and Cloudflare simulator.
+// Worker attachment storage contract.
 export interface AttachmentBucket {
   put(key: string, bytes: ArrayBuffer): Promise<unknown>
   get(key: string): Promise<{ size: number; arrayBuffer(): Promise<ArrayBuffer> } | null>
@@ -12,12 +12,30 @@ export interface WorkerBindings {
   APP_NAME?: string
   APP_MODE?: string
   ENABLE_DEMO?: string
+  ENABLE_PUSH_SIMULATION?: string
+  ENABLE_WEB_PUSH_TRANSPORT?: string
+  AYN_PUSH_UAT_ORIGIN?: string
+  AYN_PUSH_UAT_START_AT?: string
+  AYN_PUSH_UAT_END_AT?: string
+  WEB_PUSH_VAPID_SUBJECT?: string
+  WEB_PUSH_VAPID_PUBLIC_KEY?: string
+  WEB_PUSH_VAPID_PRIVATE_KEY?: string
   ACCESS_TEAM_DOMAIN?: string
   ACCESS_AUDIENCE?: string
+  ENABLE_POSTGRES_STAGING_GOOGLE?: string
+  ENABLE_POSTGRES_STAGING_V33?: string
+  ENABLE_POSTGRES_STAGING_APPROVAL_FOLLOW_UP?: string
+  ENABLE_POSTGRES_STAGING_GIS_OBSERVATIONS?: string
+  ENABLE_POSTGRES_STAGING_CAMPAIGN_LOCATION_BINDING?: string
+  GOOGLE_ALLOWED_CALENDAR_ID?: string
   GOOGLE_CLIENT_ID?: string
   GOOGLE_CLIENT_SECRET?: string
   GOOGLE_REDIRECT_URI?: string
   GOOGLE_TOKEN_KEY?: string
+  ATTACHMENT_PROVIDER?: string
+  SUPABASE_PROJECT_REF?: string
+  SUPABASE_STORAGE_SECRET_KEY?: string
+  SUPABASE_STORAGE_SERVICE_ROLE_KEY?: string
   TASK_ATTACHMENTS?: AttachmentBucket
   DB?: D1Database
 }

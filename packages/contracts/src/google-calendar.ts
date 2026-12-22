@@ -60,7 +60,12 @@ export const googleImportCursor = z.object({ start: z.iso.datetime({ precision: 
 export const googleImportQuery = z.strictObject({
   afterStart: z.iso.datetime({ precision: 3 }).optional(),
   afterId: googleCalendarId.optional(),
-}).refine((input) => (input.afterStart === undefined) === (input.afterId === undefined))
+  reviewPage: z.literal('1').optional(),
+  afterReviewStart: z.iso.datetime({ precision: 3 }).optional(),
+  afterReviewId: z.uuid().optional(),
+}).refine((input) => (input.afterStart === undefined) === (input.afterId === undefined)
+  && (input.afterReviewStart === undefined) === (input.afterReviewId === undefined)
+  && (input.afterReviewStart === undefined || input.reviewPage === '1'))
 
 const googleReviewRevision = z.string().min(1).max(270).refine((value) => !/[\p{Cc}\p{Cs}]/u.test(value))
 const agendaSnapshot = googleImportCandidate.pick({ title: true, startsAt: true, endsAt: true })
@@ -84,11 +89,20 @@ export const googleImportPage = z.object({
   next: googleImportCursor.nullable(),
   moreFromGoogle: z.boolean(),
   reviews: z.array(googleAgendaReview),
+  nextReview: z.object({ start: z.iso.datetime({ precision: 3 }), id: z.uuid() }).nullable().optional(),
 })
 
 export const googleImportSelection = z.strictObject({ id: googleCalendarId, etag: googleEventEtag, consent: z.literal(true) })
+export const googleAllDayPreview = z.strictObject({
+  title: z.string().min(1).max(160),
+  startDate: z.iso.date(),
+  endDateExclusive: z.iso.date(),
+}).refine(({ startDate, endDateExclusive }) => startDate < endDateExclusive)
+export type GoogleAllDayPreview = z.infer<typeof googleAllDayPreview>
+
 export const googlePullResult = z.object({
   status: z.enum(['more', 'current', 'reset']),
+  allDayPreview: z.array(googleAllDayPreview).max(40).optional(),
 })
 
 export type GoogleImportCandidate = z.infer<typeof googleImportCandidate>

@@ -2,7 +2,14 @@ import { bindings, defineConfig, triggers } from 'cf/config'
 import { localDatabaseId } from '../../configs/database.ts'
 import * as entrypoint from '../api/src/index.ts' with { type: 'cf-worker' }
 
-export default defineConfig({
+const target = process.env.AYN_OFFICE_TARGET
+if (target !== undefined && !['postgres-staging','postgres-production'].includes(target)) {
+  throw new Error('Unknown AYN_OFFICE_TARGET; refusing local database fallback')
+}
+// Keep inactive profiles out of Vite's config dependencies. The Cloudflare
+// plugin blocks those files from runtime loading, including shared UAT helpers.
+export default target==='postgres-staging' ? (await import('../postgres-staging/worker-config.ts')).postgresStagingConfig(true) :
+  target==='postgres-production' ? (await import('./postgres-production.config.ts')).postgresProductionConfig() : defineConfig({
   worker: {
     name: 'ayn-office',
     entrypoint,

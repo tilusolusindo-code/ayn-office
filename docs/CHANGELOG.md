@@ -1,5 +1,110 @@
 # Changelog
 
+
+## V1.0 · Persiapan kandidat UAT (belum production)
+
+- Dashboard Modern Office Native memakai API, dengan logo asli, tema terang/gelap, kalender ringkas, navigasi bawah dan sidebar desktop.
+- MapLibre yang sudah ada menampilkan lokasi katalog Agenda dan filter status PORA; alamat bebas tidak meninggalkan aplikasi.
+- PostgreSQL menyiapkan scheduler Google dan opsi provider Push staging yang tetap nonaktif secara default.
+- Fixture UAT tidak membuat akun/mandat. Latihan histori sintetis ditambah hingga 24 tabel dan empat objek.
+- Profil build production lokal tidak mempunyai rute, demo, atau provider aktif. [Lihat gerbang rilis dan rollback](V1_RELEASE_GATE.md).
+
+## Migrasi PostgreSQL dan Storage · bukti edge dan gerbang RLS
+
+- Menyimpan runner Cron tertutup, guard penjadwalan dan pengujian rollback lampiran. Upload serta download sintetis tercatat dari edge dan Worker dipulihkan dengan Secret terjaga.
+- Menerapkan skema Team Office, PORA dan persetujuan pada Supabase pribadi. Aktivasi role staging modul baru tertahan sampai kebijakan RLS berlingkup workspace diuji.
+
+## Migrasi PostgreSQL dan Storage · persetujuan administratif staging
+
+- Memindahkan persetujuan administratif, audit, dan inbox reviewer ke PostgreSQL. Keputusan mengunci workspace untuk menyelaraskan penugasan dan perubahan reviewer.
+
+## Migrasi PostgreSQL dan Storage · PORA administratif staging
+
+- Menghubungkan program, event, GIS sintetis, panitia dan penutupan ke PostgreSQL. Daftar program membaca jumlah LPJ final dengan kunci workspace dan event.
+
+## Migrasi PostgreSQL dan Storage · kolaborasi tugas staging
+
+- Memindahkan komentar, pemindahan penugasan, notifikasi penerima, dan pengingat internal tugas ke PostgreSQL. Notice dan akses file mengikuti generation penugasan aktif.
+
+## Migrasi PostgreSQL dan Storage · tugas inti staging
+
+- Memindahkan anggota, tugas, transisi, checklist, dan inbox aktivitas tugas ke PostgreSQL staging. Checklist dan transisi memakai versi tugas yang sama dengan lock PostgreSQL saat melakukan perubahan.
+
+## Migrasi PostgreSQL dan Storage · lampiran staging
+
+- Menghubungkan metadata dan audit lampiran tugas ke PostgreSQL serta byte file ke bucket privat Supabase melalui rute bersama. PostgreSQL menyelaraskan kuota, percobaan ulang, dan generation penugasan dengan penguncian tugas.
+
+## Migrasi PostgreSQL dan Storage · delegasi staging
+
+- Menghubungkan daftar scope, mandat dan undangan serta siklus penerbitan, perpanjangan, serah terima dan pencabutan ke PostgreSQL staging dengan audit dan isolasi IAM yang sudah ada.
+
+## Migrasi PostgreSQL dan Storage · staging Google Calendar
+
+- Menghubungkan rute OAuth Google, impor, rekonsiliasi dan sinkronisasi per agenda ke PostgreSQL dalam Worker staging. Cron kantor dan runtime utamanya tetap pada D1/R2.
+- Memasang Hyperdrive aplikasi dengan role terbatas serta aplikasi Access khusus satu pemilik. Worker staging dipasang dalam kondisi hostname dan preview nonaktif.
+
+## Migrasi PostgreSQL dan Storage · runtime staging IAM dan agenda
+
+- Menambahkan Worker API staging terpisah untuk penerimaan undangan, sesi Access, inbox IAM, agenda, dan briefing melalui PostgreSQL. Rute yang belum dipindah mengembalikan 503 setelah pemeriksaan Access.
+- Menambahkan role staging terbatas dengan RLS, grant per tabel dan kolom, serta uji integrasi HTTP dengan data sintetis. Runtime D1/R2 tetap tersedia untuk rollback.
+
+## Migrasi PostgreSQL dan Storage · checkpoint 12
+
+- Memperbaiki kompatibilitas Workerd untuk unggahan Storage dengan redirect manual yang tetap gagal tertutup pada 3xx.
+- Menambahkan kategori transport yang disaring ke probe agar error jaringan, redirect, TLS, DNS dan timeout dapat dibedakan tanpa mengekspos detail respons. Probe Cloudflare lulus untuk PostgreSQL dan Storage, lalu Worker kembali ke konfigurasi tertutup tanpa Cron.
+
+## Migrasi PostgreSQL dan Storage · checkpoint 11
+
+- Menjalankan probe edge dari Cron sementara tanpa membuka hostname. PostgreSQL lewat Hyperdrive lulus pada uji edge awal.
+- Menambahkan kode tahap dan status HTTP Storage yang tidak mencatat kredensial atau isi respons.
+
+## Migrasi PostgreSQL dan Storage · checkpoint 10
+
+- Menyiapkan Access satu pengguna, role diagnostik PostgreSQL yang dibatasi, Hyperdrive tanpa cache, dan deployment Worker probe tertutup pada akun Cloudflare pribadi.
+- API memverifikasi binding dan rute nonaktif. Secret Storage harus dipasang melalui dashboard sebelum uji edge. Runtime D1/R2 tidak beralih.
+
+## Migrasi PostgreSQL dan Storage · checkpoint 9
+
+- Menambahkan transport Hyperdrive pada probe Worker privat dan dukungan secret Storage modern tanpa menyertakan nilainya dalam build.
+- Uji lokal memverifikasi PostgreSQL ber-TLS, Storage sintetis, rollback savepoint, dan pemblokiran akses anonim. Konfigurasi staging dibangun tanpa rute publik, dan runtime aplikasi tetap D1/R2.
+
+## Migrasi PostgreSQL dan Storage · checkpoint 8
+
+- Menyelaraskan hasil baca objek hilang Supabase dengan R2 dan memverifikasi round-trip byte dengan simulator R2 serta mock HTTP.
+- Probe Workerd PostgreSQL dan Storage bisa dijalankan sendiri-sendiri. Konfirmasi koneksi terautentikasi tetap menunggu lingkungan Worker dan secret staging.
+
+## Migrasi PostgreSQL dan Storage · checkpoint 7
+
+- Port impor dan rekonsiliasi Google meliputi stage atomik, cursor, kandidat, keputusan Google/lokal dan audit agenda. PostgreSQL 17 native memverifikasi empat skenario dengan dua sesi.
+- Skema rekonsiliasi diterapkan pada Supabase AYN Office. SQL smoke lulus dengan rollback fixture. Runtime dan Cron masih memakai D1/R2.
+
+## Migrasi PostgreSQL dan Storage · checkpoint 6
+
+- Pilot PostgreSQL menambahkan antrean keluar Google Calendar dengan klaim baris, pemeriksaan lease, percobaan ulang, dan audit perubahan agenda yang sudah tersedia. Edit yang hanya mengubah catatan atau lokasi tidak mengantrekan patch Google.
+- Skema antrean dan metadata tautan impor diterapkan pada Supabase AYN Office. SQL smoke lulus dengan rollback fixture. Cron dan route aplikasi masih memakai D1.
+
+## Migrasi PostgreSQL dan Storage · checkpoint 5
+
+- Agenda dan briefing mencakup port PostgreSQL untuk daftar, pencarian konflik, dan mutasi ber-audit. Port penyimpanan OAuth Google mencakup state, grant, pilihan kalender, dan pencabutan.
+- Dua migrasi diterapkan di Supabase AYN Office. Uji paritas D1 dan PostgreSQL serta SQL smoke dengan rollback fixture lulus. Integrasi Worker dan sinkronisasi Google tetap pada tahap migrasi.
+
+## Migrasi PostgreSQL dan Storage · checkpoint 4
+
+- Pilot PostgreSQL mencakup pembuatan dan perubahan program/event PORA serta daftar event berpaginasi. Pilot kepanitiaan mencakup divisi, anggota aktif, dan riwayat setelah penutupan. Regresi membandingkan hasil dengan D1, termasuk percobaan ulang, isolasi workspace, audit, dan penolakan saat penutupan.
+- Menambahkan klien Supavisor dengan TLS dan transaksi, serta probe Workerd terisolasi untuk PostgreSQL dan operasi bucket privat. Runtime aplikasi masih menggunakan D1/R2. Akses TCP dari sandbox ke pooler dan aktivasi Cloudflare Access masih menghambat verifikasi cloud.
+
+## Migrasi PostgreSQL dan Storage · checkpoint 3
+
+- Proyek Supabase Free khusus AYN Office dibuat di Singapore, dengan empat migrasi dan bucket privat. Pilot PORA mencakup undangan event/divisi dan penutupan dengan audit atomik. SQL smoke di cloud lulus dengan rollback fixture. Runtime masih D1/R2.
+
+## Migrasi PostgreSQL dan Storage · checkpoint 2
+
+- Pilot mutasi IAM menambahkan undangan workspace, serah terima, pencabutan dan notifikasi akses dengan audit atomik. Latihan impor memverifikasi sembilan tabel. Worker masih memakai D1/R2.
+
+## Migrasi PostgreSQL dan Storage · checkpoint 1
+
+- Audit D1/R2, backup sumber dan D1, skema awal IAM PostgreSQL, latihan impor IAM, repository sesi pilot dan adapter Storage privat opt-in. Validasi cloud menunggu proyek AYN Office tersendiri. Runtime masih memakai D1/R2 secara bawaan.
+
 ## V0.5 · Pemisahan buku kas
 
 - Buku organisasi/event, jurnal pribadi pimpinan, merchandise, dan dana bantuan memiliki saldo serta ekspor yang terpisah. Bukti pribadi hanya tersedia bagi subjek pimpinan yang mencatat.

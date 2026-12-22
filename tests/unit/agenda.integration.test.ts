@@ -86,7 +86,8 @@ describe('agenda D1 dengan IAM', () => {
   it('menjaga urutan cursor untuk waktu mulai identik dan menolak akses setelah mandat dicabut', async () => {
     const entries = Array.from({ length: 31 }, () => crypto.randomUUID()).sort()
     await harness.database.batch(entries.map((id) => harness.database.prepare(`
-      INSERT INTO agenda_entries VALUES (
+      INSERT INTO agenda_entries(workspace_id,id,owner_subject,visibility,title,location,notes,
+        starts_at,ends_at,status,version,created_at,updated_at,updated_by) VALUES (
         'other', ?, 'other-office', 'office', 'Kegiatan Sintetis', '', '', ?, ?,
         'scheduled', 1, unixepoch(), unixepoch(), 'other-office'
       )

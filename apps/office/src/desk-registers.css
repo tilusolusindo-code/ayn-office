@@ -1,0 +1,53 @@
+/* Ledger and correspondence Desk: shared structure, separate visual reading patterns. */
+.desk-theme .desk-register-page { min-width:0; }
+.desk-register-body,.desk-ledger,.desk-document-center,.desk-correspondence,.desk-document-reading { min-width:0; display:grid; gap:14px; align-content:start; }
+.desk-register-body { margin-block-start:14px; }
+.desk-register-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 14px; min-width:0; }
+.desk-register-heading h3 { color:var(--desk-ink); font-size:clamp(1rem,3.4vw,1.25rem); font-weight:735; letter-spacing:-.025em; line-height:1.2; }
+.desk-register-heading .desk-label { margin-block-end:3px; }
+.desk-theme .desk-register-page .register-meta,.desk-theme .desk-register-page .register-intro { color:var(--desk-muted); }
+.desk-register-scope { justify-content:space-between; }
+.desk-register-switch { display:flex; flex-wrap:wrap; gap:4px; padding:4px; border-radius:11px; background:var(--desk-subtle); max-width:max-content; }
+.desk-theme .desk-register-switch button { border:1px solid transparent; min-height:44px; background:transparent; color:var(--desk-muted); }
+.desk-theme .desk-register-switch button[aria-pressed="true"] { background:var(--desk-surface); border-color:var(--desk-line); color:var(--desk-ink); }
+.desk-ledger-layout { display:grid; min-width:0; gap:12px; }
+.desk-theme .desk-ledger-budget { margin:0; padding:12px; border-radius:14px; border:1px solid var(--desk-line); background:var(--desk-subtle); align-self:start; }
+.desk-theme .desk-register-page .desk-ledger-summary { margin:0; border:1px solid var(--desk-dark-line); border-radius:16px; background:var(--desk-dark); grid-template-columns:repeat(2,minmax(0,1fr)); }
+.desk-theme .desk-ledger-summary .register-stat { background:transparent; color:var(--desk-dark-ink); padding:11px clamp(12px,4vw,22px); border-color:var(--desk-dark-line); }
+.desk-theme .desk-ledger-summary .register-primary { grid-column:1/-1; padding-block:17px; border-inline-end:0; border-block-end:1px solid var(--desk-dark-line); }
+.desk-theme .desk-ledger-summary .register-stat dt,.desk-theme .desk-ledger-summary .register-stat small { color:var(--desk-dark-muted); }
+.desk-theme .desk-ledger-summary .register-stat dd { color:var(--desk-dark-ink); font-size:clamp(.93rem,3.8vw,1.4rem); letter-spacing:-.035em; }
+.desk-theme .desk-ledger-summary .register-primary dd { font-size:clamp(1.5rem,7.2vw,2.62rem); font-weight:710; letter-spacing:-.065em; }
+.desk-theme .desk-ledger-summary .register-primary[data-tone="negative"] dd { color:var(--desk-signal); }
+.desk-theme .desk-ledger-summary small { font-size:.75rem; }
+.desk-record-panel { padding:clamp(10px,2.6vw,17px); border-radius:14px; border:1px solid var(--desk-line); background:var(--desk-surface); min-width:0; }
+.desk-record-panel .desk-register-heading { margin-block-end:8px; }
+.desk-register-page .desk-record-panel .register-native-list { margin-block:8px; border-color:var(--desk-line); }
+.desk-register-page .desk-worklist:empty { display:none; }
+.desk-register-page button.register-native-row { padding-inline:4px; }
+.desk-register-page button.register-native-row[aria-pressed="true"] { background:var(--desk-accent-soft); }
+.desk-register-page .register-native-list li+li { border-color:var(--desk-line); }
+.desk-register-page .register-row-title strong,.desk-register-page .register-row-end strong { color:var(--desk-ink); }
+.desk-register-page .register-row-title small,.desk-register-page .register-row-end small { color:var(--desk-muted); }
+.desk-register-page .desk-correspondence-summary,.desk-register-page .desk-claim-summary { margin:0; border-color:var(--desk-line); border-radius:14px; }
+.desk-register-page .desk-correspondence-summary .register-stat,.desk-register-page .desk-claim-summary .register-stat { border-color:var(--desk-line); background:var(--desk-surface); }
+.desk-register-page .desk-correspondence-summary .register-primary,.desk-register-page .desk-claim-summary .register-primary { background:var(--desk-accent-soft); }
+.desk-register-page :is(.desk-claim-summary,.desk-correspondence-summary) :is(dt,dd) { color:var(--desk-ink); }
+.desk-register-page :is(.desk-claim-summary,.desk-correspondence-summary) .register-primary dd { color:var(--desk-accent); }
+.desk-document-layout { display:grid; min-width:0; gap:12px; align-items:start; }
+.desk-register-page .desk-document-row { grid-template-columns:34px minmax(0,1fr) auto; }
+.desk-document-reading { padding:12px; border:1px solid var(--desk-line); border-radius:12px; background:var(--desk-surface); }
+.desk-document-metadata { border-block:1px solid var(--desk-line); padding-block:10px; color:var(--desk-muted); font-size:.84rem; }
+.desk-document-metadata h4 { font-size:clamp(1.18rem,4.5vw,1.55rem); color:var(--desk-ink); font-weight:720; line-height:1.2; margin-block:3px; }
+.desk-document-text { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.55; padding:12px; border-radius:9px; background:var(--desk-paper); }
+.desk-file-evidence { margin-block-start:10px; padding:11px; display:grid; gap:6px; min-width:0; justify-items:start; background:var(--desk-subtle,var(--office-soft)); border:1px solid var(--desk-line,var(--office-line)); border-radius:10px; }
+.desk-file-evidence-body { min-width:0; width:100%; display:grid; gap:6px; justify-items:start; }
+.desk-file-entry { overflow-wrap:anywhere; padding-block:4px; }
+.desk-file-actions { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.desk-file-preview { width:100%; min-width:0; display:grid; gap:6px; }
+.desk-file-preview iframe { width:100%; min-height:14rem; max-height:60vh; background:Canvas; border:1px solid var(--desk-line,var(--office-line)); border-radius:8px; }
+@media (min-width:1060px) {
+  .desk-ledger-layout:has(>.desk-ledger-budget) { grid-template-columns:minmax(0,1fr) minmax(180px,.46fr); }
+  .desk-document-layout[data-reading="true"] { grid-template-columns:minmax(230px,.8fr) minmax(0,1.2fr); }
+}
+

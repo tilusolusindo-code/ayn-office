@@ -1,15 +1,16 @@
+import {formatWib} from './wib-display'
+import {OfficeIcon} from './office-icon'
 import { teamCommentCreate, teamCommentsPage } from '@ayn/contracts'
 import type { TeamCommentsPage } from '@ayn/contracts'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { roleNames } from './access-labels'
 
-const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
 
 export function TaskComments({ taskPath, taskTitle, assignmentGeneration }: { taskPath: string; taskTitle: string; assignmentGeneration: number }) {
   const [open, setOpen] = useState(false)
   return (
-    <section className="mt-3 border-t border-[#e4dbde] pt-3" aria-label={'Komentar ' + taskTitle}>
+    <section className="mt-3 border-t border-office-line pt-3 desk-task-section" aria-label={'Komentar ' + taskTitle}>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? 'Tutup komentar' : 'Buka komentar'}
       </button>
@@ -93,16 +94,16 @@ function CommentThread({ endpoint, assignmentGeneration }: { endpoint: string; a
     <div className="mt-3">
       {error && <p role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}
-      <button type="button" disabled={loading || saving} onClick={() => { setError(''); reload() }}>Perbarui komentar</button>
+      <button type="button" disabled={loading || saving} onClick={() => { setError(''); reload() }}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Perbarui komentar</span></button>
       {loading && <p role="status">Memuat komentar…</p>}
       {!loading && page && (
         <>
           {page.entries.length > 0 ? (
             <ul className="mt-3 grid gap-3">
               {page.entries.map((comment) => (
-                <li key={comment.id} className="min-w-0 border-b border-[#e4dbde] pb-2">
+                <li key={comment.id} className="min-w-0 border-b border-office-line pb-2">
                   <h5 className="text-sm font-semibold break-words">{comment.authorEmail} · {roleNames[comment.authorRole]}</h5>
-                  <p><time dateTime={comment.createdAt}>{dateTime.format(new Date(comment.createdAt))}</time></p>
+                  <p><time dateTime={comment.createdAt}>{formatWib(comment.createdAt)}</time></p>
                   <p className="agenda-notes break-words">{comment.body}</p>
                 </li>
               ))}
