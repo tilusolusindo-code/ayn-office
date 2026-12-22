@@ -1,8 +1,8 @@
 # Development Handoff
 
-## Uji live alat rekonsiliasi (disiapkan, belum dijalankan) · 22 Desember 2026
+## Uji live alat rekonsiliasi (2/2 lulus) · 22 Desember 2026
 
-`tests/unit/passive-gateway-reconcile-live-storage.test.ts` (opt-in `AYN_LIVE_STORAGE=1`, menolak ref staging, objek dibersihkan): unggah satu file ke Storage nyata, ekspor manifes dari PGlite, jalankan `reconcile` dengan pembaca Supabase asli (manifes bersih), ubah objek sealed (`sealed_size_mismatch`), hapus (`sealed_missing`), dan pastikan laporan tanpa kunci, digest atau kredensial. Divalidasi hanya terhadap Storage tiruan di memori (bukan bukti); typecheck/eslint lulus; terlewati tanpa opt-in. **Status: NOT TESTED pada Storage nyata** (khususnya endpoint list). **Skor tidak berubah** (61/85); production **NO-GO**.
+`tests/unit/passive-gateway-reconcile-live-storage.test.ts` (opt-in `AYN_LIVE_STORAGE=1`, menolak ref staging, objek dibersihkan): unggah satu file ke Storage nyata, ekspor manifes dari PGlite, jalankan `reconcile` dengan pembaca Supabase asli (manifes bersih), ubah objek sealed (`sealed_size_mismatch`), hapus (`sealed_missing`), dan pastikan laporan tanpa kunci, digest atau kredensial. Divalidasi hanya terhadap Storage tiruan di memori (bukan bukti); typecheck/eslint lulus; terlewati tanpa opt-in. **Status: PASS pada Storage nyata, 2/2** (dijalankan pemilik, 22 Desember 2026, termasuk endpoint list; bucket kembali 0 objek, diperiksa lewat SQL). **Skor tidak berubah** (61/85); production **NO-GO**.
 
 ## Uji live jalur PORA pada Storage nyata (2/2 lulus) · 22 Desember 2026
 
