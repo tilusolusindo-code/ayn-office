@@ -40,6 +40,9 @@ async function fields(context: Context<AccessEnv>, names: string[]) {
   return values.every((value) => typeof value === 'string') ? values as string[] : undefined
 }
 const normalizeEmail = (email: string) => email.trim().toLowerCase()
+// bcrypt (PostgreSQL) only reads 72 bytes, so every store refuses longer passwords instead of cutting them.
+const acceptable = (password: string) => password.length >= passwordLength.min && password.length <= passwordLength.max
+  && new TextEncoder().encode(password).length <= 72
 
 export function passwordRoutes(verifyAccess = createAccessVerifier(), passwords = d1Passwords) {
   const router = new Hono<AccessEnv>()
@@ -71,7 +74,7 @@ export function passwordRoutes(verifyAccess = createAccessVerifier(), passwords 
     const body = await fields(context, ['token', 'password'])
     if (!body) return context.json(invalid, 400)
     const [token, password] = body as [string, string]
-    if (password.length < passwordLength.min || password.length > passwordLength.max) return context.json(invalid, 400)
+    if (!acceptable(password)) return context.json(invalid, 400)
     if (!/^[a-f0-9]{64}$/.test(token) || !await passwords(context.env).redeemSetupToken(token, password)) {
       return context.json({ error: { code: 'invalid_link' } }, 403)
     }
@@ -98,7 +101,7 @@ export function passwordRoutes(verifyAccess = createAccessVerifier(), passwords 
     const body = await fields(context, ['current', 'password'])
     const [current, password] = (body ?? ['', '']) as [string, string]
     if (!current || current.length > passwordLength.max
-      || password.length < passwordLength.min || password.length > passwordLength.max) return context.json(invalid, 400)
+      || !acceptable(password)) return context.json(invalid, 400)
     const store = passwords(context.env)
     // Re-checking the current password shares the per-email attempt limit with login.
     const checked = await store.login(access.identity.email, current)
