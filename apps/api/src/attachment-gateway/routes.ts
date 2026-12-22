@@ -2,7 +2,8 @@ import {Hono} from 'hono'
 import {bodyLimit} from 'hono/body-limit'
 import {createMiddleware} from 'hono/factory'
 import {archiveAttachmentId,delegationId} from '@ayn/contracts'
-import {passiveArchiveQuery,passiveArchiveUploadResponse} from '../../../../packages/contracts/src/passive-archive-gateway'
+import {passiveArchiveHoldRequest,passiveArchiveHoldResponse,passiveArchiveQuery,passiveArchiveResealResponse,
+  passiveArchiveUploadResponse} from '../../../../packages/contracts/src/passive-archive-gateway'
 import {accessIdentityAuth,sameOrigin,sessionId} from '../access/auth'
 import type {AccessEnv,AccessVerifier} from '../access/auth'
 import type {WorkerBindings,AttachmentBucket} from '../env'
@@ -68,6 +69,23 @@ export function passiveArchiveRoutes(verify:AccessVerifier,database:(env:WorkerB
       }
       return c.json({error:{code:result.status}},result.status==='not_found'?404:result.status==='conflict'?409:
         result.status==='limited'?429:503)
+    })
+    // Owner-only. Authorization is decided by the database function; non-owners see the same 404 as a missing entry.
+    routes.post(base+'/:attachmentId/hold',authorize,bodyLimit({maxSize:256,onError:c=>c.json(invalid,413)}),async c=>{
+      const id=archiveAttachmentId.safeParse(c.req.param('attachmentId'))
+      if(!id.success)return c.json(invalid,400)
+      if(!c.req.header('Content-Type')?.toLowerCase().startsWith('application/json'))return c.json(invalid,415)
+      const body=passiveArchiveHoldRequest.safeParse(await c.req.json().catch(()=>null))
+      if(!body.success)return c.json(invalid,400)
+      return await c.var.gate.setHold(c.var.target,id.data,body.data.hold)
+        ?c.json(passiveArchiveHoldResponse.parse({legalHold:body.data.hold})):c.json(missing,404)
+    })
+    routes.post(base+'/:attachmentId/reseal',authorize,async c=>{
+      const id=archiveAttachmentId.safeParse(c.req.param('attachmentId'))
+      if(!id.success)return c.json(invalid,400)
+      const result=await c.var.gate.reseal(c.var.target,id.data)
+      if(result.status==='resealed'||result.status==='not_needed')return c.json(passiveArchiveResealResponse.parse({status:result.status}))
+      return c.json({error:{code:result.status}},result.status==='not_found'?404:result.status==='unrecoverable'?409:503)
     })
     for(const mode of ['preview','download'] as const){
       routes.get(base+'/:attachmentId/'+mode,authorize,async c=>{
