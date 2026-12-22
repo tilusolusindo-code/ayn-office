@@ -41,6 +41,15 @@ export async function passwordLogin(db: D1Database, email: string, password: str
   return { status: 'ok', token } as const
 }
 
+/** At most 20 login requests per address in 15 minutes, whatever email is tried. */
+export async function allowAddress(db: D1Database, address: string) {
+  const key = `ip:${address}`
+  const result = await db.prepare(`INSERT INTO login_attempts(email, attempted_at)
+    SELECT ?1, unixepoch() WHERE (SELECT COUNT(*) FROM login_attempts
+      WHERE email = ?1 AND attempted_at > unixepoch() - ?2) < 20`).bind(key, windowSeconds).run()
+  return result.meta.changes === 1
+}
+
 /** Only an owner may issue links, and only for people in a workspace they own. */
 export async function linkTarget(db: D1Database, actorSubject: string, idHash: string, email: string) {
   const row = await db.prepare(`SELECT target.subject FROM sessions AS s

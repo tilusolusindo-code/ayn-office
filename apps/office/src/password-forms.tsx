@@ -66,6 +66,30 @@ export function SetPasswordForm({ token, onDone }: { token: string; onDone: () =
   )
 }
 
+export function ChangePasswordForm() {
+  const [saved, setSaved] = useState(false)
+  const form = useSubmit(async (data) => {
+    const password = text(data, 'password')
+    if (password !== text(data, 'repeat')) return 'Kedua password baru tidak sama.'
+    const response = await post('password-change', { current: text(data, 'current'), password })
+    if (response.status === 403) return 'Password lama salah.'
+    if (response.status === 429) return 'Terlalu banyak percobaan. Coba lagi dalam 15 menit.'
+    if (!response.ok) return 'Password belum dapat diganti.'
+    setSaved(true)
+    return 'Password diganti. Semua sesi diakhiri.'
+  })
+  if (saved) return <div className="password-form"><p role="status">{form.message}</p><button type="button" onClick={() => window.location.reload()}>Masuk lagi</button></div>
+  return (
+    <form className="password-form" onSubmit={form.onSubmit}>
+      <label>Password lama<input name="current" type="password" autoComplete="current-password" required /></label>
+      <label>Password baru (minimal 12 karakter)<input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required /></label>
+      <label>Ulangi password baru<input name="repeat" type="password" autoComplete="new-password" minLength={12} maxLength={128} required /></label>
+      <button type="submit" disabled={form.busy}>Ganti password</button>
+      <p aria-live="polite">{form.message}</p>
+    </form>
+  )
+}
+
 export function PasswordLinkForm() {
   const [link, setLink] = useState('')
   const form = useSubmit(async (data) => {

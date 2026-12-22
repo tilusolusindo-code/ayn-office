@@ -24,6 +24,17 @@ export function postgresPasswords(client: QueryClient) {
       return rows[0]?.subject
     },
 
+    async allowAddress(address: string) {
+      const { rows } = await client.query(`
+        INSERT INTO ayn_office.login_throttle AS t(email,window_started_at,attempts) VALUES ($1,${now},1)
+        ON CONFLICT(email) DO UPDATE SET
+          attempts=CASE WHEN t.window_started_at<=${now}-900 THEN 1 ELSE t.attempts+1 END,
+          window_started_at=CASE WHEN t.window_started_at<=${now}-900 THEN ${now} ELSE t.window_started_at END
+        WHERE t.window_started_at<=${now}-900 OR t.attempts<20
+        RETURNING email`, [`ip:${address}`])
+      return rows.length === 1
+    },
+
     async login(email: string, password: string) {
       const allowed = await client.query(`
         INSERT INTO ayn_office.login_throttle AS t(email,window_started_at,attempts) VALUES ($1,${now},1)

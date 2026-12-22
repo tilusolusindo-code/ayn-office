@@ -55,6 +55,27 @@ describe('password routes', () => {
     expect((await call(passwordPaths.link, { email: testEmail('outsider') }, ownerHeaders)).status).toBe(403)
   })
 
+  it('changes the password only with the current one, then ends the session', async () => {
+    const email = testEmail('staff')
+    const login = await call(passwordPaths.login, { email, password: 'kata sandi panjang' })
+    const headers = { 'Cf-Access-Jwt-Assertion': await harness.assertion('staff'), Cookie: cookieOf(login) }
+    const change = (current: string) => call(passwordPaths.change, { current, password: 'kata sandi baru sekali' }, headers)
+    expect((await change('bukan password lama')).status).toBe(403)
+    expect((await change('kata sandi panjang')).status).toBe(204)
+    expect((await call(SESSION_PATH, undefined, headers, 'GET')).status).not.toBe(200)
+    expect((await call(passwordPaths.login, { email, password: 'kata sandi panjang' })).status).toBe(401)
+  }, 30_000)
+
+  it('limits one address across many emails', async () => {
+    const codes: number[] = []
+    for (let i = 0; i < 21; i++) {
+      codes.push((await call(passwordPaths.login, { email: `x${i}@example.invalid`, password: 'salah' },
+        { 'CF-Connecting-IP': '203.0.113.7' })).status)
+    }
+    expect(codes.filter((code) => code === 401)).toHaveLength(20)
+    expect(codes[20]).toBe(429)
+  }, 60_000)
+
   it('refuses another origin', async () => {
     const response = await call(passwordPaths.login, { email: 'a@example.invalid', password: 'x' }, { Origin: 'https://evil.example' })
     expect(response.status).toBe(403)

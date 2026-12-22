@@ -1,5 +1,5 @@
 import { ACCEPT_INVITATION_PATH, SESSION_PATH, invitationClaim, sessionResponse } from '../../../packages/contracts/src/session-shell'
-import { PasswordLinkForm, PasswordLoginForm, SetPasswordForm } from './password-forms'
+import { ChangePasswordForm, PasswordLinkForm, PasswordLoginForm, SetPasswordForm } from './password-forms'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import {OfficeIcon} from './office-icon'
@@ -222,6 +222,7 @@ export function AccessPanel({connectionProblem,retrying,retryConnection,onSessio
                   </SettingsRecord>
                   {session.mandates.some(m=>m.role==='owner')&&
                     <SettingsRecord title="Link password" icon="invite"><PasswordLinkForm /></SettingsRecord>}
+                  <SettingsRecord title="Ganti password" icon="invite"><ChangePasswordForm /></SettingsRecord>
                   <SettingsRecord title="Pemasangan aplikasi" icon="download">{installation}</SettingsRecord>
                   <SettingsRecord title="Keamanan dan bantuan" icon="shield" color="neutral">
                     <p>Sesi aplikasi mengikuti akun Cloudflare Access yang diizinkan.</p>
