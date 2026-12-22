@@ -29,14 +29,14 @@ Proposal SQL `database/postgres/proposals/passive_archive_hold_reseal.sql` (sete
 
 - **Legal hold:** penanda kolom (`legal_hold_at/by`), idempoten, diaudit (`hold`/`release`), terlihat di daftar hanya bagi owner. Penanda mencatat niat; gateway tidak pernah menghapus objek sehingga belum ada konsumen penghapusan yang harus mematuhinya.
 - **Reseal:** hanya bila entri `sealed` atau `failed` karena `integrity`/`storage`. Jika salinan sealed masih sehat hasilnya `not_needed`. Jika tidak, salinan karantina dibaca, diverifikasi ulang (kebijakan teks dan SHA-256 di database), ditulis sebagai objek sealed **baru** (kunci baru, `x-upsert:false`, dibaca ulang dan dicocokkan), lalu baris database dipindah ke kunci baru dengan audit `resealed`. Objek lama (termasuk yang dimanipulasi) **tidak ditimpa dan tidak dihapus**. Bila karantina juga rusak: 409 `unrecoverable`, tidak ada yang ditulis, entri tetap `failed`.
-- **Bukti:** `passive-archive-hold-reseal-native.test.ts` lulus (PGlite + Storage palsu; mutasi pada pemeriksaan owner dan verifikasi hash membuat tes gagal). Uji live `passive-gateway-hold-reseal-live-storage.test.ts` ditulis, logikanya lulus offline pada stand-in, **belum dijalankan pada Storage nyata**.
+- **Bukti:** `passive-archive-hold-reseal-native.test.ts` lulus (PGlite + Storage palsu; mutasi pada pemeriksaan owner dan verifikasi hash membuat tes gagal). Uji live `passive-gateway-hold-reseal-live-storage.test.ts` **2/2 lulus pada Storage nyata** (dijalankan pemilik, Windows, 22 Desember 2026, 7,8 dtk): hold dan release, `not_needed` pada salinan sehat, manipulasi objek sealed langsung di Storage (unduh 503), reseal oleh non-owner 404, reseal oleh owner menghasilkan kunci baru, unduh kembali sama dengan isi asli, tanpa DELETE, objek manipulasi tetap ada, audit `hold`/`release`/`resealed`. Setelah uji bucket berisi 0 objek (SQL).
 
 ## Belum ada (jangan diklaim)
 
 1. **Penanda legal hold** dan **jalur pemasangan ulang**: sudah ada di kode rehearsal (bagian di atas), terbukti lewat uji PGlite, tetapi belum di Storage nyata dan belum di jalur produksi.
 3. **Cadangan Storage**: jangan mengasumsikan objek Storage ikut dicadangkan atau dapat dipulihkan ke titik waktu pada paket Free; verifikasi pada dokumentasi dan konsol Supabase sebelum bergantung padanya. Basis data dan Storage dipulihkan terpisah.
 4. **IAM operator dan pembersihan nyata**: belum ada; seluruh gerbang di dokumen gerbang produksi tetap berlaku.
-5. **Latihan pemulihan** pada Storage nyata belum pernah dijalankan (uji live tersedia untuk dijalankan pemilik).
+5. **Latihan pemulihan skala operasional**: uji live di atas membuktikan mekanismenya pada Storage nyata, tetapi belum ada latihan prosedur operator, IAM operator, atau pemulihan basis data bersama Storage.
 6. UI untuk legal hold dan reseal; saat ini hanya API.
 
 ## Prosedur pemulihan manual (belum dilatih)
@@ -45,7 +45,7 @@ Proposal SQL `database/postgres/proposals/passive_archive_hold_reseal.sql` (sete
 2. Hitung SHA-256 salinan `gate-quarantine/` yang sesuai; jika cocok dengan baris database, salinan itu sah sebagai sumber.
 3. Jika tidak cocok atau hilang, minta pengunggah mengirim ulang berkas asli; unggahan baru melewati karantina dan segel normal dengan ID baru.
 4. Jangan menimpa objek sealed yang ada. Catat tindakan sebagai insiden dan simpan audit.
-5. Jalankan uji live `passive-gateway-hold-reseal-live-storage.test.ts` dan latih prosedur ini pada Storage nyata sebelum kriteria V1-29 dan V3-14 dipertimbangkan ulang.
+5. Latih prosedur ini oleh operator nyata pada Storage nyata sebelum kriteria V1-29 dan V3-14 dipertimbangkan ulang.
 
 ## Dampak pada akseptansi
 
