@@ -1,0 +1,87 @@
+import { useState } from 'react'
+import type { FormEvent } from 'react'
+import './password-forms.css'
+
+async function post(path: string, body: object) {
+  return fetch(`/api/v1/auth/${path}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body), signal: AbortSignal.timeout(15_000),
+  })
+}
+
+function useSubmit(action: (data: FormData) => Promise<string>) {
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const data = new FormData(event.currentTarget)
+    setBusy(true)
+    setMessage('')
+    try { setMessage(await action(data)) }
+    catch { setMessage('Permintaan gagal. Coba lagi.') }
+    finally { setBusy(false) }
+  }
+  return { busy, message, onSubmit }
+}
+
+const text = (data: FormData, name: string) => String(data.get(name) ?? '')
+
+export function PasswordLoginForm({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
+  const form = useSubmit(async (data) => {
+    const response = await post('login', { email: text(data, 'email'), password: text(data, 'password') })
+    if (response.status === 429) return 'Terlalu banyak percobaan. Coba lagi dalam 15 menit.'
+    if (!response.ok) return 'Email atau password salah.'
+    await onSignedIn()
+    return ''
+  })
+  return (
+    <form className="password-form" onSubmit={form.onSubmit}>
+      <label>Email<input name="email" type="email" autoComplete="username" required /></label>
+      <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
+      <button type="submit" disabled={form.busy}>Masuk dengan password</button>
+      <p aria-live="polite">{form.message}</p>
+    </form>
+  )
+}
+
+export function SetPasswordForm({ token, onDone }: { token: string; onDone: () => void }) {
+  const [saved, setSaved] = useState(false)
+  const form = useSubmit(async (data) => {
+    const password = text(data, 'password')
+    if (password !== text(data, 'repeat')) return 'Kedua password tidak sama.'
+    const response = await post('password', { token, password })
+    if (response.status === 403) return 'Link sudah dipakai atau kedaluwarsa. Minta link baru.'
+    if (!response.ok) return 'Password belum dapat disimpan.'
+    setSaved(true)
+    return 'Password tersimpan.'
+  })
+  if (saved) return <div className="password-form"><p role="status">{form.message}</p><button type="button" onClick={onDone}>Lanjut masuk</button></div>
+  return (
+    <form className="password-form" onSubmit={form.onSubmit}>
+      <label>Password baru (minimal 12 karakter)<input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required /></label>
+      <label>Ulangi password<input name="repeat" type="password" autoComplete="new-password" minLength={12} maxLength={128} required /></label>
+      <button type="submit" disabled={form.busy}>Simpan password</button>
+      <p aria-live="polite">{form.message}</p>
+    </form>
+  )
+}
+
+export function PasswordLinkForm() {
+  const [link, setLink] = useState('')
+  const form = useSubmit(async (data) => {
+    setLink('')
+    const response = await post('password-links', { email: text(data, 'email') })
+    if (!response.ok) return 'Link tidak dapat dibuat untuk email ini.'
+    const { token } = await response.json() as { token: string }
+    setLink(`${window.location.origin}/#password=${token}`)
+    return 'Kirim link ini hanya kepada orangnya. Berlaku 24 jam, sekali pakai.'
+  })
+  return (
+    <form className="password-form" onSubmit={form.onSubmit}>
+      <label>Email anggota<input name="email" type="email" required /></label>
+      <button type="submit" disabled={form.busy}>Buat link password</button>
+      {link && <label>Link<input readOnly value={link} onFocus={(event) => event.currentTarget.select()} /></label>}
+      <p aria-live="polite">{form.message}</p>
+    </form>
+  )
+}
