@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Alat rekonsiliasi manifes versus Storage (baca-saja), kandidat loopback · 22 Desember 2026
+
+`tools/release/reconcile-passive-storage.mjs` membandingkan baris `passive_archive_files` (diekspor owner sebagai JSON: `state, bytes, sha256, quarantineKey, sealedKey`) dengan Storage privat: objek hilang, ukuran atau digest berbeda, kunci tidak valid, dan yatim. Hanya list dan baca, tanpa tulis/hapus; laporan hanya berisi hitungan dan nomor baris, tanpa kunci, nama, digest atau kredensial. Salinan sealed lama yang dipertahankan kebijakan reseal akan terhitung yatim (disengaja). Bukti: `node --test tools/release/reconcile-passive-storage.test.mjs` 4/4 lulus, mutasi (hapus cek digest) tertangkap, eslint bersih. Belum dijalankan pada Storage nyata (perlu ekspor manifes dan kunci Anda). **Skor tidak berubah** (61/85); production **NO-GO**.
+
 ## UI legal hold dan reseal untuk owner, kandidat loopback · 22 Desember 2026
 
 `PassiveAttachments` memakai rute `hold` dan `reseal` yang sudah ada (tanpa API baru). Hanya owner yang menerima `legalHold`, sehingga tombol hanya muncul untuk owner: pasang/lepas legal hold (`aria-pressed`, lencana `Legal hold aktif`) dan, untuk entri `failed` dengan alasan integritas/penyimpanan, `Pasang ulang salinan tersegel` dengan konfirmasi dua langkah. Pratinjau yang terbuka ditutup saat reseal. Asisten tidak melihat kontrol apa pun. Bukti: e2e `passive-gateway-fixture` **10/10** (desktop+mobile, termasuk skenario baru: salinan lama yang diubah tetap ada, 2 objek sealed, audit `hold`/`release`/`resealed`/`integrity_failed`, tanpa kebocoran kunci), tsc/eslint/build/ui-budget lulus. Belum diuji: perangkat nyata, jalur PORA. **Skor tidak berubah** (61/85); production **NO-GO**.
