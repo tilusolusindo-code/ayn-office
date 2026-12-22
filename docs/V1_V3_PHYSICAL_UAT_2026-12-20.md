@@ -38,3 +38,7 @@ Tujuh tangkapan layar dari pemilik (Android Chrome/PWA, tema terang dan gelap; i
 | iPhone: field tanggal laporan/tenggat, fokus keyboard, ikon tambah pada baris panjang, simpan tugas, keputusan persetujuan | Tidak ada di foto | **NOT TESTED** |
 
 Catatan privasi: layar Profil pada foto memuat alamat email lengkap; jangan disalin ke dokumen atau chat lain. **Skor tidak berubah** (61/85); production **NO-GO**.
+
+### Tindak lanjut Android · 22 Desember 2026, 16.32 WIB
+
+Foto Beranda tema terang menunjukkan bar navigasi OS **tidak lagi merah** (gelap dengan indikator putih). Pemilik tidak menyebut tindakan yang dilakukan (tab Chrome biasa atau pasang ulang PWA), sehingga penyebab pasti tidak tercatat; hasil ini sejalan dengan dugaan warna PWA terpasang yang tersimpan. Item bar OS merah: **LULUS pada perangkat ini**, tanpa perubahan kode. Warna bar mengikuti keputusan OS/Chrome, bukan dipaksa aplikasi. Label build Android tetap tidak terbaca di foto. **Skor tidak berubah** (61/85); production **NO-GO**.
