@@ -24,3 +24,17 @@
 20 Desember 2026, 11.05 WIB: pemilik menguji PWA Android sambil login dengan mandat Pimpinan pada UAT kandidat staging `3e206fe` (label build di HP tidak dilaporkan terpisah). Laporan Eksekutif tampil; harian 20 Desember = 2, bulanan Desember = 2, kuartal IV = 2, tahunan 2026 = 2. Dark mode dan filter periode berfungsi. Ini bukti positif fisik atas skenario/pengguna tersebut; bukan uji iPhone, mandat PA/lintas workspace, pesan gagal, jumlah bucket, fokus keyboard, atau hasil snapshot terjadwal.
 
 Jangan ulangi pemeriksaan ini, instalasi PWA, atau Storage tanpa dampak regresi. Analytics yang dilihat merupakan ringkasan Agenda kantor pada staging, bukan Annual Executive Report atau publikasi snapshot otomatis.
+
+## Bukti foto pemilik · 22 Desember 2026, 16.15–16.25 WIB
+
+Tujuh tangkapan layar dari pemilik (Android Chrome/PWA, tema terang dan gelap; iPhone). Label build hanya terbaca di iPhone: **staging `3e206fe`**. Layar Android tidak menampilkan label build, jadi build di Android tidak dapat disahkan dari foto. Metadata Cloudflare (hanya baca): Worker staging aktif 100% pada versi `37eb32ba` sejak 20 Desember 2026 03.58 UTC; versi itu belum memuat kode sesudah `3e206fe`, sehingga foto ini **bukan** uji ulang koreksi terbaru.
+
+| Item | Hasil dari foto | Status |
+| --- | --- | --- |
+| Android: bar navigasi OS | Strip merah di bawah layar pada tema terang dan gelap, di setiap layar | **GAGAL / tetap terbuka**. Kode menetapkan `#191b1f` (gelap) dan `#ffffff` (terang) dan bar status atas mengikuti; penyebab strip bawah belum terbukti. Dugaan: warna WebAPK terpasang tersimpan dari manifest lama. Perlu dibandingkan di tab Chrome biasa dan setelah pasang ulang PWA. |
+| Android: indikator kalender | Titik pada 19 dan 20 Desember (20 Des: 3 agenda), tidak ada titik pada 21 dan 22 yang kosong; tanggal hari ini berbingkai | LULUS pada skenario ini |
+| Android: tema terang dan gelap | Beranda dan Agenda terbaca pada keduanya | LULUS |
+| iPhone: Agenda mingguan, Persetujuan (Riwayat kosong), Keamanan dan bantuan | Tampil rapi tanpa overflow; label build terbaca | LULUS pada layar yang difoto |
+| iPhone: field tanggal laporan/tenggat, fokus keyboard, ikon tambah pada baris panjang, simpan tugas, keputusan persetujuan | Tidak ada di foto | **NOT TESTED** |
+
+Catatan privasi: layar Profil pada foto memuat alamat email lengkap; jangan disalin ke dokumen atau chat lain. **Skor tidak berubah** (61/85); production **NO-GO**.
