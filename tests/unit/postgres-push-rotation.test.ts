@@ -1,6 +1,7 @@
 import { Buffer } from 'node:buffer'
 import { readdir, readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto'
 import { expect, it, vi } from 'vitest'
 import type { QueryClient, TransactionClient } from '../../apps/api/src/access/postgres-delegation'
 import { POSTGRES_STAGING_ORIGIN } from '../../apps/api/src/postgres-staging-origin'
@@ -14,7 +15,7 @@ const endpoint = (id:string) => 'https://fcm.googleapis.com/fcm/send/fixture-' +
 const queue = 'ayn_office.push_demo_deliveries'
 
 it('settles only the expected browser subscription if it rotates during a PostgreSQL one-shot send', async()=>{
-  const db=new PGlite()
+  const db=new PGlite({ extensions: { pgcrypto } })
   try {
     const migrations=new URL('../../database/postgres/',import.meta.url)
     for (const name of (await readdir(migrations)).filter(name=>/^\d{4}_.+\.sql$/.test(name)&&!name.startsWith('0002_')).sort()) {

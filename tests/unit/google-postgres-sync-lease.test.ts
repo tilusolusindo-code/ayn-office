@@ -1,5 +1,6 @@
 import {readdir, readFile} from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto'
 import { expect, it } from 'vitest'
 import type { GoogleEvent } from '../../apps/api/src/google/client'
 import { googleTokenVault } from '../../apps/api/src/google/crypto'
@@ -7,7 +8,7 @@ import { postgresAgendaSyncJobs } from '../../apps/api/src/sync/postgres-outbox'
 import { runAgendaSyncBatch } from '../../apps/api/src/sync/service'
 
 it('defers writes with insufficient lease time and reconciles uncertain provider acceptance without a duplicate', async () => {
-  const db = new PGlite()
+  const db = new PGlite({ extensions: { pgcrypto } })
   const dir = new URL('../../database/postgres/',import.meta.url)
   try {
     for (const file of (await readdir(dir)).filter(file=>/^\d{4}_.+\.sql$/.test(file) && !file.startsWith('0002_')).sort()) {

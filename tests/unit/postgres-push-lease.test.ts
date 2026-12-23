@@ -1,12 +1,13 @@
 import { readFile, readdir } from 'node:fs/promises'
 import { fileURLToPath, URL } from 'node:url'
 import { PGlite } from '@electric-sql/pglite'
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto'
 import { expect, it, vi } from 'vitest'
 import type { QueryClient, TransactionClient } from '../../apps/api/src/access/postgres-delegation'
 import { runPostgresPushSimulation } from '../../apps/api/src/push/postgres-service'
 
 it('does not send with a stale claim and retries once with a real PostgreSQL runner lease', async()=>{
-  const db=new PGlite()
+  const db=new PGlite({ extensions: { pgcrypto } })
   try {
     const migrationRoot=new URL('../../database/postgres/',import.meta.url)
     const files=(await readdir(fileURLToPath(migrationRoot))).filter(name=>/^\d{4}_.+\.sql$/.test(name)&&!name.startsWith('0002_')).sort()
