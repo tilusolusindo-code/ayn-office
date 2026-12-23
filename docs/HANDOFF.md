@@ -1,5 +1,13 @@
 # Development Handoff
 
+## Worker staging diperbarui: versi `7d952e6a` (sumber `5c6723e`) · 24 Desember 2026, 06.09 WIB
+
+Atas izin umum pemilik untuk kemajuan di staging ("silahkan lakukan saja jangan meminta izin", 06.03 WIB). Cara sama dengan sebelumnya: pemilik `wrangler versions upload` dari laptop (versi 48; versi 47 adalah upaya unggah sebelumnya yang tidak pernah menerima trafik), lalu deployment 100% lewat API versi.
+
+- **Hasil (dibaca ulang):** deployment `b4fde518-33c3-477d-95b0-14b58227074e` menjalankan `7d952e6a-c6a8-40b9-b3b6-f673fe09c5d7` 100%. `workers.dev` tetap aktif, preview mati. Binding sama dengan `e12a3f70`. Kode Worker identik (etag skrip sama); yang berubah hanya aset UI (lembar Atur password, keterangan pengaturan).
+- **Rollback:** `e12a3f70` (deployment `1cdd70d7`), lalu `37eb32ba` (deployment `8ed3945e`). Basis data tidak ikut dikembalikan.
+- **NOT TESTED:** bukti di HP bahwa Link password yang dibuka saat sudah masuk kini menampilkan lembar "Atur password"; respons anonim 401 dari luar (sandbox tidak boleh menjangkau hostname). Skor **61/85** tidak berubah; production **NO-GO**.
+
 ## Mandat owner staging diperpanjang dan perbaikan UX password · 24 Desember 2026
 
 - **Perpanjangan mandat owner (operator, staging, data sintetis):** atas izin pemilik ("okey", 24 Des 05.54 WIB). Tepat satu mandat owner akar yang masih berlaku (akhir 26 Des 22.28) diubah menjadi berakhir **23 Jan 2027 05.54 WIB** lewat satu UPDATE terarah (kandidat 1, diubah 1). Aplikasi belum punya tombol perpanjang untuk mandat owner, dan pemicu audit perpanjangan hanya mencatat mandat yang punya induk, jadi perubahan ini **tidak punya baris audit di aplikasi**; catatan ini adalah jejaknya. Aturan "mandat bawahan tidak boleh melewati induk" **tidak diubah**. Rancangan tombol perpanjang owner (dengan batas maksimal dan audit) menunggu keputusan pemilik.
