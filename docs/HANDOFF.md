@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Suite unit penuh pada integration `59f0b2a` · 23 Desember 2026
+
+Dijalankan di sandbox (Node 22): 161 berkas, 458 tes lulus, 13 dilewati, **5 gagal**. Kelimanya (`agenda-catalog-location`, `google-postgres-sync-lease`, `postgres-push-lease`, `postgres-push-one-shot`, `postgres-push-rotation`) memuat semua migrasi ke PGlite polos, sedangkan migrasi 0052 (login password) butuh `pgcrypto`: regresi dari penggabungan login password. Perbaikan hanya di tes (memuat ekstensi `pgcrypto`); setelah perbaikan kelimanya lulus (6/6). Suite penuh belum diulang setelah perbaikan; e2e penuh tidak dijalankan di sandbox. Skor 61/85 tidak berubah; production NO-GO.
+
 ## Prasyarat pemasangan staging · 23 Desember 2026
 
 `docs/STAGING_INSTALL_PREREQUISITES_2026-12-23.md` merangkum keadaan staging yang dibaca ulang (ledger 26 entri; belum ada 0038 sampai 0049, 0053, 0054; Worker `37eb32ba`), gerbang, urutan, dan rollback. Hanya rencana; tidak ada yang dijalankan. Keputusan pemasangan tetap tertunda di pemilik. Skor 61/85 tidak berubah; production NO-GO.

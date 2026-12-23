@@ -1,6 +1,7 @@
 import { Buffer } from 'node:buffer'
 import { readdir, readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto'
 import { expect, it, vi } from 'vitest'
 import type { QueryClient, TransactionClient } from '../../apps/api/src/access/postgres-delegation'
 import { POSTGRES_STAGING_ORIGIN } from '../../apps/api/src/postgres-staging-origin'
@@ -13,7 +14,7 @@ const queue = 'ayn_office.push_demo_deliveries'
 const endpoint = 'https://fcm.googleapis.com/fcm/send/fixture-active'
 
 it('rehearses one-shot PostgreSQL Push delivery without Cron; transport, opt-in, quiet hours, revoke and retry are scoped', async () => {
-  const db = new PGlite()
+  const db = new PGlite({ extensions: { pgcrypto } })
   try {
     const migrationRoot = new URL('../../database/postgres/', import.meta.url)
     for (const name of (await readdir(migrationRoot)).filter(name => /^\d{4}_.+\.sql$/.test(name) && !name.startsWith('0002_')).sort()) {

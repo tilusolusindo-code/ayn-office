@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { DatabaseSync } from 'node:sqlite'
 import { PGlite } from '@electric-sql/pglite'
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto'
 import { expect, it } from 'vitest'
 import { agendaCreate, agendaUpdate } from '../../packages/contracts/src/agenda'
 import { agendaRepository } from '../../apps/api/src/agenda/repository'
@@ -41,7 +42,7 @@ function sqliteAdapter(sqlite:DatabaseSync) {
 
 it('persists only authorized catalog IDs with the same version and clearing behavior in PostgreSQL and D1', async () => {
   const sqlite = new DatabaseSync(':memory:')
-  const pg = new PGlite()
+  const pg = new PGlite({ extensions: { pgcrypto } })
   try {
     for(const [kind,db] of [['migrations',sqlite],['postgres',pg]] as const) {
       const dir = new URL(kind+'/',repo)
