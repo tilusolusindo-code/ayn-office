@@ -1,5 +1,12 @@
 # Development Handoff
 
+## Bukti UAT identitas kedua dan konfigurasi Access App Launcher · 23 Desember 2026
+
+- Pemilik masuk ke staging dengan identitas kedua (One-time PIN lalu pendaftaran MFA). Semula gagal karena aplikasi Access "App Launcher" hanya menerima metode Cloudflare dan satu email. Pemilik menambah One-time PIN dan email kedua di dashboard Cloudflare. Saya hanya membaca konfigurasi Access lewat API (App Launcher, aplikasi staging, Runtime Probe, penyedia identitas) dan tidak mengubah apa pun; dua percobaan ubah lewat API tidak dijalankan (ditolak filter privasi dan mode otomatis).
+- Hasil dari foto: beranda terbuka, tombol "Tugas baru" terlihat, Mandat aktif memuat 1 Administrator, Undangan memuat satu undangan diterima. Rincian di `docs/V1_V3_PHYSICAL_UAT_2026-12-20.md`.
+- Tindakan pemilik tertunda: periksa entri undangan dengan ejaan email berbeda, rapikan entri email tanpa "@" di kebijakan aplikasi staging, putar atau cabut kunci rahasia Supabase lama.
+- Tidak diuji: membuat dan menyimpan tugas baru, keputusan persetujuan, iPhone (tanggal, fokus keyboard). Worker staging tetap `37eb32ba`; login password belum aktif di staging. **Skor 61/85 tidak berubah; production NO-GO.**
+
 ## Login password: kode digabung, migrasi 0050 sampai 0052 diterapkan ke staging · 23 Desember 2026
 
 Integrasi `b09043d` memuat `feat/login` (PR #28) dan hashing bcrypt di PostgreSQL (PR #30, migrasi `0052`; Worker Free hanya 10 ms CPU, scrypt di Worker ±140 ms). Dengan izin pemilik, migrasi tambahan **0050, 0051, 0052** diterapkan ke database staging (`nscbitmsewmixfcojaka`) lewat Supabase, setelah prasyarat diperiksa (role, view `active_mandates`, `pgcrypto@extensions`, belum ada tabel password) dan backup logis tersedia. Ledger staging kini 26 entri (`ayn_0050`..`ayn_0052`). Diverifikasi: `hash_password` menghasilkan `$2a$10$`, `check_password` benar/salah/null sesuai, hak EXECUTE hanya untuk role staging (bukan `anon`/`authenticated`), 0 kredensial tersimpan, bcrypt ±75 ms CPU **di database** (bukan Worker), `log_statement=ddl`. **Worker staging belum diperbarui** (versi `37eb32ba` tanpa rute password), sehingga login password belum aktif di staging; 20 migrasi lain tetap belum diterapkan. Belum diuji: Worker memakai fungsi ini, perilaku di bawah Access, log parameter selain `log_statement`. Rancangan: [AUTH_PASSWORD_LOGIN_DESIGN_2026-12-23.md](AUTH_PASSWORD_LOGIN_DESIGN_2026-12-23.md). **Skor tidak berubah** (61/85); production **NO-GO**.
