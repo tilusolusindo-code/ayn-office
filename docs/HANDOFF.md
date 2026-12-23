@@ -1,5 +1,17 @@
 # Development Handoff
 
+## Worker staging dipasang: versi `e12a3f70` · 23 Desember 2026, 20.01 WIB
+
+Atas izin eksplisit pemilik ("saya izinkan, lanjutkan", 20.01 WIB), setelah pemilik mengunggah versinya sendiri dari laptop.
+
+- **Cara:** repo tidak punya konfigurasi `wrangler` (build memakai alat `cf`), dan runbook melarang deploy konfigurasi buta karena `workersDev:false` bisa mematikan hostname staging. Karena itu dipakai jalur **versi**: build offline dari `8191473` (`AYN_OFFICE_TARGET=postgres-staging`, push simulasi, `AYN_STAGING_V33=true`), `wrangler versions upload` oleh pemilik (tanpa trafik), lalu deployment 100% lewat API versi. Pengaturan Worker tidak diterapkan ulang.
+- **Hasil (dibaca ulang):** versi `e12a3f70-487d-4473-80b8-b7b7a2e92b4f` (nomor 46), deployment `1cdd70d7-b590-4953-8a33-6f44f0a1d11c`, 100% trafik. `workers.dev` tetap aktif, preview tetap mati. Binding sama dengan versi lama ditambah `ENABLE_POSTGRES_STAGING_V33=true`; secret Storage terbawa.
+- **Rollback:** versi `37eb32ba-88ad-4673-8d69-a65da42c99e3` (deployment `8ed3945e`) tetap ada. Kembali dengan deployment 100% ke versi itu; migrasi database tidak ikut dikembalikan (semuanya aditif).
+- **Bukti pemilik (9 foto iPhone, 20.04 sampai 20.07 WIB, tanpa email atau kode di dokumen ini):** Access menampilkan halaman login Cloudflare; Beranda; Sekretariat (Pusat dokumen, satu dokumen UAT berstatus Draf); Mandat aktif dengan aksi **Ubah peran**; Agenda (hari dan bulan); **Operasi kampanye** (Register kegiatan dan kunjungan, V33); **Peta wilayah** (katalog sintetis, 3 lokasi). Semua LULUS pada tampilan.
+- **Ubah peran terbukti di staging:** database menunjukkan satu audit `mandate.role_changed` pada 23 Des sekitar 20.05 WIB, mandat Administrator lama ditutup (`previous_mandate_id` cocok) dan tidak ada audit `mandate.revoked` baru. Peran anggota kedua kini Asisten dengan akhir mandat tetap 26 Des 2026 08.45. Pengujian oleh pemilik, akun sintetis.
+- **NOT TESTED:** respons 401 anonim dari luar (sandbox tidak boleh menjangkau hostname), login password, notifikasi "granted" pada akun kedua, tombol "Tampilkan semua bawahan", unggah arsip, E2E penuh terhadap staging, Worker lama vs baru pada rute lain.
+- **Skor 61/85 tidak berubah** (belum ada penutupan kriteria); production **NO-GO**.
+
 ## Migrasi staging diterapkan sampai 0054 · 23 Desember 2026
 
 Atas izin eksplisit pemilik ("Ya terapkan semuanya migrasi ke stagging", 14.31 WIB). Proyek Supabase staging `nscbitmsewmixfcojaka`, lewat `apply_migration`, satu per satu, berhenti pada kegagalan pertama (tidak ada yang gagal).
