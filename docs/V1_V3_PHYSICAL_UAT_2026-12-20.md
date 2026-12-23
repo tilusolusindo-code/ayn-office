@@ -56,3 +56,19 @@ Pemilik menguji masuk ke staging (build staging yang sama, Worker `37eb32ba`, ta
 | Undangan tim: tab Mandat aktif | 1 mandat langsung, 1 Administrator, tombol Perpanjang, Serah terima jabatan, Cabut mandat | LULUS pada tampilan |
 
 Catatan: identitas kedua berperan **Administrator** dengan mandat sampai 26 Desember 2026 08.45; perpanjang bila UAT berlanjut. Kebijakan Access aplikasi staging memuat satu entri email tanpa tanda "@" yang tidak akan pernah cocok; pemilik perlu merapikannya. Foto Tugas dan Undangan tidak membuktikan keputusan persetujuan, tanggal pada iPhone, atau fokus keyboard. **Skor tidak berubah** (61/85); production **NO-GO**.
+
+## Bukti foto pemilik · 23 Desember 2026, 20.04–20.07 WIB: Worker `e12a3f70` (V33)
+
+Staging kini menjalankan versi `e12a3f70` (lihat HANDOFF). Foto iPhone, akun pemilik. Email tidak disalin.
+
+| Item | Hasil dari foto | Status |
+| --- | --- | --- |
+| Access: sesi baru | Halaman login Cloudflare Access terbuka sebelum aplikasi | LULUS (tampilan) |
+| Beranda, Agenda (hari dan bulan) | Terbuka; ringkasan, tugas terlambat, satu agenda 24 Des | LULUS pada tampilan |
+| Sekretariat: Pusat dokumen, Arsip kantor | Satu dokumen UAT sintetis berstatus Draf | LULUS pada tampilan |
+| Mandat aktif: aksi "Ubah peran" | Tombol tampil; perubahan peran Administrator menjadi Asisten tercatat di database (`mandate.role_changed`, mandat lama ditutup, tanpa `mandate.revoked`) | **LULUS** untuk satu perubahan pada akun sintetis |
+| Operasi kampanye (V33) | Form "Register kegiatan dan kunjungan" tampil | LULUS pada tampilan; tidak ada data diisi |
+| Peta wilayah (katalog GIS sintetis) | 2 wilayah, 3 lokasi, "2 dari 2 kegiatan PORA memiliki lokasi katalog" | LULUS pada tampilan |
+| Anonim 401, login password, notifikasi akun kedua, toggle semua bawahan, unggah arsip, iPhone tanggal dan fokus keyboard | Tidak ada di foto | **NOT TESTED** |
+
+**Skor tidak berubah** (61/85); production **NO-GO**.
