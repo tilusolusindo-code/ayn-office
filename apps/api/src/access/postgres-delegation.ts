@@ -1,5 +1,5 @@
 import type { DelegatedInvitationCreate, DelegatedInvitationList, DelegatedInvitationsQuery,
-  DelegatedHandoverContinuity, DelegatedMandateHandover, DelegatedMandateList, DelegatedMandateRenewal, DelegationScopes } from '@ayn/contracts'
+  DelegatedHandoverContinuity, DelegatedMandateHandover, DelegatedMandateList, DelegatedMandateRenewal, DelegatedMandateRoleChange, DelegationScopes } from '@ayn/contracts'
 import type { AccessIdentity } from './identity'
 import { hashToken, opaqueToken } from './repository'
 
@@ -20,6 +20,7 @@ const parent = `WITH parent AS (
     AND s.revoked_at IS NULL AND s.expires_at>${now}
     AND EXISTS (SELECT 1 FROM ayn_office.access_delegation_rules r WHERE r.parent_role=m.role)
 )`
+export type RoleChangeOutcome = 'changed'|'conflict'|'has_children'|'invalid_role'|'not_found'
 const pageSize = 20
 const utc = (seconds:number|string)=>new Date(Number(seconds)*1000).toISOString()
 const child = `SELECT m.id FROM parent p JOIN ayn_office.active_mandates m ON m.parent_id=p.id WHERE m.id=$5`
@@ -170,12 +171,21 @@ export function postgresDelegation(db:TransactionClient & QueryClient,identity:A
       } : null
     },
 
-    async listMandates(after?:string,includeSummary=false):Promise<DelegatedMandateList|null> {
-      const row=await first<{page:MandateRow[];observed_at:number|string;active:number;week:number;month:number}>(`
+    // `tree` lists every active descendant, and only for an owner; anyone else still gets direct children.
+    async listMandates(after?:string,includeSummary=false,tree=false):Promise<DelegatedMandateList|null> {
+      const head=parent.replace('WITH parent AS','WITH RECURSIVE parent AS')
+      const row=(await db.query<{page:MandateRow[];observed_at:number|string;active:number;week:number;month:number}>(head+`
         , clock AS (SELECT ${now} AS observed_at),
+        tree_ids(id) AS (
+          SELECT m.id FROM parent p JOIN ayn_office.active_mandates m ON m.parent_id=p.id AND m.workspace_id=p.workspace_id
+          WHERE $8::text='yes' AND p.role='owner'
+          UNION ALL
+          SELECT c.id FROM tree_ids t JOIN ayn_office.active_mandates c ON c.parent_id=t.id
+        ),
         direct AS (
           SELECT m.id,i.email,m.role,e.name AS "eventName",d.name AS "divisionName",m.expires_at
-          FROM parent p JOIN ayn_office.active_mandates m ON m.parent_id=p.id AND m.workspace_id=p.workspace_id
+          FROM parent p JOIN ayn_office.active_mandates m ON m.workspace_id=p.workspace_id
+            AND (CASE WHEN $8::text='yes' AND p.role='owner' THEN m.id IN (SELECT id FROM tree_ids) ELSE m.parent_id=p.id END)
           JOIN ayn_office.identities i ON i.subject=m.subject
           LEFT JOIN ayn_office.access_events e ON e.workspace_id=m.workspace_id AND e.id=m.event_id
           LEFT JOIN ayn_office.access_divisions d ON d.workspace_id=m.workspace_id AND d.event_id=m.event_id AND d.id=m.division_id
@@ -190,7 +200,7 @@ export function postgresDelegation(db:TransactionClient & QueryClient,identity:A
             count(*) FILTER (WHERE expires_at<=clock.observed_at+7*86400)::int AS week,
             count(*) FILTER (WHERE expires_at<=clock.observed_at+30*86400)::int AS month
           FROM direct WHERE $7::text='yes'
-        ) totals`,[after??null,pageSize+1,includeSummary?'yes':'no'])
+        ) totals`,[...actor,after??null,pageSize+1,includeSummary?'yes':'no',tree?'yes':'no'])).rows[0]
       if (!row) return null
       const entries=row.page.slice(0,pageSize).map(({expires_at,...entry})=>({...entry,expiresAt:utc(expires_at)}))
       return {entries,next:row.page.length>pageSize ? entries.at(-1)!.id : null,
@@ -268,6 +278,16 @@ export function postgresDelegation(db:TransactionClient & QueryClient,identity:A
           RETURNING id`,[...actor,childId,Date.parse(input.expectedExpiresAt)/1000,Math.floor(Date.parse(input.expiresAt)/1000)])
         if (result.rows.length) return 'renewed'
         return (await tx.query(parent+child,[...actor,childId])).rows.length ? 'conflict' : 'not_found'
+      })
+    },
+
+    async changeRole(targetId:string,input:DelegatedMandateRoleChange) {
+      const next=crypto.randomUUID()
+      return mutate<RoleChangeOutcome>('not_found',async (tx)=>{
+        const result=await tx.query<{outcome:RoleChangeOutcome}>(parent+`
+          SELECT ayn_office.change_mandate_role($4,$5,$6,$7,$8) AS outcome FROM parent`,
+          [...actor,targetId,input.expectedRole,input.role,next])
+        return result.rows[0]?.outcome ?? 'not_found'
       })
     },
 
