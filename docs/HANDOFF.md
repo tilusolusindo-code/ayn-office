@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Usulan: naik jabatan tanpa undangan ulang · 23 Desember 2026
+
+Permintaan pemilik dicatat sebagai usulan di `docs/MANDATE_ROLE_CHANGE_DESIGN_2026-12-23.md` (opsi A undang ulang sekali klik, B undangan ubah peran bawaan, C ditolak). Belum ada kode atau migrasi; menunggu pilihan pemilik. Skor 61/85 tidak berubah; production NO-GO.
+
 ## Bukti UAT identitas kedua dan konfigurasi Access App Launcher · 23 Desember 2026
 
 - Pemilik masuk ke staging dengan identitas kedua (One-time PIN lalu pendaftaran MFA). Semula gagal karena aplikasi Access "App Launcher" hanya menerima metode Cloudflare dan satu email. Pemilik menambah One-time PIN dan email kedua di dashboard Cloudflare. Saya hanya membaca konfigurasi Access lewat API (App Launcher, aplikasi staging, Runtime Probe, penyedia identitas) dan tidak mengubah apa pun; dua percobaan ubah lewat API tidak dijalankan (ditolak filter privasi dan mode otomatis).
