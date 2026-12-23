@@ -1,5 +1,18 @@
 # Development Handoff
 
+## Migrasi staging diterapkan sampai 0054 · 23 Desember 2026
+
+Atas izin eksplisit pemilik ("Ya terapkan semuanya migrasi ke stagging", 14.31 WIB). Proyek Supabase staging `nscbitmsewmixfcojaka`, lewat `apply_migration`, satu per satu, berhenti pada kegagalan pertama (tidak ada yang gagal).
+
+- **Sebelum:** backup logis tabel (68 tabel, 101 baris, sesi dikecualikan, SHA-256 `5e4db421336c8b7d6da050ab0d1298055480d11a44c907db64196cc1d0e05d87`), disimpan di luar GitHub. Byte objek Storage staging (1 objek sintetis 55 byte) tidak dibackup; pemilik menyetujui pengecualian itu.
+- **Diterapkan:** `ayn_0038` sampai `ayn_0049`, lalu `ayn_0053_mandate_role_change` dan `ayn_0054_staging_mandate_role_change_role`. Ledger: 26 menjadi **40** entri.
+- **Diverifikasi (read-only setelah terapan):** 83 tabel, **0 tabel tanpa RLS**; EXECUTE `change_mandate_role` benar untuk peran staging dan salah untuk `anon` dan `authenticated`; trigger notifikasi ada; kolom `finalized_at_ms` ada; jumlah baris mandat (5), identitas (5), tugas (2) tidak berubah. Baris `access_audit` 29 (27 saat backup; selisih aktivitas masuk setelah backup).
+- **Belum dilakukan:** Worker staging **tetap `37eb32ba`** (kode lama); login password dan UI "Ubah peran" belum aktif karena belum ada pemasangan Worker. Rehearsal 0038 sampai 0049 pada salinan lokal dilewati atas keputusan pemilik "kalau eror kita perbaiki"; tidak ada uji fungsional terhadap staging.
+- **Perhatian:** migrasi 0048 menambah aturan bahwa laporan PORA hanya bisa final jika acaranya sudah selesai dan berakhir. Worker lama bisa menolak finalisasi laporan untuk acara yang belum berakhir. Itu perilaku baru yang disengaja di kode terbaru.
+- **Rollback data:** semua migrasi menambah; tidak ada penghapusan. Jangan hapus objek; pemulihan dari backup hanya dengan alasan teknis tertulis dan izin pemilik.
+
+Skor **61/85 tidak berubah**; production **NO-GO**.
+
 ## Suite unit penuh pada integration `59f0b2a` · 23 Desember 2026
 
 Dijalankan di sandbox (Node 22): 161 berkas, 458 tes lulus, 13 dilewati, **5 gagal**. Kelimanya (`agenda-catalog-location`, `google-postgres-sync-lease`, `postgres-push-lease`, `postgres-push-one-shot`, `postgres-push-rotation`) memuat semua migrasi ke PGlite polos, sedangkan migrasi 0052 (login password) butuh `pgcrypto`: regresi dari penggabungan login password. Perbaikan hanya di tes (memuat ekstensi `pgcrypto`); setelah perbaikan kelimanya lulus (6/6). Suite penuh belum diulang setelah perbaikan; e2e penuh tidak dijalankan di sandbox. Skor 61/85 tidak berubah; production NO-GO.

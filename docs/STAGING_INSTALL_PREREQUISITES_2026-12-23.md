@@ -1,6 +1,6 @@
 # Prasyarat dan urutan memasang kode terbaru ke staging · 23 Desember 2026
 
-Status: **hanya rencana. Tidak ada langkah di sini yang dijalankan.** Keputusan pemasangan tetap DITUNDA (Jalur B, 22 Desember 2026) sampai pemilik memberi izin tertulis baru. Dokumen ini hanya merangkum keadaan yang dibaca ulang pada 23 Desember (read-only) agar keputusan bisa diambil dengan jelas. Skor **61/85** tidak berubah; production **NO-GO**.
+Status: **diperbarui 23 Des malam: migrasi 0038 sampai 0049, 0053, 0054 SUDAH diterapkan ke staging atas izin pemilik (lihat HANDOFF). Pemasangan Worker BELUM.** Bagian lain tetap rencana. Keputusan pemasangan tetap DITUNDA (Jalur B, 22 Desember 2026) sampai pemilik memberi izin tertulis baru. Dokumen ini hanya merangkum keadaan yang dibaca ulang pada 23 Desember (read-only) agar keputusan bisa diambil dengan jelas. Skor **61/85** tidak berubah; production **NO-GO**.
 
 ## Keadaan sekarang (dibaca, tidak diubah)
 
