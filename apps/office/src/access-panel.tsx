@@ -198,6 +198,11 @@ export function AccessPanel({connectionProblem,retrying,retryConnection,onSessio
           )}
         </section>
       ) : null}
+      {session && setupToken && (
+        <NativeSheet open title="Atur password" eyebrow="Pengaturan" onClose={()=>setSetupToken(undefined)}>
+          <SetPasswordForm token={setupToken} onDone={()=>setSetupToken(undefined)} doneLabel="Tutup" />
+        </NativeSheet>
+      )}
       {session && (
         <WorkspaceBoundary key={session.email} recovery={
           <button type="button" disabled={busy} onClick={signOut}>Akhiri sesi aplikasi</button>
@@ -221,8 +226,8 @@ export function AccessPanel({connectionProblem,retrying,retryConnection,onSessio
                     <ul className="premium-settings-mandates">{session.mandates.map(mandate=><li key={mandate.id}>{mandateLabel(mandate)}</li>)}</ul>
                   </SettingsRecord>
                   {session.mandates.some(m=>m.role==='owner')&&
-                    <SettingsRecord title="Link password" icon="invite"><PasswordLinkForm /></SettingsRecord>}
-                  <SettingsRecord title="Ganti password" icon="invite"><ChangePasswordForm /></SettingsRecord>
+                    <SettingsRecord title="Link password" icon="invite" hint="Pemilik: buat tautan agar anggota mengatur password"><PasswordLinkForm /></SettingsRecord>}
+                  <SettingsRecord title="Ganti password" icon="invite" hint="Perlu password lama; belum punya? Minta Link password"><ChangePasswordForm /></SettingsRecord>
                   <SettingsRecord title="Pemasangan aplikasi" icon="download">{installation}</SettingsRecord>
                   <SettingsRecord title="Keamanan dan bantuan" icon="shield" color="neutral">
                     <p>Sesi aplikasi mengikuti akun Cloudflare Access yang diizinkan.</p>
@@ -245,13 +250,13 @@ export function AccessPanel({connectionProblem,retrying,retryConnection,onSessio
 }
 
 
-type SettingsItem={title:string;icon:OfficeIconName;color?:'neutral'|'rose'}
+type SettingsItem={title:string;icon:OfficeIconName;color?:'neutral'|'rose';hint?:string}
 
 function SettingsGroup({title,children}:{title:string;children:ReactNode}) {
   return <section className="premium-settings-group" aria-label={title}><h2 className="desk-label">{title}</h2><div className="premium-settings-list">{children}</div></section>
 }
-function SettingsLabel({title,icon,color}:SettingsItem) {
-  return <><span className="premium-setting-icon" data-color={color}><OfficeIcon name={icon}/></span><span>{title}</span><OfficeIcon name="arrow"/></>
+function SettingsLabel({title,icon,color,hint}:SettingsItem) {
+  return <><span className="premium-setting-icon" data-color={color}><OfficeIcon name={icon}/></span><span className="premium-setting-copy"><span>{title}</span>{hint&&<small className="premium-setting-hint">{hint}</small>}</span><OfficeIcon name="arrow"/></>
 }
 function SettingsRow({href,...item}:SettingsItem&{href:string}) {
   return <a className="premium-setting-row" href={href}><SettingsLabel {...item}/></a>

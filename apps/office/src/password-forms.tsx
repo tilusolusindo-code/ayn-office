@@ -44,7 +44,7 @@ export function PasswordLoginForm({ onSignedIn }: { onSignedIn: () => Promise<vo
   )
 }
 
-export function SetPasswordForm({ token, onDone }: { token: string; onDone: () => void }) {
+export function SetPasswordForm({ token, onDone, doneLabel = 'Lanjut masuk' }: { token: string; onDone: () => void; doneLabel?: string }) {
   const [saved, setSaved] = useState(false)
   const form = useSubmit(async (data) => {
     const password = text(data, 'password')
@@ -55,9 +55,10 @@ export function SetPasswordForm({ token, onDone }: { token: string; onDone: () =
     setSaved(true)
     return 'Password tersimpan.'
   })
-  if (saved) return <div className="password-form"><p role="status">{form.message}</p><button type="button" onClick={onDone}>Lanjut masuk</button></div>
+  if (saved) return <div className="password-form"><p role="status">{form.message}</p><button type="button" onClick={onDone}>{doneLabel}</button></div>
   return (
     <form className="password-form" onSubmit={form.onSubmit}>
+      <p className="password-intro">Atur password untuk masuk dengan email dan password. Tautan ini hanya berlaku sekali.</p>
       <label>Password baru (minimal 12 karakter)<input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required /></label>
       <label>Ulangi password<input name="repeat" type="password" autoComplete="new-password" minLength={12} maxLength={128} required /></label>
       <button type="submit" disabled={form.busy}>Simpan password</button>
@@ -81,6 +82,7 @@ export function ChangePasswordForm() {
   if (saved) return <div className="password-form"><p role="status">{form.message}</p><button type="button" onClick={() => window.location.reload()}>Masuk lagi</button></div>
   return (
     <form className="password-form" onSubmit={form.onSubmit}>
+      <p className="password-intro">Untuk mengganti password yang sudah ada dan perlu password lama. Belum pernah mengatur password? Minta pemilik membuat Link password untuk Anda.</p>
       <label>Password lama<input name="current" type="password" autoComplete="current-password" required /></label>
       <label>Password baru (minimal 12 karakter)<input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required /></label>
       <label>Ulangi password baru<input name="repeat" type="password" autoComplete="new-password" minLength={12} maxLength={128} required /></label>
@@ -102,6 +104,7 @@ export function PasswordLinkForm() {
   })
   return (
     <form className="password-form" onSubmit={form.onSubmit}>
+      <p className="password-intro">Buat tautan sekali pakai agar seorang anggota, termasuk Anda sendiri, dapat mengatur password. Berlaku 24 jam. Kirim hanya kepada orangnya.</p>
       <label>Email anggota<input name="email" type="email" required /></label>
       <button type="submit" disabled={form.busy}>Buat link password</button>
       {link && <label>Link<input readOnly value={link} onFocus={(event) => event.currentTarget.select()} /></label>}
