@@ -1,5 +1,9 @@
 # Development Handoff
 
+## Prasyarat pemasangan staging · 23 Desember 2026
+
+`docs/STAGING_INSTALL_PREREQUISITES_2026-12-23.md` merangkum keadaan staging yang dibaca ulang (ledger 26 entri; belum ada 0038 sampai 0049, 0053, 0054; Worker `37eb32ba`), gerbang, urutan, dan rollback. Hanya rencana; tidak ada yang dijalankan. Keputusan pemasangan tetap tertunda di pemilik. Skor 61/85 tidak berubah; production NO-GO.
+
 ## Ubah peran mandat (opsi C) · 23 Desember 2026
 
 Pemilik memilih opsi C. Kode ada di cabang `feat/mandate-role-change` (migrasi 0053 dan 0054, route `POST .../mandates/:id/role`, daftar `view=tree`, UI "Ubah peran"). Tes: PGlite 1/1 dengan 10 penolakan dan 3 mutasi terdeteksi, e2e 4/4, tes delegasi/akses/password terkait 21/21, tsc dan eslint bersih. Migrasi belum diterapkan ke staging dan Worker belum dipasang. Detail: `docs/MANDATE_ROLE_CHANGE_DESIGN_2026-12-23.md`. Skor 61/85 tidak berubah; production NO-GO.
