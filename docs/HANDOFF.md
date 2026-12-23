@@ -1,8 +1,8 @@
 # Development Handoff
 
-## Usulan: naik jabatan tanpa undangan ulang · 23 Desember 2026
+## Ubah peran mandat (opsi C) · 23 Desember 2026
 
-Permintaan pemilik dicatat sebagai usulan di `docs/MANDATE_ROLE_CHANGE_DESIGN_2026-12-23.md` (opsi A undang ulang sekali klik, B undangan ubah peran bawaan, C ditolak). Belum ada kode atau migrasi; menunggu pilihan pemilik. Skor 61/85 tidak berubah; production NO-GO.
+Pemilik memilih opsi C. Kode ada di cabang `feat/mandate-role-change` (migrasi 0053 dan 0054, route `POST .../mandates/:id/role`, daftar `view=tree`, UI "Ubah peran"). Tes: PGlite 1/1 dengan 10 penolakan dan 3 mutasi terdeteksi, e2e 4/4, tes delegasi/akses/password terkait 21/21, tsc dan eslint bersih. Migrasi belum diterapkan ke staging dan Worker belum dipasang. Detail: `docs/MANDATE_ROLE_CHANGE_DESIGN_2026-12-23.md`. Skor 61/85 tidak berubah; production NO-GO.
 
 ## Bukti UAT identitas kedua dan konfigurasi Access App Launcher · 23 Desember 2026
 

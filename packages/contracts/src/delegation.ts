@@ -117,6 +117,11 @@ export const delegatedMandateHandover = z.strictObject({
   expectedExpiresAt: expiry,
 })
 
+export const delegatedMandateRoleChange = z.strictObject({
+  expectedRole: delegatedRole,
+  role: delegatedRole,
+})
+
 export type DelegatedInvitationCreate = z.infer<typeof delegatedInvitationCreate>
 export type DelegatedInvitationsQuery = z.infer<typeof delegatedInvitationsQuery>
 export type DelegatedInvitationList = z.infer<typeof delegatedInvitationList>
@@ -124,5 +129,6 @@ export type DelegationScopes = z.infer<typeof delegationScopes>
 export type DelegatedMandateList = z.infer<typeof delegatedMandateList>
 export type DelegatedMandateRenewal = z.infer<typeof delegatedMandateRenewal>
 export type DelegatedMandateHandover = z.infer<typeof delegatedMandateHandover>
+export type DelegatedMandateRoleChange = z.infer<typeof delegatedMandateRoleChange>
 
 export type DelegatedHandoverContinuity = z.infer<typeof delegatedHandoverContinuity>

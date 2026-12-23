@@ -1,0 +1,90 @@
+import { readFile } from 'node:fs/promises'
+import { PGlite } from '@electric-sql/pglite'
+import { expect,it } from 'vitest'
+import { postgresDelegation } from '../../apps/api/src/access/postgres-delegation'
+import { hashToken } from '../../apps/api/src/access/repository'
+import { scopePostgres } from '../../apps/api/src/postgres/request-scope'
+import { postgresSessions } from '../../apps/api/src/access/postgres-sessions'
+
+const baseline=(file:string)=>readFile(new URL('../../database/postgres/'+file,import.meta.url),'utf8')
+
+it('moves a person to a workspace-level role in one audited step and refuses everything unproven',async()=>{
+  const pg=new PGlite()
+  const exp=Math.floor(Date.now()/1000)+3600
+  const id=(subject:string)=>({subject,email:subject+'@example.invalid',expiresAt:exp})
+  const owner=id('owner'),pa=id('pa'),cookie='1'.repeat(64),paCookie='2'.repeat(64)
+  const ownerHash=await hashToken(cookie),paHash=await hashToken(paCookie)
+  try {
+    for(const migration of ['0001_iam_foundation','0003_iam_lifecycle','0004_pora_events','0005_agenda',
+      '0009_staging_iam_agenda_role','0011_staging_delegation_role','0022_staging_request_scope',
+      '0053_mandate_role_change','0054_staging_mandate_role_change_role']) {
+      await pg.exec(await baseline(migration+'.sql'))
+    }
+    await pg.exec(`
+      INSERT INTO ayn_office.workspaces VALUES ('w','Kantor sintetis'),('x','Kantor luar');
+      INSERT INTO ayn_office.identities VALUES ('owner','owner@example.invalid',1),('pa','pa@example.invalid',1),
+        ('lead','lead@example.invalid',1),('solo','solo@example.invalid',1),('divl','divl@example.invalid',1),
+        ('xowner','xowner@example.invalid',1),('xpa','xpa@example.invalid',1);
+      INSERT INTO ayn_office.access_events VALUES ('w','e','Event sintetis'),('x','xe','Event luar');
+      INSERT INTO ayn_office.access_divisions VALUES ('w','e','d','Divisi sintetis');
+      INSERT INTO ayn_office.mandates(id,subject,workspace_id,event_id,division_id,role,parent_id,starts_at,expires_at) VALUES
+        ('root','owner','w',NULL,NULL,'owner',NULL,1,${exp+600}),
+        ('asst','pa','w',NULL,NULL,'assistant','root',1,${exp+500}),
+        ('lead','lead','w','e',NULL,'event_lead','asst',1,${exp+400}),
+        ('solo','solo','w','e',NULL,'event_lead','asst',1,${exp+300}),
+        ('divl','divl','w','e','d','division_lead','lead',1,${exp+200}),
+        ('xroot','xowner','x',NULL,NULL,'owner',NULL,1,${exp+600}),
+        ('xasst','xpa','x',NULL,NULL,'assistant','xroot',1,${exp+500});`)
+    expect(await postgresSessions(pg).startSession(owner,ownerHash,exp)).toBe(true)
+    expect(await postgresSessions(pg).startSession(pa,paHash,exp)).toBe(true)
+    await pg.exec('SET ROLE ayn_staging_iam_agenda')
+    const as=(who:typeof owner,token:string,hash:string,mandate:string)=>
+      postgresDelegation(scopePostgres(pg,who.subject,token,mandate),who,hash,mandate)
+    const ownerRepo=as(owner,cookie,ownerHash,'root')
+    const paRepo=as(pa,paCookie,paHash,'asst')
+    const change=(target:string,expectedRole:string,role:string)=>
+      ownerRepo.changeRole(target,{expectedRole,role} as never)
+
+    // The owner sees every active descendant; an assistant still sees only direct children.
+    const tree=await ownerRepo.listMandates(undefined,true,true)
+    expect(tree?.entries.map(e=>e.id).sort()).toEqual(['asst','divl','lead','solo'])
+    expect(tree?.summary?.active).toBe(4)
+    expect((await ownerRepo.listMandates(undefined,false,false))?.entries.map(e=>e.id)).toEqual(['asst'])
+    expect((await paRepo.listMandates(undefined,false,true))?.entries.map(e=>e.id).sort()).toEqual(['lead','solo'])
+
+    // Refusals leave no trace.
+    expect(await change('lead','event_lead','assistant')).toBe('has_children')
+    expect(await change('solo','assistant','assistant')).toBe('conflict')
+    expect(await change('solo','event_lead','event_lead')).toBe('conflict')
+    expect(await change('solo','event_lead','owner')).toBe('invalid_role')
+    expect(await change('solo','event_lead','member')).toBe('invalid_role')
+    expect(await change('root','owner','assistant')).toBe('not_found')
+    expect(await change('xasst','assistant','treasurer')).toBe('not_found')
+    expect(await change('missing','assistant','treasurer')).toBe('not_found')
+    expect(await paRepo.changeRole('solo',{expectedRole:'event_lead',role:'assistant'})).toBe('not_found')
+    await pg.exec('RESET ROLE')
+    expect((await pg.query("SELECT count(*)::int AS n FROM ayn_office.access_audit WHERE action='mandate.role_changed'")).rows[0])
+      .toEqual({n:0})
+    await pg.exec('SET ROLE ayn_staging_iam_agenda')
+
+    // Success: new workspace-level mandate under the owner, old one closed, audited, notified as granted.
+    expect(await change('solo','event_lead','treasurer')).toBe('changed')
+    expect(await change('solo','event_lead','treasurer')).toBe('not_found')
+    await pg.exec('RESET ROLE')
+    const active=await pg.query<{role:string;parent_id:string;expires_at:number|string;event_id:string|null}>(
+      "SELECT role,parent_id,expires_at,event_id FROM ayn_office.active_mandates WHERE subject='solo'")
+    expect(active.rows).toHaveLength(1)
+    expect(active.rows[0]).toMatchObject({role:'treasurer',parent_id:'root',event_id:null})
+    expect(Number(active.rows[0]!.expires_at)).toBe(exp+300)
+    expect((await pg.query("SELECT revoked_at IS NOT NULL AS closed FROM ayn_office.mandates WHERE id='solo'")).rows[0])
+      .toEqual({closed:true})
+    const audit=await pg.query<{action:string;actor_subject:string;previous_mandate_id:string|null}>(
+      "SELECT action,actor_subject,previous_mandate_id FROM ayn_office.access_audit WHERE action LIKE 'mandate.%' ORDER BY id")
+    expect(audit.rows).toEqual([{action:'mandate.role_changed',actor_subject:'owner',previous_mandate_id:'solo'}])
+    expect((await pg.query("SELECT kind,recipient_subject FROM ayn_office.access_notifications")).rows)
+      .toEqual([{kind:'granted',recipient_subject:'solo'}])
+    // Closing a mandate that a role change replaced is never reported as a revocation.
+    expect((await pg.query("SELECT count(*)::int AS n FROM ayn_office.access_audit WHERE action='mandate.revoked'")).rows[0])
+      .toEqual({n:0})
+  } finally {await pg.close()}
+},30000)
