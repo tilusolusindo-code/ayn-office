@@ -1,5 +1,12 @@
 # Development Handoff
 
+## Mandat owner staging diperpanjang dan perbaikan UX password · 24 Desember 2026
+
+- **Perpanjangan mandat owner (operator, staging, data sintetis):** atas izin pemilik ("okey", 24 Des 05.54 WIB). Tepat satu mandat owner akar yang masih berlaku (akhir 26 Des 22.28) diubah menjadi berakhir **23 Jan 2027 05.54 WIB** lewat satu UPDATE terarah (kandidat 1, diubah 1). Aplikasi belum punya tombol perpanjang untuk mandat owner, dan pemicu audit perpanjangan hanya mencatat mandat yang punya induk, jadi perubahan ini **tidak punya baris audit di aplikasi**; catatan ini adalah jejaknya. Aturan "mandat bawahan tidak boleh melewati induk" **tidak diubah**. Rancangan tombol perpanjang owner (dengan batas maksimal dan audit) menunggu keputusan pemilik.
+- **Temuan UAT pemilik (Android dan iPhone, 24 Des):** notifikasi "Akses baru aktif" tiba di akun kedua setelah Ubah peran (LULUS). Tombol "Tugas baru" tidak muncul pada Asisten tanpa anggota di bawahnya: **sesuai desain** (`team-panel.tsx`), hanya kurang penjelasan. Entri undangan salah ketik berstatus Ditarik (LULUS). Masih ada undangan Menunggu dengan email berakhiran `.con` dan dua mandat Asisten untuk email yang sama; pemilik diminta menarik dan mencabut.
+- **Bug ditemukan dan diperbaiki (PR `feat/password-ux`):** membuka Link password saat sesi Access sudah ada langsung membuka Beranda, karena form atur password hanya dirender di layar belum masuk dan token dibuang. Kini lembar "Atur password" tampil juga saat sudah masuk. Baris "Link password" dan "Ganti password" diberi keterangan, dan form diberi kalimat pengantar. Uji E2E baru lulus desktop dan mobile dan **gagal bila perbaikan dicabut** (mutasi); spec password dan access lain tetap lulus; typecheck, lint dan anggaran UI lulus (JS 101.616 B dari 115.000, CSS 5.885 B dari 6.500). Belum terpasang di staging sebelum digabung dan di-deploy.
+- **Skor 61/85 tidak berubah**; production **NO-GO**.
+
 ## Worker staging dipasang: versi `e12a3f70` · 23 Desember 2026, 20.01 WIB
 
 Atas izin eksplisit pemilik ("saya izinkan, lanjutkan", 20.01 WIB), setelah pemilik mengunggah versinya sendiri dari laptop.
