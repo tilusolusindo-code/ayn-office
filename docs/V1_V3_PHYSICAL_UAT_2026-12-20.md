@@ -42,3 +42,17 @@ Catatan privasi: layar Profil pada foto memuat alamat email lengkap; jangan disa
 ### Tindak lanjut Android · 22 Desember 2026, 16.32 WIB
 
 Foto Beranda tema terang menunjukkan bar navigasi OS **tidak lagi merah** (gelap dengan indikator putih). Pemilik tidak menyebut tindakan yang dilakukan (tab Chrome biasa atau pasang ulang PWA), sehingga penyebab pasti tidak tercatat; hasil ini sejalan dengan dugaan warna PWA terpasang yang tersimpan. Item bar OS merah: **LULUS pada perangkat ini**, tanpa perubahan kode. Warna bar mengikuti keputusan OS/Chrome, bukan dipaksa aplikasi. Label build Android tetap tidak terbaca di foto. **Skor tidak berubah** (61/85); production **NO-GO**.
+
+## Bukti foto pemilik · 23 Desember 2026, 08.37–08.48 WIB: identitas kedua dan Access
+
+Pemilik menguji masuk ke staging (build staging yang sama, Worker `37eb32ba`, tanpa kode baru) memakai **identitas kedua** di profil Chrome terpisah. Alamat email tidak disalin ke dokumen ini.
+
+| Item | Hasil dari foto atau konfigurasi | Status |
+| --- | --- | --- |
+| Access: identitas kedua lewat One-time PIN lalu pendaftaran MFA | Beranda AYN Office terbuka; notifikasi "Akses baru aktif" 08.45 | **LULUS** untuk satu identitas kedua |
+| Access: halaman App Launcher | Semula hanya metode Cloudflare dan kebijakan satu email, sehingga pendaftaran MFA identitas kedua gagal ("restricted to members of the account"). Pemilik menambah One-time PIN dan email kedua sendiri di dashboard Cloudflare; saya tidak mengubah apa pun di Cloudflare | Konfigurasi diubah pemilik; hasil akhirnya belum saya baca ulang lewat API |
+| Tugas: tombol "Tugas baru" | Terlihat; daftar memuat satu tugas UAT sintetis (terlambat, 20 Des); filter, pencarian, tab Semua/Tugas saya/Tim tampil | LULUS pada tampilan; **membuat dan menyimpan tugas baru dari foto: NOT TESTED** |
+| Undangan tim: tab Undangan | Satu undangan **Diterima** (Administrator, akhir akses 26 Des 2026 08.45) dan satu entri lain dengan ejaan email yang berbeda (kemungkinan salah ketik; statusnya tidak terbaca di foto) | LULUS pada tampilan; entri kedua perlu diperiksa pemilik |
+| Undangan tim: tab Mandat aktif | 1 mandat langsung, 1 Administrator, tombol Perpanjang, Serah terima jabatan, Cabut mandat | LULUS pada tampilan |
+
+Catatan: identitas kedua berperan **Administrator** dengan mandat sampai 26 Desember 2026 08.45; perpanjang bila UAT berlanjut. Kebijakan Access aplikasi staging memuat satu entri email tanpa tanda "@" yang tidak akan pernah cocok; pemilik perlu merapikannya. Foto Tugas dan Undangan tidak membuktikan keputusan persetujuan, tanggal pada iPhone, atau fokus keyboard. **Skor tidak berubah** (61/85); production **NO-GO**.
