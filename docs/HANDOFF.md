@@ -72,6 +72,12 @@ Foto pemilik di Worker `5aeae2a4` (314b3d1): filter sudah bagus, tetapi isi kart
 
 Setelah bug cabut mandat (0055), semua fungsi trigger non-definer di skema `ayn_office` diperiksa terhadap hak role runtime staging. Hasil: tidak ada fungsi lain yang membaca tabel tanpa hak SELECT. `audit_delegated_invitation` membaca `pora_event_access_closures` lewat hak kolom (0011), sisanya hanya INSERT ke tabel audit. Tes PGlite sebagai role runtime sekarang mencakup perpanjang, cabut dan tarik undangan (urutan audit: invitation.issued, mandate.renewed, mandate.revoked, invitation.revoked; notifikasi renewed dan revoked). 61/85; production NO-GO.
 
+## Latihan restore independen cadangan staging + keputusan "tidak ada data lama" · 25 Desember 2026
+
+- **Keputusan pemilik (25 Des 06.06 WIB):** tidak ada data lama yang perlu dipindahkan ke aplikasi ini. Cutover histori V1-28 tidak punya sumber untuk diimpor; yang tersisa adalah bukti backup dan restore data aplikasi sendiri.
+- **Latihan restore (lokal, tanpa egress, tanpa menyentuh staging):** cadangan logis staging 23 Des (SHA-256 `5e4db421…d05d87`, 68 tabel, 101 baris) dipulihkan ke PGlite baru yang dibangun dari migrasi 0001 sampai 0055. Hasil: **66 dari 68 tabel sama persis** (jumlah dan digest per tabel). Dua selisih bukan kehilangan data: `commerce_demo_orders.items_json` (teks JSON, urutan kunci berbeda) dan `pora_event_reports.finalized_at_ms` (kolom yang baru ada setelah cadangan; nilai awal null). Dua migrasi tidak jalan di PGlite karena ekstensi/skema khusus Supabase (0002 bucket Storage, 0052 pgcrypto); tabel `password_credentials` dan token kosong sehingga tidak terpengaruh.
+- **Belum dibuktikan:** restore ke lingkungan independen sungguhan (proyek Supabase terpisah), byte objek Storage (satu lampiran arsip dan satu lampiran tugas), dan cadangan baru setelah migrasi 0053 sampai 0055. V1-28 tetap Terblokir sampai itu ada. Skor 61/85; production NO-GO.
+
 ## Migrasi staging diterapkan sampai 0054 · 23 Desember 2026
 
 Atas izin eksplisit pemilik ("Ya terapkan semuanya migrasi ke stagging", 14.31 WIB). Proyek Supabase staging `nscbitmsewmixfcojaka`, lewat `apply_migration`, satu per satu, berhenti pada kegagalan pertama (tidak ada yang gagal).
