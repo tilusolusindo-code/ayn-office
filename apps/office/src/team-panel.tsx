@@ -304,6 +304,7 @@ function TeamWorkspace({mandate,initialItemId}:{mandate:AccessMandate;initialIte
         {manager&&Boolean(team?.entries.length)&&<button className="agenda-primary queue-main-action" type="button" onClick={()=>openComposer()}><OfficeIcon name="plus"/><span className="task-new-label">Tugas baru</span></button>}
       </div>
     </div>
+    {manager&&team&&!team.entries.length&&<p className="queue-notice" role="note">Tombol Tugas baru muncul setelah ada anggota aktif di bawah mandat Anda. Tambahkan anggota lewat Menu, Undangan tim.</p>}
     {loading&&<DeskState kind="loading" title="Memuat tugas…"/>}
     {missingTarget&&<p role="status" className="queue-notice">Tugas tidak tersedia untuk mandat ini atau belum berhasil dimuat.</p>}
     {error&&!selectedTask&&!sheet&&<DeskState kind="error" title={error} action="Coba lagi" onAction={()=>reload(cursor)}/>}
