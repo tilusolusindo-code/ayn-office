@@ -104,12 +104,19 @@ it('lets the runtime role revoke a mandate: audited and notified without read ac
       INSERT INTO ayn_office.mandates(id,subject,workspace_id,event_id,division_id,role,parent_id,starts_at,expires_at) VALUES
         ('root','owner','w',NULL,NULL,'owner',NULL,1,${exp+600}),
         ('asst','pa','w',NULL,NULL,'assistant','root',1,${exp+500});`)
+    await pg.exec(`INSERT INTO ayn_office.invitations(id,token_hash,email,workspace_id,role,parent_id,issued_at,expires_at,membership_expires_at)
+      VALUES ('inv','${'a'.repeat(64)}','new@example.invalid','w','assistant','root',1,${exp+100},${exp+100})`)
     await pg.exec('SET ROLE ayn_staging_iam_agenda')
+    // Every lifecycle write the API makes as the runtime role: renew, revoke, withdraw an invitation.
+    await pg.exec(`UPDATE ayn_office.mandates SET expires_at=${exp+550} WHERE id='asst'`)
     await pg.exec('UPDATE ayn_office.mandates SET revoked_at=ayn_office.epoch_seconds() WHERE id=\'asst\'')
+    await pg.exec('UPDATE ayn_office.invitations SET revoked_at=ayn_office.epoch_seconds() WHERE id=\'inv\'')
     await pg.exec('RESET ROLE')
-    expect((await pg.query("SELECT action,actor_subject FROM ayn_office.access_audit WHERE target_id='asst'")).rows)
+    expect((await pg.query("SELECT action FROM ayn_office.access_audit ORDER BY id")).rows.map(r=>(r as {action:string}).action))
+      .toEqual(['invitation.issued','mandate.renewed','mandate.revoked','invitation.revoked'])
+    expect((await pg.query("SELECT action,actor_subject FROM ayn_office.access_audit WHERE target_id='asst' AND action='mandate.revoked'")).rows)
       .toEqual([{action:'mandate.revoked',actor_subject:'owner'}])
-    expect((await pg.query("SELECT kind,recipient_subject FROM ayn_office.access_notifications WHERE mandate_id='asst'")).rows)
-      .toEqual([{kind:'revoked',recipient_subject:'pa'}])
+    expect((await pg.query("SELECT kind,recipient_subject FROM ayn_office.access_notifications WHERE mandate_id='asst' ORDER BY id")).rows)
+      .toEqual([{kind:'renewed',recipient_subject:'pa'},{kind:'revoked',recipient_subject:'pa'}])
   } finally { await pg.close() }
 })

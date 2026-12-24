@@ -68,6 +68,10 @@ Pemilik mengonfirmasi cabut mandat berhasil di staging setelah 0055 ("Mandat dic
 
 Foto pemilik di Worker `5aeae2a4` (314b3d1): filter sudah bagus, tetapi isi kartu mandat menempel ke tepi dan tombol aksi tanpa bingkai karena `premium-operations.css` (padding 6px 0 dan border transparan) lebih spesifik. Perbaikan: spesifisitas CSS dinaikkan dan gaya kartu dipakai juga di Riwayat undangan (kartu per undangan, filter chip, tombol Tarik undangan merah). Hanya kelas dan CSS. Tes e2e akses, ganti peran, serah terima dan device-polish 18/18; anggaran UI lulus. 61/85; production NO-GO.
 
+## Audit kelas bug "trigger membaca tabel tanpa hak" · 24 Desember 2026
+
+Setelah bug cabut mandat (0055), semua fungsi trigger non-definer di skema `ayn_office` diperiksa terhadap hak role runtime staging. Hasil: tidak ada fungsi lain yang membaca tabel tanpa hak SELECT. `audit_delegated_invitation` membaca `pora_event_access_closures` lewat hak kolom (0011), sisanya hanya INSERT ke tabel audit. Tes PGlite sebagai role runtime sekarang mencakup perpanjang, cabut dan tarik undangan (urutan audit: invitation.issued, mandate.renewed, mandate.revoked, invitation.revoked; notifikasi renewed dan revoked). 61/85; production NO-GO.
+
 ## Migrasi staging diterapkan sampai 0054 · 23 Desember 2026
 
 Atas izin eksplisit pemilik ("Ya terapkan semuanya migrasi ke stagging", 14.31 WIB). Proyek Supabase staging `nscbitmsewmixfcojaka`, lewat `apply_migration`, satu per satu, berhenti pada kegagalan pertama (tidak ada yang gagal).
