@@ -60,6 +60,10 @@ Pemilik melaporkan "Gabisa dicabut" (pesan "Perubahan tidak tersimpan"). Log Pos
 - **Tes:** PGlite sebagai role runtime: cabut menghasilkan satu baris audit `mandate.revoked` dan satu notifikasi `revoked`. Tanpa 0055 tes gagal dengan galat yang sama persis (mutasi terdeteksi).
 - **Belum diuji:** cabut dari aplikasi staging oleh pemilik. Skor 61/85 tidak berubah; production NO-GO.
 
+## Rapi layar Mandat anggota aktif · 24 Desember 2026
+
+Pemilik mengonfirmasi cabut mandat berhasil di staging setelah 0055 ("Mandat dicabut."), lalu meminta tampilan dirapikan. Hanya markup kelas dan CSS (`mandate-panel.tsx`, `desk-admin.css`): ringkasan menjadi kartu, tombol alat menjadi chip, filter tersegmen, tiap mandat menjadi kartu dengan lencana peran dan tombol aksi grid (Cabut mandat bergaris merah). Tidak ada perubahan perilaku atau API. Tes e2e akses dan ganti peran lulus (desktop dan mobile); locator tes "bawahan aktif" dipersempit ke pesan status. Belum dipasang ke staging (perlu Worker baru). 61/85; production NO-GO.
+
 ## Migrasi staging diterapkan sampai 0054 · 23 Desember 2026
 
 Atas izin eksplisit pemilik ("Ya terapkan semuanya migrasi ke stagging", 14.31 WIB). Proyek Supabase staging `nscbitmsewmixfcojaka`, lewat `apply_migration`, satu per satu, berhenti pada kegagalan pertama (tidak ada yang gagal).

@@ -197,9 +197,9 @@ function MandateList({ mandate, onHandover }: MandatePanelProps) {
   const summary=page?summarizeMandates(page.entries,asOf):undefined
   const filteredLabel=filter==='week'?'7 hari':'30 hari'
   return (
-    <>
+    <div className="mandate-view">
       {loading && <DeskState kind="loading" title="Memuat mandat…"/>}
-      {!change&&message&&<p role="status">{message}</p>}
+      {!change&&message&&<p className="mandate-notice" role="status">{message}</p>}
       {handoverLink && (
         <div className="agenda-editor native-ops-form">
           <label>Tautan serah terima<input readOnly value={handoverLink} onFocus={(event) => event.currentTarget.select()} /></label>
@@ -217,32 +217,32 @@ function MandateList({ mandate, onHandover }: MandatePanelProps) {
           </div>
         </div>
       )}
-      <div className="agenda-actions">
+      <div className="agenda-actions mandate-toolbar">
         {isOwner && <button type="button" aria-pressed={wholeTree} disabled={loading || saving} onClick={() => { setWholeTree(current => !current); load() }}>Tampilkan semua bawahan</button>}
         <button type="button" disabled={loading || saving} onClick={() => load()}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Muat ulang mandat</span></button>
         {page?.next && <button type="button" disabled={loading || saving} onClick={() => load(page.next ?? undefined)}>Halaman berikutnya</button>}
       </div>
-      {page?.summary&&!loading&&<section aria-label="Ringkasan mandat langsung">
+      {page?.summary&&!loading&&<section className="mandate-card" aria-label="Ringkasan mandat langsung">
         <p><strong>{page.summary.active} mandat langsung aktif</strong></p>
         <p>Berakhir dalam 7 hari: {page.summary.endingWithin7Days} · 30 hari: {page.summary.endingWithin30Days}</p>
         <p className="desk-page-description">Semua halaman dalam mandat ini · Per <time dateTime={page.summary.observedAt}>{dateTime.format(new Date(page.summary.observedAt))}</time></p>
       </section>}
       {summary&&!loading&&summary.visible>0&&<>
-        <section aria-label="Ringkasan halaman mandat">
+        <section className="mandate-card" aria-label="Ringkasan halaman mandat">
           <p><strong>{summary.visible} mandat langsung di halaman ini</strong></p>
           <p>{summary.byRole.map(([role,count])=>count+' '+roleNames[role]).join(' · ')}</p>
           <p className="desk-page-description">Dihitung per <time dateTime={new Date(asOf).toISOString()}>{dateTime.format(new Date(asOf))}</time> ({page?.summary?'waktu server':'waktu perangkat'}). Bukan total anggota.</p>
         </section>
-        <div className="agenda-actions" role="group" aria-label="Tenggat mandat pada halaman ini">
+        <div className="agenda-actions mandate-filter" role="group" aria-label="Tenggat mandat pada halaman ini">
           <button type="button" aria-pressed={filter==='all'} disabled={saving} onClick={()=>setFilter('all')}>Semua</button>
           <button type="button" aria-pressed={filter==='week'} disabled={saving} onClick={()=>setFilter('week')}>7 hari · {summary.week}</button>
           <button type="button" aria-pressed={filter==='month'} disabled={saving} onClick={()=>setFilter('month')}>30 hari · {summary.month}</button>
         </div>
       </>}
       {page && !loading && (visible.length ? (
-        <ul className="agenda-list native-ops-list">
+        <ul className="agenda-list native-ops-list mandate-list">
           {visible.map((member) => (
-            <li className="agenda-item desk-admin-row desk-admin-access-row" key={member.id}>
+            <li className="agenda-item desk-admin-row desk-admin-access-row mandate-row" key={member.id}>
               <div>
                 <h4>{member.email}</h4>
                 <p>{[roleNames[member.role], member.eventName, member.divisionName].filter(Boolean).join(' · ')}</p>
@@ -280,16 +280,16 @@ function MandateList({ mandate, onHandover }: MandatePanelProps) {
                 </form>
                 </NativeSheet>
               )}
-                <div className="agenda-actions">
+                <div className="agenda-actions mandate-row-actions">
                   <button type="button" disabled={saving} onClick={() => setChange({ member, action: 'renew' })}>Perpanjang mandat</button>
                   <button type="button" disabled={saving} onClick={() => setChange({ member, action: 'handover' })}>Serah terima jabatan</button>
                   {isOwner && <button type="button" disabled={saving} onClick={() => setChange({ member, action: 'role' })}>Ubah peran</button>}
-                  <button type="button" disabled={saving} onClick={() => setChange({ member, action: 'revoke' })}>Cabut mandat</button>
+                  <button className="mandate-danger" type="button" disabled={saving} onClick={() => setChange({ member, action: 'revoke' })}>Cabut mandat</button>
                 </div>
             </li>
           ))}
         </ul>
       ) : <DeskState kind="empty" title={page.entries.length===0?'Halaman ini tidak memuat mandat turunan aktif.':'Tidak ada mandat yang berakhir dalam '+filteredLabel+' pada halaman ini.'} detail={page.next?'Masih ada halaman berikutnya.':undefined}/>)}
-    </>
+    </div>
   )
 }
