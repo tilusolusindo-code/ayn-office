@@ -42,3 +42,4 @@
 .mandate-view.mandate-view.mandate-view .mandate-row>div:first-child {min-inline-size:0;}
 .mandate-view.mandate-view.mandate-view .mandate-row .desk-tag {display:inline-block;padding:2px 10px;border-radius:999px;background:var(--desk-subtle);border:1px solid var(--desk-line);font-size:.8rem;font-weight:650;}
 .mandate-view.mandate-view.mandate-view .mandate-row>div>.agenda-actions {margin-block-start:10px;}
+.desk-document-notice {margin:0;padding:10px 14px;border-radius:10px;background:var(--desk-subtle);border:1px solid var(--desk-line);border-inline-start:3px solid var(--desk-accent);color:var(--desk-ink);font-size:.9rem;font-weight:600;}

@@ -106,6 +106,7 @@ test('PA mengarsipkan surat dan pimpinan memfinalisasi dokumen dari template',as
     await paDoc.getByLabel('Isi versi').fill('Rapat koordinasi — revisi oleh PA.')
     await paDoc.getByRole('button',{name:'Simpan versi baru'}).click()
     await expect(paDoc.getByText('Versi 2 · Draf')).toBeVisible()
+    await expect(paDoc.getByRole('status').filter({hasText:'Versi baru tersimpan sebagai draf'})).toBeVisible()
     await paDoc.getByRole('button',{name:'Riwayat versi'}).click()
     await paDoc.getByRole('button',{name:'Versi 1 · Notulensi sintetis'}).click()
     await expect(paDoc.getByText('Rapat koordinasi — isi awal.')).toBeVisible()

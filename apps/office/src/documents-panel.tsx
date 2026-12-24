@@ -219,6 +219,7 @@ function DocumentViewer({ documentId,kind,collectionEndpoint,version,focusVersio
   const [busy,setBusy] = useState(false)
   const [confirm,setConfirm] = useState(false)
   const [failure,setFailure] = useState('')
+  const [notice,setNotice] = useState('')
   const [history,setHistory] = useState(false)
   const heading=useRef<HTMLHeadingElement>(null)
   const moveFocus=useRef(focusVersion)
@@ -239,11 +240,16 @@ function DocumentViewer({ documentId,kind,collectionEndpoint,version,focusVersio
     const input = finalize ? {version:page.version} : documentUpdate.safeParse({version:page.version,...Object.fromEntries(fields)})
     if ('success' in input && !input.success) { setFailure('Periksa judul dan isi dokumen.');return }
     setFailure('')
+    setNotice('')
     setBusy(true)
     try {
       const response = await fetch(endpoint+(finalize?'/finalize':''),{method:finalize?'POST':'PATCH',
         headers:{'Content-Type':'application/json'},body:JSON.stringify('success' in input?input.data:input)})
-      if (response.ok) {setConfirm(false);setHistory(false);refresh();onSaved()}
+      if (response.ok) {
+        setConfirm(false);setHistory(false)
+        setNotice(finalize?'Dokumen difinalisasi dan dikunci. Unduh PDF tersedia di bawah.':'Versi baru tersimpan sebagai draf. Untuk mengunci dokumen, gulir ke bawah lalu pilih Finalisasi dokumen.')
+        refresh();onSaved()
+      }
       else setFailure('Perubahan belum tersimpan. Periksa versi dan akses terkini.')
     } catch {setFailure('Penyimpanan belum terkonfirmasi. Perbarui dokumen.')}
     finally {setBusy(false)}
@@ -292,6 +298,7 @@ function DocumentViewer({ documentId,kind,collectionEndpoint,version,focusVersio
     {loading && <DeskState kind="loading" title="Memuat dokumen"/>}
     {detailError && <DeskState kind="error" title="Detail dokumen belum dapat dimuat" detail={detailError} action="Coba lagi" onAction={()=>{setConfirm(false);refresh()}} />}
     {failure && <p role="alert">{failure}</p>}
+    {notice && <p className="desk-document-notice" role="status">{notice}</p>}
     {page && !loading && <>
       <header className="desk-document-metadata">
         <p className="desk-label">{categories[page.category]} · {page.confidentiality==='confidential'?'Rahasia':'Internal'}</p>
