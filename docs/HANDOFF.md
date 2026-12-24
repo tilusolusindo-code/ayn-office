@@ -1,5 +1,14 @@
 # Development Handoff
 
+## Worker staging diperbarui: versi `6aa7d1a1` (sumber `c9c67f8`) · 24 Desember 2026, 10.17 WIB
+
+Atas izin umum pemilik. Pemilik menjalankan `wrangler versions upload` (versi 49, 10.16 WIB); deployment 100% dibuat lewat API versi.
+
+- **Hasil (dibaca ulang):** deployment `c3bed3df-f28a-4051-8858-ea4fd95c50fd` menjalankan `6aa7d1a1-1f86-4218-9056-d5ea8de3398d` 100%. `workers.dev` aktif, preview mati, 12 binding sama dengan versi sebelumnya (secret Storage terbawa).
+- **Isi:** form password berbingkai, lembar Atur password dirender setelah chunk ruang kerja, penjelasan Tugas kosong.
+- **Rollback berurutan:** `7d952e6a` (deployment `b4fde518`), `e12a3f70` (`1cdd70d7`), `37eb32ba` (`8ed3945e`). Basis data tidak ikut dikembalikan.
+- **NOT TESTED:** tampilan baru di HP pemilik; respons anonim 401 dari luar. Skor **61/85** tidak berubah; production **NO-GO**.
+
 ## Tampilan form password dan penjelasan Tugas kosong · 24 Desember 2026
 
 - **Bukti pemilik (Android, 06.12–06.13 WIB):** setelah Worker `7d952e6a`, Link password yang dibuka saat sudah masuk menampilkan lembar "Atur password" (LULUS), dan pemilik berhasil masuk dengan password. Chrome menawarkan menyimpan sandi (LULUS). Baris Link password sekarang punya keterangan (LULUS).
