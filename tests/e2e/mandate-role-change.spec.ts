@@ -50,5 +50,5 @@ test('a member with active subordinates is refused with a plain explanation',asy
   const dialog=page.getByRole('dialog',{name:'Ubah peran'})
   await dialog.getByLabel('Peran baru').selectOption('assistant')
   await dialog.getByRole('button',{name:'Ya, ubah peran'}).click()
-  await expect(dialog.getByText(/masih punya bawahan aktif/)).toBeVisible()
+  await expect(dialog.getByRole('status').getByText(/masih punya bawahan aktif/)).toBeVisible()
 })
