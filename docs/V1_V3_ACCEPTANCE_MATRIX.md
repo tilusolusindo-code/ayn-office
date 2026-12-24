@@ -19,6 +19,8 @@ Satu baris berbobot satu. Selesai = 1; sebagian selesai/parsial = 0,5; belum dik
 
 ## Bukti yang ditambahkan setelah laporan baseline
 
+- Regresi penuh di SHA `a4870d4` (25 Des 2026, sandbox lokal): unit 155 file lulus/6 dilewati, 464 tes lulus/13 dilewati; e2e Playwright 66 file desktop+mobile dalam empat bagian berurutan: 181 lulus, 22 dilewati, 1 gagal (`mobile-office` 320px keyboard) yang lulus pada rerun terisolasi (diduga timeout karena beban mesin). Bukan satu run hijau tunggal dan bukan bukti staging, jadi **nilai V1-26 tidak berubah (61/85)**. Bukti staging terpisah: pencabutan mandat dan perubahan peran antar-identitas teruji pemilik di Worker `0adaf1de`.
+
 - Batch Codex di atas `3ccddc0` (Issue #4): UI loopback discovery, preview, consent dan impor seri berulang, diverifikasi 4/4 skenario browser desktop dan mobile. **Nilai kriteria tidak berubah**: V1-05 tetap parsial, V1-06 tetap terblokir, tanpa Google live atau UAT perangkat. [Handoff](HANDOFF.md).
 - Batch Issue #5 (branch terpisah): UI lampiran gateway pasif (status, pratinjau sandbox, unduh, unggah TXT) pada runtime native lokal dengan Storage palsu, 8/8 skenario browser lulus. **Nilai tidak berubah**: V1-29 tetap parsial, V3-14 tetap terblokir (Storage nyata, retensi, rollback, UAT belum ada). [Handoff](HANDOFF.md).
 
