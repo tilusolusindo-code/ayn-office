@@ -64,6 +64,10 @@ Pemilik melaporkan "Gabisa dicabut" (pesan "Perubahan tidak tersimpan"). Log Pos
 
 Pemilik mengonfirmasi cabut mandat berhasil di staging setelah 0055 ("Mandat dicabut."), lalu meminta tampilan dirapikan. Hanya markup kelas dan CSS (`mandate-panel.tsx`, `desk-admin.css`): ringkasan menjadi kartu, tombol alat menjadi chip, filter tersegmen, tiap mandat menjadi kartu dengan lencana peran dan tombol aksi grid (Cabut mandat bergaris merah). Tidak ada perubahan perilaku atau API. Tes e2e akses dan ganti peran lulus (desktop dan mobile); locator tes "bawahan aktif" dipersempit ke pesan status. Belum dipasang ke staging (perlu Worker baru). 61/85; production NO-GO.
 
+## Rapi kartu mandat dan riwayat undangan · 24 Desember 2026
+
+Foto pemilik di Worker `5aeae2a4` (314b3d1): filter sudah bagus, tetapi isi kartu mandat menempel ke tepi dan tombol aksi tanpa bingkai karena `premium-operations.css` (padding 6px 0 dan border transparan) lebih spesifik. Perbaikan: spesifisitas CSS dinaikkan dan gaya kartu dipakai juga di Riwayat undangan (kartu per undangan, filter chip, tombol Tarik undangan merah). Hanya kelas dan CSS. Tes e2e akses, ganti peran, serah terima dan device-polish 18/18; anggaran UI lulus. 61/85; production NO-GO.
+
 ## Migrasi staging diterapkan sampai 0054 · 23 Desember 2026
 
 Atas izin eksplisit pemilik ("Ya terapkan semuanya migrasi ke stagging", 14.31 WIB). Proyek Supabase staging `nscbitmsewmixfcojaka`, lewat `apply_migration`, satu per satu, berhenti pada kegagalan pertama (tidak ada yang gagal).

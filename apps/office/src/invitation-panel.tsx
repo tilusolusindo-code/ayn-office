@@ -296,17 +296,17 @@ function MandateInvitations({ mandate, handoverRevision }: { mandate: AccessMand
       )}
       {!list&&selected && <button type="button" className="agenda-primary" disabled={busy} onClick={()=>{setMessage('');setCreating(true)}}>Buat undangan</button>}
       {list&&continuity&& (
-        <section className="agenda-list" aria-labelledby="invitation-history">
+        <section className="agenda-list mandate-view" aria-labelledby="invitation-history">
           <div className="native-ops-toolbar">
             <h3 id="invitation-history">Riwayat undangan</h3>
             {selected && <button type="button" className="agenda-primary" disabled={busy} onClick={()=>{setMessage('');setCreating(true)}}>Buat undangan</button>}
             <button type="button" disabled={busy} onClick={() => { setMessage(''); refresh() }}><span className="office-refresh-label"><OfficeIcon name="refresh"/>Perbarui riwayat</span></button>
           </div>
-          {list.entries.length>0&&<section aria-label="Status serah terima pada riwayat yang dimuat">
+          {list.entries.length>0&&<section className="mandate-card" aria-label="Status serah terima pada riwayat yang dimuat">
             <p><strong>Serah terima jabatan</strong></p>
             <p>{continuity.pending} menunggu · {continuity.accepted} diterima · {continuity.closed} ditutup tanpa diterima</p>
             <p className="desk-page-description">Riwayat yang dimuat saja. Diterima tidak berarti akses penerus masih aktif.</p>
-            <div className="agenda-actions" role="group" aria-label="Filter riwayat undangan">
+            <div className="agenda-actions mandate-filter" role="group" aria-label="Filter riwayat undangan">
               <button type="button" aria-pressed={historyFilter==='all'} disabled={busy} onClick={()=>{setCheck(undefined);setHistoryFilter('all')}}>Semua undangan</button>
               <button type="button" aria-pressed={historyFilter==='handover'} disabled={busy} onClick={()=>{setCheck(undefined);setHistoryFilter('handover')}}>Serah terima</button>
               <button type="button" aria-pressed={historyFilter==='pending'} disabled={busy} onClick={()=>{setCheck(undefined);setHistoryFilter('pending')}}>Menunggu penerus</button>
@@ -314,9 +314,9 @@ function MandateInvitations({ mandate, handoverRevision }: { mandate: AccessMand
           </section>}
           {!continuity.visible.length&&<DeskState kind="empty" title={list.entries.length?'Tidak ada serah terima dalam pilihan ini.':'Belum ada undangan dari mandat ini.'}
             detail={list.next?'Masih ada halaman riwayat berikutnya.':undefined}/>}
-          <ul className="native-ops-list">
+          <ul className="native-ops-list mandate-list">
             {continuity.visible.map((entry) => (
-              <li className="agenda-item desk-admin-row desk-admin-access-row" key={entry.id}>
+              <li className="agenda-item desk-admin-row desk-admin-access-row mandate-row" key={entry.id}>
                 <div>
                   <h4>{entry.email}</h4>
                   <p>{[roleNames[entry.role], entry.eventName, entry.divisionName].filter(Boolean).join(' · ')}</p>
@@ -324,7 +324,7 @@ function MandateInvitations({ mandate, handoverRevision }: { mandate: AccessMand
                   <p><span className="desk-tag">{statusNames[entry.status]}</span> · Akhir akses {dateTime.format(new Date(entry.membershipExpiresAt))}</p>
                 </div>
                 {entry.replacesMandateId&&entry.status==='accepted'&&<div>
-                  <div className="agenda-actions">
+                  <div className="agenda-actions mandate-row-actions">
                     <button type="button" disabled={busy} onClick={()=>setCheck(previous=>({id:entry.id,revision:(previous?.revision??0)+1}))}>
                       Periksa akses penerus
                     </button>
@@ -333,14 +333,14 @@ function MandateInvitations({ mandate, handoverRevision }: { mandate: AccessMand
                     replacesMandateId={entry.replacesMandateId}/>}
                 </div>}
                 {entry.status === 'active' && (
-                  <div className="agenda-actions">
+                  <div className="agenda-actions mandate-row-actions">
                     {confirming === entry.id ? (
                       <>
                         <button type="button" disabled={busy} onClick={() => void revoke(entry.id)}>Ya, tarik undangan</button>
                         <button type="button" disabled={busy} onClick={() => setConfirming(undefined)}>Batal</button>
                       </>
                     ) : (
-                      <button type="button" disabled={busy} onClick={() => setConfirming(entry.id)}>Tarik undangan</button>
+                      <button className="mandate-danger" type="button" disabled={busy} onClick={() => setConfirming(entry.id)}>Tarik undangan</button>
                     )}
                   </div>
                 )}
