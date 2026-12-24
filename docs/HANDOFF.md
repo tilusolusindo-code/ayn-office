@@ -1,5 +1,14 @@
 # Development Handoff
 
+## Bukti foto pemilik: UX password dan Tugas kosong · 24 Desember 2026, 10.19–10.21 WIB
+
+Setelah Worker `6aa7d1a1`. Foto Android (akun pemilik) dan iPhone (akun Asisten). Pemilik: "Sudah bagus semua".
+
+- **LULUS (tampilan):** lembar "Link password" berbingkai dengan kalimat pengantar, kolom Email anggota dan tombol merah; lembar "Atur password" tampil saat sudah masuk dengan kartu, dua kolom isian bergaris dan tombol "Simpan password"; layar **Tugas → Tim** milik Asisten tanpa anggota menampilkan penjelasan kenapa "Tugas baru" belum ada; **Undangan tim** menampilkan "Undangan ditarik." (penarikan undangan salah ketik berhasil).
+- **Catatan kecil:** judul lembar "Atur password" tampil dengan garis fokus merah saat dibuka dari tautan (fokus otomatis pada judul oleh lembar). Tidak mengganggu; tidak diubah kecuali diminta.
+- **Masih ada di sisi pemilik:** satu undangan Asisten berstatus Menunggu penerima dan dua mandat Asisten untuk email yang sama (cabut satu); rotasi key Supabase sebelum data nyata.
+- **NOT TESTED:** simpan password pada lembar baru di HP lalu masuk dengan password dari layar masuk; respons anonim 401 dari luar. Skor **61/85** tidak berubah; production **NO-GO**.
+
 ## Worker staging diperbarui: versi `6aa7d1a1` (sumber `c9c67f8`) · 24 Desember 2026, 10.17 WIB
 
 Atas izin umum pemilik. Pemilik menjalankan `wrangler versions upload` (versi 49, 10.16 WIB); deployment 100% dibuat lewat API versi.
