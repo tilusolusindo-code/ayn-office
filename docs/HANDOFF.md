@@ -52,6 +52,14 @@ Atas izin eksplisit pemilik ("saya izinkan, lanjutkan", 20.01 WIB), setelah pemi
 - **NOT TESTED:** respons 401 anonim dari luar (sandbox tidak boleh menjangkau hostname), login password, notifikasi "granted" pada akun kedua, tombol "Tampilkan semua bawahan", unggah arsip, E2E penuh terhadap staging, Worker lama vs baru pada rute lain.
 - **Skor 61/85 tidak berubah** (belum ada penutupan kriteria); production **NO-GO**.
 
+## Cabut mandat gagal di staging, diperbaiki dengan 0055 · 24 Desember 2026
+
+Pemilik melaporkan "Gabisa dicabut" (pesan "Perubahan tidak tersimpan"). Log Postgres: `permission denied for table access_audit`. Penyebab: migrasi 0053 membuat trigger `audit_mandate_lifecycle()` membaca `access_audit` (untuk diam saat ganti peran), sedangkan role runtime staging hanya boleh INSERT. Setiap pencabutan mandat gagal; perpanjangan dan ganti peran tidak terkena karena tidak melewati cabang itu.
+
+- **Perbaikan:** migrasi `0055_mandate_lifecycle_audit_definer.sql` (fungsi trigger berjalan dengan hak pemilik, `REVOKE ALL FROM PUBLIC`). Role runtime tidak mendapat hak baca baru. Diterapkan ke staging sebagai `ayn_0055_mandate_lifecycle_audit_definer` (ledger 41).
+- **Tes:** PGlite sebagai role runtime: cabut menghasilkan satu baris audit `mandate.revoked` dan satu notifikasi `revoked`. Tanpa 0055 tes gagal dengan galat yang sama persis (mutasi terdeteksi).
+- **Belum diuji:** cabut dari aplikasi staging oleh pemilik. Skor 61/85 tidak berubah; production NO-GO.
+
 ## Migrasi staging diterapkan sampai 0054 · 23 Desember 2026
 
 Atas izin eksplisit pemilik ("Ya terapkan semuanya migrasi ke stagging", 14.31 WIB). Proyek Supabase staging `nscbitmsewmixfcojaka`, lewat `apply_migration`, satu per satu, berhenti pada kegagalan pertama (tidak ada yang gagal).

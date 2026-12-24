@@ -17,7 +17,7 @@ it('moves a person to a workspace-level role in one audited step and refuses eve
   try {
     for(const migration of ['0001_iam_foundation','0003_iam_lifecycle','0004_pora_events','0005_agenda',
       '0009_staging_iam_agenda_role','0011_staging_delegation_role','0022_staging_request_scope',
-      '0053_mandate_role_change','0054_staging_mandate_role_change_role']) {
+      '0053_mandate_role_change','0054_staging_mandate_role_change_role','0055_mandate_lifecycle_audit_definer']) {
       await pg.exec(await baseline(migration+'.sql'))
     }
     await pg.exec(`
@@ -88,3 +88,28 @@ it('moves a person to a workspace-level role in one audited step and refuses eve
       .toEqual({n:0})
   } finally {await pg.close()}
 },30000)
+
+it('lets the runtime role revoke a mandate: audited and notified without read access to the audit table',async()=>{
+  const pg=new PGlite()
+  const exp=Math.floor(Date.now()/1000)+3600
+  try {
+    for(const migration of ['0001_iam_foundation','0003_iam_lifecycle','0004_pora_events','0005_agenda',
+      '0009_staging_iam_agenda_role','0011_staging_delegation_role','0022_staging_request_scope',
+      '0053_mandate_role_change','0054_staging_mandate_role_change_role','0055_mandate_lifecycle_audit_definer']) {
+      await pg.exec(await baseline(migration+'.sql'))
+    }
+    await pg.exec(`
+      INSERT INTO ayn_office.workspaces VALUES ('w','Kantor sintetis');
+      INSERT INTO ayn_office.identities VALUES ('owner','owner@example.invalid',1),('pa','pa@example.invalid',1);
+      INSERT INTO ayn_office.mandates(id,subject,workspace_id,event_id,division_id,role,parent_id,starts_at,expires_at) VALUES
+        ('root','owner','w',NULL,NULL,'owner',NULL,1,${exp+600}),
+        ('asst','pa','w',NULL,NULL,'assistant','root',1,${exp+500});`)
+    await pg.exec('SET ROLE ayn_staging_iam_agenda')
+    await pg.exec('UPDATE ayn_office.mandates SET revoked_at=ayn_office.epoch_seconds() WHERE id=\'asst\'')
+    await pg.exec('RESET ROLE')
+    expect((await pg.query("SELECT action,actor_subject FROM ayn_office.access_audit WHERE target_id='asst'")).rows)
+      .toEqual([{action:'mandate.revoked',actor_subject:'owner'}])
+    expect((await pg.query("SELECT kind,recipient_subject FROM ayn_office.access_notifications WHERE mandate_id='asst'")).rows)
+      .toEqual([{kind:'revoked',recipient_subject:'pa'}])
+  } finally { await pg.close() }
+})
