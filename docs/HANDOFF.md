@@ -82,6 +82,10 @@ Setelah bug cabut mandat (0055), semua fungsi trigger non-definer di skema `ayn_
 
 Pemilik menguji lewat Android (mode gelap): navigasi Menu, Sekretariat (register surat, pusat dokumen, detail dokumen), Agenda mingguan. Hasil pemilik: "semuanya lolos". Langkah lampiran TXT (status, pratinjau, unduh, penolakan non-TXT) belum selesai karena bagian "Arsip dokumen" berada di bawah formulir versi pada Detail dokumen; V1-29 tetap Parsial sampai itu dicoba. Temuan visual: angka hari ini di strip minggu tampak lonjong dan dikelilingi kotak. Perbaikan CSS di `premium-agenda.css`: lingkaran 34 px tetap, cincin untuk hari ini yang tidak dipilih, kotak latar tombol dihapus, cincin fokus mengikuti lingkaran. Dicek dengan screenshot Chromium mobile gelap; e2e agenda dan device-polish 12/12; anggaran UI lulus. Belum dipasang ke staging. 61/85; production NO-GO.
 
+## Lampiran TXT lulus di HP dan umpan balik simpan dokumen · 25 Desember 2026
+
+Pemilik (Android, Worker `fc296307`): unggah dan unduh lampiran TXT di Sekretariat lulus (nomor 5 UAT HP); satu lampiran "1/8" tampil di dokumen final. Pemilih file Android hanya menawarkan .txt sehingga penolakan non-TXT terjadi di pemilih; penolakan di aplikasi (file lebih dari 64 KiB) belum diuji. Temuan UX: "Simpan versi baru" berhasil (versi naik) tetapi tanpa tanda terlihat, sehingga pemilik mengira gagal dan menyimpan berulang (versi 6, 7); dokumen tetap Draf sampai "Finalisasi dokumen". Perbaikan: pesan status di Detail dokumen setelah simpan dan finalisasi (`documents-panel.tsx`, `desk-admin.css`); tes e2e secretariat menambah asersi dan gagal tanpa perbaikan. V1-29 tetap Parsial. 61/85; production NO-GO.
+
 ## Migrasi staging diterapkan sampai 0054 · 23 Desember 2026
 
 Atas izin eksplisit pemilik ("Ya terapkan semuanya migrasi ke stagging", 14.31 WIB). Proyek Supabase staging `nscbitmsewmixfcojaka`, lewat `apply_migration`, satu per satu, berhenti pada kegagalan pertama (tidak ada yang gagal).
