@@ -29,6 +29,12 @@
 .calendar-native .calendar-day[aria-current=date] span { color:var(--desk-accent); font-weight:750; }
 .calendar-native .calendar-day[aria-pressed=true] span { background:#a51925; color:#fff; font-weight:750; }
 :root[data-theme=dark] .calendar-native .calendar-day[aria-pressed=true] span { box-shadow:inset 0 0 0 1px var(--office-accent); }
+/* Always a true circle (never an oval), today gets a ring, and the focus ring follows the circle. */
+.calendar-native .calendar-native-grid .calendar-day span { inline-size:34px; block-size:34px; min-inline-size:34px; aspect-ratio:1; justify-self:center; align-self:center; }
+.calendar-native .calendar-day[aria-current=date]:not([aria-pressed=true]) span { box-shadow:inset 0 0 0 1.5px var(--desk-accent); }
+.calendar-native .calendar-native-grid .calendar-day,.calendar-native .calendar-native-grid .calendar-day[aria-pressed=true],.calendar-native .calendar-native-grid .calendar-day[aria-current=date] { background:none; box-shadow:none; border-radius:0; }
+.calendar-native .calendar-native-grid .calendar-day:focus-visible { outline:none; }
+.calendar-native .calendar-native-grid .calendar-day:focus-visible span { outline:2px solid var(--desk-ink); outline-offset:2px; }
 .calendar-native .calendar-day:hover:not([aria-pressed=true]) span { background:var(--desk-subtle); }
 .calendar-native .calendar-day i { display:block; inline-size:4px; block-size:4px; margin-block-start:1px; border-radius:50%; background:transparent; }
 .calendar-native .calendar-day i[data-agenda=false] { visibility:hidden; background:transparent; }
