@@ -198,16 +198,16 @@ export function AccessPanel({connectionProblem,retrying,retryConnection,onSessio
           )}
         </section>
       ) : null}
-      {session && setupToken && (
-        <NativeSheet open title="Atur password" eyebrow="Pengaturan" onClose={()=>setSetupToken(undefined)}>
-          <SetPasswordForm token={setupToken} onDone={()=>setSetupToken(undefined)} doneLabel="Tutup" />
-        </NativeSheet>
-      )}
       {session && (
         <WorkspaceBoundary key={session.email} recovery={
           <button type="button" disabled={busy} onClick={signOut}>Akhiri sesi aplikasi</button>
         }>
           <Suspense fallback={<p className="workspace-loading" role="status">Memuat ruang kerja…</p>}>
+            {setupToken&&(
+              <NativeSheet open title="Atur password" eyebrow="Pengaturan" onClose={()=>setSetupToken(undefined)}>
+                <SetPasswordForm token={setupToken} onDone={()=>setSetupToken(undefined)} doneLabel="Tutup" />
+              </NativeSheet>
+            )}
             <WorkspaceModules session={session} focusOnMount={focusWorkspace} settings={links=>
               <div className="premium-settings">
                 <section className="premium-account" aria-label="Akun aktif">

@@ -1,5 +1,12 @@
 # Development Handoff
 
+## Tampilan form password dan penjelasan Tugas kosong · 24 Desember 2026
+
+- **Bukti pemilik (Android, 06.12–06.13 WIB):** setelah Worker `7d952e6a`, Link password yang dibuka saat sudah masuk menampilkan lembar "Atur password" (LULUS), dan pemilik berhasil masuk dengan password. Chrome menawarkan menyimpan sandi (LULUS). Baris Link password sekarang punya keterangan (LULUS).
+- **Temuan pemilik:** kolom isian dan tombol form password tampil tanpa kotak, terlalu polos. **Perbaikan:** form berbingkai kartu, kolom isian dengan garis jelas, tombol utama merah, fokus terlihat, terang dan gelap diperiksa lewat tangkapan layar; lembar "Atur password" kini dirender di dalam batas Suspense setelah chunk ruang kerja (dan CSS-nya) termuat, sehingga tidak tampil tanpa gaya.
+- **Tambahan:** layar Tugas untuk Asisten tanpa anggota menjelaskan kenapa "Tugas baru" belum ada ("Tombol Tugas baru muncul setelah ada anggota aktif di bawah mandat Anda...").
+- **Uji:** password, access dan task-mobile-layout 12 lulus (desktop dan mobile); typecheck, lint, build dan anggaran UI lulus. Belum terpasang di staging. Skor **61/85** tidak berubah; production **NO-GO**.
+
 ## Worker staging diperbarui: versi `7d952e6a` (sumber `5c6723e`) · 24 Desember 2026, 06.09 WIB
 
 Atas izin umum pemilik untuk kemajuan di staging ("silahkan lakukan saja jangan meminta izin", 06.03 WIB). Cara sama dengan sebelumnya: pemilik `wrangler versions upload` dari laptop (versi 48; versi 47 adalah upaya unggah sebelumnya yang tidak pernah menerima trafik), lalu deployment 100% lewat API versi.
