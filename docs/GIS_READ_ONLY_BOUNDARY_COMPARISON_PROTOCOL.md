@@ -522,3 +522,37 @@ For audit purposes, preserve all three dates and their meanings:
 
 The apparent retroactive effect of the commencement clause should be referred to legal counsel/official legal custodian if it affects a specific administrative act or data release. It does not, by itself, establish that any particular kecamatan/kelurahan boundary, name, or code changed on 25 April 2024. Such changes still require the specific implementing legal instrument and official coordinate/map annex.
 
+
+
+## 20. DPMPTSP layer 85 live metadata snapshot — 2026-12-26
+
+A fresh read-only GET of the layer JSON (`?f=pjson`) was successfully inspected. The response confirms:
+- Layer name: `Batas Administrasi Kelurahan DKI Jakarta`, ID 85.
+- Geometry: polygon.
+- WKID/latestWKID: 32748 (WGS 84 / UTM zone 48S).
+- `maxRecordCount=2000`; `standardMaxRecordCountNoGeometry=16000`.
+- `supportsStatistics=true`, `supportsPagination=true`, `supportsDistinct=true`, `supportsCountDistinct=true`, `supportsAdvancedQueries=true`.
+- `capabilities="Query"`; supported query formats JSON, geoJSON, PBF.
+- Fields and types confirmed: `wadmkd`, `wadmkc`, `wadmkk` nullable strings length 50; `kdepum` nullable string length 10; `kdcpum` nullable string length 6; `kdpkab` nullable string length 4; `luaswh` nullable double; `srs_id` nullable string length 50; object ID `fid`.
+- `editingInfo.lastEditDate=1730434635195` (2024-11-01T approximately; preserve the raw epoch value in any snapshot).
+- `copyrightText` and layer `description` are blank.
+- The layer metadata exposes geometry-update/edit-related capability properties, but its advertised layer `capabilities` string is Query only. Treat this as an inconsistency requiring custodian clarification; do not attempt any edit endpoint.
+
+The metadata JSON itself is now materially more informative than the earlier HTML inspection, but this inspection did not preserve raw response bytes to a local file or calculate SHA-256. It is therefore a live metadata review, not a reproducible checksum snapshot.
+
+### Count-only query attempt
+
+A GET request to the layer's ArcGIS `/query` endpoint with `where=1=1`, `returnCountOnly=true`, and `f=pjson` was attempted through the available inspection route, but the route returned an access/inspection error rather than a usable ArcGIS JSON response. No feature count is asserted. No attributes, IDs, or geometry were requested or retrieved.
+
+### Decision
+
+Layer 85 remains a technically query-capable Jakarta polygon candidate with useful PUM-like code fields, but it remains reference-only because:
+- source edition/effective date and legal provenance are not established;
+- codebook semantics and current hierarchy have not been custodian-certified;
+- license/redistribution terms are not established (blank copyrightText is not a license);
+- count-only response could not be verified;
+- no raw metadata checksum snapshot is available.
+
+Next step: request from DPMPTSP the source dataset edition, legal basis, codebook release, license/terms, authoritative contact, and a sanctioned read-only count/statistics endpoint. If the endpoint is later queried successfully, record exact request parameters, UTC timestamp, raw response bytes, checksum, and service errors. Do not use bulk features or geometry as a workaround.
+
+No feature attributes or geometry were downloaded; no feature-service edit was performed; no database change, migration, or deployment occurred.
