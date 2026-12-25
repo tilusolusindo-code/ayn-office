@@ -162,3 +162,17 @@ it('keeps historical GIS attribution append-only and separate from visit verific
   expect(links).toContain('explicit_operational_association')
   expect(design).toContain('Do not infer verified visits')
 })
+
+
+it('documents database mapping constraints for append-only campaign location attribution', async () => {
+  const mapping = await readSource('docs/GIS_HISTORICAL_ATTRIBUTION_DATABASE_MAPPING.md')
+  const sourceLinks = await readSource('apps/api/src/campaign/postgres-campaign-source-links.ts')
+  const coverage = await readSource('apps/api/src/campaign/postgres-campaign-area-coverage.ts')
+  expect(sourceLinks).toContain("'linked_at',l.recorded_at")
+  expect(coverage).toContain('current_mutable_agenda_location_not_historical_proof')
+  expect(mapping).toContain('source_recorded_at')
+  expect(mapping).toContain('supersedes_attribution_id')
+  expect(mapping).toContain('Exact FK types and keys must be confirmed against the live staging schema')
+  expect(mapping).toContain('The missing live PostgreSQL preflight is a hard gate')
+  expect(mapping).toContain('No database change is authorized')
+})
