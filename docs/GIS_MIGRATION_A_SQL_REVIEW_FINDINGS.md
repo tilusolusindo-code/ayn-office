@@ -154,3 +154,24 @@ Added `tests/unit/gis-migration-a-registry-source.test.ts` to the existing Vites
 A fresh source inspection counted balanced function delimiters in all three proposal files: registry schema 4/4, lifecycle commands 6/6, scope commands 2/2. No malformed single-dollar opener/closer was found in those files.
 
 **Execution status:** the new Vitest file has been committed but has not been run in this environment. The GitHub commit status endpoint returned no status checks and the workflow-run lookup returned no runs for the test commit; this is not a passing CI result. The test is deliberately source-level only and does not prove PostgreSQL parsing, transaction concurrency, RLS, or SECURITY DEFINER behavior.
+
+
+### Lock-order follow-up — cross-mandate scope operations (2026-12-26)
+
+A second pass over the actual command bodies found an important concurrency nuance:
+
+- Every command first calls `gis_require_registry_actor`, which locks the acting mandate row.
+- `gis_grant_dataset_scope` then locks the target mandate row, followed by dataset and version rows.
+- The registry insert trigger for a scope event validates/locks the actor and target mandates again (the actor lock is already held by the transaction).
+- Therefore two authorized actors issuing reciprocal grants at the same time (actor A -> target B and actor B -> target A) can acquire the two mandate rows in opposite order. PostgreSQL can detect and abort one transaction with `40P01` (deadlock detected). The advisory request lock does not prevent this because the two calls use different request IDs.
+
+This is not evidence of a data-integrity bypass: PostgreSQL's deadlock detector aborts one participant and the transaction rolls back. It is, however, a caller-visible availability/retry case that must be specified and tested. Do not treat the current lock plan as deadlock-free.
+
+**Required before release:**
+1. Decide whether to redesign mandate locking into a deterministic ordered pair lock, or explicitly support bounded retry for SQLSTATE `40P01` (and serialization failures where applicable) at the API boundary.
+2. If retaining retry, retry the entire transaction with the same request ID and identical payload; never retry only the failed statement inside an aborted transaction.
+3. Add a two-session PostgreSQL 17.12 test for reciprocal grants and assert exactly one successful grant per accepted request, no partial event, and deterministic replay after retry.
+4. Add equivalent coverage for mandate revocation racing with grant and scope revoke.
+5. Record the retry contract in the future route/service layer before mounting the commands.
+
+No runtime route or caller retry behavior is being claimed here; these command proposals are not mounted or applied. This is an additional review blocker, not a completed fix.
