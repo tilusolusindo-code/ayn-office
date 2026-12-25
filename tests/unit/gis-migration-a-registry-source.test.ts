@@ -148,9 +148,15 @@ it.each([
   const commands = await readSql('database/postgres/proposals/gis_migration_a_registry_commands_v1.sql')
   const body = functionBody(commands, name)
   const actor = body.indexOf('gis_require_registry_actor(p_workspace_id)')
-  const request = body.indexOf('gis_lock_command_request(p_workspace_id,p_request_id)')
   expect(actor).toBeGreaterThanOrEqual(0)
-  expect(request).toBeGreaterThan(actor)
+  if (name === 'gis_create_dataset') {
+    const datasetLock = body.indexOf("'gis:dataset:'||p_workspace_id||':'||p_dataset_id::text")
+    expect(datasetLock).toBeGreaterThan(actor)
+    expect(body.indexOf('pg_advisory_xact_lock', datasetLock)).toBeGreaterThan(datasetLock)
+  } else {
+    const request = body.indexOf('gis_lock_command_request(p_workspace_id,p_request_id)')
+    expect(request).toBeGreaterThan(actor)
+  }
 })
 
 it('checks grant replay before requiring the target mandate to remain active', async () => {
