@@ -1,6 +1,5 @@
--- Rehearsal only; apply after proposals/passive_archive_gateway.sql. Not in the migration ledger or production ACL.
--- Adds (1) an owner-only legal-hold marker and (2) a non-destructive reseal path: the sealed copy is re-created from the
--- verified quarantine copy under a NEW sealed key. Nothing is overwritten or deleted; the old object stays as evidence.
+-- Owner-only legal-hold marker and non-destructive reseal for the passive archive gateway. Apply after 0056. NOT applied to staging yet; not in the production ACL.
+-- The sealed copy is re-created from the verified quarantine copy under a NEW sealed key. Nothing is overwritten or deleted; the old object stays as evidence.
 BEGIN;
 SET LOCAL search_path=ayn_office,pg_catalog;
 

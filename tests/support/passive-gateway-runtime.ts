@@ -45,7 +45,7 @@ export async function openPassiveGatewayRuntime(){
   }
   for(const name of ['0001_iam_foundation','0003_iam_lifecycle','0004_pora_events','0005_agenda',
     '0009_staging_iam_agenda_role','0018_pora_report_metadata','0022_staging_request_scope','0031_secretariat_letters',
-    '0032_secretariat_documents','0033_archive_attachments','proposals/passive_archive_gateway','proposals/passive_archive_hold_reseal']){
+    '0032_secretariat_documents','0033_archive_attachments','0056_passive_archive_gateway','0057_passive_archive_hold_reseal']){
     await db.exec(await readFile(new URL('../../database/postgres/'+name+'.sql',import.meta.url),'utf8'))
   }
   await db.exec("INSERT INTO ayn_office.workspaces VALUES ('fixture-office','Synthetic')")
