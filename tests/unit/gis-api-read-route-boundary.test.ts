@@ -48,3 +48,30 @@ it('does not allow fixture area aggregates to be mistaken for registered officia
   expect(boundary).toContain('Disposable GIS contract rehearsal')
   expect(boundary).toContain('does not activate a boundary')
 })
+
+
+it('does not expose a registered dataset/geometry read route before the grant-bound storage path exists', async () => {
+  const staging = await readSource('apps/api/src/postgres-staging.ts')
+  const design = await readSource('docs/GIS_REGISTERED_DATASET_READ_DESIGN.md')
+  const protocol = await readSource('docs/GIS_API_READ_ROUTE_AUDIT.md')
+  // Existing GIS mounts are inside the development-only profile block.
+  expect(staging).toContain("if (profile==='development') {")
+  expect(staging).toContain("app.route('/',catalogGisRoutes(requestIdentity,database,enableV33))")
+  expect(staging).toContain("if(localFeatures.gisFixtureReads===true)")
+  // Registry read is explicitly design-only until a feature store and exact
+  // active-grant authorization boundary are implemented and tested.
+  expect(design).toContain('Status: design only; no API endpoint, SQL function, migration, or database object was created.')
+  expect(design).toContain('No geometry/feature table is in the Migration A proposal.')
+  expect(design).toContain('exact active grant')
+  expect(protocol).toContain('No registry-backed production or staging layer read route was found')
+})
+
+it('keeps the offline DKI code audit utility local-only and identifier-preserving', async () => {
+  const script = await readSource('scripts/gis/audit-dki-kelurahan-codes.py')
+  expect(script).toContain('No network calls')
+  expect(script).toContain('encoding="utf-8-sig"')
+  expect(script).toContain('Identifiers were read as strings')
+  expect(script).toContain('duplicate_idkemendgari')
+  expect(script).not.toContain('requests.get(')
+  expect(script).not.toContain('psycopg')
+})
