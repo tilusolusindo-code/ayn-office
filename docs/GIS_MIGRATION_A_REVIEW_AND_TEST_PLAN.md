@@ -209,3 +209,12 @@ The proposal files were re-read after the prior checkpoint. Two concrete SQL def
 8. **The generic insert trigger still needs negative tests for all four table branches**, including workspace mismatch, subject mismatch, wrong selected mandate, and non-owner/assistant mandate.
 
 No PostgreSQL tests, migrations, staging changes, feature-flag changes, Worker deployments, or production changes have been performed.
+
+## CI follow-up — 2026-12-26
+
+- GitHub Actions run `51858489582` on commit `12c10f6` completed with 18/19 tests passing.
+- The remaining assertion is the expected fail-closed result for a new scope grant after the target mandate is revoked (`42501`). The test query wrapper had hidden the database error code under `Error.cause`, so the assertion could not see it.
+- Commit `3282343` preserves the underlying database error code on the diagnostic wrapper. This is a test-harness correction; it does not weaken or change authorization behavior.
+- The latest commit still requires a fresh CI run before the PGlite test can be called green.
+- PGlite coverage is not a substitute for PostgreSQL 17.12 integration tests. Before any staging migration, run real PostgreSQL tests for two-session lock ordering, replay races, RLS, SECURITY DEFINER ownership/ACLs, and the staging request-scope integration.
+- No migration has been applied to staging or production. PR #63 remains draft; production remains NO-GO.
