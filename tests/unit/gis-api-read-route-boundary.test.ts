@@ -101,3 +101,17 @@ it('does not authorize GIS data from route parameters or UI roles alone', async 
   expect(design).toContain('role-based permissions elsewhere in AYN do not create GIS dataset access')
   expect(design).toContain('same transaction')
 })
+
+
+it('does not present the mounted catalog aggregate as an official geometry layer', async () => {
+  const staging = await readSource('apps/api/src/postgres-staging.ts')
+  const route = await readSource('apps/api/src/gis/catalog-gis-routes.ts')
+  const registeredDesign = await readSource('docs/GIS_REGISTERED_DATASET_READ_DESIGN.md')
+  expect(staging).toContain("if (profile==='development') {")
+  expect(staging).toContain("app.route('/',catalogGisRoutes(requestIdentity,database,enableV33))")
+  expect(route).toContain("locationCatalog:'synthetic'")
+  expect(route).toContain("metric:'catalog_activity_starts'")
+  expect(route).not.toContain('FeatureCollection')
+  expect(route).not.toContain('geometry:')
+  expect(registeredDesign).toContain('No geometry/feature table is in the Migration A proposal.')
+})
