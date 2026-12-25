@@ -231,7 +231,9 @@ it('executes GIS registry and scope proposals through the staging role with repl
       'SELECT * FROM ayn_office.gis_grant_dataset_scope($1,$2,$3,$4,$5,$6,$7)',
       ['w','40000000-0000-4000-8000-000000000004','50000000-0000-4000-8000-000000000004',
         'assistant-mandate',dataset,version,'post archive grant']))
-      .rejects.toMatchObject({code:'55000'})
+      // Target mandate was already revoked earlier in this scenario, so authorization
+      // must fail closed before the archived-state check can be reached.
+      .rejects.toMatchObject({code:'42501'})
 
     // A replay must not bypass revocation of the calling actor itself.
     await pg.exec("RESET ROLE; UPDATE ayn_office.mandates SET revoked_at=ayn_office.epoch_seconds() WHERE id='owner-mandate'; SET ROLE ayn_staging_iam_agenda;")
