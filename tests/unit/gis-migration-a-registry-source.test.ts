@@ -1,0 +1,65 @@
+import { readFile } from 'node:fs/promises'
+import { expect, it } from 'vitest'
+
+const root = new URL('../../', import.meta.url)
+const readSql = (path: string) => readFile(new URL(path, root), 'utf8')
+
+function functionBody(sql: string, name: string) {
+  const start = sql.indexOf('CREATE FUNCTION ' + name + '(')
+  expect(start, name + ' must be declared').toBeGreaterThanOrEqual(0)
+  const end = sql.indexOf('\\n$$;', start)
+  expect(end, name + ' must have a closed dollar-quoted body').toBeGreaterThan(start)
+  return sql.slice(start, end + 4)
+}
+
+it('keeps every registry proposal function body dollar-quoted', async () => {
+  const files = await Promise.all([
+    readSql('database/postgres/proposals/gis_migration_a_registry_v2.sql'),
+    readSql('database/postgres/proposals/gis_migration_a_registry_commands_v1.sql'),
+    readSql('database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql'),
+  ])
+  for (const sql of files) {
+    expect((sql.match(/\\bAS \\$\\$/g) ?? []).length).toBeGreaterThan(0)
+    expect((sql.match(/\\bAS \\$\\$/g) ?? []).length).toBe((sql.match(/\\n\\$\\$;/g) ?? []).length)
+    expect(sql).not.toMatch(/\\nAS \\$\\n/)
+    expect(sql).not.toMatch(/\\n\\$;\\n/)
+  }
+})
+
+it('serializes dataset creation before checking the natural key', async () => {
+  const sql = await readSql('database/postgres/proposals/gis_migration_a_registry_commands_v1.sql')
+  const body = functionBody(sql, 'gis_create_dataset')
+  const lock = body.indexOf("'gis:dataset:'||p_workspace_id||':'||p_dataset_id::text")
+  const lookup = body.indexOf('SELECT * INTO existing')
+  expect(lock).toBeGreaterThanOrEqual(0)
+  expect(lookup).toBeGreaterThan(lock)
+  expect(body).toContain('pg_advisory_xact_lock')
+})
+
+it.each([
+  ['gis_submit_dataset_version', 'gis_dataset_decisions'],
+  ['gis_decide_dataset_version', 'gis_dataset_decisions'],
+  ['gis_archive_dataset', 'gis_dataset_decisions'],
+  ['gis_grant_dataset_scope', 'gis_mandate_dataset_scope_events'],
+  ['gis_revoke_dataset_scope', 'gis_mandate_dataset_scope_events'],
+])('takes the request lock before replay lookup in %s', async (name, table) => {
+  const path = name.startsWith('gis_grant') || name.startsWith('gis_revoke')
+    ? 'database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql'
+    : 'database/postgres/proposals/gis_migration_a_registry_commands_v1.sql'
+  const sql = await readSql(path)
+  const body = functionBody(sql, name)
+  const lock = body.indexOf('gis_lock_command_request(p_workspace_id,p_request_id)')
+  const replay = body.indexOf('SELECT * INTO prior FROM ayn_office.' + table)
+  expect(lock).toBeGreaterThanOrEqual(0)
+  expect(replay).toBeGreaterThan(lock)
+  expect(body.indexOf('gis_lock_command_request(p_workspace_id,p_request_id)', lock + 1)).toBe(-1)
+})
+
+it('keeps the request lock helper private to the proposal owner', async () => {
+  const sql = await readSql('database/postgres/proposals/gis_migration_a_registry_commands_v1.sql')
+  const helper = functionBody(sql, 'gis_lock_command_request')
+  expect(helper).toContain('pg_advisory_xact_lock')
+  expect(helper).toContain('hashtextextended')
+  expect(sql).toMatch(/REVOKE ALL ON FUNCTION gis_lock_command_request\\(text,uuid\\)[\\s\\S]*?FROM PUBLIC;/)
+  expect(sql).not.toMatch(/GRANT EXECUTE ON FUNCTION gis_lock_command_request/)
+})
