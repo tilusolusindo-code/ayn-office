@@ -261,3 +261,17 @@ This separates replay authorization from target mandate eligibility: an authoriz
 The source regression assertion was updated to require actor -> request lock -> replay lookup -> target pair lock for both scope commands.
 
 **Verification boundary:** commits `d0965b3` and `5bc856c` contain this change and assertion update. These are code/source changes only. Vitest/PGlite and PostgreSQL 17.12 execution have not been performed; do not describe the tests as passing. No migration was applied and no staging/production resources were modified.
+
+
+### CI verification checkpoint — 2026-12-26
+
+The GitHub Actions workflow `GIS Migration A tests` completed successfully for branch `feat/gis-01-jakarta-foundation` at commit `72f4bb3516352c306df9afaa8804a7c7d0e6f65d` (run `51859096729`). The `postgres-proposal-tests` job completed successfully, including locked dependency installation and the Vitest command covering:
+
+- `tests/unit/gis-migration-a-registry-source.test.ts`
+- `tests/unit/postgres-gis-migration-a.test.ts`
+
+This confirms the repository's current source-level regression suite and PGlite integration suite pass at that commit. It does **not** establish PostgreSQL 17.12 runtime compatibility, two-session concurrency behavior, effective Hyperdrive-role RLS/ACL behavior, or production readiness.
+
+Current disposition remains unchanged: all SQL files are proposal-only and non-numbered; no staging or production migration, feature-flag change, import, or deployment is authorized by this CI result. PostgreSQL 17.12 disposable-database tests and Product Owner approval remain release gates.
+
+CI run: https://github.com/tilusolusindo-code/ayn-office/actions/runs/51859096729
