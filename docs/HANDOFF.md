@@ -1478,3 +1478,8 @@ Preview ini tidak menganggap pekerjaan lokal tersebut sudah terintegrasi.
 - Lampiran TXT lama (tabel `archive_attachments`) tidak muncul di daftar gateway; data uji saja, tidak ada data nyata.
 - Belum dibuktikan di staging: unggah, pratinjau, legal hold, reseal lewat HP. Operator drill, IAM operator, dan verifikasi backup Storage masih kurang, jadi V1-29 tidak dinaikkan. Skor 61/85, production NO-GO.
 - Worker staging v8 `c0d67530-37fb-4fda-90d4-7f58ca476b8b` (sumber f853b12), 13 binding terverifikasi, deployment `8a60d654-46da-4cb6-b918-eb2cd3c6f3bd` 100% (25 Des 2026 sore). Rollback: `951b0bf1`. Uji HP gateway: NOT TESTED sampai pemilik mencoba.
+
+## 2026-12-25 — UAT gateway lampiran pasif di staging (Worker c0d67530, Android)
+- PASS (bukti HP + database): unggah TXT lalu karantina dan tersegel; pratinjau; unduh; legal hold pasang dan lepas; foto non-TXT ditolak di UI. Audit gateway: quarantined, sealed, preview, hold, preview, release, hold, download.
+- NOT TESTED: TXT > 64 KiB, reseal (tombol hanya muncul saat salinan rusak), iPhone, operator drill, IAM operator, verifikasi backup Storage.
+- File uji masih berstatus legal hold. Lampiran TXT lama (tabel lama) tidak tampil di gateway. V1-29 tidak dinaikkan; skor 61/85, production NO-GO.
