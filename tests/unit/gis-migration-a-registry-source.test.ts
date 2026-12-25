@@ -84,9 +84,14 @@ it('uses a deterministic actor/target mandate lock pair for scope changes', asyn
 
   for (const name of ['gis_grant_dataset_scope', 'gis_revoke_dataset_scope']) {
     const body = functionBody(scope, name)
-    expect(body.indexOf('gis_require_registry_actor_pair(p_workspace_id,')).toBeGreaterThanOrEqual(0)
-    expect(body.indexOf('gis_require_registry_actor_pair(p_workspace_id,'))
-      .toBeLessThan(body.indexOf('gis_lock_command_request(p_workspace_id,p_request_id)'))
+    const actor = body.indexOf('gis_require_registry_actor(p_workspace_id)')
+    const request = body.indexOf('gis_lock_command_request(p_workspace_id,p_request_id)')
+    const replay = body.indexOf('SELECT * INTO prior')
+    const pairAfterReplay = body.indexOf('gis_require_registry_actor_pair(p_workspace_id,')
+    expect(actor).toBeGreaterThanOrEqual(0)
+    expect(request).toBeGreaterThan(actor)
+    expect(replay).toBeGreaterThan(request)
+    expect(pairAfterReplay).toBeGreaterThan(replay)
   }
 
   const revoke = functionBody(scope, 'gis_revoke_dataset_scope')
