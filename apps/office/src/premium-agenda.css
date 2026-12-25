@@ -71,7 +71,9 @@
 .calendar-native .workspace-sheet :is(input[type=date],input[type=datetime-local]) {
   min-inline-size:0; max-inline-size:100%; min-block-size:44px; font-size:1rem; font-variant-numeric:tabular-nums;
   color:var(--desk-ink); background:var(--desk-surface); border-color:var(--office-control);
+  inline-size:100%; box-sizing:border-box; display:block; -webkit-appearance:none; appearance:none; text-align:start;
 }
+.calendar-native .workspace-sheet .agenda-editor label { min-inline-size:0; }
 @media(max-width:480px) {
   .calendar-native .workspace-sheet .agenda-fields { grid-template-columns:minmax(0,1fr); }
   .calendar-native .workspace-sheet .agenda-primary { inline-size:100%; }
