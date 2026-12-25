@@ -55,3 +55,34 @@ The scope table stores `feature_codes` but no feature table exists in Migration 
 - No DDL, migration, extension install, data import, feature flag, or deployment was performed.
 - BIG administrative boundaries and KPU electoral districts remain distinct datasets.
 - No Quick Count, no voter-level personal data, and no fabricated official geometry.
+
+
+## Follow-up review — V2 proposals (2026-12-26)
+
+Reviewed:
+- `database/postgres/proposals/gis_migration_a_registry_v2.sql`
+- `database/postgres/proposals/gis_migration_a_registry_commands_v1.sql`
+- `database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql`
+
+### Confirmed syntax defect corrected
+
+The V2 registry proposal contained a malformed PL/pgSQL function body delimiter (`AS $`) in `gis_registry_insert_guard()`. It has been corrected to `AS $$` in commit `8a11435f4baee20f48ee18c2c9b3732f42f5b24b`.
+
+This is a source-level correction only. It is not evidence that the complete proposal parses or executes successfully.
+
+### Remaining verification blockers
+
+1. No PostgreSQL 17.12 execution test has been run against these three proposal files. The repository declares PGlite and Vitest dependencies, but the existence of those dependencies is not a passing test.
+2. No GitHub Actions push workflow run was returned for the syntax-fix commit.
+3. Re-check the SECURITY DEFINER surface and ownership for every function, including trigger helpers and internal actor validators. Ensure PUBLIC EXECUTE is revoked and only intended runtime roles receive command EXECUTE.
+4. Verify that the registry actor and target mandate locks follow one global lock order across create, submit, decision, archive, grant, and revoke commands. Test deadlock and retry behavior.
+5. Verify every idempotency path under concurrent identical and conflicting requests. A pre-insert lookup alone is not a concurrency guarantee; unique constraints and conflict handling must produce deterministic replay semantics.
+6. Review decision sequencing: each version is currently modeled as submitted decision number 1 followed by one terminal decision number 2. Confirm that return/resubmit is intentionally a new immutable version rather than another decision on the same version, and encode this clearly in the lifecycle contract.
+7. Verify grant/revoke replay payload equality and ensure concurrent revoke attempts serialize on the same grant row.
+8. Test the RLS policies as the exact Hyperdrive runtime role, not as postgres or a SQL Editor owner session.
+
+### Current disposition
+
+**NOT READY for a numbered migration, staging execution, or UAT activation.** Keep all proposals non-numbered and all GIS release gates disabled until PostgreSQL execution tests, RLS/ACL tests, concurrency tests, and Product Owner approval are complete.
+
+No staging or production database changes were made.
