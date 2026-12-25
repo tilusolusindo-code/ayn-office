@@ -225,3 +225,46 @@ The service and layer listing confirms a polygon layer in WKID 4326 with a Jakar
 ### Decision update
 
 BIG layer 8 remains a useful national reference for broad context, but its publicly listed schema is insufficient for code-based kelurahan identity matching. DPMPTSP layer 85 currently has the richer code-bearing schema, but remains an unverified technical candidate rather than an approved source. The alternate DPMPTSP layer 0 remains a secondary technical candidate, not independent corroboration. No source is approved for ingestion.
+
+
+## 13. Additional BIG RBI candidate and authority caveat — 2026-12-26
+
+A separate BIG RBI service was identified:
+
+`https://geoservices.big.go.id/rbi/rest/services/BATASWILAYAH/Administrasi_AR_KelDesa_10K/MapServer`
+
+Layer 0: `Batas_Wilayah_Kelurahan_Desa`
+
+Public service metadata reports:
+- Polygon layer, WKID 4326, national extent.
+- Layer fields include `KDEPUM`, `KDCPUM`, `KDPKAB`, `KDPPUM`, `KDCPUM`, `WADMKD`, `WADMKC`, `WADMKK`, `WADMPR`, `TIPADM`, and BPS code fields.
+- The item description identifies BIG as the custodian and calls the service "Peta Batas Desa".
+- The service document info explicitly dates the geodatabase edition to October 2020 (updated from March 2020), with publication information dated 23 October 2020.
+- Its description explicitly records unresolved/undefined areas (including forest, conservation, lake/reservoir, and island areas), missing spatial records for some newly formed villages/kelurahan, and boundary segments not yet adjusted to definitive regency/city boundaries.
+- Layer metadata reports `Supports Statistics: false`, `Supports Pagination: false`, and `Supports Distinct: false`; max record count is 4,000. Do not assume a server-side aggregate/count workflow is available on this layer.
+- Item metadata has a blank `licenseInfo`; public access is not a license grant.
+
+This is a more useful code-bearing BIG reference than DAPIG layer 8, but it is an October 2020 edition and has documented coverage/alignment limitations. It must not be presented as a current 2025/2026 official boundary release or as a legally definitive kelurahan polygon source.
+
+### Updated candidate decision
+
+| Candidate | Identity/code utility | Currency/provenance | Decision |
+|---|---|---|---|
+| BIG DAPIG layer 8 | No exposed stable administrative code in inspected field list | BIG service; schema ambiguity; documented quality issues in its source description | Reference only; not joinable by official code |
+| BIG RBI KelDesa 10K layer 0 | Exposes PUM and BPS administrative code fields | October 2020 edition; explicit known gaps and non-alignment caveats; blank licenseInfo | Code-bearing historical reference only |
+| DPMPTSP layer 85 | Exposes KDEPUM/KDCPUM/KDPKAB and names | WKID 32748; no confirmed edition/effective date/license in public metadata inspected | Jakarta technical candidate; custodian confirmation required |
+| DPMPTSP alternate layer 0 | Similar code/name family, WKID 4326 | Same DPMPTSP host; raw layer JSON and independent provenance not confirmed | Secondary technical candidate only |
+
+### Codebook and legal release checkpoint
+
+The official legal record identifies Kepmendagri 300.2.2-2138/2025 as effective 25 April 2025 and records that it was amended by Kepmendagri 300.2.2-2430/2025, effective 23 June 2025. Any code comparison must therefore use the consolidated applicable release and the actual official annex, not assume the unamended April 2025 list is final.
+
+The field aliases on the DPMPTSP service explicitly describe `KDEPUM` as a PUM kelurahan/desa code, `KDCPUM` as a PUM kecamatan code, and `KDPKAB` as a PUM kabupaten/kota code. The same service also exposes BPS code fields; do not mix BPS and PUM identifiers or join on the wrong code family.
+
+### Next safe action
+
+1. Obtain the actual BIG/RBI layer-0 field metadata JSON and DPMPTSP layer-85 JSON as timestamped raw snapshots, then checksum them.
+2. Obtain the consolidated official Kemendagri code annex effective after the June 2025 amendment and establish Jakarta's expected administrative hierarchy.
+3. Ask BIG/DPMPTSP custodians for the current Jakarta boundary edition, legal status (definitive/indicative per administrative level), effective date, license, and an approved count-only or bounded export procedure.
+4. Do not use the October 2020 BIG RBI service as the selected production/UAT boundary source. Do not run bulk feature queries to compensate for its lack of aggregate capabilities.
+5. Keep all candidates reference-only until the provenance, edition, license, codebook, and coverage gates are satisfied.
