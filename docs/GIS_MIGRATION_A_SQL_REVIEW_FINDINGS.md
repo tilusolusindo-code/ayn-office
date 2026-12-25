@@ -230,3 +230,18 @@ Follow-up review tightened the previous ordered-lock mitigation. The pair helper
 This avoids relying on executor behavior for a multi-row `SELECT ... ORDER BY ... FOR UPDATE` after lock waits. The helper does not acquire a workspace lock, preserving separation from the existing IAM mutation path, which locks workspace before mutating one mandate. The source test now asserts the sequential loop and per-ID row lock.
 
 This is still a design-level mitigation pending PostgreSQL 17.12 tests; it is not claimed as runtime-verified or formally deadlock-free.
+
+
+### Correction: GIS mandate lock hierarchy aligned with IAM (2026-12-26)
+
+A further lock-order review found the earlier statement that GIS did not need the workspace lock was too optimistic. IAM mandate mutations serialize by locking the workspace row first. GIS writes also reference workspace-scoped rows through foreign keys, so a mandate-first GIS lock order was not a sufficient global ordering guarantee.
+
+The lifecycle proposal is corrected:
+
+- `gis_require_registry_actor` now locks the workspace row first, re-reads the active owner/assistant actor after any wait, then locks and revalidates that mandate.
+- `gis_require_registry_actor_pair` now follows the same workspace-first sequence, re-reads the actor after the workspace lock, then locks actor + target mandate rows one at a time in ascending ID order.
+- This establishes the intended hierarchy for GIS mutations: workspace -> mandate row(s) -> request advisory lock -> GIS dataset/version/grant row(s).
+- IAM's existing `postgresDelegation.mutate()` remains workspace -> mandate mutation. Thus a mandate revocation/role change and GIS scope mutation serialize at the same workspace lock before either takes a mandate lock.
+- Source regression assertions now require the workspace lock to precede the sequential mandate-pair lock.
+
+The earlier note that the GIS helper should not acquire a workspace lock is superseded by this correction. This is still a static design review, not proof of deadlock freedom. PostgreSQL 17.12 two-session tests remain mandatory, particularly with foreign-key inserts and IAM revocation/role-change overlap.
