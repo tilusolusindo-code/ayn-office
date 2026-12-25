@@ -66,3 +66,32 @@ Before a route can serve registered dataset content, it must:
 ## Change boundary
 
 This document records a static source audit and authorization design review only. No migration, DDL, database write, import, feature flag, staging/production mutation, merge, or deployment was performed. Quick Count remains excluded; no voter-level personal data or fabricated official geometry is authorized.
+
+
+## 2026-12-26 follow-up: route wiring and regression guard
+
+A fresh source inspection on `feat/gis-01-jakarta-foundation` confirms:
+- `catalogGisRoutes` is mounted only inside the development-profile block. Its release callback is wired to the V3.3 flag, and the route itself additionally requires `APP_MODE==='development'`. The response labels its location catalog `synthetic`.
+- `catalogObservationRoutes` is also mounted only in development and requires both V3.3 and `ENABLE_POSTGRES_STAGING_GIS_OBSERVATIONS==='true'`; its repository explicitly requires an owner/assistant workspace mandate and labels observations synthetic.
+- `versionedGisFixtureRoutes` is mounted only when the local `gisFixtureReads` option is true. Its route requires development mode and loopback-only runtime host checks; persisted records are returned as `synthetic:true, official:false`.
+- `fixtureBoundaryRegistry` describes itself as a disposable rehearsal; even its published lifecycle state does not activate a boundary.
+- `fixtureAreaAggregateReleases` accepts only `synthetic_fixture` / `fixture_only` inputs and is not a real-data privacy or disclosure policy.
+- `GIS_REGISTERED_DATASET_READ_DESIGN.md` remains design-only. It specifies exact selected active mandate + exact dataset/version + approved-for-UAT + unrevoked grant + non-archived dataset checks, but there is no feature storage table or serving route.
+
+### Regression tests added
+
+Extended `tests/unit/gis-api-read-route-boundary.test.ts` with two source-regression checks:
+1. Ensure there is no registered dataset/geometry read path until storage and grant-bound authorization exist.
+2. Ensure the offline DKI CSV audit utility remains local-only and preserves identifier strings.
+
+The tests were added to source but have **not** been run. Do not report them as passing. They are static source assertions and do not prove PostgreSQL RLS, ACL, or concurrency behavior.
+
+### Remaining gate before any GIS data-serving implementation
+
+1. Complete a separate geometry/feature storage and provenance proposal; the registry alone does not contain geometry.
+2. Implement the database-side exact-grant read predicate in a disposable PostgreSQL 17.12 environment with the actual Worker role and transaction-bound `scopePostgres` context.
+3. Test revoked grants, mandate switching/revocation, wrong workspace/dataset/version, archived datasets, unapproved versions, and two-session grant/revoke races.
+4. Only then implement a narrow API response contract and MapLibre adapter; do not expose raw feature service URLs or accept arbitrary layer/query parameters from the browser.
+5. Keep the current MapLibre/PoraMap choice unchanged. No GIS UI or map library change is authorized by this audit.
+
+No route, schema, database object, flag, deployment, or production setting was changed.
