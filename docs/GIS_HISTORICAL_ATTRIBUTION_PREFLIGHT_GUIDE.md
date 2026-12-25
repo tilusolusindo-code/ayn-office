@@ -35,3 +35,13 @@ Return result grids for sections 1–13, including empty grids. If the SQL edito
 ## Gate remains
 
 No executable attribution DDL should be drafted until the exact campaign/location keys, helper definitions, constraints, RLS, grants, and migration head are reviewed. No migration, extension, data backfill, storage change, feature flag, or deployment is authorized by this guide.
+
+
+## Preflight hardening note
+
+The SQL was hardened after static review:
+- Campaign table existence checks now resolve the target schema first and join each relation by both name and schema OID, avoiding false matches from same-named objects in other schemas.
+- Worker table/function privilege checks now return NULL when the referenced object is absent, rather than aborting the entire preflight. NULL means not applicable/not present; it is not a grant.
+- The script remains SELECT-only inside a READ ONLY transaction and ends with ROLLBACK.
+
+Latest SQL commit: `c3f3810`.
