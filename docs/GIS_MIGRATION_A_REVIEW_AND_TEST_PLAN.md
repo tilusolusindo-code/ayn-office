@@ -110,3 +110,28 @@ Do not invent a composite FK to `mandates(id,workspace_id)`: the exact staging s
 The choice is a migration design decision, not something to execute automatically. Do not alter the IAM model or apply either option without Product Owner approval.
 
 The proposal also currently creates registry/version/decision/scope tables with read-only policies but no write command lifecycle. It must not be presented as a complete operational dataset registry until append-only protection, actor validation, atomic state transitions, scope grant/revoke commands, and exact runtime grants are implemented and tested.
+
+
+## V2 schema proposal review checkpoint (2026-12-25)
+
+A separate non-numbered draft has been added at `database/postgres/proposals/gis_migration_a_registry_v2.sql`. It is explicitly not in the migration runner and must not be executed.
+
+V2 improves the first proposal by:
+- removing mutable version status and representing lifecycle through decision events;
+- replacing mutable scope revocation timestamps with append-only grant/revoke events;
+- making dataset/version/decision/scope records immutable through database triggers;
+- validating actor mandate, actor subject, and workspace in database insert guards without assuming a nonexistent composite unique key on mandates;
+- keeping direct application writes ungranted and leaving lifecycle/scope commands unexposed;
+- explicitly keeping feature allowlist grants disabled until a validated feature-code inventory exists.
+
+### Static review blockers (still open)
+
+- Lifecycle command functions are not implemented; this is currently a protected schema skeleton, not an operational registry.
+- Scope grant/revoke command functions are not implemented.
+- Need per-table trigger tests, including selected mandate mismatch, actor-subject mismatch, target mandate cross-workspace, and owner/assistant scope.
+- Need disposable PostgreSQL 17.12 execution tests for DDL, RLS, trigger behavior, SECURITY DEFINER ownership, ACLs, and rollback.
+- Need verify that all function owners and role grants match the actual migration execution role.
+- Need validate lock order and concurrent revocation semantics in command functions before adding them.
+- No staging SQL execution or deployment has been authorized or performed.
+
+Do not assign a numbered migration until all blockers are closed and the Product Owner approves a staging change window.
