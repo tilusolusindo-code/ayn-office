@@ -176,3 +176,18 @@ it('documents database mapping constraints for append-only campaign location att
   expect(mapping).toContain('The missing live PostgreSQL preflight is a hard gate')
   expect(mapping).toContain('No database change is authorized')
 })
+
+
+it('separates campaign attribution writes from GIS registry and feature-read grants', async () => {
+  const contract = await readSource('docs/GIS_HISTORICAL_ATTRIBUTION_AUTHORIZATION_CONTRACT.md')
+  const readDesign = await readSource('docs/GIS_REGISTERED_DATASET_READ_DESIGN.md')
+  const lifecycle = await readSource('docs/GIS_MIGRATION_A_LIFECYCLE_DESIGN.md')
+  expect(contract).toContain('Campaign operation')
+  expect(contract).toContain('Registry governance')
+  expect(contract).toContain('Official GIS feature access')
+  expect(contract).toContain('must not use the registry owner/assistant actor guard for campaign assertions')
+  expect(readDesign).toContain('exact active selected mandate')
+  expect(readDesign).toContain('active grant for the exact workspace + target mandate + dataset + version')
+  expect(lifecycle).toContain('unscoped owner/assistant')
+  expect(contract).toContain('A GIS grantee with no campaign authority cannot create or correct campaign attribution')
+})
