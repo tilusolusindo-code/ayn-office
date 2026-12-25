@@ -443,3 +443,52 @@ Official dataset:
 5. Keep the DPMPTSP layer reference-only until source owner, edition, effective date, license, and code semantics are confirmed.
 
 No geometry was downloaded, no feature service was edited, no database schema or data was changed, and no deployment was performed.
+
+
+## 18. Satu Data Jakarta full-row audit availability checkpoint — 2026-12-26
+
+### Dataset metadata rechecked
+
+The official Satu Data Jakarta landing page currently advertises:
+- 267 rows, CSV/XLSX formats;
+- `periode_data=2024`;
+- source: BPS Provinsi DKI Jakarta;
+- metadata created 3 June 2025;
+- metadata updated 13 January 2026;
+- file data updated 4 June 2025;
+- annual update schedule; open data.
+
+This distinction matters: a metadata refresh in January 2026 does **not** mean the underlying 2024 file was refreshed. Treat the data as a 2024 statistical profile with a file timestamp of 4 June 2025 unless the custodian provides a newer file.
+
+The portal's searchable preview reports 1–10 of 267 rows and exposes both `idkel` and `idkemendgari` for those visible rows. The page advertises an API endpoint, but the inspection route in this checkpoint did not expose a complete, directly retrievable 267-row response or a stable download URL. The national data.go.id mirror also currently flags the CSV/XLSX resource URLs as problematic and notes that the dataset is still in the process of fulfilling Satu Data Indonesia principles.
+
+Sources:
+- Satu Data Jakarta dataset and metadata: `https://satudata.jakarta.go.id/dataset/data-potensi-desakelurahan`
+- data.go.id mirror and resource availability status: `https://data.go.id/dataset/dataset/data-potensi-desa-kelurahan1`
+
+### What has and has not been audited
+
+| Check | Result |
+|---|---|
+| Advertised dataset row count | 267 |
+| Visible preview rows | 10 |
+| `idkel` / `idkemendgari` fields | Both visible in preview |
+| Example code pairs | Observed in visible rows only |
+| Full-row null audit | Not performed |
+| Full-row duplicate audit | Not performed |
+| Full-row 267-code uniqueness | Not established |
+| Full-row parent consistency | Not established |
+| Full-row SHA-256/source snapshot | Not captured |
+| Current 2026 legal codebook equivalence | Not established |
+
+Do not extrapolate the visible sample into a statement about all 267 rows. In particular, the preview's example pairs are useful to establish that the two columns are distinct identifiers, but they do not establish that `idkemendgari` is complete, unique, current, or semantically identical to the DPMPTSP `KDEPUM` field for every row.
+
+### Revised safe next step
+
+1. Request the original CSV/XLSX or a stable API URL from Diskominfotik/BPS DKI, preserving the original file and its metadata.
+2. Once the complete file is available, run a local read-only audit: exactly 267 rows; null/blank counts; duplicate counts for each identifier and pair; duplicate hierarchy tuples; distinct city/district counts; and parent-label consistency. Keep identifiers as strings.
+3. Compare the full `idkemendgari` set against DPMPTSP `KDEPUM` only after DPMPTSP's source edition, code semantics, and approved query route are confirmed. A code match is not proof of legal boundary authority.
+4. Separately check for implementing DKI Perda/Gubernur Decrees under Perda 2/2026. Do not assume that the framework Perda alone changed the 44/267 roster or that the 2024 statistical file captures later changes.
+5. If the full file/API remains unavailable, keep the 267-row dataset as a sample-backed crosswalk candidate and record the custodian export as a blocker. Do not manufacture the missing 257 records.
+
+No full-row download, geometry request, feature-service edit, database write, migration, or deployment was performed in this checkpoint.
