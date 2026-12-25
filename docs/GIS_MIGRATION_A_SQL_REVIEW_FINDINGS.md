@@ -86,3 +86,28 @@ This is a source-level correction only. It is not evidence that the complete pro
 **NOT READY for a numbered migration, staging execution, or UAT activation.** Keep all proposals non-numbered and all GIS release gates disabled until PostgreSQL execution tests, RLS/ACL tests, concurrency tests, and Product Owner approval are complete.
 
 No staging or production database changes were made.
+
+### Follow-up static review — request serialization and replay races (2026-12-26)
+
+The three command proposals were re-read at function level. The following are source-level findings, not runtime test results.
+
+#### Confirmed race windows
+
+1. `gis_create_dataset` checks for an existing `(workspace_id,dataset_id)` row with `FOR UPDATE`. If the row does not yet exist, no row is locked. Two concurrent first-time creates can both observe absence; the primary key makes one fail with a uniqueness error instead of returning deterministic `replayed`.
+2. `gis_submit_dataset_version` checks `request_id` before locking the dataset. Concurrent identical submissions can both observe no prior decision. The unique `(workspace_id,request_id)` constraint prevents duplicate persistence, but the losing call can receive a uniqueness error rather than the original decision ID. The same ordering also leaves conflicting reuse dependent on which insert wins.
+3. `gis_decide_dataset_version` checks `request_id` before taking the dataset/version locks. Concurrent identical decisions can race in the same way; the unique request constraint is a final integrity barrier, not deterministic replay handling.
+4. `gis_archive_dataset` checks `request_id` before locking the dataset. Concurrent identical archive calls can both miss the replay row; after serialization on the dataset row, the second call can observe the archive decision and raise "already archived" rather than replaying the first decision.
+5. The scope grant/revoke functions also check request replay before their object locks. Revoke does serialize on the grant row before checking for an existing revoke, but an identical concurrent revoke with a different request UUID is correctly a distinct request competing for the same grant and should return a stable conflict outcome. Same-request replay still has a unique-request race before that lock.
+
+#### Required remediation before test sign-off
+
+- Introduce a consistent transaction-scoped serialization key before every idempotency lookup (workspace + command family + stable object/request identifier), or use an equivalent insert-on-conflict/read-back pattern that verifies the full canonical payload.
+- For create, serialize on the dataset identity even when the row does not exist; row-level `FOR UPDATE` cannot lock a missing row.
+- For submit/decision/archive/scope commands, ensure the request lock is acquired before replay lookup, then acquire object locks in one documented global order.
+- On a uniqueness conflict, read back the winning row and compare the complete canonical payload and actor identity. Return `replayed` only for an exact match; otherwise return a stable conflict. Do not silently treat a mismatched payload as replay.
+- Add two-session PostgreSQL 17.12 tests for identical and conflicting concurrent requests, including duplicate create, submit, approval, archive, grant, and revoke.
+- Document and test lock order across actor mandate, target mandate, dataset, version, and grant event. Avoid assuming PGlite concurrency behavior is equivalent to PostgreSQL's MVCC/locking behavior.
+
+#### Disposition
+
+The race windows above are not fixed by this review. The SQL proposals remain unchanged and proposal-only. No PGlite test, PostgreSQL 17.12 test, staging query, migration, feature flag, or deployment was run or changed in this follow-up.
