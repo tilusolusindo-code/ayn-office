@@ -13,7 +13,7 @@ type CatalogRow={catalog_id:string;pora_events:number;office_agenda:number}
 const wibStart=(day:string)=>Date.parse(day+'T00:00:00+07:00')
 const headers={'Cache-Control':'no-store'}
 
-/** Release is default-deny. No entrypoint currently mounts this runtime candidate. */
+/** Development-only synthetic aggregate route; mounted by the staging Worker behind the V3.3 release gate. Not a registered geometry/data-layer endpoint. */
 export function catalogGisRoutes(
   verify:AccessVerifier,database:(env:WorkerBindings)=>Db,releaseEnabled:(env:WorkerBindings)=>boolean=()=>false,
 ) {
