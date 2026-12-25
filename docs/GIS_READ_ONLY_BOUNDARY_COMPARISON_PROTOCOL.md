@@ -355,3 +355,40 @@ The separate June 2025 Kepmendagri 300.2.2-2430 amendment concerns the agreed tr
 - Amendment legal record: `https://peraturan.bpk.go.id/Details/322912/keputusan-mendagri-no-30022-2430-tahun-2025`
 
 The aggregate baseline is now **officially verified**; the complete DKI hierarchy codebook is still **not** verified. The count is a dataset acceptance check, not a substitute for row-level codes, parent-child validation, source licensing, or geometry provenance.
+
+
+## 16. DKI kelurahan code-format cross-check — legacy vs current PUM — 2026-12-26
+
+A DKI Jakarta JDIH-hosted Pergub 14/2017 document contains Table 4, "Daftar Kode Kelurahan di Provinsi DKI Jakarta", listing kelurahan names, their kecamatan and municipality/regency, and a 10-digit legacy code. This is a useful historical cross-check, but it is not the 2025 Kemendagri PUM codebook.
+
+A current DKI government kelurahan profile for Pulau Tidung displays:
+- hierarchy: Kepulauan Seribu Selatan → Kabupaten Administrasi Kepulauan Seribu → DKI Jakarta;
+- "Kode Kelurahan": `31.01.02.1002`.
+
+The 2017 Pergub table lists Pulau Tidung as `3101010001`. These are visibly different code values for the same named kelurahan. Therefore:
+- Never use the 2017 Pergub code as a current PUM identifier.
+- Never join the 2017 10-digit legacy code directly to DPMPTSP `KDEPUM` without a documented crosswalk and version evidence.
+- Preserve code values as strings and preserve punctuation/leading zeroes exactly as published.
+- Treat old code lists as historical aliases only; do not infer the code transformation from one example.
+
+A separate current DKI government profile for Kamal Muara displays `31.72.01.1005`, providing a second example of the dotted PUM-style format. These two profile pages establish examples only, not a complete 267-row authoritative codebook.
+
+### Sources inspected
+
+- DKI JDIH, Pergub Provinsi DKI Jakarta No. 14 Tahun 2017, Table 4 (pages 37–46 in the PDF): `https://jdih.jakarta.go.id/link/download-fulltext/6038`
+- DKI government profile, Pulau Tidung: `https://simbksd.jakarta.go.id/benyamin-s-award/kelurahan/47`
+- DKI government profile, Kamal Muara: `https://simbksd.jakarta.go.id/benyamin-s-award/kelurahan/10`
+
+### Additional caution: RDTR identifiers are not PUM
+
+The Jakarta Satu Smart RDTR page lists 44 kecamatan with `KODBLK` values 1–44. Those are RDTR/Sub-Wilayah-Perencanaan identifiers, not PUM administrative codes. Do not use `KODBLK` as a substitute for `KDCPUM` or as a join key for administrative boundary polygons.
+
+### Current decision and next verification gate
+
+- Official aggregate baseline: 44 kecamatan / 267 kelurahan (verified separately).
+- Current code format: at least two DKI government profile examples use dotted PUM-style identifiers.
+- Complete current PUM row inventory: not yet acquired.
+- 2017 Pergub code table: historical only; demonstrably not interchangeable with current PUM values.
+- RDTR KODBLK list: planning identifiers only; not PUM.
+
+Next, request or retrieve a complete current PUM code export from the DKI/Kemendagri data custodian and obtain the DPMPTSP layer-85 raw JSON/attribute sample through an authorized read-only route. Only then compare exact current PUM strings, parent codes, names, missing rows, duplicates, and unexpected rows. No bulk geometry retrieval or database write is authorized by this metadata review.
