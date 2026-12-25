@@ -170,7 +170,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, ayn_office, pg_temp
-AS $
+A$
 DECLARE actor_found boolean := false;
 BEGIN
   IF TG_TABLE_NAME='gis_datasets' THEN
