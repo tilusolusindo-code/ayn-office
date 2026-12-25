@@ -201,3 +201,18 @@ This is a source-level mitigation, not a proven deadlock-free system. The ordere
 The revoke precheck intentionally authenticates the request context before exposing grant existence; the pair helper performs the authoritative row-lock and active-actor revalidation before mutation. The scope commands are still not mounted or applied.
 
 **Verification status:** the changed SQL and source-test files were re-fetched and inspected after commit. The Vitest test has not been executed and no PostgreSQL 17.12 session/concurrency test has run. No database objects, feature flags, staging or production resources were changed. Keep Migration A unnumbered and blocked from execution, merge, or deployment until runtime tests and Product Owner approval.
+
+
+### IAM mandate-lock interaction audit (2026-12-26)
+
+Inspected the actual existing IAM implementation on this branch, not only the GIS proposal:
+
+- `apps/api/src/access/postgres-delegation.ts` wraps mandate mutations in a transaction and first locks the workspace row with `FOR UPDATE OF w`; only then does the callback perform renewal, role change, or mandate revocation.
+- `database/postgres/0053_mandate_role_change.sql` implements role change as an insert of the replacement mandate followed by an update of the previous mandate. It does not independently lock a second mandate row in reverse order.
+- `database/postgres/0055_mandate_lifecycle_audit_definer.sql` changes the revoke audit trigger to SECURITY DEFINER because the staging runtime role cannot read `access_audit`; the trigger reads the audit table but does not acquire a second mandate lock.
+- The GIS scope insert guard calls `gis_assert_mandate_workspace` for actor then target, and that helper uses `FOR UPDATE`. In the scope command path, however, both actor and target mandate rows have already been locked by `gis_require_registry_actor_pair` in ascending ID order. The trigger therefore rechecks already-held locks; it does not introduce a new lock inversion for these rows.
+- The existing IAM mutation path locks workspace then one target/changed mandate; the GIS pair-lock path locks mandate rows and does not subsequently request the workspace row. This avoids a direct cycle between those two paths in the inspected implementations.
+
+A source-level regression check was added to verify the IAM wrapper's workspace-before-callback order and the GIS helper's sorted mandate pair lock.
+
+**Remaining limits:** this is a static lock-order review. It does not prove behavior under PostgreSQL MVCC, trigger execution, foreign-key key-share locks, or all IAM routes. A PostgreSQL 17.12 two-session test is still required for reciprocal scope grants, grant/revoke overlap, role change/revoke overlap, and actor revocation while a GIS command is in flight. The Vitest source test has not yet been executed. No migration, staging mutation, feature flag, or deployment was performed.
