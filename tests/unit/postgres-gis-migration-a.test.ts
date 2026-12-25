@@ -104,6 +104,16 @@ it('executes GIS registry and scope proposals through the staging role with repl
       ['w','40000000-0000-4000-8000-000000000003','50000000-0000-4000-8000-000000000003','assistant-mandate',dataset,version,'new grant after revocation']))
       .rejects.toMatchObject({code:'42501'})
 
+    // A replay must not bypass revocation of the calling actor itself.
+    await pg.exec("RESET ROLE; UPDATE ayn_office.mandates SET revoked_at=ayn_office.epoch_seconds() WHERE id='owner-mandate'; SET ROLE ayn_staging_iam_agenda;")
+    await expect(call(
+      'SELECT * FROM ayn_office.gis_grant_dataset_scope($1,$2,$3,$4,$5,$6,$7)',grantParams))
+      .rejects.toMatchObject({code:'42501'})
+    await expect(call(
+      'SELECT * FROM ayn_office.gis_revoke_dataset_scope($1,$2,$3,$4,$5)',
+      ['w',revokeEvent,revokeRequest,grantEvent,'fixture revoke']))
+      .rejects.toMatchObject({code:'42501'})
+
     const history=await call<{action:string}>(
       'SELECT action FROM ayn_office.gis_mandate_dataset_scope_events WHERE workspace_id=$1 ORDER BY occurred_at,event_id',
       ['w'])
