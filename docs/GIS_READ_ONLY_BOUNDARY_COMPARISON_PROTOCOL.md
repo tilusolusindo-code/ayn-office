@@ -492,3 +492,20 @@ Do not extrapolate the visible sample into a statement about all 267 rows. In pa
 5. If the full file/API remains unavailable, keep the 267-row dataset as a sample-backed crosswalk candidate and record the custodian export as a blocker. Do not manufacture the missing 257 records.
 
 No full-row download, geometry request, feature-service edit, database write, migration, or deployment was performed in this checkpoint.
+
+
+## 19. Perda 2/2026 promulgation vs commencement metadata — legal-date caution — 2026-12-26
+
+A focused recheck of the official JDIH DKI record and the promulgated PDF confirms:
+- JDIH records the Perda as enacted 20 February 2026 and promulgated 23 February 2026, status "Berlaku".
+- Article 28 of the signed text says the Perda begins to apply when Law 2/2024 on the Special Region of Jakarta comes into force.
+- The BPK metadata page separately displays "Tanggal Berlaku 25 April 2024", which predates the Perda's 2026 enactment and promulgation dates.
+
+Do not silently reconcile these different date representations. For source metadata, preserve both the JDIH promulgation date and the exact Article 28 commencement wording; flag the BPK date field as a metadata discrepancy requiring legal interpretation. For GIS operational baseline, do not infer that a specific district/kelurahan has changed merely from this commencement clause. Require a specific enacted territorial arrangement instrument and its official map/coordinate annex before changing feature identities or geometry.
+
+Official references:
+- JDIH DKI record: `https://jdih.jakarta.go.id/dokumen/detail/14848`
+- Signed full text, especially Article 28: `https://jdih.jakarta.go.id/dokumenPeraturanDirectory/0031/2026PERDA00312.pdf`
+- BPK record showing the separate "Tanggal Berlaku" metadata: `https://peraturan.bpk.go.id/Details/345625/perda-prov-dki-jakarta-no-2-tahun-2026`
+
+This is a legal-date metadata flag for Product Owner/legal review, not a legal opinion. It does not authorize boundary changes, geometry import, or codebook replacement.
