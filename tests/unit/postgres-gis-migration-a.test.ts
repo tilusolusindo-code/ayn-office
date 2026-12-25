@@ -41,7 +41,7 @@ it('splits SQL statements without breaking quoted strings or dollar-quoted funct
   expect(splitSqlStatements(sql)).toEqual([
     "SELECT 'a;b';",
     "DO $$ BEGIN PERFORM ';'; END $$;",
-    "SELECT 2;"
+    "-- ; comment\nSELECT 2;"
   ])
 })
 
@@ -82,16 +82,15 @@ it('executes GIS registry and scope proposals through the staging role with repl
       'database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql',
     ]) {
       const sql=await sqlFile(proposal)
-      const statements=splitSqlStatements(sql)
-      for(let index=0;index<statements.length;index++) {
-        try {
-          await pg.exec(statements[index])
-        } catch(error) {
-          const detail=error instanceof Error
-            ? {name:error.name,message:error.message,stack:error.stack,...Object.fromEntries(Object.entries(error))}
-            : error
-          throw new Error(`Failed applying GIS proposal ${proposal}, statement ${index+1}/${statements.length}: ${JSON.stringify(detail)}\\nSQL: ${statements[index].slice(0,1800)}`)
-        }
+      try {
+        // PGlite accepts complete multi-statement scripts; keep PostgreSQL's own
+        // parser in control instead of splitting PL/pgSQL bodies in test code.
+        await pg.exec(sql)
+      } catch(error) {
+        const detail=error instanceof Error
+          ? {name:error.name,message:error.message,stack:error.stack,...Object.fromEntries(Object.entries(error))}
+          : error
+        throw new Error(`Failed applying GIS proposal ${proposal}: ${JSON.stringify(detail)}`)
       }
     }
 
