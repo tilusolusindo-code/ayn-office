@@ -296,8 +296,18 @@ ORDER BY p.proname,p.oid::regprocedure::text;
 -- 15. Enumerate function EXECUTE privileges for the Worker and PUBLIC.
 -- NULL ACL means PostgreSQL default function privileges apply; inspect has_function_privilege too.
 SELECT p.oid::regprocedure AS function_signature,
-       pg_catalog.has_function_privilege('ayn_staging_iam_agenda',p.oid,'EXECUTE') AS worker_execute,
-       pg_catalog.has_function_privilege('PUBLIC',p.oid,'EXECUTE') AS public_execute,
+       CASE WHEN EXISTS (
+         SELECT 1 FROM pg_catalog.pg_roles r
+         WHERE r.rolname='ayn_staging_iam_agenda'
+       ) THEN pg_catalog.has_function_privilege('ayn_staging_iam_agenda',p.oid,'EXECUTE')
+       ELSE NULL END AS worker_execute,
+       EXISTS (
+         SELECT 1
+         FROM pg_catalog.aclexplode(
+           COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))
+         ) acl
+         WHERE acl.grantee=0 AND acl.privilege_type='EXECUTE'
+       ) AS public_execute,
        p.proacl AS raw_acl
 FROM pg_catalog.pg_proc p
 JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
