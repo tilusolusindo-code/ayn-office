@@ -275,3 +275,26 @@ This confirms the repository's current source-level regression suite and PGlite 
 Current disposition remains unchanged: all SQL files are proposal-only and non-numbered; no staging or production migration, feature-flag change, import, or deployment is authorized by this CI result. PostgreSQL 17.12 disposable-database tests and Product Owner approval remain release gates.
 
 CI run: https://github.com/tilusolusindo-code/ayn-office/actions/runs/51859096729
+
+
+### Free-tier static review checkpoint — 2026-12-26
+
+The Product Owner selected the no-cost path. No Supabase development branch was created. The quoted branch compute cost was US$0.01344/hour, so PostgreSQL 17.12 two-session testing remains blocked unless a genuinely free disposable environment becomes available or a separately approved cost is provided.
+
+A further source review of the three proposal SQL files identified two authorization semantics that must remain explicit in the API/UI contract and acceptance tests:
+
+1. **Registry metadata visibility is workspace-wide for owner/assistant.** The four SELECT policies in the registry schema proposal authorize owner/assistant mandates within the workspace to read dataset metadata, versions, decisions, and scope-event history. They do not consult the dataset-scope event stream. This may be appropriate for registry administration, but it is not evidence that every such mandate has permission to consume the underlying dataset in map layers or analytics. Any future data-serving query/API must independently enforce active dataset scope; registry SELECT must not be reused as a data-access authorization check.
+2. **The only grant currently implemented is all_features.** The grant command writes scope_kind='all_features' with an empty feature-code array. feature_allowlist is not exposed until a validated feature-code inventory exists. API responses and UI must not imply per-region/per-feature authorization. If the product requires district-level or electoral-feature restrictions, that is a separate schema/command design and approval gate.
+
+Additional source checks confirmed:
+
+- gis_lock_command_request uses a transaction-scoped advisory lock keyed by workspace and request UUID; its PUBLIC execute privilege is revoked by the command proposal.
+- gis_create_dataset uses a separate advisory lock on the workspace + dataset natural key because a missing row cannot be row-locked; replay is based on exact immutable metadata and creator mandate.
+- Version submission serializes on the dataset row and checks archived state before inserting immutable version/decision events.
+- Scope grant requires an approved-for-UAT version and an active target mandate; revoke appends a linked event rather than mutating the grant.
+
+These are static source observations only. They do not prove effective privileges under the deployed runtime role, runtime RLS behavior, PostgreSQL lock behavior, or the absence of races. Keep all proposals non-numbered and unapplied. No staging/production resource was changed.
+
+### Free-path next work
+
+Continue with source-level contract and route review without provisioning infrastructure: trace every GIS read route to ensure data reads are scope-checked separately from metadata registry reads; verify no map/analytics endpoint treats all_features as region-specific; and add source regression assertions for these authorization boundaries. Revisit PostgreSQL 17.12 runtime tests only if a no-cost disposable environment is available.
