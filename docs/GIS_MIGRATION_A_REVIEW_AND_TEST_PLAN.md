@@ -65,3 +65,22 @@ These are explicit follow-up tasks; do not treat this proposal as ready to apply
 ## Approval boundary
 
 No migration should be run on staging until the Product Owner approves the final SQL and the backup/rollback plan. Approval of this document alone is not approval to execute SQL.
+
+
+## Operator-provided staging preflight results (2026-12-25)
+
+The following checks have now been run in the staging SQL Editor:
+
+- PostGIS and postgis_topology are absent.
+- The examined GIS, Agenda, PORA, and Campaign Register schema has no geometry/geography or validated Jakarta boundary columns.
+- The staging GIS catalog is still synthetic (three catalog IDs); GIS observations and Campaign Register binding rows are empty.
+- GIS observation and Campaign Register tables have RLS enabled. Their examined policies are SELECT-only; write paths are mediated by controlled functions/routes where applicable.
+- `staging_confirm_campaign_entry_catalog(...)` is SECURITY DEFINER, owned by postgres, with fixed search_path. Its ACL grants EXECUTE only to `ayn_staging_iam_agenda` and `postgres`; PUBLIC, anon, and authenticated do not have EXECUTE. No grant option is present.
+
+These results narrow the review but do not replace the required tests under the exact Hyperdrive application role. In particular, a privileged SQL Editor result does not prove the runtime role's BYPASSRLS attribute or effective policy behavior.
+
+## Additional proposal blockers from schema review
+
+Before Migration A can be considered executable, verify workspace consistency for every mandate reference. The current proposal has several single-column foreign keys to `mandates(id)`; these do not independently guarantee that a mandate belongs to the same workspace as the referencing GIS row. Also verify that decision actor subject matches the mandate subject, and add database-enforced append-only and atomic lifecycle behavior. Do not infer composite uniqueness or alter IAM to accommodate the proposal.
+
+The standard API entrypoint and the dedicated PostgreSQL staging entrypoint are distinct. The latter is `apps/api/src/postgres-staging.ts`, selected by `apps/postgres-staging/worker-config.ts`; it mounts the GIS routes behind the documented staging gates. Confirm the live deployed commit and effective gate values separately before any UAT assertion.
