@@ -45,7 +45,10 @@ it('executes GIS registry and scope proposals through the staging role with repl
       try {
         await pg.exec(await sqlFile(proposal))
       } catch (error) {
-        throw new Error(`Failed applying GIS proposal ${proposal}: ${error instanceof Error ? error.message : String(error)}`)
+        const detail = error instanceof Error
+          ? { name: error.name, message: error.message, stack: error.stack, ...Object.fromEntries(Object.entries(error)) }
+          : error
+        throw new Error(`Failed applying GIS proposal ${proposal}: ${JSON.stringify(detail)}`)
       }
     }
 
