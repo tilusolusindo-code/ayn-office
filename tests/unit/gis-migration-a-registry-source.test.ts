@@ -130,8 +130,8 @@ it('locks the workspace before the actor mandate and revalidates after waiting',
   expect(workspaceLock).toBeGreaterThanOrEqual(0)
   expect(mandateLock).toBeGreaterThan(workspaceLock)
   expect(finalActorCheck).toBeGreaterThan(mandateLock)
-  expect(helper).toMatch(/FROM ayn_office\.workspaces w[\\s\\S]*?FOR UPDATE;/)
-  expect(helper).toMatch(/FROM ayn_office\.mandates m[\\s\\S]*?FOR UPDATE;/)
+  expect(helper).toMatch(/FROM ayn_office\.workspaces w[\s\S]*?FOR UPDATE;/)
+  expect(helper).toMatch(/FROM ayn_office\.mandates m[\s\S]*?FOR UPDATE;/)
 })
 
 it.each([
@@ -146,4 +146,22 @@ it.each([
   const request = body.indexOf('gis_lock_command_request(p_workspace_id,p_request_id)')
   expect(actor).toBeGreaterThanOrEqual(0)
   expect(request).toBeGreaterThan(actor)
+})
+
+it('checks grant replay before requiring the target mandate to remain active', async () => {
+  const scope = await readSql('database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql')
+  const grant = functionBody(scope, 'gis_grant_dataset_scope')
+  const replay = grant.indexOf('SELECT * INTO prior')
+  const activeTarget = grant.indexOf('FROM ayn_office.active_mandates m')
+  expect(replay).toBeGreaterThanOrEqual(0)
+  expect(activeTarget).toBeGreaterThan(replay)
+})
+
+it('checks revoke replay before rejecting an already-revoked grant', async () => {
+  const scope = await readSql('database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql')
+  const revoke = functionBody(scope, 'gis_revoke_dataset_scope')
+  const replay = revoke.indexOf('SELECT * INTO prior')
+  const duplicateRevoke = revoke.indexOf("action='revoked' AND e.grant_event_id=p_grant_event_id")
+  expect(replay).toBeGreaterThanOrEqual(0)
+  expect(duplicateRevoke).toBeGreaterThan(replay)
 })
