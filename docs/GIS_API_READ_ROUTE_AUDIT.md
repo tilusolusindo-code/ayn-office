@@ -144,3 +144,41 @@ Extended `tests/unit/gis-api-read-route-boundary.test.ts` with source checks for
 These are static source assertions only. They have **not** been executed and do not constitute database security tests.
 
 No Worker code, SQL proposal, database, role, feature flag, or deployment was changed.
+
+
+## 2026-12-26 follow-up: session resolver evidence and preflight coverage
+
+### Repository-source distinction
+
+The repository's numbered `database/migrations/0001_identity_and_access.sql` is a SQLite/D1 migration, not the PostgreSQL staging schema. It defines a `sessions.id_hash` primary key with a 64-character check, plus subject, expiry, and revocation fields. It does **not** define PostgreSQL `ayn_office.staging_actor()`. Therefore the D1 migration must not be cited as proof of the live PostgreSQL resolver implementation.
+
+The live PostgreSQL function must be inspected from the actual staging database catalog. The existing read-only preflight already retrieves `pg_get_functiondef(staging_actor)`; it was extended with:
+- membership edges involving `ayn_staging_iam_agenda`;
+- effective schema/table/function privilege checks for the Worker role;
+- function owner, SECURITY DEFINER, per-function settings and ACL;
+- installed `digest`/SHA-256 function candidates;
+- transaction isolation, row_security, search_path, statement_timeout, and session_replication_role settings of the preflight connection.
+
+The added connection-setting query is explicitly not proof of the Worker's Hyperdrive session settings. Likewise, `has_*_privilege` results describe catalog-effective privileges for the named role but do not impersonate the Worker or prove end-to-end RLS behavior.
+
+### Evidence required to close the session-token question
+
+The actual `staging_actor()` definition must demonstrate all of the following without exposing token values:
+1. Read the transaction-local `ayn.subject`, `ayn.session_token`, and `ayn.mandate` settings.
+2. Hash the presented token using the same algorithm/encoding used when sessions are created.
+3. Match the hash to exactly one `sessions.id_hash` row.
+4. Require matching subject, non-revoked session, and unexpired session.
+5. Resolve the exact selected mandate for that subject, requiring active start/expiry/revocation state and correct workspace.
+6. Fail closed for missing/empty settings, malformed token, missing session, ambiguous actor, or inactive mandate.
+7. Avoid logging or returning the raw token/hash in errors or API responses.
+
+A catalog inspection is necessary but not sufficient. Execute the read-only preflight using the same role/path as the Worker where safely possible, and separately test the function under the actual Worker transaction context using disposable identities and sessions. Never paste real session tokens into SQL editor history, GitHub, issue comments, or reports.
+
+### Current conclusion
+
+- Worker-side transaction-local propagation is verified from source.
+- The repository's D1 session schema confirms the intended 64-character hash storage pattern only for D1; it is not proof of PostgreSQL staging schema.
+- Live PostgreSQL `staging_actor()` implementation, effective Worker role, and RLS behavior remain unverified until preflight output is reviewed.
+- No database connection or live SQL execution was performed in this checkpoint.
+
+No schema, role, policy, function, credential, feature flag, or deployment was changed.
