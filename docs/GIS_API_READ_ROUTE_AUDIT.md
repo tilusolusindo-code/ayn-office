@@ -182,3 +182,20 @@ A catalog inspection is necessary but not sufficient. Execute the read-only pref
 - No database connection or live SQL execution was performed in this checkpoint.
 
 No schema, role, policy, function, credential, feature flag, or deployment was changed.
+
+
+## 2026-12-26 follow-up: mounted catalog route classification corrected
+
+A fresh read of `apps/api/src/postgres-staging.ts` confirms `catalogGisRoutes` **is mounted** inside the development-profile block, with its release callback bound to the V3.3 gate. The route itself also checks `APP_MODE==='development'`, and its callback defaults to false when used without an explicit gate.
+
+The route returns a `catalog_activity_starts` metric and labels its location catalog as `synthetic`. It reads aggregate counts from the existing synthetic catalog function. It does not return GeoJSON, FeatureCollection, geometry, official administrative boundaries, or a registered dataset version.
+
+The previous comment in `catalog-gis-routes.ts` saying that no entrypoint mounts the candidate was stale and has been corrected. The route remains a development-only synthetic aggregate; it must not be described as an official GIS layer.
+
+A source regression assertion was added to check:
+- the route remains mounted only inside the development profile and behind the V3.3 gate;
+- the response remains explicitly synthetic and aggregate-only;
+- no geometry/FeatureCollection payload is introduced by this route;
+- the registered dataset design still records that Migration A has no geometry/feature table.
+
+The assertion is source-level and has not been executed in this checkpoint. No endpoint behavior, data, database, flags, or deployment was changed.
