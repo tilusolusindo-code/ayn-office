@@ -37,10 +37,10 @@ function splitSqlStatements(sql:string) {
 
 
 it('splits SQL statements without breaking quoted strings or dollar-quoted functions',()=>{
-  const sql="SELECT 'a;b'; DO $ BEGIN PERFORM ';'; END $; -- ; comment\nSELECT 2;"
+  const sql="SELECT 'a;b'; DO $$ BEGIN PERFORM ';'; END $$; -- ; comment\nSELECT 2;"
   expect(splitSqlStatements(sql)).toEqual([
     "SELECT 'a;b';",
-    "DO $ BEGIN PERFORM ';'; END $;",
+    "DO $$ BEGIN PERFORM ';'; END $$;",
     "SELECT 2;"
   ])
 })
