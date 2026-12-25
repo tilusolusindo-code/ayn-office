@@ -95,3 +95,52 @@ The tests were added to source but have **not** been run. Do not report them as 
 5. Keep the current MapLibre/PoraMap choice unchanged. No GIS UI or map library change is authorized by this audit.
 
 No route, schema, database object, flag, deployment, or production setting was changed.
+
+
+## 2026-12-26 follow-up: Worker request-scope transaction audit
+
+### Verified implementation path
+
+Files re-read on `feat/gis-01-jakarta-foundation`:
+- `apps/api/src/postgres/request-scope.ts`
+- `apps/api/src/postgres/client.ts`
+- `apps/api/src/postgres-staging.ts`
+- `apps/api/src/gis/catalog-gis-routes.ts`
+- `apps/api/src/gis/catalog-observation-routes.ts`
+- `apps/api/src/gis/postgres-catalog-observations.ts`
+- `docs/GIS_REGISTERED_DATASET_READ_DESIGN.md`
+
+The request-scope wrapper:
+1. Takes the subject from the server-verified Cloudflare Access identity.
+2. Takes the session cookie token from the request and selected mandate from the route's validated mandate ID.
+3. Opens a database transaction for each scoped query (or one transaction for a multi-query repository operation).
+4. Executes transaction-local `set_config(..., true)` for `ayn.subject`, `ayn.session_token`, and `ayn.mandate` before running the SQL operation.
+5. Uses the transaction client passed into the callback; the normal query path does not execute the scoped SQL outside that transaction.
+
+The PostgreSQL client implementation uses `READ COMMITTED` for `sql.begin` and sets a transaction-local 10-second statement timeout. This is compatible with the proposal's requirement that an advisory-lock waiter under READ COMMITTED can observe a row committed by the transaction it waited for, subject to actual PostgreSQL concurrency tests.
+
+### Selected mandate trust boundary
+
+The route parameter is not independently trusted as proof of authorization. It is passed into transaction-local context; database-side `staging_actor()` / `staging_actor(true)` must resolve the exact selected active mandate and verified session. The registered-dataset read design further requires exact workspace + selected mandate + dataset + immutable version + active grant + approved decision + non-archived dataset.
+
+For catalog observations, the SQL CTE additionally constrains the resolved actor to the requested workspace and mandate ID and requires owner/assistant with no event/division scope. This is the synthetic observation feature's existing access rule; it is not a general GIS feature-read permission and must not be copied as a shortcut for dataset grants.
+
+### Review notes / residual risks
+
+- `scopePostgres` receives the raw session cookie token, not a hash. The database actor resolver must hash/compare it against the stored session hash internally; do not change this contract without reviewing the matching `staging_actor()` definition and auth tests.
+- A route can only be as safe as the database resolver. The route must never accept subject, session token, or trusted workspace identity from request body/query.
+- Multi-query authorization + feature retrieval must stay inside one scoped transaction. Do not authorize with one scoped query then fetch feature rows using the unscoped base client.
+- The database client currently uses a pool size of one per created client. Do not assume this proves race safety; two-session PostgreSQL tests need two independent connections.
+- This source audit does not prove Hyperdrive runtime role grants, RLS effective behavior, SECURITY DEFINER ownership, session-token hash comparison, or concurrent revoke/read semantics. The preflight SQL and exact Worker-role execution evidence remain outstanding.
+
+### Regression checks added
+
+Extended `tests/unit/gis-api-read-route-boundary.test.ts` with source checks for:
+- transaction-local subject/session/mandate settings;
+- the READ COMMITTED transaction wrapper and local statement timeout;
+- no authorization based only on route parameters or UI roles;
+- the exact selected mandate requirement in the registered dataset design.
+
+These are static source assertions only. They have **not** been executed and do not constitute database security tests.
+
+No Worker code, SQL proposal, database, role, feature flag, or deployment was changed.
