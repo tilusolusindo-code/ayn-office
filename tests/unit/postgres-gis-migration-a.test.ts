@@ -24,7 +24,7 @@ function splitSqlStatements(sql:string) {
     if(ch==='/'&&next==='*') { blockComment=true; i+=2; continue }
     if(ch==="'") { single=true; i++; continue }
     if(ch==='$') {
-      const match=sql.slice(i).match(/^\$[A-Za-z_][A-Za-z_0-9]*\$|^\$\$/)
+      const match=sql.slice(i).match(/^\$\$|^\$[A-Za-z_][A-Za-z_0-9]*\$/)
       if(match) { dollarTag=match[0]; i+=dollarTag.length; continue }
     }
     if(ch===';') { const statement=sql.slice(start,i+1).trim(); if(statement) statements.push(statement); start=i+1 }
