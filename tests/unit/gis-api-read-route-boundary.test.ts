@@ -147,3 +147,18 @@ it('documents that campaign historical reconciliation does not snapshot geograph
   expect(audit).toContain('does not snapshot the Agenda row\'s location')
   expect(audit).toContain('old attribution remains unchanged in historical mode')
 })
+
+
+it('keeps historical GIS attribution append-only and separate from visit verification', async () => {
+  const design = await readSource('docs/GIS_HISTORICAL_ATTRIBUTION_V1_DESIGN.md')
+  const coverage = await readSource('apps/api/src/campaign/postgres-campaign-area-coverage.ts')
+  const links = await readSource('apps/api/src/campaign/postgres-campaign-source-links.ts')
+  expect(design).toContain('supersedes_assertion_id')
+  expect(design).toContain('as_recorded')
+  expect(design).toContain('as_valid_at')
+  expect(design).toContain('reconstructed_from_current_source')
+  expect(design).toContain('A synthetic location ID cannot be converted to an official administrative code')
+  expect(coverage).toContain('current_mutable_agenda_location_not_historical_proof')
+  expect(links).toContain('explicit_operational_association')
+  expect(design).toContain('Do not infer verified visits')
+})
