@@ -115,3 +115,20 @@ it('does not present the mounted catalog aggregate as an official geometry layer
   expect(route).not.toContain('geometry:')
   expect(registeredDesign).toContain('No geometry/feature table is in the Migration A proposal.')
 })
+
+
+it('keeps campaign area coverage and catalog binding distinct from official geography or verified visits', async () => {
+  const coverage = await readSource('apps/api/src/campaign/postgres-campaign-area-coverage.ts')
+  const binding = await readSource('apps/api/src/campaign/postgres-campaign-catalog-binding.ts')
+  const contract = await readSource('packages/contracts/src/campaign-area-coverage.ts')
+  const semantics = await readSource('docs/GIS_CAMPAIGN_LOCATION_SEMANTICS.md')
+  expect(coverage).toContain("locationCatalog:'synthetic'")
+  expect(coverage).toContain("source:'explicit_current_office_agenda_catalog'")
+  expect(coverage).toContain("basis:'no_independent_visit_evidence',entries:null")
+  expect(coverage).toContain("not_verified_visits_or_electoral_metrics")
+  expect(binding).toContain('confirmed_catalog_binding_not_visit_evidence')
+  expect(contract).toContain("locationCatalog:z.literal('synthetic')")
+  expect(contract).toContain("entries:z.null()")
+  expect(semantics).toContain('North/south catalog buckets are never presented as official DKI administrative regions')
+  expect(semantics).toContain('not a verified visit count')
+})
