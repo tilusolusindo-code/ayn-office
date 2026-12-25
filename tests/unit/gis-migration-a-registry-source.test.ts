@@ -65,3 +65,26 @@ it('keeps the request lock helper private to the proposal owner', async () => {
   expect(sql).toMatch(/REVOKE ALL ON FUNCTION gis_lock_command_request\(text,uuid\)[\s\S]*?FROM PUBLIC;/)
   expect(sql).not.toMatch(/GRANT EXECUTE ON FUNCTION gis_lock_command_request/)
 })
+
+
+it('uses a deterministic actor/target mandate lock pair for scope changes', async () => {
+  const commands = await readSql('database/postgres/proposals/gis_migration_a_registry_commands_v1.sql')
+  const scope = await readSql('database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql')
+  const helper = functionBody(commands, 'gis_require_registry_actor_pair')
+  expect(helper).toContain('ORDER BY m.id')
+  expect(helper).toContain('FOR UPDATE')
+  expect(helper).toContain('GET DIAGNOSTICS locked_count = ROW_COUNT')
+  expect(commands).toMatch(/REVOKE ALL ON FUNCTION[^;]*gis_require_registry_actor_pair\(text,text\)[\s\S]*?FROM PUBLIC;/)
+
+  for (const name of ['gis_grant_dataset_scope', 'gis_revoke_dataset_scope']) {
+    const body = functionBody(scope, name)
+    expect(body.indexOf('gis_require_registry_actor_pair(p_workspace_id,')).toBeGreaterThanOrEqual(0)
+    expect(body.indexOf('gis_require_registry_actor_pair(p_workspace_id,'))
+      .toBeLessThan(body.indexOf('gis_lock_command_request(p_workspace_id,p_request_id)'))
+  }
+
+  const revoke = functionBody(scope, 'gis_revoke_dataset_scope')
+  expect(revoke.indexOf('staging_actor(true)')).toBeLessThan(revoke.indexOf('SELECT * INTO grant_row'))
+  expect(revoke).toContain('FOR UPDATE')
+  expect(revoke.match(/Scope grant not found/g)?.length).toBe(2)
+})
