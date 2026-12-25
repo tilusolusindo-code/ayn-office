@@ -216,6 +216,23 @@ it('executes GIS registry and scope proposals through the staging role with repl
       ['w',dataset,archiveRequest,'different reason']))
       .rejects.toMatchObject({code:'23505'})
 
+    // Archived datasets are terminal: no new version, review decision, or scope grant.
+    await expect(call(
+      'SELECT * FROM ayn_office.gis_submit_dataset_version($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)',
+      ['w',dataset,'20000000-0000-4000-8000-000000000002','30000000-0000-4000-8000-000000000004',
+        'post-archive-release','2026-12-01','2026-01-01',null,'EPSG:4326','GeoJSON',1,
+        'c'.repeat(64),'d'.repeat(64),'fixture:license','fixture:attribution','fixture:topology','fixture:feature-codes',null,null,'post archive']))
+      .rejects.toMatchObject({code:'55000'})
+    await expect(call(
+      'SELECT * FROM ayn_office.gis_decide_dataset_version($1,$2,$3,$4,$5,$6,$7::jsonb)',
+      ['w',dataset,version,'30000000-0000-4000-8000-000000000005','returned','post archive decision','[]']))
+      .rejects.toMatchObject({code:'55000'})
+    await expect(call(
+      'SELECT * FROM ayn_office.gis_grant_dataset_scope($1,$2,$3,$4,$5,$6,$7)',
+      ['w','40000000-0000-4000-8000-000000000004','50000000-0000-4000-8000-000000000004',
+        'assistant-mandate',dataset,version,'post archive grant']))
+      .rejects.toMatchObject({code:'55000'})
+
     // A replay must not bypass revocation of the calling actor itself.
     await pg.exec("RESET ROLE; UPDATE ayn_office.mandates SET revoked_at=ayn_office.epoch_seconds() WHERE id='owner-mandate'; SET ROLE ayn_staging_iam_agenda;")
     await expect(call(
