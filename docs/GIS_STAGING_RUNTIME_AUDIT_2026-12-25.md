@@ -3,7 +3,7 @@
 Audit date: 2026-12-25
 Branch: `feat/gis-01-jakarta-foundation`
 PR: #63 (draft; not merged)
-Scope: evidence gathered from the staging SQL Editor and read-only GitHub inspection.
+Scope: operator-provided staging SQL results and read-only repository inspection.
 Status: documentation only. No database, feature flag, Worker binding, or deployment changes.
 
 ## 1. Staging database facts
@@ -18,7 +18,7 @@ The operator-confirmed SQL Editor results for schema `ayn_office` establish:
 - Existing Agenda/PORA location fields are text and/or synthetic catalog IDs, not validated Jakarta administrative-area identifiers.
 - Campaign Register and its related plan/source/binding tables currently have zero rows.
 - The six Campaign Register/binding tables examined have RLS enabled. The observed policies are SELECT policies; no direct write policies were returned.
-- The Campaign–GIS confirmation path is mediated by `staging_confirm_campaign_entry_catalog(text,uuid,uuid,uuid,text,bigint,text,boolean)`.
+- Campaign confirmation is mediated by `staging_confirm_campaign_entry_catalog(text,uuid,uuid,uuid,text,bigint,text,boolean)`.
 
 ### Campaign confirmation function ACL
 
@@ -30,48 +30,70 @@ The operator's `aclexplode(COALESCE(proacl, acldefault(...)))` result was:
 
 Only `postgres` and `ayn_staging_iam_agenda` have EXECUTE. No PUBLIC, `anon`, or `authenticated` EXECUTE grant was present. The application role has no grant option.
 
-The confirmation function is SECURITY DEFINER, owned by `postgres`, and has a fixed search_path. The function body includes actor/source validation, locking, version checks, and idempotent binding behavior. This is a focused ACL/function review, not a full database security certification.
+The confirmation function is SECURITY DEFINER, owned by `postgres`, and has a fixed search_path. Its body includes actor/source validation, locking, version checks, and idempotent binding behavior. This is a focused ACL/function review, not a full database security certification.
 
-## 2. Branch/runtime code facts
+## 2. Correct Worker entrypoint distinction
 
-Read-only inspection of `apps/api/src/index.ts` on this branch confirms:
+There are two different API entrypoints in this repository; they must not be conflated.
 
-- `createApp()` currently mounts the existing Agenda, PORA, Access, and other routes.
-- It does not import or mount `catalogGisRoutes`, `catalogObservationRoutes`, or `campaignCatalogBindingRoutes`.
-- The GIS route modules exist, but their implementations are not reachable through this entrypoint as currently written.
-- The route modules are default-deny / opt-in and expect a PostgreSQL database factory.
-- `WorkerBindings` in `apps/api/src/env.ts` does not currently declare the Hyperdrive bindings used by the deployed Worker.
-- `apps/api/src/postgres/client.ts` already provides `openHyperdrivePostgres(binding)`, but no GIS entrypoint wiring currently supplies it.
-- The frontend GIS panel currently uses the existing PORA/Agenda map and existing synthetic catalog summary. Fixture-only boundary replay, screened aggregates, and replay history remain guarded to local fixture mode.
+### Standard API entrypoint
 
-The repository branch does not by itself prove which commit is deployed to the staging Worker. Runtime deployment commit must be matched separately before claiming these routes are absent from the deployed environment.
+`apps/api/src/index.ts` does not mount the PostgreSQL GIS route modules. This is the standard Worker entrypoint and is not, by itself, evidence about the dedicated PostgreSQL staging deployment.
+
+### Dedicated PostgreSQL staging entrypoint
+
+The staging configuration in `apps/postgres-staging/worker-config.ts` imports `apps/api/src/postgres-staging.ts` as its Worker entrypoint. The dedicated staging runtime:
+
+- Requires the separate `AYN_HYPERDRIVE` binding and Cloudflare Access identity.
+- Opens one Hyperdrive PostgreSQL client for each request and closes it in `finally`.
+- Mounts `catalogGisRoutes` only in the development profile, with `ENABLE_POSTGRES_STAGING_V33 === 'true'`.
+- Mounts `catalogObservationRoutes` only in the development profile, with V3.3 and `ENABLE_POSTGRES_STAGING_GIS_OBSERVATIONS === 'true'`.
+- Mounts `campaignCatalogBindingRoutes` only in the development profile, with V3.3 and `ENABLE_POSTGRES_STAGING_CAMPAIGN_LOCATION_BINDING === 'true'`.
+- The staging config refuses GIS observation or Campaign location-binding flags unless the explicit V3.3 staging profile is also selected.
+
+Therefore, the GIS routes are wired into the dedicated staging application code. This does not establish which source commit or flag values are currently deployed to the live staging Worker; that still requires an operator/runtime deployment check.
 
 ## 3. GIS readiness interpretation
 
 | Blueprint area | Evidence-based status |
 |---|---|
-| G01 administrative boundary registry and approved Jakarta geometry | Not ready; registry is proposal-only and no geometry is present |
+| G01 administrative boundary registry and approved Jakarta geometry | Not ready; registry proposal only, no geometry in staging |
 | G02 layer catalog and filters | Partial; existing PORA/Agenda map and synthetic catalog only |
-| G03 Agenda/PORA location integration | Partial operational integration; locations are not validated Jakarta area IDs |
-| G04 Campaign Register location integration | Partial foundation; binding function exists but no current Campaign Register data |
+| G03 Agenda/PORA location integration | Partial; current rows are aggregated, but locations are not validated Jakarta area IDs |
+| G04 Campaign Register location integration | Route and database function foundation exist; no current Campaign Register data |
 | G05 activity coverage | Synthetic catalog aggregation only |
 | G06 boundary version comparison | Fixture-only synthetic implementation |
 | G07 screened aggregates | Fixture-only; no operational Jakarta geometry/data |
 | G08 replay history | Fixture-only |
-| G09 access and provenance | Partial; current narrow function ACL and existing RLS evidence, but operational dataset registry/lifecycle not implemented |
+| G09 access and provenance | Partial; current RLS/function ACL evidence exists, but dataset registry/lifecycle is not implemented |
 
 These labels are technical implementation readiness, not a replacement for the repository's formal 85-criterion acceptance score.
 
-## 4. Next implementation sequence
+## 4. Migration A proposal review findings
 
-1. Reconcile the Worker entrypoint with the existing Hyperdrive client and typed bindings; keep every GIS route default-deny until a separately reviewed staging release gate is satisfied.
-2. Add route-level tests for unauthenticated access, wrong workspace/mandate, restricted event/division mandates, default-off behavior, and missing migration/schema.
-3. Complete Migration A review against the actual `workspaces`, `mandates`, `identities`, and `staging_actor()` definitions. The current proposal still requires workspace-consistent composite keys, append-only decision enforcement, atomic lifecycle commands, and verified mandate scope semantics.
-4. Only after explicit Product Owner approval, apply the reviewed registry migration to staging.
-5. Keep geometry storage/import blocked until a specific Jakarta boundary artifact has passed source, license, CRS, topology, checksum, and feature-code validation.
-6. Implement and test the operational G01–G09 data path; do not promote fixture outputs as operational data.
+The current proposal is `database/postgres/proposals/gis_migration_a_registry.sql`, not a numbered migration. It creates metadata registry/version/decision/mandate-scope tables and read-only RLS policies; it deliberately does not store geometry or install PostGIS.
 
-## 5. Non-negotiable guardrails
+It remains **not ready to apply**. Review must resolve:
+- Workspace consistency of every mandate reference. The proposal currently uses several single-column mandate foreign keys; these do not alone prove that the referenced mandate belongs to the row's workspace.
+- Whether the existing IAM schema supports composite workspace/mandate keys or needs validated trigger/function checks.
+- Whether `actor_subject` and `actor_mandate_id` are guaranteed to identify the same actor.
+- Append-only enforcement for dataset versions and decisions.
+- Atomic submit/review/archive commands and legal transition matrix.
+- Scope grant/revoke lifecycle and protection against cross-workspace or unauthorized mandate scope changes.
+- Exact privileges and RLS behavior under the actual Hyperdrive runtime role.
+
+Do not solve these issues by changing the existing IAM model or by assuming unverified unique constraints.
+
+## 5. Next implementation sequence
+
+1. Keep the existing dedicated staging entrypoint and its default-off gates; do not duplicate route mounting in the standard entrypoint.
+2. Add/complete route tests against the dedicated PostgreSQL staging app, including default-off, wrong workspace/mandate, restricted event/division mandate, missing schema, and error-path closure.
+3. Revise Migration A against the exact staging IAM key/role definitions and the operator-provided SQL evidence.
+4. Only after Product Owner approval, apply a reviewed migration to staging.
+5. Keep geometry import blocked until an exact Jakarta boundary artifact passes source, license, CRS, topology, checksum, and feature-code validation.
+6. Implement the operational G01–G09 data path; do not promote fixture outputs as operational data.
+
+## 6. Non-negotiable guardrails
 
 - No Quick Count.
 - No voter-level personal data.
