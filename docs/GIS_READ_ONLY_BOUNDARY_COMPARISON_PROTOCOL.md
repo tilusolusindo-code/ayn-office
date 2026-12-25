@@ -1,0 +1,183 @@
+# GIS Read-only Boundary Comparison Protocol — Jakarta
+
+Date: 2026-12-26
+Branch: `feat/gis-01-jakarta-foundation`
+Status: execution protocol only. No feature export, geometry download, transformation, import, or database write was performed.
+
+## 1. Purpose
+
+Define a reproducible, bounded, read-only comparison for Jakarta kelurahan boundaries. The comparison must detect identity/code defects before any geometry comparison. It is not a legal determination and does not authorize ingestion.
+
+## 2. Candidate endpoints and corrected source inventory
+
+### BIG national polygon (primary authority candidate)
+`https://geoservices.big.go.id/gis/rest/services/DAPIG/Prioritas_Sekolah_Terintegrasi/MapServer/8`
+
+- Polygon; Semester I 2025 edition; source WKID 4326.
+- Publicly exposed attribute schema is very small (OBJECTID and WADMKD in the inspected layer response; display field metadata may refer to NAMOBJ). Treat this as a schema ambiguity to resolve from the actual layer JSON before writing any parser.
+- BIG layer description lists unresolved/indicative/unsynchronized areas and code-less expansions. These must be treated as explicit quality flags, not silently discarded.
+
+### DPMPTSP Jakarta polygon service
+`https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hosted/Batas_Administrasi_Kelurahan_DKI_Jakarta/FeatureServer/85`
+
+- Polygon; WKID 32748.
+- Fields include WADMKD, WADMKC, WADMKK, KDEPUM, KDCPUM, KDPKAB, LUASWH, SRS_ID, and shape metrics.
+- The service layer metadata does not prove publication date, legal source, license, or currentness.
+
+### DPMPTSP alternate export service (new candidate)
+`https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hosted/Batas_Admin_Kelurahan_max/FeatureServer/0`
+
+- Polygon; WKID 4326.
+- Exposes WADMKD, WADMKC, WADMKK, KDEPUM, KDCPUM, KDPKAB, LUASWH, SRS_ID and GlobalID fields.
+- Its extent appears Jakarta-focused, but extent is not proof of feature completeness.
+- It is hosted by the same GIS domain; do not assume it is independent corroboration of the other DPMPTSP layer.
+- It has no better provenance/licensing evidence in the inspected public metadata. Keep it as an alternate technical candidate only.
+
+### BIG RBI boundary line layer
+`https://geoservices.big.go.id/rbi/rest/services/BATASWILAYAH/BATAS_WILAYAH/MapServer/15`
+
+- Polyline, not polygon. May support boundary-status/provenance review, never substitute for a polygon source.
+
+## 3. Non-negotiable rules
+
+1. Use HTTP GET only. Never call ArcGIS `applyEdits`, `append`, `deleteFeatures`, `updateFeatures`, `addToDefinition`, or any POST/edit operation.
+2. Start with service/layer metadata and `returnCountOnly=true`; do not request full geometry until a bounded sample is explicitly approved.
+3. Do not use `where=1=1` to retrieve all geometry. Count-only aggregate is acceptable if service terms permit it.
+4. Do not treat OBJECTID, GlobalID, or display names as official administrative codes.
+5. Preserve codes as strings; leading zeroes are significant.
+6. Never compare names alone. No fuzzy-name auto-join.
+7. Never transform coordinates until source WKID, datum, axis order, and transformation pipeline are confirmed.
+8. Never infer a license from a public endpoint or blank copyright field.
+9. Keep BIG, DPMPTSP, and any Jakarta Satu table as separate source artifacts. No source overwrites another.
+10. Do not place returned personal data or non-public tokens into the repository. The expected layers are geographic, but verify schema before querying attributes.
+
+## 4. Phase A — metadata snapshot
+
+For each endpoint, store:
+- Exact service URL and layer ID.
+- Retrieval timestamp in UTC.
+- Raw JSON metadata bytes and SHA-256.
+- Layer name, geometry type, WKID/latestWKID, extent, maxRecordCount, supportsPagination, fields, nullable flags, and copyright/description.
+- Any metadata changes from prior snapshot.
+
+Stop if geometry type, WKID, field list, or service owner differs unexpectedly.
+
+## 5. Phase B — bounded counts and code diagnostics
+
+Only after confirming the field names from raw metadata, run count-only queries.
+
+For DPMPTSP polygon layers, calculate separately:
+- Total feature count.
+- Count with null/empty KDEPUM, KDCPUM, KDPKAB.
+- Count of distinct KDEPUM, KDCPUM, KDPKAB.
+- Duplicate KDEPUM count and duplicate full administrative key count.
+- Count of null/empty WADMKD/WADMKC/WADMKK.
+- Count of features whose WADMKK is not within the expected DKI Jakarta administrative names, after normalizing only whitespace/case for diagnostic grouping.
+- Distinct SRS_ID values.
+
+Use server-side statistics/group-by where supported, and request counts only. If the service cannot safely compute an aggregate, do not download all features to work around it; record the limitation and request an approved export.
+
+For BIG:
+- Total polygon count.
+- Count of null/empty WADMKD and NAMOBJ if each is present in the current metadata.
+- Distinct name counts only as diagnostics; names do not form join keys.
+- If no administrative code exists, mark the BIG layer as non-joinable by stable identity until the custodian provides a code crosswalk.
+
+For all candidates, capture the exact query URL/parameters, response timestamp, response JSON checksum, and service error/warning. No count is asserted until the query is actually run.
+
+## 6. Phase C — code system validation
+
+Do not assume field names prove code semantics. Obtain authoritative codebook and release from the custodian.
+
+Verify:
+- KDPKAB corresponds to the intended city/regency code and exact code release.
+- KDCPUM corresponds to the intended district code and parent.
+- KDEPUM corresponds to the intended village/kelurahan code and parent.
+- Code lengths, padding, leading zeroes, uniqueness rules, retired/replaced codes, and effective dates.
+- Whether Kepulauan Seribu islands and any special administrative units are represented consistently.
+- Whether code assignments follow Kemendagri Kepmendagri 300.2.2-2138/2025 and amendment 300.2.2-2430/2025 or another explicitly declared release.
+
+Use composite hierarchy checks (city + district + kelurahan) and parent-child validation. Never auto-correct a code based on a name match.
+
+## 7. Phase D — feature comparison
+
+Only after a custodian-approved code crosswalk exists and an authorized bounded export is available:
+
+1. Preserve original source packages unchanged; hash before extraction.
+2. Work in an isolated local scratch directory, not in staging or production.
+3. Transform copies to one explicitly chosen comparison CRS using a named library/version and documented transformation.
+4. Validate geometry before comparison; do not silently repair invalid polygons.
+5. Join by verified official codes, never by names or OBJECTID.
+6. Produce a report of:
+   - codes only in BIG;
+   - codes only in DPMPTSP;
+   - duplicate/null codes;
+   - parent hierarchy mismatches;
+   - invalid/empty geometries;
+   - geometry type/multipart differences;
+   - symmetric-difference area and Hausdorff/boundary-distance summaries in an appropriate projected CRS;
+   - overlaps/gaps within and between administrative levels;
+   - coastline/island and special-unit exceptions.
+7. Explain tolerances and precision. Do not interpret small coordinate differences as a legal boundary change without source documentation.
+8. Human review each material mismatch with the source custodian.
+
+A matching code and similar polygon do not establish legal authority. A spatial difference is a QA signal, not a legal conclusion.
+
+## 8. Phase E — Jakarta Satu tabular cross-check
+
+Use the Jakarta Satu 533-row table only as a descriptive attribute cross-check:
+- compare kelurahan/kecamatan/kota names after recording original strings;
+- compare north/east/south/west textual boundary descriptions;
+- record unmatched and duplicate names;
+- do not derive polygon geometry from text;
+- do not use this table as a substitute for a codebook or legal boundary artifact.
+
+## 9. Acceptance gates
+
+A candidate may be recommended for Product Owner review only when all are true:
+- Custodian and legal/source provenance documented.
+- Exact edition and effective date known.
+- License and storage/derivative/display/redistribution terms confirmed.
+- Stable official codes and hierarchy verified.
+- Full Jakarta coverage and known exceptions documented.
+- Source bytes and all derived artifacts checksummed.
+- CRS transformation reproducible.
+- Geometry validation and mismatch report reviewed.
+- Human approval and attribution text recorded.
+
+Failure of any gate means keep candidate as reference-only. No production release is implied by UAT approval.
+
+## 10. Output artifacts expected from a future approved comparison
+
+- `source-metadata/*.json` — raw metadata snapshots.
+- `source-manifest.json` — source URLs, retrieval time, checksum, terms, edition.
+- `code-audit.csv` — code/null/duplicate/hierarchy diagnostics.
+- `geometry-qa.json` — validation and comparison metrics.
+- `mismatch-review.csv` — issue, source feature codes, evidence, reviewer, disposition.
+- `decision.md` — approved/rejected/reference-only decision and rationale.
+
+Do not commit raw geometry or large source packages to Git. Store approved source artifacts in a separately authorized private archive with immutable versioning.
+
+## 11. Current execution status
+
+| Step | Status |
+|---|---|
+| Identify BIG polygon candidate | Metadata inspected |
+| Identify DPMPTSP polygon candidate | Metadata inspected |
+| Identify alternate DPMPTSP 4326 export candidate | Metadata inspected |
+| Capture raw metadata JSON/checksums | Not done |
+| Count-only queries | Not run |
+| Codebook/custodian confirmation | Not done |
+| Feature export | Not done |
+| Geometry comparison | Not done |
+| Import / database changes | Not done |
+
+## Sources
+
+- BIG Semester I 2025 polygon layer: https://geoservices.big.go.id/gis/rest/services/DAPIG/Prioritas_Sekolah_Terintegrasi/MapServer/8
+- DPMPTSP kelurahan polygon layer: https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hosted/Batas_Administrasi_Kelurahan_DKI_Jakarta/FeatureServer/85
+- DPMPTSP alternate 4326 export layer: https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hosted/Batas_Admin_Kelurahan_max/FeatureServer/0
+- BIG RBI boundary line layer: https://geoservices.big.go.id/rbi/rest/services/BATASWILAYAH/BATAS_WILAYAH/MapServer/15
+- Jakarta Satu boundary dataset: https://satudata.jakarta.go.id/dataset/batas-wilayah-provinsi-dki-jakarta
+
+Public REST metadata and this protocol are not legal authorization, source certification, or permission to store or redistribute the data.
