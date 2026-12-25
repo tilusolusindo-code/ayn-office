@@ -119,7 +119,7 @@ BEGIN
     FOR UPDATE;
     IF FOUND THEN locked_count:=locked_count+1; END IF;
   END LOOP;
-  IF locked_count <> CASE WHEN candidate.id=p_target_mandate_id THEN 1 ELSE 2 END THEN
+  IF locked_count <> (CASE WHEN candidate.id=p_target_mandate_id THEN 1 ELSE 2 END) THEN
     RAISE EXCEPTION 'GIS target mandate unavailable' USING ERRCODE='42501';
   END IF;
 
