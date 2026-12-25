@@ -59,6 +59,8 @@ CREATE TABLE gis_dataset_decisions (
   decision_id uuid NOT NULL,
   request_id uuid NOT NULL,
   action text NOT NULL CHECK (action IN ('submitted','returned','approved_for_uat','rejected','archived')),
+  decision_no integer,
+  request_payload jsonb NOT NULL CHECK (jsonb_typeof(request_payload)='object'),
   actor_mandate_id text NOT NULL REFERENCES mandates(id),
   actor_subject text NOT NULL REFERENCES identities(subject),
   reason_code text NOT NULL CHECK (length(btrim(reason_code)) BETWEEN 1 AND 80),
@@ -69,10 +71,17 @@ CREATE TABLE gis_dataset_decisions (
   FOREIGN KEY (workspace_id,dataset_id) REFERENCES gis_datasets(workspace_id,dataset_id),
   FOREIGN KEY (workspace_id,dataset_id,version_id)
     REFERENCES gis_dataset_versions(workspace_id,dataset_id,version_id),
-  CHECK ((action='archived' AND version_id IS NULL) OR (action<>'archived' AND version_id IS NOT NULL)),
+  CHECK (
+    (action='archived' AND version_id IS NULL AND decision_no IS NULL)
+    OR (action='submitted' AND version_id IS NOT NULL AND decision_no=1)
+    OR (action IN ('returned','approved_for_uat','rejected') AND version_id IS NOT NULL AND decision_no=2)
+  ),
   CHECK (action<>'approved_for_uat' OR
     (evidence_refs ?& ARRAY['license','attribution','checksum','crs','topology','feature_codes']))
 );
+CREATE UNIQUE INDEX gis_dataset_decision_sequence_uq
+  ON gis_dataset_decisions(workspace_id,dataset_id,version_id,decision_no)
+  WHERE version_id IS NOT NULL;
 
 -- Scope history is an event stream. A revoke points to the original grant;
 -- neither event is updated or deleted. Feature allowlists stay disabled until
@@ -158,39 +167,43 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, ayn_office, pg_temp
-AS $$
-DECLARE actor record;
+AS $
+DECLARE actor_found boolean := false;
 BEGIN
   IF TG_TABLE_NAME='gis_datasets' THEN
     PERFORM ayn_office.gis_assert_mandate_workspace(NEW.workspace_id,NEW.created_by_mandate_id);
-    SELECT a.* INTO actor FROM ayn_office.staging_actor(true) a
-    WHERE a.workspace_id=NEW.workspace_id AND a.id=NEW.created_by_mandate_id
-      AND a.role IN ('owner','assistant') AND a.event_id IS NULL AND a.division_id IS NULL;
+    SELECT EXISTS (SELECT 1 FROM ayn_office.staging_actor(true) a
+      WHERE a.workspace_id=NEW.workspace_id AND a.id=NEW.created_by_mandate_id
+        AND a.role IN ('owner','assistant') AND a.event_id IS NULL AND a.division_id IS NULL)
+      INTO actor_found;
   ELSIF TG_TABLE_NAME='gis_dataset_versions' THEN
     PERFORM ayn_office.gis_assert_mandate_workspace(NEW.workspace_id,NEW.created_by_mandate_id);
-    SELECT a.* INTO actor FROM ayn_office.staging_actor(true) a
-    WHERE a.workspace_id=NEW.workspace_id AND a.id=NEW.created_by_mandate_id
-      AND a.role IN ('owner','assistant') AND a.event_id IS NULL AND a.division_id IS NULL;
+    SELECT EXISTS (SELECT 1 FROM ayn_office.staging_actor(true) a
+      WHERE a.workspace_id=NEW.workspace_id AND a.id=NEW.created_by_mandate_id
+        AND a.role IN ('owner','assistant') AND a.event_id IS NULL AND a.division_id IS NULL)
+      INTO actor_found;
   ELSIF TG_TABLE_NAME='gis_dataset_decisions' THEN
     PERFORM ayn_office.gis_assert_mandate_workspace(NEW.workspace_id,NEW.actor_mandate_id,NEW.actor_subject);
-    SELECT a.* INTO actor FROM ayn_office.staging_actor(true) a
-    WHERE a.workspace_id=NEW.workspace_id AND a.id=NEW.actor_mandate_id
-      AND a.subject=NEW.actor_subject
-      AND a.role IN ('owner','assistant') AND a.event_id IS NULL AND a.division_id IS NULL;
+    SELECT EXISTS (SELECT 1 FROM ayn_office.staging_actor(true) a
+      WHERE a.workspace_id=NEW.workspace_id AND a.id=NEW.actor_mandate_id
+        AND a.subject=NEW.actor_subject
+        AND a.role IN ('owner','assistant') AND a.event_id IS NULL AND a.division_id IS NULL)
+      INTO actor_found;
   ELSIF TG_TABLE_NAME='gis_mandate_dataset_scope_events' THEN
     PERFORM ayn_office.gis_assert_mandate_workspace(NEW.workspace_id,NEW.actor_mandate_id,NEW.actor_subject);
     PERFORM ayn_office.gis_assert_mandate_workspace(NEW.workspace_id,NEW.target_mandate_id);
-    SELECT a.* INTO actor FROM ayn_office.staging_actor(true) a
-    WHERE a.workspace_id=NEW.workspace_id AND a.id=NEW.actor_mandate_id
-      AND a.subject=NEW.actor_subject
-      AND a.role IN ('owner','assistant') AND a.event_id IS NULL AND a.division_id IS NULL;
+    SELECT EXISTS (SELECT 1 FROM ayn_office.staging_actor(true) a
+      WHERE a.workspace_id=NEW.workspace_id AND a.id=NEW.actor_mandate_id
+        AND a.subject=NEW.actor_subject
+        AND a.role IN ('owner','assistant') AND a.event_id IS NULL AND a.division_id IS NULL)
+      INTO actor_found;
   END IF;
-  IF actor.id IS NULL THEN
+  IF NOT actor_found THEN
     RAISE EXCEPTION 'GIS registry actor invalid' USING ERRCODE='42501';
   END IF;
   RETURN NEW;
 END;
-$$;
+$;
 
 CREATE TRIGGER gis_datasets_insert_guard
 BEFORE INSERT ON gis_datasets
