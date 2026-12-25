@@ -84,3 +84,29 @@ These results narrow the review but do not replace the required tests under the 
 Before Migration A can be considered executable, verify workspace consistency for every mandate reference. The current proposal has several single-column foreign keys to `mandates(id)`; these do not independently guarantee that a mandate belongs to the same workspace as the referencing GIS row. Also verify that decision actor subject matches the mandate subject, and add database-enforced append-only and atomic lifecycle behavior. Do not infer composite uniqueness or alter IAM to accommodate the proposal.
 
 The standard API entrypoint and the dedicated PostgreSQL staging entrypoint are distinct. The latter is `apps/api/src/postgres-staging.ts`, selected by `apps/postgres-staging/worker-config.ts`; it mounts the GIS routes behind the documented staging gates. Confirm the live deployed commit and effective gate values separately before any UAT assertion.
+
+
+## Exact IAM key/constraint inspection (operator-provided staging result, 2026-12-25)
+
+The staging constraint inventory confirms:
+
+- `workspaces(id)` is the workspace primary key.
+- `identities(subject)` is the identity primary key; `identities(email)` is unique.
+- `mandates(id)` is the mandate primary key. There is no declared unique key on `(id, workspace_id)` or `(id, workspace_id, subject)`.
+- `mandates.subject` references `identities(subject)`.
+- `mandates.workspace_id` references `workspaces(id)`.
+- Event scope is enforced by the composite FK `mandates(workspace_id,event_id) -> access_events(workspace_id,id)`.
+- Division scope is enforced by the composite FK `mandates(workspace_id,event_id,division_id) -> access_divisions(workspace_id,event_id,id)`.
+- `mandates.parent_id` references `mandates(id)`.
+
+### Consequence for the current registry proposal
+
+The proposal's simple mandate FKs validate that a mandate exists, but do not by themselves assert that it belongs to the same workspace as the GIS row. The proposal also stores decision `actor_subject` separately from `actor_mandate_id`, but its FKs do not prove that both identify the same person.
+
+Do not invent a composite FK to `mandates(id,workspace_id)`: the exact staging schema has no matching UNIQUE constraint. A revision must explicitly choose and test one of these database-enforced designs:
+1. Add a redundant candidate-key constraint on the existing mandate identity/workspace tuple, then use composite FKs; or
+2. Keep the existing IAM keys untouched and use carefully designed database trigger/command validation for workspace and subject consistency, with concurrency and mutation tests.
+
+The choice is a migration design decision, not something to execute automatically. Do not alter the IAM model or apply either option without Product Owner approval.
+
+The proposal also currently creates registry/version/decision/scope tables with read-only policies but no write command lifecycle. It must not be presented as a complete operational dataset registry until append-only protection, actor validation, atomic state transitions, scope grant/revoke commands, and exact runtime grants are implemented and tested.
