@@ -106,7 +106,11 @@ it('executes GIS registry and scope proposals through the staging role with repl
 
     const db=scopePostgres(pg,'owner',cookie,'owner-mandate')
     const call=<Row>(sql:string,params:unknown[])=>db.query<Row>(sql,params as (string|number|null)[]).catch(error=>{
-      throw new Error(`GIS test query failed: ${sql} | params=${JSON.stringify(params)} | cause=${error instanceof Error?error.message:String(error)}`,{cause:error})
+      const code=error && typeof error==='object' && 'code' in error ? error.code : undefined
+      throw Object.assign(
+        new Error(`GIS test query failed: ${sql} | params=${JSON.stringify(params)} | cause=${error instanceof Error?error.message:String(error)}`,{cause:error}),
+        code ? {code} : {},
+      )
     })
 
     const actorProbe=await call<{verified_subject:string|null;mandate_id:string|null;role:string|null;session_subject:string|null;selected_mandate:string|null;token_matches:boolean}>(
