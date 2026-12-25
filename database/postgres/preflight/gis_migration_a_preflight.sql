@@ -144,4 +144,129 @@ SELECT current_setting('transaction_isolation') AS transaction_isolation,
        current_setting('statement_timeout') AS statement_timeout,
        current_setting('session_replication_role') AS session_replication_role;
 
+
+-- 10. Inspect campaign/location tables needed for historical attribution mapping.
+-- Missing tables simply produce fewer/no rows; do not infer schema from application types.
+WITH target_tables(table_name) AS (
+  VALUES
+    ('campaign_registers'),
+    ('campaign_register_plans'),
+    ('campaign_register_audit'),
+    ('campaign_register_source_links'),
+    ('agenda_entries'),
+    ('pora_events'),
+    ('pora_locations')
+)
+SELECT tt.table_name,
+       c.relkind,
+       c.relrowsecurity,
+       c.relforcerowsecurity,
+       pg_catalog.obj_description(c.oid,'pg_class') AS table_comment
+FROM target_tables tt
+LEFT JOIN pg_catalog.pg_class c ON c.relname=tt.table_name
+LEFT JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace AND n.nspname='ayn_office'
+WHERE c.oid IS NULL OR n.oid IS NOT NULL
+ORDER BY tt.table_name;
+
+WITH target_tables(table_name) AS (
+  VALUES
+    ('campaign_registers'),
+    ('campaign_register_plans'),
+    ('campaign_register_audit'),
+    ('campaign_register_source_links'),
+    ('agenda_entries'),
+    ('pora_events'),
+    ('pora_locations')
+)
+SELECT c.relname AS table_name, a.attnum, a.attname,
+       pg_catalog.format_type(a.atttypid,a.atttypmod) AS data_type,
+       a.attnotnull AS not_null,
+       pg_catalog.pg_get_expr(ad.adbin,ad.adrelid) AS default_expression
+FROM pg_catalog.pg_attribute a
+JOIN pg_catalog.pg_class c ON c.oid=a.attrelid
+JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+LEFT JOIN pg_catalog.pg_attrdef ad ON ad.adrelid=c.oid AND ad.adnum=a.attnum
+JOIN target_tables tt ON tt.table_name=c.relname
+WHERE n.nspname='ayn_office' AND c.relkind IN ('r','p')
+  AND a.attnum>0 AND NOT a.attisdropped
+ORDER BY c.relname,a.attnum;
+
+-- 11. Primary, unique, foreign-key, check and exclusion constraints for campaign/location tables.
+SELECT c.relname AS table_name, con.conname, con.contype,
+       pg_catalog.pg_get_constraintdef(con.oid,true) AS definition,
+       con.convalidated
+FROM pg_catalog.pg_constraint con
+JOIN pg_catalog.pg_class c ON c.oid=con.conrelid
+JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+WHERE n.nspname='ayn_office'
+  AND c.relname IN (
+    'campaign_registers','campaign_register_plans',
+    'campaign_register_audit','campaign_register_source_links',
+    'agenda_entries','pora_events','pora_locations'
+  )
+ORDER BY c.relname,con.contype,con.conname;
+
+-- 12. RLS policies, grants, indexes and non-internal triggers on campaign/location tables.
+SELECT tablename,policyname,permissive,roles,cmd,qual,with_check
+FROM pg_catalog.pg_policies
+WHERE schemaname='ayn_office'
+  AND tablename IN (
+    'campaign_registers','campaign_register_plans',
+    'campaign_register_audit','campaign_register_source_links',
+    'agenda_entries','pora_events','pora_locations'
+  )
+ORDER BY tablename,policyname;
+
+SELECT table_name,grantee,privilege_type
+FROM information_schema.role_table_grants
+WHERE table_schema='ayn_office'
+  AND table_name IN (
+    'campaign_registers','campaign_register_plans',
+    'campaign_register_audit','campaign_register_source_links',
+    'agenda_entries','pora_events','pora_locations'
+  )
+ORDER BY table_name,grantee,privilege_type;
+
+SELECT c.relname AS table_name, i.relname AS index_name,
+       pg_catalog.pg_get_indexdef(i.oid) AS definition
+FROM pg_catalog.pg_index x
+JOIN pg_catalog.pg_class c ON c.oid=x.indrelid
+JOIN pg_catalog.pg_class i ON i.oid=x.indexrelid
+JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+WHERE n.nspname='ayn_office'
+  AND c.relname IN (
+    'campaign_registers','campaign_register_plans',
+    'campaign_register_audit','campaign_register_source_links',
+    'agenda_entries','pora_events','pora_locations'
+  )
+ORDER BY c.relname,i.relname;
+
+SELECT c.relname AS table_name,t.tgname,
+       pg_catalog.pg_get_triggerdef(t.oid,true) AS definition
+FROM pg_catalog.pg_trigger t
+JOIN pg_catalog.pg_class c ON c.oid=t.tgrelid
+JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+WHERE n.nspname='ayn_office' AND NOT t.tgisinternal
+  AND c.relname IN (
+    'campaign_registers','campaign_register_plans',
+    'campaign_register_audit','campaign_register_source_links',
+    'agenda_entries','pora_events','pora_locations'
+  )
+ORDER BY c.relname,t.tgname;
+
+-- 13. Inspect campaign authorization helpers referenced by the application.
+SELECT p.oid::regprocedure AS function_signature,
+       pg_catalog.pg_get_userbyid(p.proowner) AS owner,
+       p.provolatile,p.prosecdef,p.proconfig,p.proacl,
+       pg_catalog.pg_get_functiondef(p.oid) AS definition
+FROM pg_catalog.pg_proc p
+JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+WHERE n.nspname='ayn_office'
+  AND p.proname IN (
+    'staging_campaign_actor',
+    'staging_campaign_source_visible',
+    'staging_actor'
+  )
+ORDER BY p.proname,p.oid::regprocedure::text;
+
 ROLLBACK;
