@@ -268,3 +268,51 @@ The field aliases on the DPMPTSP service explicitly describe `KDEPUM` as a PUM k
 3. Ask BIG/DPMPTSP custodians for the current Jakarta boundary edition, legal status (definitive/indicative per administrative level), effective date, license, and an approved count-only or bounded export procedure.
 4. Do not use the October 2020 BIG RBI service as the selected production/UAT boundary source. Do not run bulk feature queries to compensate for its lack of aggregate capabilities.
 5. Keep all candidates reference-only until the provenance, edition, license, codebook, and coverage gates are satisfied.
+
+
+## 14. Kemendagri legal-code baseline — DKI Jakarta — 2026-12-26
+
+### Primary legal documents checked
+
+1. Kepmendagri 300.2.2-2138 Tahun 2025, effective 25 April 2025, is the base national code/data decision. Its main decision text lists the six DKI Jakarta administrative second-level units: Kabupaten Administrasi Kepulauan Seribu and the five Kota Administrasi (Jakarta Pusat, Utara, Barat, Selatan, Timur).
+2. Kepmendagri 300.2.2-2430 Tahun 2025, effective 23 June 2025, amends the 2138 decision only for the Aceh and Sumatera Utara portions specified in its operative clause. It expressly leaves the 2138 decision in force wherever not amended. Therefore, the DKI Jakarta portions of the base 2138 decision remain the relevant legal baseline after the June amendment.
+
+Official legal references:
+- Base decision: `https://peraturan.bpk.go.id/Details/322942/keputusan-mendagri-no-nomor-30022-2138-tahun`
+- Base decision PDF: `https://peraturan.bpk.go.id/Download/384752/Kepmen%20300.2.2-2138%20Tahun%202025.pdf`
+- Amendment: `https://peraturan.bpk.go.id/Details/322912/keputusan-mendagri-no-30022-2430-tahun-2025`
+- Amendment PDF: `https://peraturan.bpk.go.id/Download/384720/Kepmendagri%20Nomor%20300.2.2-2430%20Tahun%202025.pdf`
+
+### Important limitation in the legal annex retrieval
+
+The BPK-hosted base decision PDF retrieved in this checkpoint is only 15 pages and contains the main decision text and a list of DKI Jakarta's six administrative municipalities/regency. It does not expose the full detailed DKI Jakarta kecamatan/kelurahan annex in that retrieved PDF. Do not claim that the six-unit list is the complete DKI hierarchy, and do not manufacture kecamatan or kelurahan codes from the DPMPTSP field names.
+
+The amendment PDF's operative clause explicitly changes only Aceh and North Sumatra annex sections. The province-level table still lists DKI Jakarta as province code `31`, but that table alone does not provide the 44 kecamatan/267 kelurahan records.
+
+### Secondary administrative count cross-check
+
+A 2026 DKI Jakarta government PPID document states that DKI Jakarta has 5 administrative cities and 1 administrative regency, and reports the province's area. A secondary 2025 code-boundary repository reports 44 kecamatan and 267 kelurahan for province code 31, but it is not the legal custodian and must not be used as the authoritative code list.
+
+For this project, use the following as a provisional coverage expectation only:
+- 1 province (code `31`);
+- 6 administrative second-level units (1 Kabupaten Administrasi + 5 Kota Administrasi);
+- 44 kecamatan;
+- 267 kelurahan.
+
+The last two counts remain cross-check targets pending the official detailed Kemendagri annex or an authenticated extract from the Directorate General of Regional Administration. No individual kecamatan/kelurahan code rows have been verified from the official detailed annex in this checkpoint.
+
+### Hierarchy-validation rule
+
+Do not infer a DKI district/kelurahan's parent solely from matching names. For each record, require:
+- official PUM code as a string (retain leading zeroes);
+- official name exactly as published;
+- parent code from the same consolidated legal edition;
+- administrative level/type (kabupaten administrasi, kota administrasi, kecamatan, kelurahan);
+- source page/annex reference and effective edition;
+- separate BPS code field if present, never conflated with PUM.
+
+The expected count check (44/267) is necessary but not sufficient. Exact code rows, parent-child relations, and source provenance must all pass before the codebook is approved for joining to spatial features.
+
+### Next action
+
+Obtain the complete detailed annex for the base 2138 decision (including DKI Jakarta's kecamatan and kelurahan code rows) directly from Kemendagri/JDIH or a custodian-authenticated export. Then compare it against DPMPTSP layer 85's PUM code fields using exact code strings, and report missing, duplicate, unexpected, and parent-mismatch records. Continue to prohibit geometry download/import and database changes until source licensing and custodian approval are documented.
