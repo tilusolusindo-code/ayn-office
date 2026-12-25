@@ -72,8 +72,11 @@ it('uses a deterministic actor/target mandate lock pair for scope changes', asyn
   const scope = await readSql('database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql')
   const helper = functionBody(commands, 'gis_require_registry_actor_pair')
   expect(helper).toContain('ORDER BY m.id')
+  expect(helper).toContain('FOR locked_mandate_id IN')
+  expect(helper).toContain('WHERE m.id=locked_mandate_id AND m.workspace_id=p_workspace_id')
   expect(helper).toContain('FOR UPDATE')
-  expect(helper).toContain('GET DIAGNOSTICS locked_count = ROW_COUNT')
+  expect(helper).toContain('locked_count:=locked_count+1')
+  expect(helper).not.toContain('GET DIAGNOSTICS locked_count = ROW_COUNT')
   expect(commands).toMatch(/REVOKE ALL ON FUNCTION[^;]*gis_require_registry_actor_pair\(text,text\)[\s\S]*?FROM PUBLIC;/)
 
   for (const name of ['gis_grant_dataset_scope', 'gis_revoke_dataset_scope']) {
