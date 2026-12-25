@@ -27,6 +27,22 @@ Inventory the existing GIS-related read routes before introducing registry-backe
 5. **The catalog aggregate function is a legacy synthetic-location calculation.** Its location catalog and current-row coverage semantics are not a substitute for validated BIG/Jakarta Satu geometries or a spatial join.
 6. **Fixture aggregate suppression is not a production privacy policy.** The fixture threshold and fixture-only payload constraints do not approve real population/electorate disclosure, differencing protection, or campaign analytics.
 
+## Registry scope-read design review
+
+The proposal schema and command functions were reviewed together with the route inventory.
+
+- Scope grants are append-only events tied to a workspace, target mandate, dataset, and exact version. A revoke is a separate event pointing to the original grant.
+- A read must match the caller's currently selected active mandate to `target_mandate_id`; matching only the user subject or workspace is insufficient.
+- A grant is active only when the exact grant event has no corresponding revoke event. The read must also confirm that the dataset is not archived and that the exact version has an `approved_for_uat` decision.
+- The current registry SELECT RLS policies expose registry metadata only to workspace owner/assistant mandates. They do not give a delegated target mandate a direct way to inspect its own scope events. A future data-serving route must not assume a direct SELECT by that mandate will work.
+- Recommended design for a future read boundary: a narrowly scoped, fail-closed database authorization helper (or equivalent transaction-bound query) that validates the session and active selected mandate, checks the exact active grant, approved version, and non-archived dataset, then returns only an authorization decision or the permitted dataset rows. If implemented as `SECURITY DEFINER`, its owner, fixed search path, execute ACL, transaction-local actor context, RLS behavior, and row exposure must be verified on PostgreSQL 17.12 before use.
+- The route must pass workspace, selected mandate, dataset ID, and version ID from validated server-side/request context as bound parameters. It must not accept a caller-supplied role, subject, or grant status as proof of access.
+- Do not widen registry metadata RLS to all workspace mandates merely to make the read route work; that could expose registry metadata beyond the intended owner/assistant audience.
+- Multiple grants may exist for the same target/dataset/version. Authorization should use an `EXISTS` condition for at least one unrevoked exact grant, rather than relying on a non-unique “latest grant” assumption.
+- Version authorization is exact-version authorization. A new version must not silently inherit an earlier version's grant unless a separate inheritance rule is designed, reviewed, and approved.
+
+This is a design contract, not an implemented database function or API route. The existing proposal SQL does not yet contain a scope-read helper.
+
 ## Required contract for any future registered layer/analytics read route
 
 Before a route can serve registered dataset content, it must:
@@ -49,4 +65,4 @@ Before a route can serve registered dataset content, it must:
 
 ## Change boundary
 
-This document records a static source audit only. No migration, DDL, database write, import, feature flag, staging/production mutation, merge, or deployment was performed. Quick Count remains excluded; no voter-level personal data or fabricated official geometry is authorized.
+This document records a static source audit and authorization design review only. No migration, DDL, database write, import, feature flag, staging/production mutation, merge, or deployment was performed. Quick Count remains excluded; no voter-level personal data or fabricated official geometry is authorized.
