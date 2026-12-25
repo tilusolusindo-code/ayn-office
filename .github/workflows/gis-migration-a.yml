@@ -1,0 +1,63 @@
+name: GIS Migration A tests
+
+on:
+  push:
+    branches:
+      - feat/gis-01-jakarta-foundation
+    paths:
+      - 'database/postgres/proposals/gis_migration_a_*.sql'
+      - 'tests/unit/*gis-migration-a*.test.ts'
+      - 'apps/api/src/access/postgres-delegation.ts'
+      - 'apps/api/src/postgres/request-scope.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'vitest.config.ts'
+      - '.github/workflows/gis-migration-a.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'database/postgres/proposals/gis_migration_a_*.sql'
+      - 'tests/unit/*gis-migration-a*.test.ts'
+      - 'apps/api/src/access/postgres-delegation.ts'
+      - 'apps/api/src/postgres/request-scope.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'vitest.config.ts'
+      - '.github/workflows/gis-migration-a.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gis-migration-a-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  postgres-proposal-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run GIS source and PGlite integration tests
+        run: >-
+          pnpm exec vitest run
+          tests/unit/gis-migration-a-registry-source.test.ts
+          tests/unit/postgres-gis-migration-a.test.ts
