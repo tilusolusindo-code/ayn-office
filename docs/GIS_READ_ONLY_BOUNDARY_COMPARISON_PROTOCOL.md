@@ -392,3 +392,54 @@ The Jakarta Satu Smart RDTR page lists 44 kecamatan with `KODBLK` values 1–44.
 - RDTR KODBLK list: planning identifiers only; not PUM.
 
 Next, request or retrieve a complete current PUM code export from the DKI/Kemendagri data custodian and obtain the DPMPTSP layer-85 raw JSON/attribute sample through an authorized read-only route. Only then compare exact current PUM strings, parent codes, names, missing rows, duplicates, and unexpected rows. No bulk geometry retrieval or database write is authorized by this metadata review.
+
+
+## 17. 2026 DKI administrative arrangement framework and Jakarta Satu code-pair evidence — 2026-12-26
+
+### Perda DKI Jakarta No. 2 Tahun 2026 — legal effect for GIS baseline
+
+The official JDIH record lists Perda No. 2 Tahun 2026 as promulgated on 23 February 2026 and currently in force. The regulation establishes the framework for:
+- formation, renaming, boundary change, and abolition of kecamatan (Articles 2–11);
+- formation, renaming, boundary change, and abolition of kelurahan (Articles 2, 12–20);
+- formal boundary affirmation by coordinate points, using cartometric methods and/or field survey, represented by a boundary map and coordinate list, then established by a Governor Decree (Article 22);
+- transition terms to be included in each implementing Perda or Governor Decree (Article 23).
+
+Article 25 preserves recognition of kecamatan and kelurahan formed before this Perda until a later formation or abolition is made under the new regulation. This Perda is therefore a legal framework, not itself a new boundary dataset or evidence that the current 44/267 hierarchy has already changed. The GIS baseline must change only when a specific subsequent Perda or Governor Decree establishes the relevant formation, name, scope/boundary, abolition, coordinates, and transition.
+
+Official sources:
+- JDIH record: `https://jdih.jakarta.go.id/dokumen/detail/14848/peraturan-daerah-nomor-2-tahun-2026tentang-pembentukan-pengubahan-nama-batas-dan-penghapusan-kecamatan-dan-kelurahan`
+- BPK-hosted full text: `https://peraturan.bpk.go.id/Download/408961/PERDA%20NO.2%20TAHUN%202026.pdf`
+
+### Satu Data Jakarta — 267-row administrative code-pair candidate
+
+The official Satu Data Jakarta dataset "Data Potensi Desa/Kelurahan" advertises 267 rows and period_data 2024. Its preview exposes both `idkel` and `idkemendgari` (spelled exactly that way in the dataset), plus village/kelurahan, kecamatan, administrative city/regency, and province names.
+
+Two sample rows demonstrate that these are not interchangeable identifiers:
+- Pulau Tidung: `idkel=3101010001`, `idkemendgari=3101021002`; the latter matches the dotted PUM-style value `31.01.02.1002` shown on the DKI government Pulau Tidung profile when punctuation is removed.
+- Ragunan: `idkel=3171020002`, `idkemendgari=3174041004`, with parent labels Pasar Minggu, Jakarta Selatan, DKI Jakarta.
+
+This provides a concrete official DKI data-pair candidate for separating the legacy/BPS-style identifier from the Kemendagri identifier. It also explains why the Pulau Tidung values previously compared as a mismatch were not evidence of a failed current-code crosswalk: the Satu Data row explicitly carries both identifiers.
+
+However, this dataset is a 2024 Potensi Desa/Kelurahan statistical/administrative profile, not the consolidated legal code annex and not a boundary-coordinate artifact. The 267-row count alone does not establish 2026 currentness, uniqueness, completeness by administrative level, or legal effect. The entire XLSX/CSV/API response has not yet been downloaded, checksummed, or audited; only the public preview/sample rows were inspected.
+
+Official dataset:
+`https://satudata.jakarta.go.id/dataset/data-potensi-desakelurahan`
+
+### Revised code interpretation
+
+- Treat `idkel` and `idkemendgari` as distinct source fields; never overwrite one with the other.
+- Preserve both as strings and retain their original values.
+- Treat `idkemendgari` as a candidate Kemendagri/PUM crosswalk value, pending full-row and current codebook validation.
+- Keep BPS/statistical identifiers separate from PUM identifiers in every registry, CSV, API response, and GIS join.
+- For a join to DPMPTSP `KDEPUM`, test only against the verified `idkemendgari` candidate column, not `idkel`; still require source edition, uniqueness, parent hierarchy, and custodian semantics to pass.
+- Do not infer current 2026 administrative changes from the 2024 dataset.
+
+### Next read-only gates
+
+1. Retrieve the complete 267-row CSV/XLSX or documented API response from Satu Data Jakarta; preserve raw bytes and calculate SHA-256.
+2. Audit row count, nulls, duplicate `idkel`, duplicate `idkemendgari`, duplicate pairs, parent-label consistency, and code prefix/length patterns without normalizing away punctuation in the preserved source values.
+3. Compare the `idkemendgari` column against DPMPTSP layer 85 `KDEPUM` only through an approved, bounded, read-only attribute query; do not fetch geometry.
+4. Separately obtain the current consolidated Kemendagri codebook and any implementing DKI Perda/Gubernur Decrees issued under Perda 2/2026. The 2024 Satu Data export remains a crosswalk candidate, not final legal authority.
+5. Keep the DPMPTSP layer reference-only until source owner, edition, effective date, license, and code semantics are confirmed.
+
+No geometry was downloaded, no feature service was edited, no database schema or data was changed, and no deployment was performed.
