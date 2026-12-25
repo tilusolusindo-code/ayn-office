@@ -110,9 +110,12 @@ ORDER BY member_role.rolname,granted_role.rolname;
 SELECT
   pg_catalog.has_schema_privilege('ayn_staging_iam_agenda','ayn_office','USAGE') AS worker_schema_usage,
   pg_catalog.has_schema_privilege('ayn_staging_iam_agenda','ayn_office','CREATE') AS worker_schema_create,
-  pg_catalog.has_table_privilege('ayn_staging_iam_agenda','ayn_office.mandates','SELECT') AS worker_mandates_select,
-  pg_catalog.has_table_privilege('ayn_staging_iam_agenda','ayn_office.sessions','SELECT') AS worker_sessions_select,
-  pg_catalog.has_function_privilege('ayn_staging_iam_agenda','ayn_office.staging_actor()','EXECUTE') AS worker_staging_actor_execute;
+  CASE WHEN pg_catalog.to_regclass('ayn_office.mandates') IS NOT NULL
+    THEN pg_catalog.has_table_privilege('ayn_staging_iam_agenda','ayn_office.mandates','SELECT') END AS worker_mandates_select,
+  CASE WHEN pg_catalog.to_regclass('ayn_office.sessions') IS NOT NULL
+    THEN pg_catalog.has_table_privilege('ayn_staging_iam_agenda','ayn_office.sessions','SELECT') END AS worker_sessions_select,
+  CASE WHEN pg_catalog.to_regprocedure('ayn_office.staging_actor()') IS NOT NULL
+    THEN pg_catalog.has_function_privilege('ayn_staging_iam_agenda','ayn_office.staging_actor()','EXECUTE') END AS worker_staging_actor_execute;
 
 -- 8. Inspect function-level search_path configuration and hash primitives.
 SELECT p.oid::regprocedure AS function_signature,
@@ -163,9 +166,8 @@ SELECT tt.table_name,
        c.relforcerowsecurity,
        pg_catalog.obj_description(c.oid,'pg_class') AS table_comment
 FROM target_tables tt
-LEFT JOIN pg_catalog.pg_class c ON c.relname=tt.table_name
-LEFT JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace AND n.nspname='ayn_office'
-WHERE c.oid IS NULL OR n.oid IS NOT NULL
+LEFT JOIN pg_catalog.pg_namespace target_ns ON target_ns.nspname='ayn_office'
+LEFT JOIN pg_catalog.pg_class c ON c.relname=tt.table_name AND c.relnamespace=target_ns.oid
 ORDER BY tt.table_name;
 
 WITH target_tables(table_name) AS (
