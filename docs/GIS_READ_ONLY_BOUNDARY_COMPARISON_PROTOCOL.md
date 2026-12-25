@@ -556,3 +556,33 @@ Layer 85 remains a technically query-capable Jakarta polygon candidate with usef
 Next step: request from DPMPTSP the source dataset edition, legal basis, codebook release, license/terms, authoritative contact, and a sanctioned read-only count/statistics endpoint. If the endpoint is later queried successfully, record exact request parameters, UTC timestamp, raw response bytes, checksum, and service errors. Do not use bulk features or geometry as a workaround.
 
 No feature attributes or geometry were downloaded; no feature-service edit was performed; no database change, migration, or deployment occurred.
+
+
+## 21. DPMPTSP service-family comparison and count-query limitation — 2026-12-26
+
+A fresh public catalog inspection identifies multiple DPMPTSP-hosted administrative polygon services:
+- `Hosted/Batas_Administrasi_Kelurahan_DKI_Jakarta/FeatureServer/85`: layer 85, WKID 32748, fields include KDEPUM/KDCPUM/KDPKAB.
+- `Hosted/Batas_Admin_Kelurahan_max/FeatureServer/0`: export layer 0, WKID 4326, Jakarta-focused extent; catalog reports a very high maxRecordCount.
+- `Hosted/batas_administrasi_kelurahan_dki/FeatureServer/0`: another export layer 0, WKID 4326, with the same administrative code/name field family and GlobalID.
+
+All are hosted on the same DPMPTSP GIS domain. They are not independent corroborating custodians. Similar field aliases and extents do not prove that they share the same source edition, feature rows, legal basis, or update cycle.
+
+A further DPMPTSP layer, `ADMINISTRASI_AR_RW/FeatureServer/18`, exposes a richer schema with explicit BPS/PUM pairs (`KDEBPS` and `KDEPUM`; `KDCBPS` and `KDCPUM`), plus administrative type and parent-name fields. Its metadata says `Capabilities: Query`, while the operation list includes other service operations. It is a potentially useful code-semantics reference, but it is a RW-level layer and must not be mistaken for the kelurahan polygon dataset. Do not query or use RW features for this kelurahan identity audit.
+
+The public layer-85 metadata page confirms the polygon schema and advanced query support. However, the direct count-only REST URL inspection returned an access error through the available web inspection route. This does not establish that the ArcGIS server itself rejects count-only requests; it establishes only that this inspection path did not yield a usable JSON response. No count, distinct-code result, null count, or feature attributes are asserted.
+
+### Source-selection decision
+
+- Keep layer 85 as the primary **technical query candidate** for a future approved attribute-only audit because its schema is confirmed and query capabilities are advertised.
+- Keep the two 4326 export layers as same-custodian alternates only. Do not call them independent validation.
+- Keep ADMINISTRASI_AR_RW layer 18 as schema/semantics context only, not a kelurahan polygon source.
+- Do not rank any of these as an authoritative or legally approved boundary dataset until DPMPTSP confirms custodian role, source lineage, edition/effective date, license, update history, and official PUM code semantics.
+- Do not use the 10-million maxRecordCount or large extent as evidence of completeness or as permission to bulk download.
+
+Sources inspected:
+- Layer 85 catalog metadata: `https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hosted/Batas_Administrasi_Kelurahan_DKI_Jakarta/FeatureServer/layers`
+- Alternate 4326 export: `https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hosted/Batas_Admin_Kelurahan_max/FeatureServer/layers`
+- Second 4326 export: `https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hosted/batas_administrasi_kelurahan_dki/FeatureServer/layers`
+- RW-level schema context: `https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hosted/ADMINISTRASI_AR_RW/FeatureServer/18`
+
+No feature rows, geometry, or attachments were retrieved. No service edits, database writes, migrations, or deployments were performed.
