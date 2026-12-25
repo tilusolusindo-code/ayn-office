@@ -49,7 +49,7 @@ it('executes GIS registry and scope proposals through the staging role with repl
   const pg=new PGlite()
   const now=Math.floor(Date.now()/1000)
   const expiry=now+3600
-  const cookie='gis-fixture-session-token'
+  const cookie='a'.repeat(64) // Match opaqueToken(): 32 random bytes encoded as 64 lowercase hex characters
   const tokenHash=await hashToken(cookie)
   const dataset='10000000-0000-4000-8000-000000000001'
   const version='20000000-0000-4000-8000-000000000001'
