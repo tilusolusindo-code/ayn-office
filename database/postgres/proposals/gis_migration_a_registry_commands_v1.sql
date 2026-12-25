@@ -52,11 +52,11 @@ CREATE FUNCTION gis_lock_command_request(p_workspace_id text,p_request_id uuid)
 RETURNS void
 LANGUAGE sql
 SET search_path=pg_catalog
-AS $
+AS $$
   SELECT pg_catalog.pg_advisory_xact_lock(
     pg_catalog.hashtextextended('gis:req:'||p_workspace_id||':'||p_request_id::text,0)
   );
-$;
+$$;
 
 -- Dataset creation is idempotent by dataset_id. Metadata is immutable after insert.
 CREATE FUNCTION gis_create_dataset(
