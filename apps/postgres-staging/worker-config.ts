@@ -19,6 +19,7 @@ export function postgresStagingConfig(withOfficeAssets = false) {
   const pushSimulation = process.env.AYN_STAGING_PUSH_SIMULATION === 'true'
   const browserPush = process.env.AYN_STAGING_WEB_PUSH === 'true'
   const v33 = process.env.AYN_STAGING_V33 === 'true'
+  const passiveGateway = process.env.AYN_STAGING_PASSIVE_GATEWAY === 'true'
   const gisObservations = process.env.AYN_STAGING_GIS_OBSERVATIONS === 'true'
   const campaignLocationBinding = process.env.AYN_STAGING_CAMPAIGN_LOCATION_BINDING === 'true'
   if ((gisObservations||campaignLocationBinding)&&!v33) throw new Error('Operator GIS/Campaign writes require the explicit V3.3 staging profile')
@@ -62,6 +63,7 @@ export function postgresStagingConfig(withOfficeAssets = false) {
           AYN_PUSH_HYPERDRIVE:bindings.hyperdrive({id:pushId}),
         } : {}),
         ...(v33 ? {ENABLE_POSTGRES_STAGING_V33:bindings.text('true')} : {}),
+        ...(passiveGateway ? {ENABLE_PASSIVE_ARCHIVE_GATEWAY:bindings.text('true')} : {}),
         ...(gisObservations ? {ENABLE_POSTGRES_STAGING_GIS_OBSERVATIONS:bindings.text('true')} : {}),
         ...(campaignLocationBinding ? {ENABLE_POSTGRES_STAGING_CAMPAIGN_LOCATION_BINDING:bindings.text('true')} : {}),
         ...(google && googleCalendarId ? {

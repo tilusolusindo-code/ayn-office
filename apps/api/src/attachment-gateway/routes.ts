@@ -37,8 +37,9 @@ export function passiveArchiveRoutes(verify:AccessVerifier,database:(env:WorkerB
     const authorize=createMiddleware<GatewayEnv>(async(c,next)=>{
       for(const [k,v] of Object.entries(passiveHeaders))c.header(k,v)
       const url=new URL(c.req.url)
-      if(c.env.APP_MODE!=='development'||url.protocol!=='http:'
-        || !['localhost','127.0.0.1','[::1]'].includes(url.hostname))return c.json(missing,404)
+      const local=url.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(url.hostname)
+      const staged=c.env.ENABLE_PASSIVE_ARCHIVE_GATEWAY==='true'&&url.protocol==='https:'
+      if(c.env.APP_MODE!=='development'||!(local||staged))return c.json(missing,404)
       if(c.req.method==='POST'&&!sameOrigin(c))return c.json({error:{code:'forbidden'}},403)
       const access=await session(c),token=sessionId(c)
       if(!access||!token)return c.json({error:{code:'unauthorized'}},401)

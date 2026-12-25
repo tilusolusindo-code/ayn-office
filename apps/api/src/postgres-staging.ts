@@ -22,6 +22,7 @@ import {executiveBriefingRoutes} from './analytics/executive-briefing-routes'
 import {productionEnvironment, type PostgresProductionBindings} from './postgres-production-policy'
 import {HEALTH_PATH} from '@ayn/contracts'
 import {Hono} from 'hono'
+import type {Context} from 'hono'
 import type {ExecutionContext,ScheduledController} from '@cloudflare/workers-types'
 import {createAccessVerifier} from './access/identity'
 import {sessionId} from './access/auth'
@@ -228,14 +229,26 @@ export function createPostgresStaging(
       ?attachmentStore(env,storageFetch):undefined
     return postgresAttachments(scopedDatabase(env,mandate),[hash,identity.subject,identity.email,mandate],bucket)
   }))
-  if(profile==='development'&&localFeatures.passiveArchiveGateway===true)
-    app.route('/',passiveArchiveRoutes(requestIdentity,database,env=>
-      env.ATTACHMENT_PROVIDER==='supabase'&&env.SUPABASE_STORAGE_SECRET_KEY?attachmentStore(env,storageFetch):undefined))
-  else app.route('/',archiveRoutes(requestIdentity,(env,_identity,_hash,mandate,kind)=>{
-    const bucket=env.ATTACHMENT_PROVIDER==='supabase'&&env.SUPABASE_STORAGE_SECRET_KEY
-      ?attachmentStore(env,storageFetch):undefined
-    return postgresArchive(scopedDatabase(env,mandate),kind,bucket)
-  }))
+  const archiveBucket=(env:WorkerBindings)=>env.ATTACHMENT_PROVIDER==='supabase'&&env.SUPABASE_STORAGE_SECRET_KEY
+    ?attachmentStore(env,storageFetch):undefined
+  const legacyArchive=new Hono<{Bindings:WorkerBindings}>()
+  legacyArchive.route('/',archiveRoutes(requestIdentity,(env,_identity,_hash,mandate,kind)=>
+    postgresArchive(scopedDatabase(env,mandate),kind,archiveBucket(env))))
+  if(profile==='development'){
+    // Passive gateway: local flag, or the staging Worker binding. Production never reaches this branch.
+    const passiveArchive=new Hono<{Bindings:WorkerBindings}>()
+    passiveArchive.route('/',passiveArchiveRoutes(requestIdentity,database,archiveBucket))
+    const choose=(env:WorkerBindings)=>localFeatures.passiveArchiveGateway===true||env.ENABLE_PASSIVE_ARCHIVE_GATEWAY==='true'?passiveArchive:legacyArchive
+    const dispatch=async(c:Context<{Bindings:WorkerBindings}>)=>{
+      let ctx:Parameters<typeof legacyArchive.fetch>[2]
+      try{ctx=c.executionCtx}catch{ctx=undefined}
+      return choose(c.env).fetch(c.req.raw,c.env,ctx)
+    }
+    for(const base of ['/api/v1/secretariat/:mandateId/documents/:id/attachments','/api/v1/pora/:mandateId/events/:id/report/attachments']){
+      app.all(base,dispatch)
+      app.all(base+'/*',dispatch)
+    }
+  } else app.route('/',legacyArchive)
   app.route('/',cmsRoutes(requestIdentity,(env,_identity,_hash,mandate)=>postgresCms(scopedDatabase(env,mandate))))
   app.route('/',commerceDemoRoutes(requestIdentity,(env,_identity,_hash,mandate)=>postgresCommerce(scopedDatabase(env,mandate))))
   app.route('/',pushDemoRoutes(requestIdentity,env=>postgresPushRepository(scopedDatabase(env))))

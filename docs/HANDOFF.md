@@ -1471,3 +1471,9 @@ Preview ini tidak menganggap pekerjaan lokal tersebut sudah terintegrasi.
   data sintetis. Belum mengganti staging, belum merge ke main, dan
   belum ada deployment production. Tunggu persetujuan desain/versi
   dan persetujuan production yang eksplisit setelah gerbang lain lulus.
+
+## 2026-12-25 — Gateway lampiran pasif dipasang di staging (kode f853b12)
+- Migrasi 0056 dan 0057 diterapkan ke staging (`ayn_0056_passive_archive_gateway`, `ayn_0057_passive_archive_hold_reseal`). Izin runtime diperiksa: fungsi gateway EXECUTE hanya untuk `ayn_staging_iam_agenda` (scope helper tidak), tabel `passive_archive_*` RLS aktif tanpa SELECT untuk runtime/anon/authenticated. PASS.
+- Saklar per-request: binding `ENABLE_PASSIVE_ARCHIVE_GATEWAY=true` (build env `AYN_STAGING_PASSIVE_GATEWAY`). Hanya profil development; penjaga rute kini menerima https hanya bila binding aktif dan APP_MODE=development. Production tidak pernah memasang gateway. Tes: `tests/unit/passive-gateway-staging-switch.test.ts`. Unit penuh 156 lulus (satu kali gagal acak pada run pertama, run ulang bersih; berkas gagal tidak sempat diidentifikasi).
+- Lampiran TXT lama (tabel `archive_attachments`) tidak muncul di daftar gateway; data uji saja, tidak ada data nyata.
+- Belum dibuktikan di staging: unggah, pratinjau, legal hold, reseal lewat HP. Operator drill, IAM operator, dan verifikasi backup Storage masih kurang, jadi V1-29 tidak dinaikkan. Skor 61/85, production NO-GO.
