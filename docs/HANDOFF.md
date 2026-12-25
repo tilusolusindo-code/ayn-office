@@ -86,6 +86,13 @@ Pemilik menguji lewat Android (mode gelap): navigasi Menu, Sekretariat (register
 
 Pemilik (Android, Worker `fc296307`): unggah dan unduh lampiran TXT di Sekretariat lulus (nomor 5 UAT HP); satu lampiran "1/8" tampil di dokumen final. Pemilih file Android hanya menawarkan .txt sehingga penolakan non-TXT terjadi di pemilih; penolakan di aplikasi (file lebih dari 64 KiB) belum diuji. Temuan UX: "Simpan versi baru" berhasil (versi naik) tetapi tanpa tanda terlihat, sehingga pemilik mengira gagal dan menyimpan berulang (versi 6, 7); dokumen tetap Draf sampai "Finalisasi dokumen". Perbaikan: pesan status di Detail dokumen setelah simpan dan finalisasi (`documents-panel.tsx`, `desk-admin.css`); tes e2e secretariat menambah asersi dan gagal tanpa perbaikan. V1-29 tetap Parsial. 61/85; production NO-GO.
 
+## Worker 951b0bf1 dan hasil UAT HP Android 25 Desember · 25 Desember 2026
+
+- **Staging:** versi `951b0bf1-27a0-4eeb-82f2-50c50b46cc39` (sumber `4218b87`) aktif 100% sejak 25 Des 10.35 WIB (deployment `b3f527e9-5157-4afc-8613-1f933404b30d`); sebelumnya `fc296307`. Urutan rollback: `fc296307`, `0adaf1de`, `5aeae2a4`, `6aa7d1a1`, dan seterusnya. Binding diperiksa lengkap sebelum pengalihan.
+- **Hasil pemilik (Android, mode gelap), PASS:** (1) pesan "Versi baru tersimpan sebagai draf" muncul setelah Simpan versi baru; (2) finalisasi dokumen menampilkan pesan final dan Unduh PDF berfungsi; (3) penanda hari ini di Agenda berupa lingkaran rapi.
+- **NOT TESTED:** penolakan file TXT lebih dari 64 KiB di aplikasi (opsional; pemilik meminta dianggap lulus, tetapi tidak diuji sehingga dicatat belum teruji). iPhone, tanggal/keyboard iPhone, uji Excel di HP, retensi dan rollback lampiran runtime.
+- **Skor:** V1-24 dan V1-29 tetap Parsial (iPhone dan retensi belum ada). 61/85; production NO-GO.
+
 ## Migrasi staging diterapkan sampai 0054 · 23 Desember 2026
 
 Atas izin eksplisit pemilik ("Ya terapkan semuanya migrasi ke stagging", 14.31 WIB). Proyek Supabase staging `nscbitmsewmixfcojaka`, lewat `apply_migration`, satu per satu, berhenti pada kegagalan pertama (tidak ada yang gagal).
