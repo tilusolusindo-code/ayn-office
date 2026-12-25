@@ -29,13 +29,25 @@ it('executes GIS registry and scope proposals through the staging role with repl
       'database/postgres/0009_staging_iam_agenda_role.sql',
       'database/postgres/0011_staging_delegation_role.sql',
       'database/postgres/0022_staging_request_scope.sql',
-    ]) await pg.exec(await sqlFile(migration))
+    ]) {
+      try {
+        await pg.exec(await sqlFile(migration))
+      } catch (error) {
+        throw new Error(`Failed applying fixture migration ${migration}: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    }
 
     for(const proposal of [
       'database/postgres/proposals/gis_migration_a_registry_v2.sql',
       'database/postgres/proposals/gis_migration_a_registry_commands_v1.sql',
       'database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql',
-    ]) await pg.exec(await sqlFile(proposal))
+    ]) {
+      try {
+        await pg.exec(await sqlFile(proposal))
+      } catch (error) {
+        throw new Error(`Failed applying GIS proposal ${proposal}: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    }
 
     await pg.exec(
       "INSERT INTO ayn_office.workspaces(id,name) VALUES ('w','GIS synthetic workspace');"+
