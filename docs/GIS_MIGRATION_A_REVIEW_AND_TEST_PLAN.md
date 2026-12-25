@@ -179,3 +179,13 @@ Two proposal files were revised/added:
 7. No PostgreSQL disposable test environment has been run from this workspace. The drafts remain unverified SQL proposals.
 
 No staging SQL has been executed. No feature flag, deployment, or production setting has been changed.
+
+
+## Branch/PR checkpoint after proposal updates (2026-12-25)
+
+GitHub compare reports `feat/gis-01-jakarta-foundation` is 142 commits ahead of `main`, 0 behind at this checkpoint. PR #63 remains OPEN and DRAFT. This is materially different from the earlier handoff's 9-commit estimate; use the current compare result, not the stale count. The compare includes substantial non-GIS changes already present on this branch, so do not merge PR #63 solely because the GIS proposal files are ready. Review the full PR diff and establish the intended release boundary first.
+
+Current GIS proposal status:
+- Registry V2, lifecycle command draft, and scope command draft are present.
+- They remain non-numbered proposals.
+- No database execution, deployment, feature-flag change, or production change has occurred.
