@@ -119,7 +119,6 @@ BEGIN
   WHERE e.workspace_id=p_workspace_id AND e.event_id=p_grant_event_id AND e.action='granted'
   FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Scope grant not found' USING ERRCODE='P0002'; END IF;
-  IF NOT FOUND THEN RAISE EXCEPTION 'Scope grant not found' USING ERRCODE='P0002'; END IF;
 
   IF EXISTS (SELECT 1 FROM ayn_office.gis_mandate_dataset_scope_events e
     WHERE e.workspace_id=p_workspace_id AND e.action='revoked' AND e.grant_event_id=p_grant_event_id) THEN
