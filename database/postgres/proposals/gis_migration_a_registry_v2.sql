@@ -112,6 +112,9 @@ CREATE TABLE gis_mandate_dataset_scope_events (
   CHECK ((action='granted' AND grant_event_id IS NULL)
       OR (action='revoked' AND grant_event_id IS NOT NULL))
 );
+CREATE UNIQUE INDEX gis_scope_single_revoke_uq
+  ON gis_mandate_dataset_scope_events(workspace_id,grant_event_id)
+  WHERE action='revoked';
 
 -- No geometry storage is introduced by this proposal.
 
@@ -167,7 +170,8 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, ayn_office, pg_temp
-AS $$1 boolean := false;
+AS $
+DECLARE actor_found boolean := false;
 BEGIN
   IF TG_TABLE_NAME='gis_datasets' THEN
     PERFORM ayn_office.gis_assert_mandate_workspace(NEW.workspace_id,NEW.created_by_mandate_id);
