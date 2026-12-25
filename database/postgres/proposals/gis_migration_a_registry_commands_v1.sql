@@ -48,6 +48,54 @@ $$;
 
 -- Serialize one request UUID across all GIS command families in a workspace.
 -- Hash collisions only cause extra serialization; they do not weaken uniqueness.
+-- Scope commands must lock actor + target mandate rows in a stable global order.
+-- Unlike gis_require_registry_actor(), this helper does not lock the actor first.
+CREATE FUNCTION gis_require_registry_actor_pair(p_workspace_id text,p_target_mandate_id text)
+RETURNS TABLE(mandate_id text,actor_subject text)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path=pg_catalog,ayn_office,pg_temp
+AS $
+DECLARE candidate record; locked_count integer;
+BEGIN
+  IF p_target_mandate_id IS NULL THEN
+    RAISE EXCEPTION 'GIS target mandate required' USING ERRCODE='22023';
+  END IF;
+  SELECT a.id,a.subject INTO candidate
+  FROM ayn_office.staging_actor(true) a
+  WHERE a.workspace_id=p_workspace_id
+    AND a.role IN ('owner','assistant')
+    AND a.event_id IS NULL AND a.division_id IS NULL;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'GIS registry access denied' USING ERRCODE='42501';
+  END IF;
+
+  -- One ordered lock set prevents reciprocal grant cycles (A->B and B->A).
+  PERFORM m.id FROM ayn_office.mandates m
+  WHERE m.workspace_id=p_workspace_id
+    AND m.id IN (candidate.id,p_target_mandate_id)
+  ORDER BY m.id
+  FOR UPDATE;
+  GET DIAGNOSTICS locked_count = ROW_COUNT;
+  IF locked_count <> CASE WHEN candidate.id=p_target_mandate_id THEN 1 ELSE 2 END THEN
+    RAISE EXCEPTION 'GIS target mandate unavailable' USING ERRCODE='42501';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM ayn_office.staging_actor(true) a
+    WHERE a.id=candidate.id AND a.subject=candidate.subject
+      AND a.workspace_id=p_workspace_id
+      AND a.role IN ('owner','assistant')
+      AND a.event_id IS NULL AND a.division_id IS NULL
+  ) THEN
+    RAISE EXCEPTION 'GIS registry access denied' USING ERRCODE='42501';
+  END IF;
+  mandate_id:=candidate.id;
+  actor_subject:=candidate.subject;
+  RETURN NEXT;
+END;
+$;
+
 CREATE FUNCTION gis_lock_command_request(p_workspace_id text,p_request_id uuid)
 RETURNS void
 LANGUAGE sql
@@ -341,7 +389,7 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION gis_lock_command_request(text,uuid), gis_require_registry_actor(text),
+REVOKE ALL ON FUNCTION gis_lock_command_request(text,uuid), gis_require_registry_actor(text), gis_require_registry_actor_pair(text,text),
   gis_create_dataset(text,uuid,text,text,text,text),
   gis_submit_dataset_version(text,uuid,uuid,uuid,text,date,date,date,text,text,integer,text,text,text,text,text,text,integer,text,text),
   gis_decide_dataset_version(text,uuid,uuid,uuid,text,text,jsonb),
