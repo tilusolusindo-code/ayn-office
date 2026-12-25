@@ -316,3 +316,18 @@ The expected count check (44/267) is necessary but not sufficient. Exact code ro
 ### Next action
 
 Obtain the complete detailed annex for the base 2138 decision (including DKI Jakarta's kecamatan and kelurahan code rows) directly from Kemendagri/JDIH or a custodian-authenticated export. Then compare it against DPMPTSP layer 85's PUM code fields using exact code strings, and report missing, duplicate, unexpected, and parent-mismatch records. Continue to prohibit geometry download/import and database changes until source licensing and custodian approval are documented.
+
+
+### Correction to the annex retrieval note (2026-12-26)
+
+The BPK legal-record page separately lists the base decision PDF and a distinct file titled `Lampiran-Kepmen 300.2.2-2138 Tahun 2025.pdf`. The annex is therefore available as a separate official document link; the earlier statement that the retrieved 15-page main decision PDF did not expose the detailed annex must not be interpreted as saying that no annex exists.
+
+The annex preview page was reachable, but its page content did not load through the available inspection route, and the direct PDF download could not be retrieved in this session. Consequently, the detailed DKI Jakarta kecamatan/kelurahan code rows have still **not** been read or verified. The correct next step is to retrieve and inspect that separate annex, not to infer that the annex lacks the data.
+
+Official annex preview:
+`https://peraturan.bpk.go.id/Read/384753/Lampiran-Kepmen%20300.2.2-2138%20Tahun%202025.pdf`
+
+Official annex download:
+`https://peraturan.bpk.go.id/Download/384753/Lampiran-Kepmen%20300.2.2-2138%20Tahun%202025.pdf`
+
+All provisional 44/267 count references remain secondary cross-check targets until the actual annex tables are inspected.
