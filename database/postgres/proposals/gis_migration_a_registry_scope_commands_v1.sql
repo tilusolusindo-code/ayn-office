@@ -20,7 +20,7 @@ AS $$
 DECLARE actor record; target_subject text; prior ayn_office.gis_mandate_dataset_scope_events%ROWTYPE;
   new_event uuid:=p_event_id;
 BEGIN
-  SELECT * INTO actor FROM ayn_office.gis_require_registry_actor(p_workspace_id);
+  SELECT * INTO actor FROM ayn_office.gis_require_registry_actor_pair(p_workspace_id,p_target_mandate_id);
   IF p_event_id IS NULL OR p_request_id IS NULL OR p_target_mandate_id IS NULL
      OR p_dataset_id IS NULL OR p_version_id IS NULL
      OR p_reason_code IS NULL OR length(btrim(p_reason_code)) NOT BETWEEN 1 AND 80 THEN
@@ -42,10 +42,8 @@ BEGIN
     RAISE EXCEPTION 'Request ID already used with different payload' USING ERRCODE='23505';
   END IF;
 
-  -- Lock target mandate against concurrent revocation, then recheck it is active.
-  SELECT m.subject INTO target_subject FROM ayn_office.mandates m
-  WHERE m.id=p_target_mandate_id AND m.workspace_id=p_workspace_id FOR UPDATE;
-  IF NOT FOUND OR NOT EXISTS (
+  -- Both mandate rows are already locked in sorted ID order.
+  IF NOT EXISTS (
     SELECT 1 FROM ayn_office.active_mandates m
     WHERE m.id=p_target_mandate_id AND m.workspace_id=p_workspace_id
   ) THEN
@@ -93,7 +91,12 @@ AS $$
 DECLARE actor record; grant_row ayn_office.gis_mandate_dataset_scope_events%ROWTYPE;
   prior ayn_office.gis_mandate_dataset_scope_events%ROWTYPE; new_event uuid:=p_event_id;
 BEGIN
-  SELECT * INTO actor FROM ayn_office.gis_require_registry_actor(p_workspace_id);
+  -- Read target mandate identity first; the ordered pair helper takes row locks.
+  SELECT * INTO grant_row FROM ayn_office.gis_mandate_dataset_scope_events e
+  WHERE e.workspace_id=p_workspace_id AND e.event_id=p_grant_event_id AND e.action='granted';
+  IF NOT FOUND THEN RAISE EXCEPTION 'Scope grant not found' USING ERRCODE='P0002'; END IF;
+
+  SELECT * INTO actor FROM ayn_office.gis_require_registry_actor_pair(p_workspace_id,grant_row.target_mandate_id);
   IF p_event_id IS NULL OR p_request_id IS NULL OR p_grant_event_id IS NULL
      OR p_reason_code IS NULL OR length(btrim(p_reason_code)) NOT BETWEEN 1 AND 80 THEN
     RAISE EXCEPTION 'Invalid GIS scope revoke' USING ERRCODE='22023';
@@ -115,6 +118,7 @@ BEGIN
   SELECT * INTO grant_row FROM ayn_office.gis_mandate_dataset_scope_events e
   WHERE e.workspace_id=p_workspace_id AND e.event_id=p_grant_event_id AND e.action='granted'
   FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Scope grant not found' USING ERRCODE='P0002'; END IF;
   IF NOT FOUND THEN RAISE EXCEPTION 'Scope grant not found' USING ERRCODE='P0002'; END IF;
 
   IF EXISTS (SELECT 1 FROM ayn_office.gis_mandate_dataset_scope_events e
