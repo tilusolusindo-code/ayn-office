@@ -159,3 +159,23 @@ All commands derive actor identity from `staging_actor(true)`, require an unscop
 6. Add disposable PostgreSQL 17.12 tests for replay conflict, concurrent decisions/archive, mandate revoke races, cross-workspace targets, role scope, RLS and rollback.
 
 No SQL proposal has been executed. The command draft is not approved for staging, and route flags remain unchanged.
+
+
+## Lifecycle hardening + scope command checkpoint (2026-12-25)
+
+Two proposal files were revised/added:
+- `database/postgres/proposals/gis_migration_a_registry_v2.sql` — decision records now include explicit `decision_no` and canonical `request_payload`; a per-version unique decision sequence index prevents duplicate sequence numbers; insert guard uses an explicit boolean rather than reading an unassigned PL/pgSQL record.
+- `database/postgres/proposals/gis_migration_a_registry_commands_v1.sql` — actor helper now locks the selected mandate row and revalidates `staging_actor(true)` after lock; submission replay compares all supplied immutable version fields; decisions use explicit sequence number rather than timestamp/UUID ordering.
+- `database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql` — draft append-only grant/revoke commands, limited to `all_features`; feature allowlists remain disabled pending validated feature-code inventory.
+
+### Important unresolved blockers discovered during review
+
+1. The current V2 decision CHECK constraint permits only submitted sequence 1 and a single terminal decision sequence 2. The `returned` action is currently treated as terminal in command logic. If the intended lifecycle requires resubmitting the same version after return, the schema/command design must be expanded; current draft instead requires a new immutable version for corrections.
+2. The decision command draft must persist and compare the exact request payload for every action. Verify that request replay behavior is identical for every function and concurrent duplicate requests serialize cleanly.
+3. The current scope command has an unused `p_event_id` input and must be simplified or tied to a meaningful caller request/event contract before use.
+4. Scope grant locks the target mandate before dataset/version, while the registry actor helper locks the caller mandate first. This is a lock-order inconsistency; establish one global lock order and test deadlock scenarios before accepting these functions.
+5. Revoke must serialize concurrent revocations and verify the grant belongs to the same workspace; the append-only unique request constraint alone does not guarantee one revoke per grant.
+6. `gis_registry_insert_guard` and the `gis_assert_*` helpers are SECURITY DEFINER. Their owner, nested EXECUTE privileges, effective role membership, and direct-insert restrictions require exact ACL verification.
+7. No PostgreSQL disposable test environment has been run from this workspace. The drafts remain unverified SQL proposals.
+
+No staging SQL has been executed. No feature flag, deployment, or production setting has been changed.
