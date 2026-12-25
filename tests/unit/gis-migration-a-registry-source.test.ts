@@ -120,3 +120,30 @@ it('documents the existing IAM workspace-before-mandate mutation lock order', as
   expect(pair.indexOf('WHERE m.id=locked_mandate_id')).toBeLessThan(pair.indexOf('FOR UPDATE',pair.indexOf('WHERE m.id=locked_mandate_id')))
   expect(pair).toContain('workspaces')
 })
+
+it('locks the workspace before the actor mandate and revalidates after waiting', async () => {
+  const commands = await readSql('database/postgres/proposals/gis_migration_a_registry_commands_v1.sql')
+  const helper = functionBody(commands, 'gis_require_registry_actor')
+  const workspaceLock = helper.indexOf('FROM ayn_office.workspaces w')
+  const mandateLock = helper.indexOf('FROM ayn_office.mandates m')
+  const finalActorCheck = helper.lastIndexOf('FROM ayn_office.staging_actor(true) a')
+  expect(workspaceLock).toBeGreaterThanOrEqual(0)
+  expect(mandateLock).toBeGreaterThan(workspaceLock)
+  expect(finalActorCheck).toBeGreaterThan(mandateLock)
+  expect(helper).toMatch(/FROM ayn_office\.workspaces w[\\s\\S]*?FOR UPDATE;/)
+  expect(helper).toMatch(/FROM ayn_office\.mandates m[\\s\\S]*?FOR UPDATE;/)
+})
+
+it.each([
+  'gis_create_dataset',
+  'gis_submit_dataset_version',
+  'gis_decide_dataset_version',
+  'gis_archive_dataset',
+])('obtains the workspace/actor lock before the request lock in %s', async (name) => {
+  const commands = await readSql('database/postgres/proposals/gis_migration_a_registry_commands_v1.sql')
+  const body = functionBody(commands, name)
+  const actor = body.indexOf('gis_require_registry_actor(p_workspace_id)')
+  const request = body.indexOf('gis_lock_command_request(p_workspace_id,p_request_id)')
+  expect(actor).toBeGreaterThanOrEqual(0)
+  expect(request).toBeGreaterThan(actor)
+})
