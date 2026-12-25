@@ -108,13 +108,18 @@ WHERE member_role.rolname='ayn_staging_iam_agenda'
 ORDER BY member_role.rolname,granted_role.rolname;
 
 SELECT
-  pg_catalog.has_schema_privilege('ayn_staging_iam_agenda','ayn_office','USAGE') AS worker_schema_usage,
-  pg_catalog.has_schema_privilege('ayn_staging_iam_agenda','ayn_office','CREATE') AS worker_schema_create,
-  CASE WHEN pg_catalog.to_regclass('ayn_office.mandates') IS NOT NULL
+  CASE WHEN EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='ayn_staging_iam_agenda')
+    THEN pg_catalog.has_schema_privilege('ayn_staging_iam_agenda','ayn_office','USAGE') END AS worker_schema_usage,
+  CASE WHEN EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='ayn_staging_iam_agenda')
+    THEN pg_catalog.has_schema_privilege('ayn_staging_iam_agenda','ayn_office','CREATE') END AS worker_schema_create,
+  CASE WHEN EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='ayn_staging_iam_agenda')
+         AND pg_catalog.to_regclass('ayn_office.mandates') IS NOT NULL
     THEN pg_catalog.has_table_privilege('ayn_staging_iam_agenda','ayn_office.mandates','SELECT') END AS worker_mandates_select,
-  CASE WHEN pg_catalog.to_regclass('ayn_office.sessions') IS NOT NULL
+  CASE WHEN EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='ayn_staging_iam_agenda')
+         AND pg_catalog.to_regclass('ayn_office.sessions') IS NOT NULL
     THEN pg_catalog.has_table_privilege('ayn_staging_iam_agenda','ayn_office.sessions','SELECT') END AS worker_sessions_select,
-  CASE WHEN pg_catalog.to_regprocedure('ayn_office.staging_actor()') IS NOT NULL
+  CASE WHEN EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='ayn_staging_iam_agenda')
+         AND pg_catalog.to_regprocedure('ayn_office.staging_actor()') IS NOT NULL
     THEN pg_catalog.has_function_privilege('ayn_staging_iam_agenda','ayn_office.staging_actor()','EXECUTE') END AS worker_staging_actor_execute;
 
 -- 8. Inspect function-level search_path configuration and hash primitives.
