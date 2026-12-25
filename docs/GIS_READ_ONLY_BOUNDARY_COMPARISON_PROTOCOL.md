@@ -331,3 +331,27 @@ Official annex download:
 `https://peraturan.bpk.go.id/Download/384753/Lampiran-Kepmen%20300.2.2-2138%20Tahun%202025.pdf`
 
 All provisional 44/267 count references remain secondary cross-check targets until the actual annex tables are inspected.
+
+
+## 15. Official DKI aggregate counts verified from the 2025 annex — 2026-12-26
+
+The complete 2025 decision annex was located in a publicly accessible copy of the signed Kepmendagri 300.2.2-2138 Tahun 2025 PDF. Its Lampiran A province summary explicitly lists DKI Jakarta (province code `31`) with:
+- 1 kabupaten;
+- 5 kota;
+- 44 kecamatan;
+- 267 kelurahan;
+- 0 desa.
+
+This verifies the **aggregate** counts 44 kecamatan and 267 kelurahan against the official decision annex. The same annex's DKI section under Lampiran B lists the six administrative second-level units: Kabupaten Administrasi Kepulauan Seribu and Kota Administrasi Jakarta Pusat, Utara, Barat, Selatan, and Timur.
+
+The official decision text states that Lampiran B contains kabupaten/kota details and Lampiran C contains kecamatan code details. In the accessible annex copy inspected, the detailed Lampiran B and C sections appear to enumerate other provinces but do not provide a usable detailed DKI kecamatan/kelurahan code table. A text search for DKI code prefix `31.71` did not locate any DKI kecamatan code rows. Do not claim that all 44 kecamatan names/codes or 267 kelurahan names/codes have been extracted from this annex.
+
+The separate June 2025 Kepmendagri 300.2.2-2430 amendment concerns the agreed transfer of four islands between Aceh and North Sumatra. It does not change DKI's aggregate rows in Lampiran A. Continue to use 2138/2025 as the DKI aggregate baseline, with 2430/2025 recorded as the later amendment to the national decision.
+
+### Evidence and interpretation
+
+- Primary signed decision/annex copy: `https://data.blitarkab.go.id/public/assets/upload/pdf/regulasi/Keputusan_Menteri_Dalam_Negeri_Nomor_300.2.2-2138_Tahun_2025.pdf`
+- Official BPK legal record and separate annex listing: `https://peraturan.bpk.go.id/Details/322942/keputusan-mendagri-no-nomor-30022-2138-tahun`
+- Amendment legal record: `https://peraturan.bpk.go.id/Details/322912/keputusan-mendagri-no-30022-2430-tahun-2025`
+
+The aggregate baseline is now **officially verified**; the complete DKI hierarchy codebook is still **not** verified. The count is a dataset acceptance check, not a substitute for row-level codes, parent-child validation, source licensing, or geometry provenance.
