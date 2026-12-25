@@ -46,6 +46,18 @@ BEGIN
 END;
 $$;
 
+-- Serialize one request UUID across all GIS command families in a workspace.
+-- Hash collisions only cause extra serialization; they do not weaken uniqueness.
+CREATE FUNCTION gis_lock_command_request(p_workspace_id text,p_request_id uuid)
+RETURNS void
+LANGUAGE sql
+SET search_path=pg_catalog
+AS $
+  SELECT pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('gis:req:'||p_workspace_id||':'||p_request_id::text,0)
+  );
+$;
+
 -- Dataset creation is idempotent by dataset_id. Metadata is immutable after insert.
 CREATE FUNCTION gis_create_dataset(
   p_workspace_id text,
@@ -67,6 +79,10 @@ BEGIN
     RAISE EXCEPTION 'Invalid GIS dataset metadata' USING ERRCODE='22023';
   END IF;
 
+  -- A missing row cannot be row-locked; serialize the natural dataset key first.
+  PERFORM pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('gis:dataset:'||p_workspace_id||':'||p_dataset_id::text,0)
+  );
   SELECT * INTO existing FROM ayn_office.gis_datasets d
   WHERE d.workspace_id=p_workspace_id AND d.dataset_id=p_dataset_id
   FOR UPDATE;
@@ -124,6 +140,7 @@ BEGIN
     RAISE EXCEPTION 'Request and version IDs are required' USING ERRCODE='22023';
   END IF;
 
+  PERFORM ayn_office.gis_lock_command_request(p_workspace_id,p_request_id);
   SELECT * INTO prior FROM ayn_office.gis_dataset_decisions d
   WHERE d.workspace_id=p_workspace_id AND d.request_id=p_request_id;
   IF FOUND THEN
@@ -219,6 +236,7 @@ BEGIN
     RAISE EXCEPTION 'Invalid GIS decision payload' USING ERRCODE='22023';
   END IF;
 
+  PERFORM ayn_office.gis_lock_command_request(p_workspace_id,p_request_id);
   SELECT * INTO prior FROM ayn_office.gis_dataset_decisions d
   WHERE d.workspace_id=p_workspace_id AND d.request_id=p_request_id;
   IF FOUND THEN
@@ -291,6 +309,7 @@ BEGIN
   IF p_request_id IS NULL OR p_reason_code IS NULL OR length(btrim(p_reason_code)) NOT BETWEEN 1 AND 80 THEN
     RAISE EXCEPTION 'Invalid archive request' USING ERRCODE='22023';
   END IF;
+  PERFORM ayn_office.gis_lock_command_request(p_workspace_id,p_request_id);
   SELECT * INTO prior FROM ayn_office.gis_dataset_decisions d
   WHERE d.workspace_id=p_workspace_id AND d.request_id=p_request_id;
   IF FOUND THEN
@@ -322,7 +341,7 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION gis_require_registry_actor(text),
+REVOKE ALL ON FUNCTION gis_lock_command_request(text,uuid), gis_require_registry_actor(text),
   gis_create_dataset(text,uuid,text,text,text,text),
   gis_submit_dataset_version(text,uuid,uuid,uuid,text,date,date,date,text,text,integer,text,text,text,text,text,text,integer,text,text),
   gis_decide_dataset_version(text,uuid,uuid,uuid,text,text,jsonb),
