@@ -1484,3 +1484,9 @@ Preview ini tidak menganggap pekerjaan lokal tersebut sudah terintegrasi.
 - NOT TESTED: TXT > 64 KiB, reseal (tombol hanya muncul saat salinan rusak), iPhone, operator drill, IAM operator, verifikasi backup Storage.
 - File uji masih berstatus legal hold. Lampiran TXT lama (tabel lama) tidak tampil di gateway. V1-29 tidak dinaikkan; skor 61/85, production NO-GO.
 - 2026-12-25: verifikasi cadangan Storage (dokumentasi Supabase): cadangan DB tidak mencakup objek Storage dan paket Free tanpa cadangan harian. Rekonsiliasi SQL baca-saja bucket vs tabel gateway cocok (2 objek, 1 baris). Risiko cadangan Storage tetap terbuka; V1-29 tidak dinaikkan. 61/85, production NO-GO.
+
+## 2026-12-25 — Rotasi kunci secret Supabase (staging)
+- Kunci Storage baru dipasang sebagai secret Worker lewat `wrangler versions secret put` (versi `6945d47c-4b6f-40cb-9806-548894724d6b`, kode identik dengan v8, 13 binding terverifikasi), deployment `edb1168f-7376-4677-8d82-ff11093e77f8` 100%.
+- Bukti: pratinjau (baca Storage) dan penulisan karantina (tulis Storage) berhasil dengan kunci baru pada 17.58-17.59 WIB; audit dan objek bucket cocok. Penulisan sealed dengan kunci baru belum terlihat langsung (unggahan uji diblokir `unsafe_text` sebelum segel; gateway berfungsi sesuai kebijakan).
+- Kedua kunci lama dilaporkan dihapus oleh pemilik (18.01 WIB). Pernyataan pemilik; saya tidak dapat melihat daftar kunci dari sini. Rollback ke `c0d67530` tidak lagi aman karena membawa kunci lama (sudah tidak berlaku).
+- Syarat rotasi untuk data nyata/production terpenuhi pada staging; production tetap NO-GO. Skor 61/85.
