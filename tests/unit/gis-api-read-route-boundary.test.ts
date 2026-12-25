@@ -132,3 +132,18 @@ it('keeps campaign area coverage and catalog binding distinct from official geog
   expect(semantics).toContain('North/south catalog buckets are never presented as official DKI administrative regions')
   expect(semantics).toContain('not a verified visit count')
 })
+
+
+it('documents that campaign historical reconciliation does not snapshot geographic attribution', async () => {
+  const reconciliation = await readSource('apps/api/src/campaign/postgres-campaign-reconciliation.ts')
+  const sourceLinks = await readSource('apps/api/src/campaign/postgres-campaign-source-links.ts')
+  const coverage = await readSource('apps/api/src/campaign/postgres-campaign-area-coverage.ts')
+  const audit = await readSource('docs/GIS_HISTORICAL_LOCATION_EVIDENCE_AUDIT.md')
+  expect(reconciliation).toContain('statement_timestamp() AS observed_at')
+  expect(sourceLinks).toContain("'linked_at',l.recorded_at")
+  expect(sourceLinks).toContain("provenance:'explicit_operational_association'")
+  expect(coverage).toContain('g.synthetic_location_id AS location_id')
+  expect(coverage).toContain('current_mutable_agenda_location_not_historical_proof')
+  expect(audit).toContain('does not snapshot the Agenda row\'s location')
+  expect(audit).toContain('old attribution remains unchanged in historical mode')
+})
