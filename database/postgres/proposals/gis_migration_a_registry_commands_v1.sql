@@ -56,7 +56,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path=pg_catalog,ayn_office,pg_temp
 AS $$
-DECLARE candidate record; locked_count integer;
+DECLARE candidate record; locked_count integer:=0; locked_mandate_id text;
 BEGIN
   IF p_target_mandate_id IS NULL THEN
     RAISE EXCEPTION 'GIS target mandate required' USING ERRCODE='22023';
@@ -70,13 +70,19 @@ BEGIN
     RAISE EXCEPTION 'GIS registry access denied' USING ERRCODE='42501';
   END IF;
 
-  -- One ordered lock set prevents reciprocal grant cycles (A->B and B->A).
-  PERFORM m.id FROM ayn_office.mandates m
-  WHERE m.workspace_id=p_workspace_id
-    AND m.id IN (candidate.id,p_target_mandate_id)
-  ORDER BY m.id
-  FOR UPDATE;
-  GET DIAGNOSTICS locked_count = ROW_COUNT;
+  -- Acquire one row lock at a time in a stable order. A sorted SELECT ... FOR UPDATE
+  -- can be reordered after waiting at READ COMMITTED; the explicit loop avoids that ambiguity.
+  FOR locked_mandate_id IN
+    SELECT m.id FROM ayn_office.mandates m
+    WHERE m.workspace_id=p_workspace_id
+      AND m.id IN (candidate.id,p_target_mandate_id)
+    ORDER BY m.id
+  LOOP
+    PERFORM 1 FROM ayn_office.mandates m
+    WHERE m.id=locked_mandate_id AND m.workspace_id=p_workspace_id
+    FOR UPDATE;
+    IF FOUND THEN locked_count:=locked_count+1; END IF;
+  END LOOP;
   IF locked_count <> CASE WHEN candidate.id=p_target_mandate_id THEN 1 ELSE 2 END THEN
     RAISE EXCEPTION 'GIS target mandate unavailable' USING ERRCODE='42501';
   END IF;
