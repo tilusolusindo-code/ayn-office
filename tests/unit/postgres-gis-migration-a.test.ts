@@ -109,10 +109,10 @@ it('executes GIS registry and scope proposals through the staging role with repl
       throw new Error(`GIS test query failed: ${sql} | params=${JSON.stringify(params)} | cause=${error instanceof Error?error.message:String(error)}`,{cause:error})
     })
 
-    const actorProbe=await call<{verified_subject:string|null;mandate_id:string|null;role:string|null}>(
-      "SELECT ayn_office.verified_staging_subject() AS verified_subject, a.id AS mandate_id, a.role FROM ayn_office.staging_actor(true) a",[])
+    const actorProbe=await call<{verified_subject:string|null;mandate_id:string|null;role:string|null;session_subject:string|null;selected_mandate:string|null;token_matches:boolean}>(
+      "SELECT ayn_office.verified_staging_subject() AS verified_subject, a.id AS mandate_id, a.role, current_setting('ayn.subject',true) AS session_subject, current_setting('ayn.mandate',true) AS selected_mandate, EXISTS (SELECT 1 FROM ayn_office.sessions s WHERE s.id_hash=encode(sha256(convert_to(current_setting('ayn.session_token',true),'UTF8')),'hex')) AS token_matches FROM (SELECT 1) seed LEFT JOIN ayn_office.staging_actor(true) a ON true",[])
     expect(actorProbe.rows, 'staging session/mandate fixture must resolve to one active owner').toEqual([
-      {verified_subject:'owner',mandate_id:'owner-mandate',role:'owner'}
+      {verified_subject:'owner',mandate_id:'owner-mandate',role:'owner',session_subject:'owner',selected_mandate:'owner-mandate',token_matches:true}
     ])
 
     const created=await call<{result:string;dataset_id:string}>(
