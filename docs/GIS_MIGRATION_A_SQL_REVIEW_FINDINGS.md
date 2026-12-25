@@ -111,3 +111,32 @@ The three command proposals were re-read at function level. The following are so
 #### Disposition
 
 The race windows above are not fixed by this review. The SQL proposals remain unchanged and proposal-only. No PGlite test, PostgreSQL 17.12 test, staging query, migration, feature flag, or deployment was run or changed in this follow-up.
+
+
+### Follow-up implementation — transaction-scoped serialization keys (2026-12-26)
+
+Source changes committed on the feature branch:
+
+- `gis_migration_a_registry_commands_v1.sql` now defines an internal `gis_lock_command_request(workspace_id, request_id)` helper. Submit, decision, archive, grant, and revoke acquire the transaction advisory lock before checking the request replay row.
+- `gis_create_dataset` now takes a separate transaction advisory lock for the natural key `(workspace_id,dataset_id)` before checking whether the dataset row exists. This covers the absent-row case that `FOR UPDATE` cannot lock.
+- The scope grant/revoke proposal uses the same request-lock helper, so request UUIDs are serialized consistently across GIS command families in a workspace.
+- The registry trigger function delimiter was repaired to `AS $$` after a source edit introduced a malformed delimiter; the current branch content was re-fetched and checked for the expected opening token.
+
+#### What this changes — and what it does not prove
+
+This is a source-level concurrency improvement, not a passing PostgreSQL test. The unique constraints remain the final integrity barrier. Before sign-off, test that a waiting command observes the committed replay row under the actual transaction isolation used by the Worker (expected READ COMMITTED); if the caller uses a transaction-wide fixed snapshot, define and test a retry/serialization-failure path rather than assuming the advisory lock refreshes its snapshot.
+
+The helper serializes the same workspace/request UUID across command families. It does not replace full payload and actor equality checks already present in each replay branch. Two different request UUIDs competing to revoke the same grant still rely on the grant-row lock and unique revoke index; test that the losing command returns a stable documented conflict.
+
+#### Remaining review items
+
+1. Confirm all five command functions call the request-lock helper exactly once before replay lookup, and that the helper is executable by the SECURITY DEFINER owner but not exposed as a public RPC.
+2. Confirm the dataset identity lock is taken before the create lookup and that the advisory-lock key derivation is stable across all runtime instances.
+3. Document and test lock order. Current intended order is: actor mandate validation/lock, request advisory lock (or dataset-identity advisory lock for create), then object rows (dataset, target mandate, version, or grant) in a consistent documented order. Review cross-command interactions for cycles.
+4. Check that the SECURITY DEFINER owner can execute the internal helper after PUBLIC EXECUTE is revoked, and verify exact role grants.
+5. Run two-session tests on PostgreSQL 17.12 for duplicate and conflicting create, submit, decision, archive, grant, and revoke calls. Include READ COMMITTED and the actual Worker transaction behavior.
+6. Verify malformed delimiter repair and parse all three proposal files on PostgreSQL 17.12. PGlite may be used for supported syntax/logic checks but is not a substitute for PostgreSQL 17.12 multi-session locking, RLS, role, or SECURITY DEFINER tests.
+
+#### Current disposition
+
+The request/dataset serialization changes are committed but **not runtime-verified**. The proposal remains non-numbered and is **not approved for staging execution, UAT activation, merge, or deployment**. No database objects, feature flags, or production resources were changed.
