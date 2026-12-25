@@ -245,3 +245,19 @@ The lifecycle proposal is corrected:
 - Source regression assertions now require the workspace lock to precede the sequential mandate-pair lock.
 
 The earlier note that the GIS helper should not acquire a workspace lock is superseded by this correction. This is still a static design review, not proof of deadlock freedom. PostgreSQL 17.12 two-session tests remain mandatory, particularly with foreign-key inserts and IAM revocation/role-change overlap.
+
+
+### Scope replay authorization order corrected (2026-12-26)
+
+The scope command proposal and source assertions were updated after reviewing the target-mandate revocation behavior.
+
+Current intended command order:
+
+- `gis_grant_dataset_scope`: validate input -> authenticate/lock active actor through `gis_require_registry_actor` (workspace then actor mandate) -> acquire request advisory lock -> check exact request replay -> only for a new request, acquire actor/target mandate pair locks in sorted order -> validate target active and dataset/version eligibility -> insert grant event.
+- `gis_revoke_dataset_scope`: validate input -> authenticate/lock active actor -> acquire request advisory lock -> check exact request replay -> only for a new request, read the referenced grant, acquire actor/target mandate pair locks in sorted order, re-read/lock the grant event, check prior revoke, then append revoke event.
+
+This separates replay authorization from target mandate eligibility: an authorized actor can receive the prior result when the target mandate has since become inactive, while a revoked actor cannot replay because actor authentication happens before the request replay lookup.
+
+The source regression assertion was updated to require actor -> request lock -> replay lookup -> target pair lock for both scope commands.
+
+**Verification boundary:** commits `d0965b3` and `5bc856c` contain this change and assertion update. These are code/source changes only. Vitest/PGlite and PostgreSQL 17.12 execution have not been performed; do not describe the tests as passing. No migration was applied and no staging/production resources were modified.
