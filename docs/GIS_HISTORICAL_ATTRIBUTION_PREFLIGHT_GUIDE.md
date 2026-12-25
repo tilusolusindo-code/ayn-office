@@ -4,7 +4,7 @@ Date: 2026-12-26
 Companion SQL: `database/postgres/preflight/gis_migration_a_preflight.sql`
 Status: read-only evidence collection only.
 
-The companion preflight now includes sections 10–13 for campaign/location tables. These queries inspect catalog metadata only; they do not read campaign row contents and do not change the database.
+The companion preflight now includes sections 10–15 for campaign/location tables. These queries inspect catalog metadata only; they do not read campaign row contents and do not change the database.
 
 ## Additional result sets
 
@@ -30,7 +30,7 @@ The companion preflight now includes sections 10–13 for campaign/location tabl
 
 ## Output to return
 
-Return result grids for sections 1–13, including empty grids. If the SQL editor only displays the last result, execute one section at a time while retaining the outer read-only transaction, or export all result grids. Do not modify the SQL to print session tokens or change database state.
+Return result grids for sections 1–15, including empty grids. If the SQL editor only displays the last result, execute one section at a time while retaining the outer read-only transaction, or export all result grids. Do not modify the SQL to print session tokens or change database state.
 
 ## Gate remains
 
@@ -53,4 +53,4 @@ Sections 14–15 now enumerate all `ayn_office` functions whose names contain ca
 
 This is deliberately broader than the known TypeScript call-site names. Review every returned function that mutates campaign plans/source links/catalog bindings or mandate authority. Function names alone do not establish semantics; inspect the SQL body and lock behavior.
 
-The preflight remains catalog-only and read-only. Function definitions may be long; export complete result grids for review.
+The preflight remains catalog-only and read-only. Function definitions may be long; export complete result grids for review. Section 15 checks PUBLIC EXECUTE by expanding the effective function ACL (including PostgreSQL defaults) and checks the Worker role only when that role exists.
