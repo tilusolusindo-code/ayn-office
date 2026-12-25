@@ -218,3 +218,24 @@ No PostgreSQL tests, migrations, staging changes, feature-flag changes, Worker d
 - The latest commit still requires a fresh CI run before the PGlite test can be called green.
 - PGlite coverage is not a substitute for PostgreSQL 17.12 integration tests. Before any staging migration, run real PostgreSQL tests for two-session lock ordering, replay races, RLS, SECURITY DEFINER ownership/ACLs, and the staging request-scope integration.
 - No migration has been applied to staging or production. PR #63 remains draft; production remains NO-GO.
+
+
+## Supabase environment discovery and CI checkpoint — 2026-12-26
+
+### Current environment facts (read-only account inspection)
+
+- AYN Office project `nscbitmsewmixfcojaka` is `ACTIVE_HEALTHY`, region `ap-southeast-1`, PostgreSQL `17.12.0.010` (GA).
+- Its migration history currently ends at `ayn_0057_passive_archive_hold_reseal` (version `20261225100340`). No GIS Migration A proposal is present in the applied migration history.
+- The AYN Office project currently has no Supabase development branches. No disposable PostgreSQL 17.12 branch is available for concurrency testing.
+- The separate `ayn-office-private-storage` project is also PostgreSQL 17.12, but it is not a disposable GIS test database and must not be repurposed for these tests.
+- No database branch was created and no SQL was executed as part of this inspection.
+
+### Verified CI checkpoint
+
+GitHub Actions run `51859096729` for commit `72f4bb3516352c306df9afaa8804a7c7d0e6f65d` completed successfully. The workflow's PGlite/source regression suite passed. The subsequent documentation-only commit `b78aa9dbdd8ce809e61a302b7a4ce54ca88dcd0a` records that checkpoint; the successful run is attached to the parent code commit, not the documentation commit.
+
+### Superseding status and release gate
+
+This checkpoint supersedes earlier statements in this document that the proposal test suite had no passing CI result. It does not supersede any PostgreSQL runtime blocker. PGlite success is not PostgreSQL 17.12 two-session concurrency, RLS, or SECURITY DEFINER verification.
+
+A Supabase development branch may incur hourly compute charges. Do not create one until the quoted cost is known and the Product Owner explicitly approves it. Until then, continue source review and local CI only. Keep Migration A non-numbered and proposal-only; no staging migration, feature flag, Worker deployment, import, PR merge, or production change is authorized.
