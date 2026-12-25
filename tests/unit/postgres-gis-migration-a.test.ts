@@ -127,6 +127,10 @@ it('executes GIS registry and scope proposals through the staging role with repl
       'SELECT * FROM ayn_office.gis_create_dataset($1,$2,$3,$4,$5,$6)',
       ['w',dataset,'administrative_boundary','BIG','Batas administrasi sintetis','https://example.invalid/boundaries'])
     expect(createdReplay.rows).toEqual([{result:'replayed',dataset_id:dataset}])
+    await expect(call(
+      'SELECT * FROM ayn_office.gis_create_dataset($1,$2,$3,$4,$5,$6)',
+      ['w',dataset,'administrative_boundary','BIG','Payload berbeda','https://example.invalid/boundaries']))
+      .rejects.toMatchObject({code:'23505'})
 
     const submitted=await call<{result:string;decision_id:string}>(
       'SELECT * FROM ayn_office.gis_submit_dataset_version($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)',
@@ -134,6 +138,11 @@ it('executes GIS registry and scope proposals through the staging role with repl
         'a'.repeat(64),'b'.repeat(64),'fixture:license','fixture:attribution','fixture:topology','fixture:feature-codes',null,null,'submitted'])
     expect(submitted.rows).toHaveLength(1)
     expect(submitted.rows[0]?.result).toBe('submitted')
+    await expect(call(
+      'SELECT * FROM ayn_office.gis_submit_dataset_version($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)',
+      ['w',dataset,version,submitRequest,'different-release','2026-12-01','2026-01-01',null,'EPSG:4326','GeoJSON',6,
+        'a'.repeat(64),'b'.repeat(64),'fixture:license','fixture:attribution','fixture:topology','fixture:feature-codes',null,null,'submitted']))
+      .rejects.toMatchObject({code:'23505'})
 
     const evidence=JSON.stringify(['license','attribution','checksum','crs','topology','feature_codes'])
     const approved=await call<{result:string;decision_id:string}>(
@@ -141,6 +150,10 @@ it('executes GIS registry and scope proposals through the staging role with repl
       ['w',dataset,version,decideRequest,'approved_for_uat','fixture approval',evidence])
     expect(approved.rows).toHaveLength(1)
     expect(approved.rows[0]?.result).toBe('approved_for_uat')
+    await expect(call(
+      'SELECT * FROM ayn_office.gis_decide_dataset_version($1,$2,$3,$4,$5,$6,$7::jsonb)',
+      ['w',dataset,version,decideRequest,'approved_for_uat','different reason',evidence]))
+      .rejects.toMatchObject({code:'23505'})
 
     const grantParams=['w',grantEvent,grantRequest,'assistant-mandate',dataset,version,'fixture grant']
     const grant=await call<{result:string;event_id:string}>(
@@ -149,6 +162,10 @@ it('executes GIS registry and scope proposals through the staging role with repl
     const grantReplay=await call<{result:string;event_id:string}>(
       'SELECT * FROM ayn_office.gis_grant_dataset_scope($1,$2,$3,$4,$5,$6,$7)',grantParams)
     expect(grantReplay.rows).toEqual([{result:'replayed',event_id:grantEvent}])
+    await expect(call(
+      'SELECT * FROM ayn_office.gis_grant_dataset_scope($1,$2,$3,$4,$5,$6,$7)',
+      ['w',grantEvent,grantRequest,'assistant-mandate',dataset,version,'different reason']))
+      .rejects.toMatchObject({code:'23505'})
 
     const revoked=await call<{result:string;event_id:string}>(
       'SELECT * FROM ayn_office.gis_revoke_dataset_scope($1,$2,$3,$4,$5)',
@@ -158,6 +175,10 @@ it('executes GIS registry and scope proposals through the staging role with repl
       'SELECT * FROM ayn_office.gis_revoke_dataset_scope($1,$2,$3,$4,$5)',
       ['w',revokeEvent,revokeRequest,grantEvent,'fixture revoke'])
     expect(revokeReplay.rows).toEqual([{result:'replayed',event_id:revokeEvent}])
+    await expect(call(
+      'SELECT * FROM ayn_office.gis_revoke_dataset_scope($1,$2,$3,$4,$5)',
+      ['w',revokeEvent,revokeRequest,grantEvent,'different reason']))
+      .rejects.toMatchObject({code:'23505'})
 
     // Replays remain idempotent after the target mandate is revoked; a new grant must fail closed.
     await pg.exec("RESET ROLE; UPDATE ayn_office.mandates SET revoked_at=ayn_office.epoch_seconds() WHERE id='assistant-mandate'; SET ROLE ayn_staging_iam_agenda;")
@@ -190,6 +211,10 @@ it('executes GIS registry and scope proposals through the staging role with repl
       'SELECT * FROM ayn_office.gis_archive_dataset($1,$2,$3,$4)',
       ['w',dataset,archiveRequest,'fixture archive'])
     expect(archiveReplay.rows).toEqual([{result:'replayed',decision_id:archived.rows[0]?.decision_id}])
+    await expect(call(
+      'SELECT * FROM ayn_office.gis_archive_dataset($1,$2,$3,$4)',
+      ['w',dataset,archiveRequest,'different reason']))
+      .rejects.toMatchObject({code:'23505'})
 
     // A replay must not bypass revocation of the calling actor itself.
     await pg.exec("RESET ROLE; UPDATE ayn_office.mandates SET revoked_at=ayn_office.epoch_seconds() WHERE id='owner-mandate'; SET ROLE ayn_staging_iam_agenda;")
