@@ -58,7 +58,6 @@ EXISTS (
    AND version.version_id = grant_event.version_id
   WHERE actor.workspace_id = :workspace_id
     AND actor.id = :selected_mandate_id
-    AND actor.role IN ('owner','assistant','event_lead','division_lead','member')
     AND NOT EXISTS (
       SELECT 1
       FROM ayn_office.gis_mandate_dataset_scope_events revoke_event
@@ -83,7 +82,7 @@ EXISTS (
 )
 ```
 
-The role list above is illustrative only. The actual role eligibility must be decided from the AYN access blueprint and the active-mandate model. A role must never grant dataset access without the explicit exact-version grant. The production implementation should not use a broad role allow-list as a substitute for the grant predicate.
+The authorization predicate intentionally does not use a role allow-list as a substitute for the grant. The exact selected active mandate must match the grant; role-based permissions elsewhere in AYN do not create GIS dataset access.
 
 ## Implementation shape to evaluate after storage exists
 
