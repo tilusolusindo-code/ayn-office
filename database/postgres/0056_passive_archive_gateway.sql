@@ -1,4 +1,4 @@
--- Rehearsal only; not in the migration ledger or production ACL.
+-- Passive archive gateway (TXT only). Numbered migration; NOT applied to staging and NOT enabled until the owner approves switching attachments (flag passiveArchiveGateway). Not in the production ACL.
 BEGIN;
 SET LOCAL search_path=ayn_office,pg_catalog;
 

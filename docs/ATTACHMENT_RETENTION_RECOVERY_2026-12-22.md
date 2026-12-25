@@ -25,7 +25,7 @@ Aturan umum: objek hanya dihapus lewat [API Storage](https://supabase.com/docs/g
 
 ## Penanda legal hold dan pemasangan ulang (kode rehearsal, 22 Desember 2026)
 
-Proposal SQL `database/postgres/proposals/passive_archive_hold_reseal.sql` (setelah proposal gateway; bukan migrasi bernomor) dan rute POST `/attachments/:attachmentId/hold` serta `/reseal`, hanya untuk mandat owner kantor (peserta lain mendapat 404 yang sama dengan entri yang tidak ada).
+Proposal SQL `database/postgres/0057_passive_archive_hold_reseal.sql` (setelah migrasi gateway `0056_passive_archive_gateway.sql`; sejak 25 Des 2026 bernomor di repo, belum diterapkan ke staging) dan rute POST `/attachments/:attachmentId/hold` serta `/reseal`, hanya untuk mandat owner kantor (peserta lain mendapat 404 yang sama dengan entri yang tidak ada).
 
 - **Legal hold:** penanda kolom (`legal_hold_at/by`), idempoten, diaudit (`hold`/`release`), terlihat di daftar hanya bagi owner. Penanda mencatat niat; gateway tidak pernah menghapus objek sehingga belum ada konsumen penghapusan yang harus mematuhinya.
 - **Reseal:** hanya bila entri `sealed` atau `failed` karena `integrity`/`storage`. Jika salinan sealed masih sehat hasilnya `not_needed`. Jika tidak, salinan karantina dibaca, diverifikasi ulang (kebijakan teks dan SHA-256 di database), ditulis sebagai objek sealed **baru** (kunci baru, `x-upsert:false`, dibaca ulang dan dicocokkan), lalu baris database dipindah ke kunci baru dengan audit `resealed`. Objek lama (termasuk yang dimanipulasi) **tidak ditimpa dan tidak dihapus**. Bila karantina juga rusak: 409 `unrecoverable`, tidak ada yang ditulis, entri tetap `failed`.

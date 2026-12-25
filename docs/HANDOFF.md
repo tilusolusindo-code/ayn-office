@@ -93,6 +93,12 @@ Pemilik (Android, Worker `fc296307`): unggah dan unduh lampiran TXT di Sekretari
 - **NOT TESTED:** penolakan file TXT lebih dari 64 KiB di aplikasi (opsional; pemilik meminta dianggap lulus, tetapi tidak diuji sehingga dicatat belum teruji). iPhone, tanggal/keyboard iPhone, uji Excel di HP, retensi dan rollback lampiran runtime.
 - **Skor:** V1-24 dan V1-29 tetap Parsial (iPhone dan retensi belum ada). 61/85; production NO-GO.
 
+## Gateway pasif dan hold/reseal dipromosikan jadi migrasi 0056 dan 0057 · 25 Desember 2026
+
+- Dua proposal SQL dipindah dengan `git mv` menjadi `0056_passive_archive_gateway.sql` dan `0057_passive_archive_hold_reseal.sql`; semua tes dan dukungan tes yang memuatnya diperbarui. Isi SQL tidak berubah (hanya komentar kepala). Unit penuh 155 file lulus, 464 tes lulus (sebelum dan sesudah sama).
+- **Staging tidak disentuh.** Staging memakai jalur lampiran sederhana (`archive_attachments`, migrasi 0033) yang diuji pemilik. Gateway pasif hanya aktif lewat flag `passiveArchiveGateway` pada profil development dan tidak ada di build staging. Mengaktifkannya berarti mengganti jalur unggah (karantina, segel, pratinjau sandbox, hold/reseal) sehingga perilaku yang dilihat pemilik berubah; butuh keputusan pemilik.
+- **V1-29 tetap Parsial:** juga masih menunggu latihan pemulihan oleh operator, IAM operator dan verifikasi cadangan Storage. 61/85; production NO-GO.
+
 ## Migrasi staging diterapkan sampai 0054 · 23 Desember 2026
 
 Atas izin eksplisit pemilik ("Ya terapkan semuanya migrasi ke stagging", 14.31 WIB). Proyek Supabase staging `nscbitmsewmixfcojaka`, lewat `apply_migration`, satu per satu, berhenti pada kegagalan pertama (tidak ada yang gagal).
