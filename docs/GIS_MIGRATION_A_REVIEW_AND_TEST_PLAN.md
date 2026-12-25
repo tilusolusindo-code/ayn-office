@@ -135,3 +135,27 @@ V2 improves the first proposal by:
 - No staging SQL execution or deployment has been authorized or performed.
 
 Do not assign a numbered migration until all blockers are closed and the Product Owner approves a staging change window.
+
+
+## Controlled lifecycle command proposal checkpoint (2026-12-25)
+
+A separate command-function draft is now present at `database/postgres/proposals/gis_migration_a_registry_commands_v1.sql`. It is dependent on the V2 registry schema proposal and is not executable as a standalone migration.
+
+Draft commands:
+- `gis_create_dataset`
+- `gis_submit_dataset_version`
+- `gis_decide_dataset_version` (return, approve_for_uat, reject)
+- `gis_archive_dataset`
+
+All commands derive actor identity from `staging_actor(true)`, require an unscoped owner/assistant in the target workspace, and are SECURITY DEFINER with fixed search_path. Direct table INSERT grants remain absent. Approval requires the source/license/attribution/checksum/CRS/topology/feature-code evidence set.
+
+### Required static-review corrections before test execution
+
+1. Submit-request replay currently compares the request identity, actor, reason and version identifiers but must compare every immutable version input (source release, validity, CRS, format, feature count, checksums, evidence references and election metadata). A reused request UUID with a different payload must always conflict.
+2. Decision ordering uses timestamp plus UUID tie-break. Replace this with a deterministic per-version sequence/ordering invariant or an equivalent serialized event-order mechanism; UUID ordering is not chronological.
+3. Verify PostgreSQL composite-record behavior and every trigger branch; ensure the guard rejects no actor row without relying on an unassigned record.
+4. Confirm command-function owner and nested function EXECUTE privileges in the exact migration execution context.
+5. Verify the Worker sets `ayn.subject`, `ayn.session_token`, and `ayn.mandate` transaction-locally on the same connection before invoking commands.
+6. Add disposable PostgreSQL 17.12 tests for replay conflict, concurrent decisions/archive, mandate revoke races, cross-workspace targets, role scope, RLS and rollback.
+
+No SQL proposal has been executed. The command draft is not approved for staging, and route flags remain unchanged.
