@@ -140,3 +140,17 @@ The helper serializes the same workspace/request UUID across command families. I
 #### Current disposition
 
 The request/dataset serialization changes are committed but **not runtime-verified**. The proposal remains non-numbered and is **not approved for staging execution, UAT activation, merge, or deployment**. No database objects, feature flags, or production resources were changed.
+
+
+### Source-level regression checks added (2026-12-26)
+
+Added `tests/unit/gis-migration-a-registry-source.test.ts` to the existing Vitest unit-test tree. It checks:
+
+- balanced `AS $$ ... $$;` function delimiters and rejects the malformed single-dollar forms seen during editing;
+- dataset natural-key advisory lock appears before the missing-row lookup;
+- each of the five request-id command functions takes the shared request lock once before replay lookup;
+- the internal helper is revoked from PUBLIC and is not explicitly granted as a public RPC.
+
+A fresh source inspection counted balanced function delimiters in all three proposal files: registry schema 4/4, lifecycle commands 6/6, scope commands 2/2. No malformed single-dollar opener/closer was found in those files.
+
+**Execution status:** the new Vitest file has been committed but has not been run in this environment. The GitHub commit status endpoint returned no status checks and the workflow-run lookup returned no runs for the test commit; this is not a passing CI result. The test is deliberately source-level only and does not prove PostgreSQL parsing, transaction concurrency, RLS, or SECURITY DEFINER behavior.
