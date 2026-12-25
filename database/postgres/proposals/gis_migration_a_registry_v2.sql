@@ -131,7 +131,7 @@ BEGIN
   SELECT m.workspace_id,m.subject INTO mandate_workspace,mandate_subject
   FROM ayn_office.mandates m
   WHERE m.id=target_mandate
-  FOR KEY SHARE;
+  FOR UPDATE;
   IF NOT FOUND OR mandate_workspace IS DISTINCT FROM target_workspace
      OR (expected_subject IS NOT NULL AND mandate_subject IS DISTINCT FROM expected_subject) THEN
     RAISE EXCEPTION 'GIS mandate scope invalid' USING ERRCODE='42501';
@@ -167,8 +167,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, ayn_office, pg_temp
-AS $
-DECLARE actor_found boolean := false;
+AS $$1 boolean := false;
 BEGIN
   IF TG_TABLE_NAME='gis_datasets' THEN
     PERFORM ayn_office.gis_assert_mandate_workspace(NEW.workspace_id,NEW.created_by_mandate_id);
@@ -203,7 +202,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 
 CREATE TRIGGER gis_datasets_insert_guard
 BEFORE INSERT ON gis_datasets
