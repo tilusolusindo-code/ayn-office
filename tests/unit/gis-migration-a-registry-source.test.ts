@@ -71,6 +71,8 @@ it('uses a deterministic actor/target mandate lock pair for scope changes', asyn
   const commands = await readSql('database/postgres/proposals/gis_migration_a_registry_commands_v1.sql')
   const scope = await readSql('database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql')
   const helper = functionBody(commands, 'gis_require_registry_actor_pair')
+  expect(helper).toContain('FOR UPDATE OF w')
+  expect(helper.indexOf('FOR UPDATE OF w')).toBeLessThan(helper.indexOf('FOR locked_mandate_id IN'))
   expect(helper).toContain('ORDER BY m.id')
   expect(helper).toContain('FOR locked_mandate_id IN')
   expect(helper).toContain('WHERE m.id=locked_mandate_id AND m.workspace_id=p_workspace_id')
@@ -112,6 +114,7 @@ it('documents the existing IAM workspace-before-mandate mutation lock order', as
 
   const commands = await readSql('database/postgres/proposals/gis_migration_a_registry_commands_v1.sql')
   const pair = functionBody(commands, 'gis_require_registry_actor_pair')
+  expect(pair.indexOf('FOR UPDATE OF w')).toBeLessThan(pair.indexOf('FOR locked_mandate_id IN'))
   expect(pair.indexOf('ORDER BY m.id')).toBeLessThan(pair.indexOf('FOR UPDATE'))
-  expect(pair).not.toContain('workspaces')
+  expect(pair).toContain('workspaces')
 })
