@@ -271,4 +271,43 @@ WHERE n.nspname='ayn_office'
   )
 ORDER BY p.proname,p.oid::regprocedure::text;
 
+
+-- 14. Enumerate all campaign/mandate/delegation command functions, including overloads.
+-- This avoids assuming exact helper names from TypeScript call sites.
+SELECT p.oid::regprocedure AS function_signature,
+       p.proname AS function_name,
+       pg_catalog.pg_get_userbyid(p.proowner) AS owner,
+       p.provolatile AS volatility,
+       p.prosecdef AS security_definer,
+       p.proconfig AS function_settings,
+       p.proacl AS function_acl,
+       pg_catalog.pg_get_functiondef(p.oid) AS definition
+FROM pg_catalog.pg_proc p
+JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+WHERE n.nspname='ayn_office'
+  AND (
+    p.proname ILIKE '%campaign%'
+    OR p.proname ILIKE '%mandate%'
+    OR p.proname ILIKE '%delegat%'
+    OR p.proname ILIKE '%revoke%'
+  )
+ORDER BY p.proname,p.oid::regprocedure::text;
+
+-- 15. Enumerate function EXECUTE privileges for the Worker and PUBLIC.
+-- NULL ACL means PostgreSQL default function privileges apply; inspect has_function_privilege too.
+SELECT p.oid::regprocedure AS function_signature,
+       pg_catalog.has_function_privilege('ayn_staging_iam_agenda',p.oid,'EXECUTE') AS worker_execute,
+       pg_catalog.has_function_privilege('PUBLIC',p.oid,'EXECUTE') AS public_execute,
+       p.proacl AS raw_acl
+FROM pg_catalog.pg_proc p
+JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+WHERE n.nspname='ayn_office'
+  AND (
+    p.proname ILIKE '%campaign%'
+    OR p.proname ILIKE '%mandate%'
+    OR p.proname ILIKE '%delegat%'
+    OR p.proname ILIKE '%revoke%'
+  )
+ORDER BY p.proname,p.oid::regprocedure::text;
+
 ROLLBACK;
