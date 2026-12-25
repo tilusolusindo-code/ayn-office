@@ -92,4 +92,56 @@ WHERE n.nspname='ayn_office'
   AND (p.proname LIKE '%gis%' OR p.proname='staging_actor')
 ORDER BY p.proname;
 
+
+-- 7. Inspect effective membership and privilege edges for the staging Worker role.
+-- This does not impersonate the role; it reports catalog grants for review.
+SELECT member_role.rolname AS member_role,
+       granted_role.rolname AS granted_role,
+       am.admin_option,
+       am.inherit_option,
+       am.set_option
+FROM pg_catalog.pg_auth_members am
+JOIN pg_catalog.pg_roles granted_role ON granted_role.oid=am.roleid
+JOIN pg_catalog.pg_roles member_role ON member_role.oid=am.member
+WHERE member_role.rolname='ayn_staging_iam_agenda'
+   OR granted_role.rolname='ayn_staging_iam_agenda'
+ORDER BY member_role.rolname,granted_role.rolname;
+
+SELECT
+  pg_catalog.has_schema_privilege('ayn_staging_iam_agenda','ayn_office','USAGE') AS worker_schema_usage,
+  pg_catalog.has_schema_privilege('ayn_staging_iam_agenda','ayn_office','CREATE') AS worker_schema_create,
+  pg_catalog.has_table_privilege('ayn_staging_iam_agenda','ayn_office.mandates','SELECT') AS worker_mandates_select,
+  pg_catalog.has_table_privilege('ayn_staging_iam_agenda','ayn_office.sessions','SELECT') AS worker_sessions_select,
+  pg_catalog.has_function_privilege('ayn_staging_iam_agenda','ayn_office.staging_actor()','EXECUTE') AS worker_staging_actor_execute;
+
+-- 8. Inspect function-level search_path configuration and hash primitives.
+SELECT p.oid::regprocedure AS function_signature,
+       pg_catalog.pg_get_userbyid(p.proowner) AS owner,
+       p.prosecdef AS security_definer,
+       p.proconfig AS function_settings,
+       p.proacl AS function_acl
+FROM pg_catalog.pg_proc p
+JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+WHERE n.nspname='ayn_office'
+  AND p.proname IN ('staging_actor','gis_require_registry_actor','gis_require_registry_actor_pair')
+ORDER BY p.proname,p.oid::regprocedure::text;
+
+SELECT n.nspname AS schema_name, p.proname AS function_name,
+       pg_catalog.pg_get_function_identity_arguments(p.oid) AS arguments,
+       pg_catalog.pg_get_userbyid(p.proowner) AS owner,
+       p.prosecdef AS security_definer,
+       p.provolatile AS volatility
+FROM pg_catalog.pg_proc p
+JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+WHERE p.proname IN ('digest','sha256')
+ORDER BY n.nspname,p.proname;
+
+-- 9. Record the effective transaction/session settings visible to this preflight connection.
+-- These values describe this connection, not necessarily the Worker's Hyperdrive session.
+SELECT current_setting('transaction_isolation') AS transaction_isolation,
+       current_setting('row_security') AS row_security,
+       current_setting('search_path') AS search_path,
+       current_setting('statement_timeout') AS statement_timeout,
+       current_setting('session_replication_role') AS session_replication_role;
+
 ROLLBACK;
