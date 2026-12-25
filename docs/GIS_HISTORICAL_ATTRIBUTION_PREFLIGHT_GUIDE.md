@@ -45,3 +45,12 @@ The SQL was hardened after static review:
 - The script remains SELECT-only inside a READ ONLY transaction and ends with ROLLBACK.
 
 Latest SQL commit: `c3f3810`.
+
+
+## Campaign and mandate function inventory
+
+Sections 14–15 now enumerate all `ayn_office` functions whose names contain campaign, mandate, delegation, or revoke. The result includes overload signatures, definitions, owners, SECURITY DEFINER, function settings, raw ACL, and effective EXECUTE checks for the staging Worker role and PUBLIC.
+
+This is deliberately broader than the known TypeScript call-site names. Review every returned function that mutates campaign plans/source links/catalog bindings or mandate authority. Function names alone do not establish semantics; inspect the SQL body and lock behavior.
+
+The preflight remains catalog-only and read-only. Function definitions may be long; export complete result grids for review.
