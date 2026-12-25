@@ -21,6 +21,24 @@ BEGIN
     RAISE EXCEPTION 'GIS registry access denied' USING ERRCODE='42501';
   END IF;
 
+  -- Match IAM's global mutation order: workspace first, then mandate.
+  PERFORM 1 FROM ayn_office.workspaces w
+  WHERE w.id=p_workspace_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'GIS registry access denied' USING ERRCODE='42501';
+  END IF;
+
+  -- Re-evaluate actor after waiting for the workspace serialization lock.
+  SELECT a.id,a.subject INTO candidate
+  FROM ayn_office.staging_actor(true) a
+  WHERE a.workspace_id=p_workspace_id
+    AND a.role IN ('owner','assistant')
+    AND a.event_id IS NULL AND a.division_id IS NULL;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'GIS registry access denied' USING ERRCODE='42501';
+  END IF;
+
   -- Serialize against mandate revocation/expiry updates.
   SELECT m.subject INTO locked_subject
   FROM ayn_office.mandates m
@@ -61,6 +79,24 @@ BEGIN
   IF p_target_mandate_id IS NULL THEN
     RAISE EXCEPTION 'GIS target mandate required' USING ERRCODE='22023';
   END IF;
+  SELECT a.id,a.subject INTO candidate
+  FROM ayn_office.staging_actor(true) a
+  WHERE a.workspace_id=p_workspace_id
+    AND a.role IN ('owner','assistant')
+    AND a.event_id IS NULL AND a.division_id IS NULL;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'GIS registry access denied' USING ERRCODE='42501';
+  END IF;
+
+  -- Match IAM's global mutation order before taking either mandate lock.
+  PERFORM 1 FROM ayn_office.workspaces w
+  WHERE w.id=p_workspace_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'GIS registry access denied' USING ERRCODE='42501';
+  END IF;
+
+  -- The actor may have been revoked while this transaction waited for the workspace.
   SELECT a.id,a.subject INTO candidate
   FROM ayn_office.staging_actor(true) a
   WHERE a.workspace_id=p_workspace_id
