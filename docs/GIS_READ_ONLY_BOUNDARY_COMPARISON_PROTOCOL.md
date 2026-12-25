@@ -509,3 +509,16 @@ Official references:
 - BPK record showing the separate "Tanggal Berlaku" metadata: `https://peraturan.bpk.go.id/Details/345625/perda-prov-dki-jakarta-no-2-tahun-2026`
 
 This is a legal-date metadata flag for Product Owner/legal review, not a legal opinion. It does not authorize boundary changes, geometry import, or codebook replacement.
+
+
+### Correction to Section 19 — interpretation of the two dates
+
+The 25 April 2024 BPK "Tanggal Berlaku" value is consistent with Article 28's express commencement clause: the Perda says it applies when Law 2/2024 on the Special Region of Jakarta came into force. The JDIH dates (20 February 2026 enactment; 23 February 2026 promulgation) describe when this Perda was enacted and promulgated. These are different legal date concepts, not necessarily a contradictory metadata error.
+
+For audit purposes, preserve all three dates and their meanings:
+- 25 April 2024: commencement date incorporated by reference in Article 28;
+- 20 February 2026: date enacted/signed;
+- 23 February 2026: date promulgated.
+
+The apparent retroactive effect of the commencement clause should be referred to legal counsel/official legal custodian if it affects a specific administrative act or data release. It does not, by itself, establish that any particular kecamatan/kelurahan boundary, name, or code changed on 25 April 2024. Such changes still require the specific implementing legal instrument and official coordinate/map annex.
+
