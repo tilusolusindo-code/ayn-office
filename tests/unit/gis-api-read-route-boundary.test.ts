@@ -75,3 +75,29 @@ it('keeps the offline DKI code audit utility local-only and identifier-preservin
   expect(script).not.toContain('requests.get(')
   expect(script).not.toContain('psycopg')
 })
+
+
+it('binds GIS database context transaction-locally for every scoped query', async () => {
+  const scope = await readSource('apps/api/src/postgres/request-scope.ts')
+  const client = await readSource('apps/api/src/postgres/client.ts')
+  expect(scope).toContain('db.transaction(async tx=>')
+  expect(scope).toContain("set_config('ayn.subject',$1,true)")
+  expect(scope).toContain("set_config('ayn.session_token',$2,true)")
+  expect(scope).toContain("set_config('ayn.mandate',$3,true)")
+  expect(scope).toContain('return operation(tx)')
+  expect(scope).toContain('query:<Row>(sql:string,params?:Parameters<QueryClient')
+  expect(client).toContain("sql.begin('isolation level read committed'")
+  expect(client).toContain("SET LOCAL statement_timeout = '10s'")
+})
+
+it('does not authorize GIS data from route parameters or UI roles alone', async () => {
+  const route = await readSource('apps/api/src/gis/catalog-gis-routes.ts')
+  const observations = await readSource('apps/api/src/gis/postgres-catalog-observations.ts')
+  const design = await readSource('docs/GIS_REGISTERED_DATASET_READ_DESIGN.md')
+  expect(route).toContain('scopePostgres(database(c.env),actor.identity.subject,token,mandate.data)')
+  expect(route).not.toContain('actor.identity.subject===c.req.param')
+  expect(observations).toContain('FROM ayn_office.staging_actor() m')
+  expect(observations).toContain('m.workspace_id=$1 AND m.id=$2')
+  expect(design).toContain('role-based permissions elsewhere in AYN do not create GIS dataset access')
+  expect(design).toContain('same transaction')
+})
