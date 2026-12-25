@@ -23,7 +23,18 @@ function splitSqlStatements(sql:string) {
     if(ch==='-'&&next==='-') { lineComment=true; i+=2; continue }
     if(ch==='/'&&next==='*') { blockComment=true; i+=2; continue }
     if(ch==="'") { single=true; i++; continue }
-    if(ch==='
+    if(ch==='$') {
+      const match=sql.slice(i).match(/^\$[A-Za-z_][A-Za-z_0-9]*\$|^\$\$/)
+      if(match) { dollarTag=match[0]; i+=dollarTag.length; continue }
+    }
+    if(ch===';') { const statement=sql.slice(start,i+1).trim(); if(statement) statements.push(statement); start=i+1 }
+    i++
+  }
+  const tail=sql.slice(start).trim()
+  if(tail) statements.push(tail)
+  return statements
+}
+
 it('executes GIS registry and scope proposals through the staging role with replay-safe lifecycle',async()=>{
   const pg=new PGlite()
   const now=Math.floor(Date.now()/1000)
