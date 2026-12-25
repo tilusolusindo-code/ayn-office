@@ -30,7 +30,7 @@ BEGIN
   SELECT * INTO prior FROM ayn_office.gis_mandate_dataset_scope_events e
   WHERE e.workspace_id=p_workspace_id AND e.request_id=p_request_id;
   IF FOUND THEN
-    IF prior.action='granted' AND prior.target_mandate_id=p_target_mandate_id
+    IF prior.action='granted' AND prior.event_id=p_event_id AND prior.target_mandate_id=p_target_mandate_id
        AND prior.dataset_id=p_dataset_id AND prior.version_id=p_version_id
        AND prior.scope_kind='all_features' AND cardinality(prior.feature_codes)=0
        AND prior.actor_mandate_id=actor.mandate_id AND prior.actor_subject=actor.actor_subject
@@ -101,7 +101,7 @@ BEGIN
   SELECT * INTO prior FROM ayn_office.gis_mandate_dataset_scope_events e
   WHERE e.workspace_id=p_workspace_id AND e.request_id=p_request_id;
   IF FOUND THEN
-    IF prior.action='revoked' AND prior.grant_event_id=p_grant_event_id
+    IF prior.action='revoked' AND prior.event_id=p_event_id AND prior.grant_event_id=p_grant_event_id
        AND prior.actor_mandate_id=actor.mandate_id AND prior.actor_subject=actor.actor_subject
        AND prior.reason_code=btrim(p_reason_code) THEN
       RETURN QUERY SELECT 'replayed'::text,prior.event_id;
