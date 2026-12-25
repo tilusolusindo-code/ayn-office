@@ -18,7 +18,7 @@ SECURITY DEFINER
 SET search_path=pg_catalog,ayn_office,pg_temp
 AS $$
 DECLARE actor record; target_subject text; prior ayn_office.gis_mandate_dataset_scope_events%ROWTYPE;
-  new_event uuid:=gen_random_uuid();
+  new_event uuid:=p_event_id;
 BEGIN
   SELECT * INTO actor FROM ayn_office.gis_require_registry_actor(p_workspace_id);
   IF p_event_id IS NULL OR p_request_id IS NULL OR p_target_mandate_id IS NULL
@@ -90,7 +90,7 @@ SECURITY DEFINER
 SET search_path=pg_catalog,ayn_office,pg_temp
 AS $$
 DECLARE actor record; grant_row ayn_office.gis_mandate_dataset_scope_events%ROWTYPE;
-  prior ayn_office.gis_mandate_dataset_scope_events%ROWTYPE; new_event uuid:=gen_random_uuid();
+  prior ayn_office.gis_mandate_dataset_scope_events%ROWTYPE; new_event uuid:=p_event_id;
 BEGIN
   SELECT * INTO actor FROM ayn_office.gis_require_registry_actor(p_workspace_id);
   IF p_event_id IS NULL OR p_request_id IS NULL OR p_grant_event_id IS NULL
