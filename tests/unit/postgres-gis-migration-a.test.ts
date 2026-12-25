@@ -37,7 +37,7 @@ it('executes GIS registry and scope proposals through the staging role with repl
       'database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql',
     ]) await pg.exec(await sqlFile(proposal))
 
-      await pg.exec(
+    await pg.exec(
       "INSERT INTO ayn_office.workspaces(id,name) VALUES ('w','GIS synthetic workspace');"+
       "INSERT INTO ayn_office.identities(subject,email,created_at) VALUES ('owner','owner@example.invalid',"+now+"),('assistant','assistant@example.invalid',"+now+");"+
       "INSERT INTO ayn_office.mandates(id,subject,workspace_id,event_id,division_id,role,parent_id,starts_at,expires_at) VALUES "+
