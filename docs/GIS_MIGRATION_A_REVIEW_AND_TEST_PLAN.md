@@ -189,3 +189,23 @@ Current GIS proposal status:
 - Registry V2, lifecycle command draft, and scope command draft are present.
 - They remain non-numbered proposals.
 - No database execution, deployment, feature-flag change, or production change has occurred.
+
+
+## Follow-up static review checkpoint (2026-12-26)
+
+The proposal files were re-read after the prior checkpoint. Two concrete SQL defects were corrected:
+- The V2 generic trigger function's dollar-quoted PL/pgSQL body now has a proper `DECLARE` section and closing delimiter; the mandate consistency helper now takes a row-level `FOR UPDATE` lock.
+- Scope grant/revoke now persist the caller-supplied event UUID and compare it during idempotent request replay.
+
+### Remaining blockers — do not execute
+
+1. **No PostgreSQL parser/runtime is available in this workspace.** `psql`, `postgres`, Docker, and `pglast` were not available, so no syntax or behavioral test is claimed.
+2. **Concurrent replay is not fully idempotent.** Two simultaneous calls with the same request UUID may still cause one transaction to receive a unique-constraint error rather than returning the original result. This must be handled deliberately and tested for create, submit, decide, archive, grant, and revoke.
+3. **Scope revoke concurrency is safe-fail, not replay-safe.** A second concurrent revoke may see the existing revoke and error; verify desired API behavior and add deterministic replay handling.
+4. **Decision lifecycle is intentionally strict:** a version can be submitted once and then receive exactly one terminal decision (returned, approved_for_uat, or rejected). A correction after return/rejection must use a new version ID. If product workflow expects resubmission of the same version, redesign the event model before implementation.
+5. **Authorization scope remains broader for registry metadata:** RLS read policies allow owner/assistant mandates across the workspace. They do not yet restrict dataset metadata visibility to explicit per-dataset scope grants. Confirm this policy against the AYN access blueprint before implementation.
+6. **Scope lock order and revocation semantics still need concurrency tests.** Exercise grant/revoke while target mandate is revoked, and prove that a completed revoke prevents subsequent scope use in the consuming API.
+7. **SECURITY DEFINER and trigger ownership/ACLs remain unverified** under the exact migration role and Hyperdrive application role. The current grants are proposal assumptions only.
+8. **The generic insert trigger still needs negative tests for all four table branches**, including workspace mismatch, subject mismatch, wrong selected mandate, and non-owner/assistant mandate.
+
+No PostgreSQL tests, migrations, staging changes, feature-flag changes, Worker deployments, or production changes have been performed.
