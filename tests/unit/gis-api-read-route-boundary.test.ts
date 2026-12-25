@@ -1,0 +1,50 @@
+import { readFile } from 'node:fs/promises'
+import { expect, it } from 'vitest'
+
+const root = new URL('../../', import.meta.url)
+const readSource = (path: string) => readFile(new URL(path, root), 'utf8')
+
+it('keeps legacy catalog GIS reads development-only and default-deny', async () => {
+  const route = await readSource('apps/api/src/gis/catalog-gis-routes.ts')
+  expect(route).toContain('releaseEnabled:(env:WorkerBindings)=>boolean=()=>false')
+  expect(route).toContain("c.env.APP_MODE!=='development'||!releaseEnabled(c.env)")
+  expect(route).toContain('scopePostgres(database(c.env),actor.identity.subject,token,mandate.data)')
+  expect(route).toContain("locationCatalog:'synthetic'")
+  expect(route).toContain("coverage:'current_rows_with_catalog_location'")
+})
+
+it('keeps catalog observations development-only and behind both release gates', async () => {
+  const route = await readSource('apps/api/src/gis/catalog-observation-routes.ts')
+  const staging = await readSource('apps/api/src/postgres-staging.ts')
+  const repository = await readSource('apps/api/src/gis/postgres-catalog-observations.ts')
+  expect(route).toContain('enabled:(env:WorkerBindings)=>boolean=()=>false')
+  expect(route).toContain("c.env.APP_MODE!=='development'||!enabled(c.env)")
+  expect(route).toContain('scopePostgres(database(c.env),a.identity.subject,a.token,a.mandateId)')
+  expect(staging).toContain("enableV33(env)&&env.ENABLE_POSTGRES_STAGING_GIS_OBSERVATIONS==='true'")
+  expect(repository).toContain("m.role IN ('owner','assistant')")
+  expect(repository).toContain("locationCatalog:'synthetic'")
+})
+
+it('keeps persisted boundary and replay endpoints explicitly synthetic and development-only', async () => {
+  const route = await readSource('apps/api/src/gis/versioned-gis-fixture-routes.ts')
+  const staging = await readSource('apps/api/src/postgres-staging.ts')
+  const local = await readSource('apps/api/src/postgres-gis-local.ts')
+  expect(route).toContain("c.env.APP_MODE!=='development'")
+  expect(route).toContain("m.role IN ('owner','assistant')")
+  expect(route).toContain('synthetic:true,official:false')
+  expect(staging).toContain('if(localFeatures.gisFixtureReads===true)')
+  expect(staging).toContain('versionedGisFixtureRoutes(\n      requestIdentity,scopedDatabase,true')
+  expect(local).toContain("request.method!=='GET'||!allowed.has(hostname)")
+  expect(local).toContain("env.APP_MODE!=='development'")
+})
+
+it('does not allow fixture area aggregates to be mistaken for registered official data', async () => {
+  const aggregate = await readSource('apps/api/src/gis/fixture-area-aggregate-release.ts')
+  const boundary = await readSource('apps/api/src/gis/fixture-boundary-registry.ts')
+  expect(aggregate).toContain("origin:z.literal('synthetic_fixture')")
+  expect(aggregate).toContain("usage:z.literal('fixture_only')")
+  expect(aggregate).toContain('fixtureBoundaryRegistry(db).inspect(actor')
+  expect(aggregate).toContain("a.role='owner'")
+  expect(boundary).toContain('Disposable GIS contract rehearsal')
+  expect(boundary).toContain('does not activate a boundary')
+})
