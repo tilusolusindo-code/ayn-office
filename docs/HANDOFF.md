@@ -1483,3 +1483,4 @@ Preview ini tidak menganggap pekerjaan lokal tersebut sudah terintegrasi.
 - PASS (bukti HP + database): unggah TXT lalu karantina dan tersegel; pratinjau; unduh; legal hold pasang dan lepas; foto non-TXT ditolak di UI. Audit gateway: quarantined, sealed, preview, hold, preview, release, hold, download.
 - NOT TESTED: TXT > 64 KiB, reseal (tombol hanya muncul saat salinan rusak), iPhone, operator drill, IAM operator, verifikasi backup Storage.
 - File uji masih berstatus legal hold. Lampiran TXT lama (tabel lama) tidak tampil di gateway. V1-29 tidak dinaikkan; skor 61/85, production NO-GO.
+- 2026-12-25: verifikasi cadangan Storage (dokumentasi Supabase): cadangan DB tidak mencakup objek Storage dan paket Free tanpa cadangan harian. Rekonsiliasi SQL baca-saja bucket vs tabel gateway cocok (2 objek, 1 baris). Risiko cadangan Storage tetap terbuka; V1-29 tidak dinaikkan. 61/85, production NO-GO.

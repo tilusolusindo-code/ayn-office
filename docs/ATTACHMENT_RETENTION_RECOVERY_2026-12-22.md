@@ -50,3 +50,9 @@ Proposal SQL `database/postgres/0057_passive_archive_hold_reseal.sql` (setelah m
 ## Dampak pada akseptansi
 
 Skor tetap **61/85**. V1-29 tetap parsial dan V3-14 tetap terblokir sampai: konfirmasi Product Owner atas kebijakan ini, penanda legal hold dan jalur pemulihan teruji, latihan pemulihan pada Storage nyata, IAM operator, dan UAT perangkat nyata.
+
+## Pembaruan 25 Desember 2026 (staging)
+
+- **Gateway, hold dan UI aktif di staging** (Worker `c0d67530`, migrasi 0056 dan 0057 diterapkan). Butir 1 dan 6 di bagian "Belum ada" kini terbukti di staging lewat UAT Android (unggah, pratinjau, unduh, legal hold; reseal belum diuji karena tombolnya hanya muncul pada salinan rusak). Jalur produksi tetap belum ada.
+- **Cadangan Storage (butir 3), hasil verifikasi dokumentasi Supabase (diambil 25 Des 2026):** cadangan database tidak mencakup objek Storage (hanya metadata); memulihkan cadangan lama juga tidak mengembalikan objek yang sudah dihapus. Harian backup hanya untuk Pro, Team, Enterprise; untuk paket Free dokumentasi hanya menyarankan ekspor mandiri (`supabase db dump`) dan cadangan di luar situs, tanpa jalur pemulihan. Kesimpulan: pada Rp0 objek Storage **tidak** punya cadangan otomatis. Sumber kebenaran pemulihan hanyalah dua salinan (quarantine dan sealed) di bucket yang sama; kehilangan bucket berarti kehilangan keduanya. Ini risiko terbuka untuk V1-29, bukan teratasi.
+- **Latihan rekonsiliasi baca-saja (SQL, tanpa kunci secret):** objek `gate-*` di bucket vs baris `passive_archive_files` di staging: 2 objek, keduanya dikenali (1 quarantine, 1 sealed), ukuran 22 byte cocok dengan database, status `sealed`, tidak ada objek yatim dan tidak ada baris tanpa objek. PASS untuk satu lampiran uji; bukan latihan operator.
