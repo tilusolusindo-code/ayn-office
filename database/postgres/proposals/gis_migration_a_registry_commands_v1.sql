@@ -10,17 +10,39 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, ayn_office, pg_temp
 AS $$
+DECLARE candidate record; locked_subject text;
 BEGIN
-  RETURN QUERY
-  SELECT a.id,a.subject
+  SELECT a.id,a.subject INTO candidate
   FROM ayn_office.staging_actor(true) a
   WHERE a.workspace_id=p_workspace_id
     AND a.role IN ('owner','assistant')
-    AND a.event_id IS NULL
-    AND a.division_id IS NULL;
+    AND a.event_id IS NULL AND a.division_id IS NULL;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'GIS registry access denied' USING ERRCODE='42501';
   END IF;
+
+  -- Serialize against mandate revocation/expiry updates.
+  SELECT m.subject INTO locked_subject
+  FROM ayn_office.mandates m
+  WHERE m.id=candidate.id AND m.workspace_id=p_workspace_id
+  FOR UPDATE;
+  IF NOT FOUND OR locked_subject IS DISTINCT FROM candidate.subject THEN
+    RAISE EXCEPTION 'GIS registry access denied' USING ERRCODE='42501';
+  END IF;
+
+  -- Re-evaluate session + active mandate after obtaining the row lock.
+  IF NOT EXISTS (
+    SELECT 1 FROM ayn_office.staging_actor(true) a
+    WHERE a.id=candidate.id AND a.subject=candidate.subject
+      AND a.workspace_id=p_workspace_id
+      AND a.role IN ('owner','assistant')
+      AND a.event_id IS NULL AND a.division_id IS NULL
+  ) THEN
+    RAISE EXCEPTION 'GIS registry access denied' USING ERRCODE='42501';
+  END IF;
+  mandate_id := candidate.id;
+  actor_subject := candidate.subject;
+  RETURN NEXT;
 END;
 $$;
 
@@ -107,7 +129,16 @@ BEGIN
   IF FOUND THEN
     IF prior.dataset_id=p_dataset_id AND prior.version_id=p_version_id AND prior.action='submitted'
        AND prior.actor_mandate_id=actor.mandate_id AND prior.actor_subject=actor.actor_subject
-       AND prior.reason_code=coalesce(nullif(btrim(p_reason_code),''),'submitted') THEN
+       AND prior.reason_code=coalesce(nullif(btrim(p_reason_code),''),'submitted')
+       AND prior.request_payload=jsonb_build_object(
+         'source_release',p_source_release,'source_published_at',p_source_published_at,
+         'valid_from',p_valid_from,'valid_until',p_valid_until,'crs',p_crs,
+         'geometry_format',p_geometry_format,'feature_count',p_feature_count,
+         'artifact_sha256',p_artifact_sha256,'normalized_sha256',p_normalized_sha256,
+         'license_evidence_ref',p_license_evidence_ref,'attribution_evidence_ref',p_attribution_evidence_ref,
+         'topology_evidence_ref',p_topology_evidence_ref,'feature_code_evidence_ref',p_feature_code_evidence_ref,
+         'election_year',p_election_year,'electoral_level',p_electoral_level
+       ) THEN
       RETURN QUERY SELECT 'replayed'::text,prior.decision_id;
       RETURN;
     END IF;
@@ -144,9 +175,18 @@ BEGIN
   );
 
   INSERT INTO ayn_office.gis_dataset_decisions(
-    workspace_id,dataset_id,version_id,decision_id,request_id,action,actor_mandate_id,actor_subject,reason_code
+    workspace_id,dataset_id,version_id,decision_id,request_id,action,decision_no,request_payload,actor_mandate_id,actor_subject,reason_code
   ) VALUES (
-    p_workspace_id,p_dataset_id,p_version_id,new_decision,p_request_id,'submitted',
+    p_workspace_id,p_dataset_id,p_version_id,new_decision,p_request_id,'submitted',1,
+    jsonb_build_object(
+      'source_release',p_source_release,'source_published_at',p_source_published_at,
+      'valid_from',p_valid_from,'valid_until',p_valid_until,'crs',p_crs,
+      'geometry_format',p_geometry_format,'feature_count',p_feature_count,
+      'artifact_sha256',p_artifact_sha256,'normalized_sha256',p_normalized_sha256,
+      'license_evidence_ref',p_license_evidence_ref,'attribution_evidence_ref',p_attribution_evidence_ref,
+      'topology_evidence_ref',p_topology_evidence_ref,'feature_code_evidence_ref',p_feature_code_evidence_ref,
+      'election_year',p_election_year,'electoral_level',p_electoral_level
+    ),
     actor.mandate_id,actor.actor_subject,coalesce(nullif(btrim(p_reason_code),''),'submitted')
   );
   RETURN QUERY SELECT 'submitted'::text,new_decision;
@@ -184,7 +224,9 @@ BEGIN
   IF FOUND THEN
     IF prior.dataset_id=p_dataset_id AND prior.version_id=p_version_id AND prior.action=p_action
        AND prior.actor_mandate_id=actor.mandate_id AND prior.actor_subject=actor.actor_subject
-       AND prior.reason_code=btrim(p_reason_code) AND prior.evidence_refs=p_evidence_refs THEN
+       AND prior.reason_code=btrim(p_reason_code) AND prior.evidence_refs=p_evidence_refs
+       AND prior.decision_no=2
+       AND prior.request_payload=jsonb_build_object('action',p_action,'reason_code',btrim(p_reason_code),'evidence_refs',p_evidence_refs) THEN
       RETURN QUERY SELECT 'replayed'::text,prior.decision_id;
       RETURN;
     END IF;
@@ -206,7 +248,7 @@ BEGIN
 
   SELECT * INTO latest FROM ayn_office.gis_dataset_decisions d
   WHERE d.workspace_id=p_workspace_id AND d.dataset_id=p_dataset_id AND d.version_id=p_version_id
-  ORDER BY d.occurred_at DESC,d.decision_id DESC LIMIT 1;
+  ORDER BY d.decision_no DESC LIMIT 1;
   IF NOT FOUND OR latest.action<>'submitted' THEN
     RAISE EXCEPTION 'Only a submitted version can receive a decision' USING ERRCODE='55000';
   END IF;
@@ -221,10 +263,11 @@ BEGIN
   END IF;
 
   INSERT INTO ayn_office.gis_dataset_decisions(
-    workspace_id,dataset_id,version_id,decision_id,request_id,action,
+    workspace_id,dataset_id,version_id,decision_id,request_id,action,decision_no,request_payload,
     actor_mandate_id,actor_subject,reason_code,evidence_refs
   ) VALUES (
-    p_workspace_id,p_dataset_id,p_version_id,new_decision,p_request_id,p_action,
+    p_workspace_id,p_dataset_id,p_version_id,new_decision,p_request_id,p_action,2,
+    jsonb_build_object('action',p_action,'reason_code',btrim(p_reason_code),'evidence_refs',p_evidence_refs),
     actor.mandate_id,actor.actor_subject,btrim(p_reason_code),p_evidence_refs
   );
   RETURN QUERY SELECT p_action,new_decision;
@@ -253,7 +296,8 @@ BEGIN
   IF FOUND THEN
     IF prior.dataset_id=p_dataset_id AND prior.version_id IS NULL AND prior.action='archived'
        AND prior.actor_mandate_id=actor.mandate_id AND prior.actor_subject=actor.actor_subject
-       AND prior.reason_code=btrim(p_reason_code) THEN
+       AND prior.reason_code=btrim(p_reason_code)
+       AND prior.request_payload=jsonb_build_object('action','archived','reason_code',btrim(p_reason_code)) THEN
       RETURN QUERY SELECT 'replayed'::text,prior.decision_id;
       RETURN;
     END IF;
@@ -267,10 +311,11 @@ BEGIN
     RAISE EXCEPTION 'Dataset already archived' USING ERRCODE='55000';
   END IF;
   INSERT INTO ayn_office.gis_dataset_decisions(
-    workspace_id,dataset_id,version_id,decision_id,request_id,action,
+    workspace_id,dataset_id,version_id,decision_id,request_id,action,decision_no,request_payload,
     actor_mandate_id,actor_subject,reason_code
   ) VALUES (
-    p_workspace_id,p_dataset_id,NULL,new_decision,p_request_id,'archived',
+    p_workspace_id,p_dataset_id,NULL,new_decision,p_request_id,'archived',NULL,
+    jsonb_build_object('action','archived','reason_code',btrim(p_reason_code)),
     actor.mandate_id,actor.actor_subject,btrim(p_reason_code)
   );
   RETURN QUERY SELECT 'archived'::text,new_decision;
