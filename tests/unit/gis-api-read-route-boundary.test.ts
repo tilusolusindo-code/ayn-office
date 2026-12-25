@@ -191,3 +191,19 @@ it('separates campaign attribution writes from GIS registry and feature-read gra
   expect(lifecycle).toContain('unscoped owner/assistant')
   expect(contract).toContain('A GIS grantee with no campaign authority cannot create or correct campaign attribution')
 })
+
+
+it('guards GIS attribution idempotency and concurrency acceptance requirements', async () => {
+  const contract = await readSource('docs/GIS_HISTORICAL_ATTRIBUTION_IDEMPOTENCY_CONCURRENCY.md')
+  const register = await readSource('apps/api/src/campaign/postgres-campaign-register.ts')
+  const sourceLinks = await readSource('apps/api/src/campaign/postgres-campaign-source-links.ts')
+  const binding = await readSource('apps/api/src/campaign/postgres-campaign-catalog-binding.ts')
+  expect(register).toContain('staging_change_campaign_plan')
+  expect(sourceLinks).toContain('staging_attach_campaign_source')
+  expect(binding).toContain('staging_confirm_campaign_entry_catalog')
+  expect(contract).toContain('same canonical payload hash returns the original outcome')
+  expect(contract).toContain('same workspace + request UUID with different command type or payload hash returns a deterministic conflict')
+  expect(contract).toContain('Concurrent corrections against the same expected prior assertion')
+  expect(contract).toContain('Required two-session PostgreSQL tests')
+  expect(contract).toContain('live read-only preflight is still outstanding')
+})
