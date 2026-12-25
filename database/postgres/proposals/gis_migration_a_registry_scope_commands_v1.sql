@@ -20,13 +20,14 @@ AS $$
 DECLARE actor record; target_subject text; prior ayn_office.gis_mandate_dataset_scope_events%ROWTYPE;
   new_event uuid:=p_event_id;
 BEGIN
-  SELECT * INTO actor FROM ayn_office.gis_require_registry_actor_pair(p_workspace_id,p_target_mandate_id);
   IF p_event_id IS NULL OR p_request_id IS NULL OR p_target_mandate_id IS NULL
      OR p_dataset_id IS NULL OR p_version_id IS NULL
      OR p_reason_code IS NULL OR length(btrim(p_reason_code)) NOT BETWEEN 1 AND 80 THEN
     RAISE EXCEPTION 'Invalid GIS scope grant' USING ERRCODE='22023';
   END IF;
 
+  -- Authenticate the actor without requiring the target to remain active for replay.
+  SELECT * INTO actor FROM ayn_office.gis_require_registry_actor(p_workspace_id);
   PERFORM ayn_office.gis_lock_command_request(p_workspace_id,p_request_id);
   SELECT * INTO prior FROM ayn_office.gis_mandate_dataset_scope_events e
   WHERE e.workspace_id=p_workspace_id AND e.request_id=p_request_id;
@@ -42,7 +43,8 @@ BEGIN
     RAISE EXCEPTION 'Request ID already used with different payload' USING ERRCODE='23505';
   END IF;
 
-  -- Both mandate rows are already locked in sorted ID order.
+  -- New grants require an active target; lock actor + target in deterministic order.
+  SELECT * INTO actor FROM ayn_office.gis_require_registry_actor_pair(p_workspace_id,p_target_mandate_id);
   IF NOT EXISTS (
     SELECT 1 FROM ayn_office.active_mandates m
     WHERE m.id=p_target_mandate_id AND m.workspace_id=p_workspace_id
@@ -91,27 +93,13 @@ AS $$
 DECLARE actor record; grant_row ayn_office.gis_mandate_dataset_scope_events%ROWTYPE;
   prior ayn_office.gis_mandate_dataset_scope_events%ROWTYPE; new_event uuid:=p_event_id;
 BEGIN
-  -- Authenticate the caller before reading grant metadata; the pair helper below
-  -- then rechecks the actor while locking actor + target mandates in sorted order.
-  IF NOT EXISTS (
-    SELECT 1 FROM ayn_office.staging_actor(true) a
-    WHERE a.workspace_id=p_workspace_id
-      AND a.role IN ('owner','assistant')
-      AND a.event_id IS NULL AND a.division_id IS NULL
-  ) THEN
-    RAISE EXCEPTION 'GIS registry access denied' USING ERRCODE='42501';
-  END IF;
-
-  SELECT * INTO grant_row FROM ayn_office.gis_mandate_dataset_scope_events e
-  WHERE e.workspace_id=p_workspace_id AND e.event_id=p_grant_event_id AND e.action='granted';
-  IF NOT FOUND THEN RAISE EXCEPTION 'Scope grant not found' USING ERRCODE='P0002'; END IF;
-
-  SELECT * INTO actor FROM ayn_office.gis_require_registry_actor_pair(p_workspace_id,grant_row.target_mandate_id);
   IF p_event_id IS NULL OR p_request_id IS NULL OR p_grant_event_id IS NULL
      OR p_reason_code IS NULL OR length(btrim(p_reason_code)) NOT BETWEEN 1 AND 80 THEN
     RAISE EXCEPTION 'Invalid GIS scope revoke' USING ERRCODE='22023';
   END IF;
 
+  -- Authenticate only the actor first so a valid replay survives target mandate revocation.
+  SELECT * INTO actor FROM ayn_office.gis_require_registry_actor(p_workspace_id);
   PERFORM ayn_office.gis_lock_command_request(p_workspace_id,p_request_id);
   SELECT * INTO prior FROM ayn_office.gis_mandate_dataset_scope_events e
   WHERE e.workspace_id=p_workspace_id AND e.request_id=p_request_id;
@@ -124,6 +112,11 @@ BEGIN
     END IF;
     RAISE EXCEPTION 'Request ID already used with different payload' USING ERRCODE='23505';
   END IF;
+
+  SELECT * INTO grant_row FROM ayn_office.gis_mandate_dataset_scope_events e
+  WHERE e.workspace_id=p_workspace_id AND e.event_id=p_grant_event_id AND e.action='granted';
+  IF NOT FOUND THEN RAISE EXCEPTION 'Scope grant not found' USING ERRCODE='P0002'; END IF;
+  SELECT * INTO actor FROM ayn_office.gis_require_registry_actor_pair(p_workspace_id,grant_row.target_mandate_id);
 
   SELECT * INTO grant_row FROM ayn_office.gis_mandate_dataset_scope_events e
   WHERE e.workspace_id=p_workspace_id AND e.event_id=p_grant_event_id AND e.action='granted'
