@@ -586,3 +586,43 @@ Sources inspected:
 - RW-level schema context: `https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hosted/ADMINISTRASI_AR_RW/FeatureServer/18`
 
 No feature rows, geometry, or attachments were retrieved. No service edits, database writes, migrations, or deployments were performed.
+
+
+## 22. Offline CSV audit utility and source preview checkpoint — 2026-12-26
+
+### Source preview rechecked
+
+The official Satu Data Jakarta page still advertises 267 rows, CSV/XLSX downloads, and a programmatic JSON API endpoint. Its visible preview is explicitly limited to 10 of 267 rows. The preview contains both `idkel` and `idkemendgari`, with parent labels and period `2024`. Examples visible in this preview include Ragunan, Kebagusan, Pasar Minggu, Jati Padang, Pulau Pari, and Pulau Untung Jawa.
+
+The page's current searchable rendering does not expose the actual API URL or a complete 267-row response. The 10-row preview is not the full dataset and must not be used to claim complete code coverage or uniqueness.
+
+Source:
+`https://satudata.jakarta.go.id/dataset/data-potensi-desakelurahan`
+
+### New local audit utility
+
+Added:
+`scripts/gis/audit-dki-kelurahan-codes.py`
+
+Purpose:
+- Read a locally obtained CSV only; no network calls.
+- Preserve `idkel` and `idkemendgari` as strings.
+- Report row count against expected 267.
+- Report missing values for required identifier and hierarchy columns.
+- Report duplicate `idkel`, duplicate `idkemendgari`, duplicate identifier pairs, and repeated name hierarchy tuples.
+- Report distinct province/period values and district counts grouped by administrative city/regency.
+- Emit JSON to stdout and optionally to a report file.
+
+Usage from repository root after the custodian CSV is obtained:
+```bash
+python scripts/gis/audit-dki-kelurahan-codes.py /path/to/data-potensi-desa-kelurahan.csv --output /path/to/dki-code-audit.json
+```
+
+The utility is diagnostic only. It does not normalize code punctuation, convert identifiers to numbers, compare against DPMPTSP, validate legal status, download geometry, or modify any source data. A clean report is not legal or source certification. XLSX must first be exported to CSV by the user/custodian or a separately reviewed offline conversion step.
+
+### Verification status
+
+- Utility file creation committed successfully.
+- The utility has not yet been executed against the official 267-row dataset because the full source file/API response has not been retrieved.
+- No synthetic 267-row file was generated to simulate a pass.
+- No database, service, geometry, migration, or deployment action was performed.
