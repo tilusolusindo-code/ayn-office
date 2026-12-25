@@ -105,7 +105,9 @@ it('executes GIS registry and scope proposals through the staging role with repl
     )
 
     const db=scopePostgres(pg,'owner',cookie,'owner-mandate')
-    const call=<Row>(sql:string,params:unknown[])=>db.query<Row>(sql,params as (string|number|null)[])
+    const call=<Row>(sql:string,params:unknown[])=>db.query<Row>(sql,params as (string|number|null)[]).catch(error=>{
+      throw new Error(`GIS test query failed: ${sql} | params=${JSON.stringify(params)} | cause=${error instanceof Error?error.message:String(error)}`,{cause:error})
+    })
 
     const created=await call<{result:string;dataset_id:string}>(
       'SELECT * FROM ayn_office.gis_create_dataset($1,$2,$3,$4,$5,$6)',
