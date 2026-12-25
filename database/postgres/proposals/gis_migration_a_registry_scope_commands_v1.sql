@@ -91,7 +91,17 @@ AS $$
 DECLARE actor record; grant_row ayn_office.gis_mandate_dataset_scope_events%ROWTYPE;
   prior ayn_office.gis_mandate_dataset_scope_events%ROWTYPE; new_event uuid:=p_event_id;
 BEGIN
-  -- Read target mandate identity first; the ordered pair helper takes row locks.
+  -- Authenticate the caller before reading grant metadata; the pair helper below
+  -- then rechecks the actor while locking actor + target mandates in sorted order.
+  IF NOT EXISTS (
+    SELECT 1 FROM ayn_office.staging_actor(true) a
+    WHERE a.workspace_id=p_workspace_id
+      AND a.role IN ('owner','assistant')
+      AND a.event_id IS NULL AND a.division_id IS NULL
+  ) THEN
+    RAISE EXCEPTION 'GIS registry access denied' USING ERRCODE='42501';
+  END IF;
+
   SELECT * INTO grant_row FROM ayn_office.gis_mandate_dataset_scope_events e
   WHERE e.workspace_id=p_workspace_id AND e.event_id=p_grant_event_id AND e.action='granted';
   IF NOT FOUND THEN RAISE EXCEPTION 'Scope grant not found' USING ERRCODE='P0002'; END IF;
