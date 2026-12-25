@@ -27,6 +27,7 @@ BEGIN
     RAISE EXCEPTION 'Invalid GIS scope grant' USING ERRCODE='22023';
   END IF;
 
+  PERFORM ayn_office.gis_lock_command_request(p_workspace_id,p_request_id);
   SELECT * INTO prior FROM ayn_office.gis_mandate_dataset_scope_events e
   WHERE e.workspace_id=p_workspace_id AND e.request_id=p_request_id;
   IF FOUND THEN
@@ -98,6 +99,7 @@ BEGIN
     RAISE EXCEPTION 'Invalid GIS scope revoke' USING ERRCODE='22023';
   END IF;
 
+  PERFORM ayn_office.gis_lock_command_request(p_workspace_id,p_request_id);
   SELECT * INTO prior FROM ayn_office.gis_mandate_dataset_scope_events e
   WHERE e.workspace_id=p_workspace_id AND e.request_id=p_request_id;
   IF FOUND THEN
