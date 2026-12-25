@@ -175,3 +175,29 @@ This is not evidence of a data-integrity bypass: PostgreSQL's deadlock detector 
 5. Record the retry contract in the future route/service layer before mounting the commands.
 
 No runtime route or caller retry behavior is being claimed here; these command proposals are not mounted or applied. This is an additional review blocker, not a completed fix.
+
+
+### Deterministic scope mandate-pair locking implemented in proposal (2026-12-26)
+
+The scope proposal has been revised to avoid reciprocal actor/target mandate lock inversion:
+
+- Added internal SECURITY DEFINER helper `gis_require_registry_actor_pair(workspace_id,target_mandate_id)` to the lifecycle command proposal.
+- The helper derives the actor from `staging_actor(true)`, locks the actor and target mandate rows in ascending mandate ID order using one ordered `FOR UPDATE` query, verifies the expected number of rows was locked, then revalidates the actor context.
+- `gis_grant_dataset_scope` now uses this pair helper before acquiring its request advisory lock and before locking dataset/version rows.
+- `gis_revoke_dataset_scope` now performs an actor-context precheck before reading grant metadata, then uses the pair helper for the actor and grant target before acquiring its request lock and locking the grant event row. It re-reads and locks the grant row after obtaining the mandate locks.
+- The pair helper is revoked from PUBLIC. The scope command functions remain the only intended application entry points.
+
+Source-level checks were extended to assert the ordered pair-lock helper, PUBLIC revocation, pair-before-request order, and authorization before the revoke grant lookup.
+
+#### Review caveats
+
+This is a source-level mitigation, not a proven deadlock-free system. The ordered query must be validated on PostgreSQL 17.12, and lock interactions with the existing mandate lifecycle/revocation commands still need two-session tests. In particular, test:
+1. reciprocal grants A->B and B->A;
+2. grant racing with mandate revocation of the target;
+3. revoke racing with mandate revocation;
+4. two distinct actors concurrently revoking the same grant;
+5. replay of an earlier grant request after its target mandate has since become inactive.
+
+The revoke precheck intentionally authenticates the request context before exposing grant existence; the pair helper performs the authoritative row-lock and active-actor revalidation before mutation. The scope commands are still not mounted or applied.
+
+**Verification status:** the changed SQL and source-test files were re-fetched and inspected after commit. The Vitest test has not been executed and no PostgreSQL 17.12 session/concurrency test has run. No database objects, feature flags, staging or production resources were changed. Keep Migration A unnumbered and blocked from execution, merge, or deployment until runtime tests and Product Owner approval.
