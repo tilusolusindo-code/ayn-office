@@ -88,3 +88,27 @@ it('uses a deterministic actor/target mandate lock pair for scope changes', asyn
   expect(revoke).toContain('FOR UPDATE')
   expect(revoke.match(/Scope grant not found/g)?.length).toBe(2)
 })
+
+
+it('documents the existing IAM workspace-before-mandate mutation lock order', async () => {
+  const iam = await readSql('apps/api/src/access/postgres-delegation.ts')
+  const wrapper = iam.indexOf('function mutate<T>')
+  const workspaceLock = iam.indexOf('FOR UPDATE OF w', wrapper)
+  const callback = iam.indexOf('operation(tx)', workspaceLock)
+  expect(wrapper).toBeGreaterThanOrEqual(0)
+  expect(workspaceLock).toBeGreaterThan(wrapper)
+  expect(callback).toBeGreaterThan(workspaceLock)
+
+  const revoke = iam.slice(iam.indexOf('async revokeMandate('))
+  expect(revoke).toContain('mutate(false')
+  expect(revoke).toContain('UPDATE ayn_office.mandates SET revoked_at=')
+
+  const roleChange = iam.slice(iam.indexOf('async changeRole('), iam.indexOf('async revokeMandate('))
+  expect(roleChange).toContain('mutate<RoleChangeOutcome>')
+  expect(roleChange).toContain('change_mandate_role(')
+
+  const commands = await readSql('database/postgres/proposals/gis_migration_a_registry_commands_v1.sql')
+  const pair = functionBody(commands, 'gis_require_registry_actor_pair')
+  expect(pair.indexOf('ORDER BY m.id')).toBeLessThan(pair.indexOf('FOR UPDATE'))
+  expect(pair).not.toContain('workspaces')
+})
