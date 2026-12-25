@@ -55,7 +55,7 @@ RETURNS TABLE(mandate_id text,actor_subject text)
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path=pg_catalog,ayn_office,pg_temp
-AS $
+AS $$
 DECLARE candidate record; locked_count integer;
 BEGIN
   IF p_target_mandate_id IS NULL THEN
@@ -94,8 +94,7 @@ BEGIN
   actor_subject:=candidate.subject;
   RETURN NEXT;
 END;
-$;
-
+$$;
 CREATE FUNCTION gis_lock_command_request(p_workspace_id text,p_request_id uuid)
 RETURNS void
 LANGUAGE sql
