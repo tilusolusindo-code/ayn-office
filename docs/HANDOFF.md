@@ -1490,3 +1490,7 @@ Preview ini tidak menganggap pekerjaan lokal tersebut sudah terintegrasi.
 - Bukti: pratinjau (baca Storage) dan penulisan karantina (tulis Storage) berhasil dengan kunci baru pada 17.58-17.59 WIB; audit dan objek bucket cocok. Penulisan sealed dengan kunci baru belum terlihat langsung (unggahan uji diblokir `unsafe_text` sebelum segel; gateway berfungsi sesuai kebijakan).
 - Kedua kunci lama dilaporkan dihapus oleh pemilik (18.01 WIB). Pernyataan pemilik; saya tidak dapat melihat daftar kunci dari sini. Rollback ke `c0d67530` tidak lagi aman karena membawa kunci lama (sudah tidak berlaku).
 - Syarat rotasi untuk data nyata/production terpenuhi pada staging; production tetap NO-GO. Skor 61/85.
+
+## 2026-12-25 — UAT iPhone V1-24 dan perbaikan kolom tanggal iOS
+- iPhone (terang dan gelap): pemilih tanggal dan waktu, cincin fokus dan keyboard, lingkaran hari ini, area aman bar bawah: PASS. Temuan: kolom Mulai/Selesai di formulir Agenda baru melebar dan terpotong di tepi kanan (Safari iOS). Perbaikan CSS `0cfc139` (Worker `1f194c80-6867-4f3e-a47c-26395eace43f`, deployment `ad77aa9a-cd20-4815-98ad-d51fd80fea01`): sejajar di kedua tema pada iPhone. Catatan kecil: teks tanggal rata atas, belum di tengah vertikal dalam kolom.
+- Belum: bar navigasi sistem Android pada tema terang dan gelap (catatan 20 Des: merah terang), jadi V1-24 tetap parsial. Skor 61/85, production NO-GO.
