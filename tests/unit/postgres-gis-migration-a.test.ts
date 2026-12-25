@@ -90,6 +90,20 @@ it('executes GIS registry and scope proposals through the staging role with repl
       ['w',revokeEvent,revokeRequest,grantEvent,'fixture revoke'])
     expect(revokeReplay.rows).toEqual([{result:'replayed',event_id:revokeEvent}])
 
+    // Replays remain idempotent after the target mandate is revoked; a new grant must fail closed.
+    await pg.exec("RESET ROLE; UPDATE ayn_office.mandates SET revoked_at=ayn_office.epoch_seconds() WHERE id='assistant-mandate'; SET ROLE ayn_staging_iam_agenda;")
+    const grantReplayAfterTargetRevocation=await call<{result:string;event_id:string}>(
+      'SELECT * FROM ayn_office.gis_grant_dataset_scope($1,$2,$3,$4,$5,$6,$7)',grantParams)
+    expect(grantReplayAfterTargetRevocation.rows).toEqual([{result:'replayed',event_id:grantEvent}])
+    const revokeReplayAfterTargetRevocation=await call<{result:string;event_id:string}>(
+      'SELECT * FROM ayn_office.gis_revoke_dataset_scope($1,$2,$3,$4,$5)',
+      ['w',revokeEvent,revokeRequest,grantEvent,'fixture revoke'])
+    expect(revokeReplayAfterTargetRevocation.rows).toEqual([{result:'replayed',event_id:revokeEvent}])
+    await expect(call(
+      'SELECT * FROM ayn_office.gis_grant_dataset_scope($1,$2,$3,$4,$5,$6,$7)',
+      ['w','40000000-0000-4000-8000-000000000003','50000000-0000-4000-8000-000000000003','assistant-mandate',dataset,version,'new grant after revocation']))
+      .rejects.toMatchObject({code:'42501'})
+
     const history=await call<{action:string}>(
       'SELECT action FROM ayn_office.gis_mandate_dataset_scope_events WHERE workspace_id=$1 ORDER BY occurred_at,event_id',
       ['w'])
