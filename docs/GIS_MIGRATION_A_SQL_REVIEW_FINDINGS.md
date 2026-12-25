@@ -216,3 +216,17 @@ Inspected the actual existing IAM implementation on this branch, not only the GI
 A source-level regression check was added to verify the IAM wrapper's workspace-before-callback order and the GIS helper's sorted mandate pair lock.
 
 **Remaining limits:** this is a static lock-order review. It does not prove behavior under PostgreSQL MVCC, trigger execution, foreign-key key-share locks, or all IAM routes. A PostgreSQL 17.12 two-session test is still required for reciprocal scope grants, grant/revoke overlap, role change/revoke overlap, and actor revocation while a GIS command is in flight. The Vitest source test has not yet been executed. No migration, staging mutation, feature flag, or deployment was performed.
+
+
+### Mandate pair-lock acquisition made explicitly sequential (2026-12-26)
+
+Follow-up review tightened the previous ordered-lock mitigation. The pair helper now:
+1. derives the actor from the transaction-bound staging context;
+2. enumerates the actor and target mandate IDs in ascending order;
+3. locks each mandate row individually in a loop, in that order;
+4. verifies the expected number of rows was acquired;
+5. rechecks that the actor remains active and authorized.
+
+This avoids relying on executor behavior for a multi-row `SELECT ... ORDER BY ... FOR UPDATE` after lock waits. The helper does not acquire a workspace lock, preserving separation from the existing IAM mutation path, which locks workspace before mutating one mandate. The source test now asserts the sequential loop and per-ID row lock.
+
+This is still a design-level mitigation pending PostgreSQL 17.12 tests; it is not claimed as runtime-verified or formally deadlock-free.
