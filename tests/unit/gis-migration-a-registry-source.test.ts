@@ -152,7 +152,9 @@ it.each([
   if (name === 'gis_create_dataset') {
     const datasetLock = body.indexOf("'gis:dataset:'||p_workspace_id||':'||p_dataset_id::text")
     expect(datasetLock).toBeGreaterThan(actor)
-    expect(body.indexOf('pg_advisory_xact_lock', datasetLock)).toBeGreaterThan(datasetLock)
+    const advisoryLock = body.indexOf('pg_catalog.pg_advisory_xact_lock')
+    expect(advisoryLock).toBeGreaterThan(actor)
+    expect(advisoryLock).toBeLessThan(datasetLock)
   } else {
     const request = body.indexOf('gis_lock_command_request(p_workspace_id,p_request_id)')
     expect(request).toBeGreaterThan(actor)
