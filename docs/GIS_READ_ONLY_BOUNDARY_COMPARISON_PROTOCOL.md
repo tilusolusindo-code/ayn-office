@@ -181,3 +181,47 @@ Do not commit raw geometry or large source packages to Git. Store approved sourc
 - Jakarta Satu boundary dataset: https://satudata.jakarta.go.id/dataset/batas-wilayah-provinsi-dki-jakarta
 
 Public REST metadata and this protocol are not legal authorization, source certification, or permission to store or redistribute the data.
+
+
+## 12. Metadata verification checkpoint — 2026-12-26
+
+A second inspection of the public ArcGIS layer pages resolves one important schema ambiguity and confirms the limits of what can be claimed.
+
+### BIG layer 8 — exact public field list
+
+The layer page reports:
+- Display field: `NAMOBJ`.
+- Actual listed fields: `OBJECTID` (OID) and `WADMKD` (string, length 50).
+- Geometry: polygon; WKID 4326; maximum record count 1,000.
+- The renderer labels polygons using `WADMKD`, despite the `NAMOBJ` display-field metadata.
+
+Therefore, treat `NAMOBJ` as a metadata inconsistency, not as a confirmed queryable field. BIG layer 8 does not expose a stable administrative code in the listed schema. It cannot be joined to DPMPTSP by an official code using this public schema alone. Request a custodian-provided code crosswalk or an authoritative code-bearing release before any identity comparison.
+
+### DPMPTSP layer 85 — confirmed field definitions
+
+The layer page confirms:
+- `wadmkd`, `wadmkc`, `wadmkk`: nullable strings, length 50.
+- `kdepum`: nullable string, length 10.
+- `kdcpum`: nullable string, length 6.
+- `kdpkab`: nullable string, length 4.
+- `luaswh`: nullable double.
+- `srs_id`: nullable string, length 50.
+- `fid`: OID; shape area/length fields are also exposed.
+
+The field names and lengths are evidence of the exposed schema only. They do not independently establish codebook semantics, currentness, legal status, or license.
+
+### DPMPTSP alternate layer 0 — service-level confirmation only
+
+The service and layer listing confirms a polygon layer in WKID 4326 with a Jakarta-focused extent and a high advertised maximum record count. Its listing reports the same administrative-name and code-field family as layer 85. The individual layer page could not be retrieved through the available inspection route during this checkpoint. Do not treat the service-level response as a substitute for a raw layer JSON snapshot.
+
+### Read-only query status and inspection limitation
+
+- No `returnCountOnly=true` request was successfully executed in this checkpoint.
+- No feature attributes or geometry were requested or downloaded.
+- The ArcGIS query pages are discoverable, but the inspection route did not return a usable count-only JSON response. Do not infer feature counts from extent, maxRecordCount, or map rendering.
+- No raw JSON bytes or SHA-256 metadata snapshots were captured. The public page inspection is not a reproducible source package.
+- Next safe gate: obtain the custodian's written confirmation of dataset edition, legal provenance, license/terms, codebook, and a sanctioned read-only API/export route. Then run only bounded count/statistics requests and preserve exact request/response checksums.
+
+### Decision update
+
+BIG layer 8 remains a useful national reference for broad context, but its publicly listed schema is insufficient for code-based kelurahan identity matching. DPMPTSP layer 85 currently has the richer code-bearing schema, but remains an unverified technical candidate rather than an approved source. The alternate DPMPTSP layer 0 remains a secondary technical candidate, not independent corroboration. No source is approved for ingestion.
