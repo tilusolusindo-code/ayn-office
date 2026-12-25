@@ -109,6 +109,12 @@ it('executes GIS registry and scope proposals through the staging role with repl
       throw new Error(`GIS test query failed: ${sql} | params=${JSON.stringify(params)} | cause=${error instanceof Error?error.message:String(error)}`,{cause:error})
     })
 
+    const actorProbe=await call<{verified_subject:string|null;mandate_id:string|null;role:string|null}>(
+      "SELECT ayn_office.verified_staging_subject() AS verified_subject, a.id AS mandate_id, a.role FROM ayn_office.staging_actor(true) a",[])
+    expect(actorProbe.rows, 'staging session/mandate fixture must resolve to one active owner').toEqual([
+      {verified_subject:'owner',mandate_id:'owner-mandate',role:'owner'}
+    ])
+
     const created=await call<{result:string;dataset_id:string}>(
       'SELECT * FROM ayn_office.gis_create_dataset($1,$2,$3,$4,$5,$6)',
       ['w',dataset,'administrative_boundary','BIG','Batas administrasi sintetis','https://example.invalid/boundaries'])
