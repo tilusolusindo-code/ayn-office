@@ -118,14 +118,14 @@ it('keeps a complete SECURITY DEFINER inventory with pinned search_path', async 
   ].sort()
   const discovered: string[] = []
   for (const sql of files) {
-    const declarations = [...sql.matchAll(/CREATE FUNCTION\\s+([a-zA-Z0-9_]+)\\s*\\([\\s\\S]*?\\n\\$\\$;/g)]
+    const declarations = [...sql.matchAll(/CREATE FUNCTION\s+([a-zA-Z0-9_]+)\s*\([\s\S]*?\n\$\$;/g)]
     for (const match of declarations) {
       const fn = match[0]
       const name = match[1]
       if (!/SECURITY DEFINER/i.test(fn)) continue
       discovered.push(name)
-      expect(fn, name + ' must pin search_path').toMatch(/SET search_path\\s*=\\s*pg_catalog\\s*(,|$)/i)
-      expect(fn, name + ' must not resolve writable public schema').not.toMatch(/SET search_path\\s*=.*\\bpublic\\b/i)
+      expect(fn, name + ' must pin search_path').toMatch(/SET search_path\s*=\s*pg_catalog\s*(,|$)/i)
+      expect(fn, name + ' must not resolve writable public schema').not.toMatch(/SET search_path\s*=.*\bpublic\b/i)
     }
   }
   expect(discovered.sort()).toEqual(expected)
