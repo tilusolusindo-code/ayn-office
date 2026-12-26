@@ -476,8 +476,64 @@ BEGIN
 END;
 $$;
 
+CREATE FUNCTION gis_require_registry_actor_pair(
+  p_workspace_id text,
+  p_target_mandate_id text
+) RETURNS TABLE(mandate_id text, actor_subject text)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path=pg_catalog,ayn_office,pg_temp
+AS $
+DECLARE candidate record; locked_count integer;
+BEGIN
+  IF p_target_mandate_id IS NULL OR length(btrim(p_target_mandate_id))=0 THEN
+    RAISE EXCEPTION 'GIS target mandate required' USING ERRCODE='22023';
+  END IF;
+
+  -- Caller has already acquired the workspace lock through
+  -- gis_require_registry_actor(). Lock actor and target in stable ID order.
+  SELECT a.id,a.subject INTO candidate
+  FROM ayn_office.staging_actor(true) a
+  WHERE a.workspace_id=p_workspace_id
+    AND a.role IN ('owner','assistant')
+    AND a.event_id IS NULL AND a.division_id IS NULL;
+  IF NOT FOUND THEN RAISE EXCEPTION 'GIS registry access denied' USING ERRCODE='42501'; END IF;
+
+  PERFORM m.id
+  FROM ayn_office.mandates m
+  WHERE m.workspace_id=p_workspace_id
+    AND m.id IN (candidate.id,p_target_mandate_id)
+  ORDER BY m.id
+  FOR UPDATE;
+
+  SELECT count(*) INTO locked_count
+  FROM ayn_office.mandates m
+  WHERE m.workspace_id=p_workspace_id
+    AND m.id IN (candidate.id,p_target_mandate_id);
+  IF locked_count <> CASE WHEN candidate.id=p_target_mandate_id THEN 1 ELSE 2 END THEN
+    RAISE EXCEPTION 'GIS target mandate unavailable' USING ERRCODE='42501';
+  END IF;
+
+  -- Revalidate the actor only after both mandate locks are held.
+  IF NOT EXISTS (
+    SELECT 1 FROM ayn_office.staging_actor(true) a
+    JOIN ayn_office.mandates m ON m.id=a.id AND m.workspace_id=a.workspace_id
+    WHERE a.id=candidate.id AND a.subject=candidate.subject
+      AND a.workspace_id=p_workspace_id
+      AND a.role IN ('owner','assistant')
+      AND a.event_id IS NULL AND a.division_id IS NULL
+  ) THEN
+    RAISE EXCEPTION 'GIS registry access denied' USING ERRCODE='42501';
+  END IF;
+
+  mandate_id:=candidate.id;
+  actor_subject:=candidate.subject;
+  RETURN NEXT;
+END;
+$;
+
 REVOKE ALL ON FUNCTION
-  gis_require_registry_actor(text),gis_lock_command_request(text,uuid),
+  gis_require_registry_actor(text),gis_require_registry_actor_pair(text,text),gis_lock_command_request(text,uuid),
   gis_create_dataset(text,uuid,text,text,text,text,text,text,text),
   gis_submit_dataset_version(text,uuid,uuid,uuid,text,date,text,text,text,text,text,text,timestamptz,timestamptz,text,text,text,text[],text[],text,date,date,text,text,integer,text,text,integer,text,text),
   gis_record_dataset_version_evidence(text,uuid,uuid,text,uuid,text,text,text,text),
