@@ -418,6 +418,91 @@ late_grant_count="$(psqlx -c "SELECT count(*) FROM ayn_office.gis_mandate_datase
 test "$late_grant_count" = "0"
 echo "PASS: archive-vs-grant race (archive wins; queued grant rejected; no late grant event)"
 
+# Actual PostgreSQL delegation repository mutation path (the same parent CTE,
+# workspace lock, and guarded UPDATE used by postgresDelegation.revokeMandate)
+# races a GIS scope grant. This is DB-level execution of the real repository SQL
+# path; the authenticated Worker DELETE route remains covered separately by Vitest.
+cat >"$tmp/api-mandate-revoke-a.sql" <<'SQL'
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+WITH parent AS (
+  SELECT m.* FROM ayn_office.active_mandates m
+  JOIN ayn_office.identities i ON i.subject=m.subject
+  JOIN ayn_office.sessions s ON s.subject=i.subject
+  WHERE s.id_hash=encode(sha256(convert_to(repeat('a',64),'UTF8')),'hex')
+    AND i.subject='gis-concurrency-owner'
+    AND i.email='gis-concurrency-owner@example.invalid'
+    AND m.id='gis-concurrency-owner-mandate'
+    AND s.revoked_at IS NULL AND s.expires_at>ayn_office.epoch_seconds()
+    AND EXISTS (SELECT 1 FROM ayn_office.access_delegation_rules r WHERE r.parent_role=m.role)
+)
+SELECT w.id FROM ayn_office.workspaces w
+JOIN parent p ON p.workspace_id=w.id
+FOR UPDATE OF w;
+SELECT pg_sleep(1.5);
+WITH parent AS (
+  SELECT m.* FROM ayn_office.active_mandates m
+  JOIN ayn_office.identities i ON i.subject=m.subject
+  JOIN ayn_office.sessions s ON s.subject=i.subject
+  WHERE s.id_hash=encode(sha256(convert_to(repeat('a',64),'UTF8')),'hex')
+    AND i.subject='gis-concurrency-owner'
+    AND i.email='gis-concurrency-owner@example.invalid'
+    AND m.id='gis-concurrency-owner-mandate'
+    AND s.revoked_at IS NULL AND s.expires_at>ayn_office.epoch_seconds()
+    AND EXISTS (SELECT 1 FROM ayn_office.access_delegation_rules r WHERE r.parent_role=m.role)
+)
+UPDATE ayn_office.mandates SET revoked_at=ayn_office.epoch_seconds()
+WHERE id=(
+  SELECT m.id FROM parent p
+  JOIN ayn_office.active_mandates m ON m.parent_id=p.id
+  WHERE m.id='gis-concurrency-target2-mandate'
+)
+RETURNING id;
+COMMIT;
+SQL
+cat >"$tmp/api-mandate-revoke-b.sql" <<'SQL'
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+DO $
+BEGIN
+  BEGIN
+    PERFORM * FROM ayn_office.gis_grant_dataset_scope(
+      'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee81',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee82',
+      'gis-concurrency-target2-mandate',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2',
+      'grant_after_api_mandate_revoke'
+    );
+    RAISE EXCEPTION 'GIS scope grant unexpectedly succeeded after repository mandate revoke';
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE NOTICE 'PASS: queued GIS grant rejected after repository mandate revoke';
+  END;
+END;
+$;
+COMMIT;
+SQL
+psqlx -f "$tmp/api-mandate-revoke-a.sql" >"$tmp/api-mandate-revoke-a.log" &
+a=$!
+sleep 0.2
+psqlx -f "$tmp/api-mandate-revoke-b.sql" >"$tmp/api-mandate-revoke-b.log" 2>&1 &
+b=$!
+wait "$a"
+wait "$b"
+grep -Fq 'gis-concurrency-target2-mandate' "$tmp/api-mandate-revoke-a.log"
+grep -Fq 'PASS: queued GIS grant rejected after repository mandate revoke' "$tmp/api-mandate-revoke-b.log"
+api_revoke_late_grant_count="$(psqlx -c "SELECT count(*) FROM ayn_office.gis_mandate_dataset_scope_events WHERE workspace_id='gis-concurrency-workspace' AND request_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee82' AND action='granted'")"
+test "$api_revoke_late_grant_count" = "0"
+api_revoke_audit_count="$(psqlx -c "SELECT count(*) FROM ayn_office.access_audit WHERE action='mandate.revoked' AND target_id='gis-concurrency-target2-mandate'")"
+test "$api_revoke_audit_count" = "1"
+echo "PASS: repository API mandate revoke-vs-GIS grant race (revoke wins; queued grant rejected; no late scope event)"
+
 # Session revocation wins while a GIS command is queued behind the workspace lock.
 # This is a database-level session-state race under the application DB role only.
 # It is NOT an end-to-end test of the Worker/API revoke endpoint or its authorization
