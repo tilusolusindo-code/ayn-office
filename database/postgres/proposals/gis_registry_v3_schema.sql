@@ -63,6 +63,7 @@ CREATE TABLE gis_dataset_versions (
 );
 
 -- Version-bound evidence ledger. Evidence is immutable and scoped to one version.
+-- Version-bound evidence ledger. Evidence is immutable and scoped to one version.
 CREATE TABLE gis_dataset_version_evidence (
   workspace_id text NOT NULL,
   dataset_id uuid NOT NULL,
@@ -70,7 +71,13 @@ CREATE TABLE gis_dataset_version_evidence (
   evidence_id text NOT NULL CHECK (length(btrim(evidence_id)) BETWEEN 1 AND 180),
   evidence_kind text NOT NULL CHECK (evidence_kind IN ('license','permission','attribution','checksum','crs','topology','feature_codes','source_metadata')),
   evidence_uri text NOT NULL CHECK (evidence_uri ~ '^https://' OR evidence_uri ~ '^urn:'),
-  evidence_sha256 text CHECK (evidence_sha256 IS NULL OR evidence_sha256 ~ '^[0-9a-f]{64}
+  evidence_sha256 text CHECK (evidence_sha256 IS NULL OR (length(evidence_sha256)=64 AND evidence_sha256 !~ '[^0-9a-f]')),
+  captured_at timestamptz NOT NULL,
+  captured_by_mandate_id text NOT NULL REFERENCES mandates(id),
+  notes text CHECK (notes IS NULL OR length(notes) <= 1000),
+  PRIMARY KEY (workspace_id,dataset_id,version_id,evidence_id),
+  FOREIGN KEY (workspace_id,dataset_id,version_id) REFERENCES gis_dataset_versions(workspace_id,dataset_id,version_id)
+);
 CREATE TABLE gis_dataset_decisions (
   workspace_id text NOT NULL,
   dataset_id uuid NOT NULL,
