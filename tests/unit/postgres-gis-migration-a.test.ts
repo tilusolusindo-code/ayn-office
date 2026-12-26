@@ -95,12 +95,13 @@ it('executes GIS registry and scope proposals through the staging role with repl
     }
 
     await pg.exec(
-      "INSERT INTO ayn_office.workspaces(id,name) VALUES ('w','GIS synthetic workspace');"+
-      "INSERT INTO ayn_office.identities(subject,email,created_at) VALUES ('owner','owner@example.invalid',"+now+"),('assistant','assistant@example.invalid',"+now+"),('assistant-active','assistant-active@example.invalid',"+now+");"+
+      "INSERT INTO ayn_office.workspaces(id,name) VALUES ('w','GIS synthetic workspace'),('w-cross','GIS cross-workspace fixture');"+
+      "INSERT INTO ayn_office.identities(subject,email,created_at) VALUES ('owner','owner@example.invalid',"+now+"),('assistant','assistant@example.invalid',"+now+"),('assistant-active','assistant-active@example.invalid',"+now+"),('cross-target','cross-target@example.invalid',"+now+");"+
       "INSERT INTO ayn_office.mandates(id,subject,workspace_id,event_id,division_id,role,parent_id,starts_at,expires_at) VALUES "+
       "('owner-mandate','owner','w',NULL,NULL,'owner',NULL,"+(now-10)+","+expiry+"),"+
       "('assistant-mandate','assistant','w',NULL,NULL,'assistant','owner-mandate',"+(now-10)+","+(expiry-100)+"),"+
-      "('assistant-active-mandate','assistant-active','w',NULL,NULL,'assistant','owner-mandate',"+(now-10)+","+(expiry-100)+");"+
+      "('assistant-active-mandate','assistant-active','w',NULL,NULL,'assistant','owner-mandate',"+(now-10)+","+(expiry-100)+"),"+
+      "('cross-workspace-mandate','cross-target','w-cross',NULL,NULL,'assistant',NULL,"+(now-10)+","+(expiry-100)+");"+
       "INSERT INTO ayn_office.sessions(id_hash,subject,started_at,expires_at) VALUES ('"+tokenHash+"','owner',"+(now-10)+","+expiry+");"+
       "SET ROLE ayn_staging_iam_agenda;"
     )
@@ -160,6 +161,13 @@ it('executes GIS registry and scope proposals through the staging role with repl
     const grant=await call<{result:string;event_id:string}>(
       'SELECT * FROM ayn_office.gis_grant_dataset_scope($1,$2,$3,$4,$5,$6,$7)',grantParams)
     expect(grant.rows).toEqual([{result:'granted',event_id:grantEvent}])
+
+    // A target mandate from another workspace cannot receive this workspace's dataset scope.
+    await expect(call(
+      'SELECT * FROM ayn_office.gis_grant_dataset_scope($1,$2,$3,$4,$5,$6,$7)',
+      ['w','40000000-0000-4000-8000-000000000005','50000000-0000-4000-8000-000000000005',
+        'cross-workspace-mandate',dataset,version,'cross-workspace grant']))
+      .rejects.toMatchObject({code:'42501'})
     const grantReplay=await call<{result:string;event_id:string}>(
       'SELECT * FROM ayn_office.gis_grant_dataset_scope($1,$2,$3,$4,$5,$6,$7)',grantParams)
     expect(grantReplay.rows).toEqual([{result:'replayed',event_id:grantEvent}])
