@@ -266,3 +266,36 @@ The current code does not yet meet these requirements. No speculative SQL helper
 Run [#51945278082](https://github.com/tilusolusindo-code/ayn-office/actions/runs/51945278082) completed both workflow jobs successfully. The concurrency log explicitly reports cross-subject target mandate revoke-vs-grant as `BLOCKED`; other listed races passed. This is a green workflow with a known excluded acceptance case, not a complete security acceptance and not merge approval.
 
 **Decision:** PR #73 remains Draft. No numbered migration, staging/production SQL, PostGIS installation, or geometry import is authorized.
+
+
+## Exact-target RLS design investigation — 2026-12-26
+
+Inspection of the disposable owner harness (`tests/postgres/gis-registry-v3-definer-role.sql`) confirms the cross-subject limitation is intentional and explicit:
+
+- `ayn_gis_registry_definer` is NOLOGIN, NOSUPERUSER, NOBYPASSRLS, with no role memberships.
+- Its mandate SELECT policy is `subject = verified_staging_subject()`.
+- Its mandate lock policy is also subject-scoped, with `WITH CHECK (false)` to prevent mutation through lock-only UPDATE privilege.
+- The target fixture is a different subject's assistant mandate whose parent is the authenticated owner mandate.
+
+Therefore the current helper cannot lock that target under the intended least-privilege role. This is not evidence that the target is inactive; the row is deliberately invisible.
+
+### Candidate design to validate in disposable CI (not implemented)
+
+A narrowly scoped transaction-local target context is a possible way to preserve RLS while enabling exact-ID access:
+
+1. A private SECURITY DEFINER command authenticates the caller using `staging_actor(true)` before setting any target context.
+2. It sets transaction-local context for exactly one requested target ID and the already authenticated workspace.
+3. A policy granted only to `ayn_gis_registry_definer` may expose/lock a mandate row only when its ID equals that exact context, its workspace matches, and a verified active workspace-wide actor exists in that workspace. The ordinary subject predicate remains for the actor's own mandate.
+4. The helper fetches and locks only actor + requested target in stable ID order; no list, count, search, or caller-controlled subject predicate is exposed.
+5. The helper must validate the target's status and delegation chain by walking exact parent IDs under the same narrow context, not by trusting the subject-filtered `active_mandates` view to reveal cross-subject ancestors.
+6. It clears the context before returning and returns only the minimal authorization result.
+
+This is only a candidate, not a security-approved implementation. A custom GUC is caller-settable, so safety must come from the fact that only the non-login definer role receives the policy and only private, reviewed SECURITY DEFINER functions can execute under it. The test must explicitly attempt caller-supplied GUC values, direct application-role reads, direct execution of private helpers, target IDs in another workspace, unknown IDs, revoked/expired targets, and inactive/revoked ancestors. If any path exposes a row outside the exact command invocation, reject this design.
+
+### Important ancestor-chain caveat
+
+The active mandate model is recursive: a child is active only while every ancestor is active and delegation scope is valid. The current `active_mandates` view is `security_invoker` and reads `mandates` under the definer's subject-scoped RLS. A helper that only makes the target row visible is insufficient when an intermediate parent belongs to another subject. The acceptance must cover owner -> assistant -> event lead and other permitted chains, including a revoked/expired parent, without granting broad mandate visibility.
+
+### Implementation gate
+
+Before writing this helper into the GIS command proposal, add a disposable SQL prototype and prove the full positive/negative matrix with `SET ROLE ayn_staging_iam_agenda`, then verify function owner, pinned search_path, ACL, role memberships, and RLS policy behavior from catalog state. The prototype must not be included in a numbered migration. Until then, the current target authorization remains BLOCKED and PR #73 remains Draft.
