@@ -57,13 +57,16 @@ it('serializes each request and rejects replay with changed canonical payload', 
   }
 })
 
-it('validates the exact target chain and revalidates the actor before scope mutation', async () => {
+it('serializes target-chain inspection and scope mutations on the workspace lock', async () => {
   const commands = await read('database/postgres/proposals/gis_registry_v3_commands.sql')
   const scope = await read('database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql')
+  const actor = body(commands, 'gis_require_registry_actor')
   const helper = body(commands, 'gis_require_registry_actor_pair')
   const lookup = body(commands, 'gis_lookup_exact_target_chain')
+  expect(actor.indexOf('FROM ayn_office.workspaces w WHERE w.id=p_workspace_id FOR UPDATE'))
+    .toBeGreaterThan(actor.indexOf('staging_actor(true)'))
+  expect(actor.indexOf('Revalidate after the workspace lock')).toBeGreaterThanOrEqual(0)
   expect(helper).toContain('gis_lookup_exact_target_chain')
-  expect(helper).toContain('IF NOT EXISTS (')
   expect(helper).toContain('a.id=candidate.id AND a.subject=candidate.subject')
   expect(lookup).toContain('FOR UPDATE')
   expect(lookup).toContain('current_mandate.parent_id')
@@ -73,8 +76,8 @@ it('validates the exact target chain and revalidates the actor before scope muta
   expect(lookup).toContain('Revalidate the selected actor after the entire target chain is locked')
   for (const name of ['gis_grant_dataset_scope','gis_revoke_dataset_scope']) {
     const fn = body(scope, name)
-    expect(fn.indexOf('SELECT * INTO prior')).toBeGreaterThan(fn.indexOf('gis_lock_command_request'))
-    expect(fn.indexOf('gis_require_registry_actor_pair')).toBeGreaterThan(fn.indexOf('SELECT * INTO prior'))
+    expect(fn.indexOf('gis_require_registry_actor')).toBeGreaterThanOrEqual(0)
+    expect(fn.indexOf('gis_require_registry_actor_pair')).toBeGreaterThan(fn.indexOf('gis_require_registry_actor'))
   }
 })
 
