@@ -144,6 +144,13 @@ BEGIN
     'gis-concurrency-target2-mandate',ds,ver,'scope_race_target2_grant'
   );
   IF result_text<>'granted' THEN RAISE EXCEPTION 'target2 scope fixture grant failed: %',result_text; END IF;
+
+  SELECT result INTO result_text FROM ayn_office.gis_grant_dataset_scope(
+    'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea5',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea6',
+    'gis-concurrency-target3-mandate',ds,ver,'scope_race_target3_grant'
+  );
+  IF result_text<>'granted' THEN RAISE EXCEPTION 'target3 scope fixture grant failed: %',result_text; END IF;
 END;
 $scope_fixture$;
 RESET ROLE;
