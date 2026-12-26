@@ -135,7 +135,7 @@ grep -Fxq 'replayed' "$tmp/submit-b.log"
 
 # Approval evidence negative cases: empty, malformed shape, unknown binding,
 # and actor/session not authorized for the workspace. All fail before decision insert.
-psqlx <<'SQL' >"$tmp/approval-evidence-negative.log"
+psqlx <<'SQL' >"$tmp/approval-evidence-negative.log" 2>&1
 BEGIN;
 SELECT set_config('ayn.subject','gis-concurrency-owner',true);
 SELECT set_config('ayn.session_token',repeat('a',64),true);
@@ -184,7 +184,7 @@ grep -Fq 'PASS: malformed approval evidence rejected' "$tmp/approval-evidence-ne
 grep -Fq 'PASS: unknown approval evidence reference rejected' "$tmp/approval-evidence-negative.log"
 echo "PASS: approval evidence empty/malformed/unknown negative tests"
 
-psqlx <<'SQL' >"$tmp/approval-actor-negative.log"
+psqlx <<'SQL' >"$tmp/approval-actor-negative.log" 2>&1
 BEGIN;
 SELECT set_config('ayn.subject','gis-concurrency-target',true);
 SELECT set_config('ayn.session_token',repeat('c',64),true);
@@ -197,7 +197,7 @@ BEGIN
       'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee51',
       'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee52','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee6d',
       'approved_for_uat','unauthorized_actor',
-      '{"license":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee61","permission":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee62","attribution":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee63","checksum":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee64","crs":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee65","topology":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee66","feature_codes":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee67","source_metadata":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee68"}'::jsonb
+      '{"license":"approval-license","permission":"approval-permission","attribution":"approval-attribution","checksum":"approval-checksum","crs":"approval-crs","topology":"approval-topology","feature_codes":"approval-feature_codes","source_metadata":"approval-source_metadata"}'::jsonb
     );
     RAISE EXCEPTION 'Unauthorized actor unexpectedly approved dataset';
   EXCEPTION WHEN insufficient_privilege THEN
@@ -225,7 +225,7 @@ SELECT * FROM ayn_office.gis_decide_dataset_version(
  'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee51',
  'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee52','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee69',
  'approved_for_uat','race_a_approval_first',
- '{"license":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee61","permission":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee62","attribution":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee63","checksum":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee64","crs":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee65","topology":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee66","feature_codes":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee67","source_metadata":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee68"}'::jsonb
+ '{"license":"approval-license","permission":"approval-permission","attribution":"approval-attribution","checksum":"approval-checksum","crs":"approval-crs","topology":"approval-topology","feature_codes":"approval-feature_codes","source_metadata":"approval-source_metadata"}'::jsonb
 );
 \echo APPROVAL_TX_HELD
 SELECT pg_sleep(2);
@@ -278,8 +278,8 @@ SELECT set_config('ayn.session_token',repeat('a',64),true);
 SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
 SET LOCAL ROLE ayn_staging_iam_agenda;
 SELECT ayn_office.gis_store_geometry_payload(
- 'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee51',
- 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee52',
+ 'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeed10',
+ 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeed11',
  '{"type":"FeatureCollection","features":[{"type":"Feature","id":"race-a","properties":{},"geometry":{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]]}}]}'::jsonb,
  '{"features":[{"geometry":{"coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]],"type":"Polygon"},"id":"race-a","properties":{},"type":"Feature"}],"type":"FeatureCollection"}',
  1,5,encode(sha256(convert_to('{"features":[{"geometry":{"coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]],"type":"Polygon"},"id":"race-a","properties":{},"type":"Feature"}],"type":"FeatureCollection"}','UTF8')),'hex'),
@@ -298,10 +298,10 @@ SELECT set_config('ayn.session_token',repeat('a',64),true);
 SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
 SET LOCAL ROLE ayn_staging_iam_agenda;
 SELECT * FROM ayn_office.gis_decide_dataset_version(
- 'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee51',
- 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee52','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee70',
+ 'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeed10',
+ 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeed11','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee70',
  'approved_for_uat','race_a_ingestion_first',
- '{"license":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee61","permission":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee62","attribution":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee63","checksum":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee64","crs":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee65","topology":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee66","feature_codes":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee67","source_metadata":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee68"}'::jsonb
+ '{"license":"approval2-license","permission":"approval2-permission","attribution":"approval2-attribution","checksum":"approval2-checksum","crs":"approval2-crs","topology":"approval2-topology","feature_codes":"approval2-feature_codes","source_metadata":"approval2-source_metadata"}'::jsonb
 );
 COMMIT;
 SQL
@@ -321,9 +321,9 @@ test "$blocked" = "1"
 wait "$a"
 wait "$b"
 grep -Fq 'approved_for_uat' "$tmp/ingestion-first-b.log"
-psqlx -c "SELECT count(*) FROM ayn_office.gis_dataset_geometry_payloads WHERE dataset_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee51' AND version_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee52'" | grep -Fxq '1'
-psqlx -c "SELECT count(*) FROM ayn_office.gis_dataset_decisions WHERE dataset_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee51' AND version_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee52' AND action='approved_for_uat' AND actor_subject='gis-concurrency-owner'" | grep -Fxq '1'
-psqlx -c "SELECT count(*) FROM ayn_office.gis_dataset_decisions WHERE dataset_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee51' AND version_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee52' AND action='submitted'" | grep -Fxq '1'
+psqlx -c "SELECT count(*) FROM ayn_office.gis_dataset_geometry_payloads WHERE dataset_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeed10' AND version_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeed11'" | grep -Fxq '1'
+psqlx -c "SELECT count(*) FROM ayn_office.gis_dataset_decisions WHERE dataset_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeed10' AND version_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeed11' AND action='approved_for_uat' AND actor_subject='gis-concurrency-owner'" | grep -Fxq '1'
+psqlx -c "SELECT count(*) FROM ayn_office.gis_dataset_decisions WHERE dataset_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeed10' AND version_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeed11' AND action='submitted'" | grep -Fxq '1'
 echo "PASS: Race A ingestion-first; approval waited, then committed against the stored immutable payload"
 
 # Archive must serialize behind a concurrent submission and reject while that

@@ -269,6 +269,61 @@ BEGIN
 END;
 $approval_race_fixture$;
 
+-- Second independent submitted-but-unapproved version (own dataset: one pending version per dataset)
+-- so the ingestion-first and approval-first Race A scenarios never share state.
+DO $approval_race2_fixture2$
+DECLARE
+  ds constant uuid:='eeeeeeee-eeee-4eee-8eee-eeeeeeeeed10';
+  ver constant uuid:='eeeeeeee-eeee-4eee-8eee-eeeeeeeeed11';
+  refs jsonb:='{}'::jsonb;
+  kind text;
+  result_text text;
+BEGIN
+  SELECT result INTO result_text FROM ayn_office.gis_create_dataset(
+    'gis-concurrency-workspace',ds,'administrative_boundary',
+    'Synthetic producer','Synthetic steward','Synthetic portal',
+    'approval2-race-source','Approval race dataset 2','https://example.invalid/approval2-race'
+  );
+  IF result_text<>'created' THEN RAISE EXCEPTION 'approval race 2 create failed: %',result_text; END IF;
+  SELECT result INTO result_text FROM ayn_office.gis_submit_dataset_version(
+    'gis-concurrency-workspace',ds,ver,'eeeeeeee-eeee-4eee-8eee-eeeeeeeeed12',
+    'approval2-race-release',DATE '2026-01-01',
+    'https://example.invalid/approval2-race.geojson',
+    'https://example.invalid/approval2-race-metadata.json',
+    'approval2-race-source','Synthetic producer','Synthetic steward','Synthetic portal',
+    statement_timestamp(),statement_timestamp(),'Synthetic permission record','https://example.invalid/license',
+    'permission_granted',ARRAY['view_service']::text[],ARRAY['view_service']::text[],
+    'Synthetic attribution',DATE '2026-01-01',NULL,'EPSG:4326','GeoJSON',1,
+    repeat('a',64),NULL,NULL,NULL,'approval_race2_submission'
+  );
+  IF result_text<>'submitted' THEN RAISE EXCEPTION 'approval race 2 submit failed: %',result_text; END IF;
+  FOREACH kind IN ARRAY ARRAY['license','permission','attribution','checksum','crs','topology','feature_codes','source_metadata'] LOOP
+    PERFORM * FROM ayn_office.gis_record_dataset_version_evidence(
+      'gis-concurrency-workspace',ds,ver,'approval2-'||kind,
+      (CASE kind
+        WHEN 'license' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeed21'
+        WHEN 'permission' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeed22'
+        WHEN 'attribution' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeed23'
+        WHEN 'checksum' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeed24'
+        WHEN 'crs' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeed25'
+        WHEN 'topology' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeed26'
+        WHEN 'feature_codes' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeed27'
+        ELSE 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeed28'
+      END)::uuid,
+      kind,
+      CASE kind WHEN 'license' THEN 'https://example.invalid/license'
+        WHEN 'source_metadata' THEN 'https://example.invalid/approval2-race-metadata.json'
+        ELSE 'urn:synthetic:'||kind END,
+      CASE kind WHEN 'checksum' THEN repeat('a',64)
+        WHEN 'permission' THEN repeat('b',64) ELSE NULL END,
+      'Synthetic approval race 2 evidence'
+    );
+    refs:=refs||jsonb_build_object(kind,'approval2-'||kind);
+  END LOOP;
+  -- Evidence IDs are persisted in this fixture; independent sessions pass them explicitly.
+END;
+$approval_race2_fixture2$;
+
 -- Dedicated Worker HTTP fixtures. All records and geometry remain synthetic.
 DO $worker_geometry_fixture$
 DECLARE
@@ -330,7 +385,7 @@ BEGIN
     octet_length(payload),'ayn-geojson-polygon-v1'
   );
   SELECT result INTO result_text FROM ayn_office.gis_decide_dataset_version(
-    'gis-concurrency-workspace',ds,ver,'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeaa',
+    'gis-concurrency-workspace',ds,ver,'eeeeeeee-eeee-4eee-8eee-eeeeeeeeed01',
     'approved_for_uat','worker_fixture_approved',refs
   );
   IF result_text<>'approved_for_uat' THEN RAISE EXCEPTION 'worker v1 approval failed: %',result_text; END IF;
@@ -352,14 +407,14 @@ BEGIN
     PERFORM * FROM ayn_office.gis_record_dataset_version_evidence(
       'gis-concurrency-workspace',ds,empty_ver,'worker-empty-'||kind,
       (CASE kind
-        WHEN 'license' THEN 'ffffffff-ffff-4fff-8fff-fffffffffff1'
-        WHEN 'permission' THEN 'ffffffff-ffff-4fff-8fff-fffffffffff2'
-        WHEN 'attribution' THEN 'ffffffff-ffff-4fff-8fff-fffffffffff3'
-        WHEN 'checksum' THEN 'ffffffff-ffff-4fff-8fff-fffffffffff4'
-        WHEN 'crs' THEN 'ffffffff-ffff-4fff-8fff-fffffffffff5'
-        WHEN 'topology' THEN 'ffffffff-ffff-4fff-8fff-fffffffffff6'
-        WHEN 'feature_codes' THEN 'ffffffff-ffff-4fff-8fff-fffffffffff7'
-        ELSE 'ffffffff-ffff-4fff-8fff-fffffffffff8'
+        WHEN 'license' THEN 'ffffffff-ffff-4fff-8fff-fffffffffe01'
+        WHEN 'permission' THEN 'ffffffff-ffff-4fff-8fff-fffffffffe02'
+        WHEN 'attribution' THEN 'ffffffff-ffff-4fff-8fff-fffffffffe03'
+        WHEN 'checksum' THEN 'ffffffff-ffff-4fff-8fff-fffffffffe04'
+        WHEN 'crs' THEN 'ffffffff-ffff-4fff-8fff-fffffffffe05'
+        WHEN 'topology' THEN 'ffffffff-ffff-4fff-8fff-fffffffffe06'
+        WHEN 'feature_codes' THEN 'ffffffff-ffff-4fff-8fff-fffffffffe07'
+        ELSE 'ffffffff-ffff-4fff-8fff-fffffffffe08'
       END)::uuid,
       kind,
       CASE kind WHEN 'license' THEN 'https://example.invalid/license'
@@ -372,32 +427,32 @@ BEGIN
     refs:=refs||jsonb_build_object(kind,'worker-empty-'||kind);
   END LOOP;
   SELECT result INTO result_text FROM ayn_office.gis_decide_dataset_version(
-    'gis-concurrency-workspace',ds,empty_ver,'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea4',
+    'gis-concurrency-workspace',ds,empty_ver,'eeeeeeee-eeee-4eee-8eee-eeeeeeeeed02',
     'approved_for_uat','worker_empty_fixture_approved',refs
   );
   IF result_text<>'approved_for_uat' THEN RAISE EXCEPTION 'worker empty version approval failed: %',result_text; END IF;
 
   SELECT result INTO result_text FROM ayn_office.gis_grant_dataset_scope(
-    'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea5',
-    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea6',
+    'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeed03',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeed04',
     'gis-concurrency-target8-mandate',ds,ver,'worker_target8_grant'
   );
   IF result_text<>'granted' THEN RAISE EXCEPTION 'worker target8 grant failed: %',result_text; END IF;
   SELECT result INTO result_text FROM ayn_office.gis_grant_dataset_scope(
-    'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea7',
-    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea8',
+    'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeed05',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeed06',
     'gis-concurrency-target9-mandate',ds,ver,'worker_target9_grant'
   );
   IF result_text<>'granted' THEN RAISE EXCEPTION 'worker target9 grant failed: %',result_text; END IF;
   SELECT result INTO result_text FROM ayn_office.gis_grant_dataset_scope(
-    'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea9',
-    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeaa',
+    'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeed07',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeed08',
     'gis-concurrency-target10-mandate',ds,ver,'worker_target10_grant'
   );
   IF result_text<>'granted' THEN RAISE EXCEPTION 'worker target10 grant failed: %',result_text; END IF;
   SELECT result INTO result_text FROM ayn_office.gis_grant_dataset_scope(
-    'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeab',
-    'ffffffff-ffff-4fff-8fff-fffffffffff1',
+    'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeed09',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeed0a',
     'gis-concurrency-target10-mandate',ds,empty_ver,'worker_target10_empty_version_grant'
   );
   IF result_text<>'granted' THEN RAISE EXCEPTION 'worker target10 empty-version grant failed: %',result_text; END IF;
