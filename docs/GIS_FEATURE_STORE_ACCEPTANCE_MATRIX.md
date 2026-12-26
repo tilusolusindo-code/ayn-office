@@ -132,7 +132,18 @@ Staging work may be proposed only after all are true:
 
 Until every gate is checked, keep the system metadata-only and fixture-only. Production remains NO-GO.
 
-## 8. Explicit non-actions in this checkpoint
+## 8. Migration A command-test evidence — 2026-12-26
+
+Latest verified CI checkpoint:
+- Commit: `5ec0a90fae42012a2e7b4137f13197e3445a2352`
+- Workflow: `GIS Migration A tests`, run #37 (`51871283176`)
+- Result: success; the `postgres-proposal-tests` job and all workflow steps passed.
+
+The PGlite suite now exercises registry lifecycle/replay behavior, grant/revoke replay, duplicate revoke rejection (`55000`), cross-workspace grant denial (`42501`), grant denial for an inactive/revoked target, archive denial, actor revocation, and direct registry write denial for the application role.
+
+This is **proposal-level test evidence only**. It does not establish behavior under the deployed PostgreSQL 17.12 Worker role, real RLS/ACL/function ownership, transaction-local session context, or concurrent independent sessions. Those remain separate staging gates and must not be represented as passed.
+
+## 9. Explicit non-actions in this checkpoint
 
 This acceptance matrix does not:
 - create or execute SQL;
