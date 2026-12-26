@@ -138,10 +138,10 @@ BEGIN;
 SELECT set_config('ayn.subject','gis-concurrency-owner',true);
 SELECT set_config('ayn.session_token',repeat('a',64),true);
 SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
-DO $ BEGIN
+DO $submit_race$ BEGIN
   PERFORM 1 FROM ayn_office.workspaces WHERE id='gis-concurrency-workspace' FOR UPDATE;
   PERFORM pg_sleep(1.5);
-END $;
+END $submit_race$;
 SET LOCAL ROLE ayn_staging_iam_agenda;
 SELECT result FROM ayn_office.gis_submit_dataset_version(
   'gis-concurrency-workspace','aaaaaaaa-7777-4777-8777-777777777777',
