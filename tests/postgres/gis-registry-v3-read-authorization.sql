@@ -81,8 +81,50 @@ DECLARE n bigint;
 BEGIN
   SELECT count(*) INTO n FROM ayn_office.gis_datasets;
   IF n<>0 THEN RAISE EXCEPTION 'Grantee directly enumerated GIS datasets'; END IF;
+  SELECT count(*) INTO n FROM ayn_office.gis_dataset_versions;
+  IF n<>0 THEN RAISE EXCEPTION 'Grantee directly enumerated GIS versions'; END IF;
+  SELECT count(*) INTO n FROM ayn_office.gis_dataset_version_evidence;
+  IF n<>0 THEN RAISE EXCEPTION 'Grantee directly enumerated GIS evidence'; END IF;
+  SELECT count(*) INTO n FROM ayn_office.gis_dataset_decisions;
+  IF n<>0 THEN RAISE EXCEPTION 'Grantee directly enumerated GIS decisions'; END IF;
   SELECT count(*) INTO n FROM ayn_office.gis_mandate_dataset_scope_events;
-  IF n<>0 THEN RAISE EXCEPTION 'Grantee directly enumerated scope events'; END IF;
+  IF n<>0 THEN RAISE EXCEPTION 'Grantee directly enumerated GIS scope events'; END IF;
 END;
 $no_direct$;
+
+-- Revoke the exact grant as the owner, then prove the same selected mandate
+-- loses authorization without changing its session or selected mandate.
+RESET ROLE;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+DO $revoke$
+DECLARE result_text text;
+BEGIN
+  SELECT result INTO result_text FROM ayn_office.gis_revoke_dataset_scope(
+    'gis-concurrency-workspace',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea3',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea4',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea2',
+    'read_authorization_revocation'
+  );
+  IF result_text<>'revoked' THEN RAISE EXCEPTION 'Expected exact grant revoke, got %',result_text; END IF;
+END;
+$revoke$;
+RESET ROLE;
+SELECT set_config('ayn.subject','gis-concurrency-target',true);
+SELECT set_config('ayn.session_token',repeat('b',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-target-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+DO $revoked_read$
+DECLARE allowed boolean;
+BEGIN
+  SELECT ayn_office.gis_can_read_dataset_version(
+    'gis-concurrency-workspace','gis-concurrency-target-mandate',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2'
+  ) INTO allowed;
+  IF allowed IS DISTINCT FROM false THEN RAISE EXCEPTION 'Revoked exact grant must deny subsequent read'; END IF;
+END;
+$revoked_read$;
 ROLLBACK;
