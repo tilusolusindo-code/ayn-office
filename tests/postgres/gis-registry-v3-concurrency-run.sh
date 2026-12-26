@@ -470,3 +470,56 @@ grep -Fq 'PASS: queued grant rejected after archive' "$tmp/archive-before-grant-
 late_grant_count="$(psqlx -c "SELECT count(*) FROM ayn_office.gis_mandate_dataset_scope_events WHERE workspace_id='gis-concurrency-workspace' AND request_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee43' AND action='granted'")"
 test "$late_grant_count" = "0"
 echo "PASS: archive-vs-grant race (archive wins; queued grant rejected; no late grant event)"
+
+
+# Actor mandate revocation wins workspace serialization; queued command must re-authenticate actor.
+cat >"$tmp/actor-revoke-a.sql" <<'SQL'
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+DO $$ BEGIN
+  PERFORM 1 FROM ayn_office.workspaces WHERE id='gis-concurrency-workspace' FOR UPDATE;
+  PERFORM 1 FROM ayn_office.mandates WHERE id='gis-concurrency-owner-mandate' FOR UPDATE;
+  PERFORM pg_sleep(1.5);
+  UPDATE ayn_office.mandates SET revoked_at=ayn_office.epoch_seconds()
+  WHERE id='gis-concurrency-owner-mandate' AND revoked_at IS NULL;
+END $$;
+COMMIT;
+SQL
+cat >"$tmp/actor-revoke-b.sql" <<'SQL'
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+DO $$
+BEGIN
+  BEGIN
+    PERFORM * FROM ayn_office.gis_grant_dataset_scope(
+      'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee61',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee62',
+      'gis-concurrency-target2-mandate',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2',
+      'grant_after_actor_revoke'
+    );
+    RAISE EXCEPTION 'GIS grant unexpectedly succeeded after actor mandate revocation';
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE NOTICE 'PASS: queued GIS command rejected after actor mandate revocation';
+  END;
+END;
+$$;
+COMMIT;
+SQL
+psqlx -f "$tmp/actor-revoke-a.sql" >"$tmp/actor-revoke-a.log" &
+a=$!
+sleep 0.2
+psqlx -f "$tmp/actor-revoke-b.sql" >"$tmp/actor-revoke-b.log" 2>&1 &
+b=$!
+wait "$a"
+wait "$b"
+grep -Fq 'PASS: queued GIS command rejected after actor mandate revocation' "$tmp/actor-revoke-b.log"
+actor_late_grant_count="$(psqlx -c "SELECT count(*) FROM ayn_office.gis_mandate_dataset_scope_events WHERE workspace_id='gis-concurrency-workspace' AND request_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee62' AND action='granted'")"
+test "$actor_late_grant_count" = "0"
+echo "PASS: actor mandate revoke-vs-grant race (queued command rejected; no late grant event)"
