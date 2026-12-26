@@ -19,11 +19,5 @@ VALUES (
 SELECT set_config('ayn.subject','gis-concurrency-owner',true);
 SELECT set_config('ayn.session_token',repeat('g',64),true);
 SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
-SET LOCAL ROLE ayn_staging_iam_agenda;
-SELECT * FROM ayn_office.gis_create_dataset(
-  'gis-concurrency-workspace','77777777-7777-4777-8777-777777777777',
-  'administrative_boundary','Synthetic producer','Synthetic steward','Synthetic portal',
-  'concurrency-source','Concurrency dataset','https://example.invalid/concurrency'
-);
-RESET ROLE;
+-- Dataset is intentionally not created here; the concurrent create race creates it.
 COMMIT;
