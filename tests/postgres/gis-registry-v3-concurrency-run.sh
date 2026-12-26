@@ -410,8 +410,9 @@ test "$late_grant_count" = "0"
 echo "PASS: archive-vs-grant race (archive wins; queued grant rejected; no late grant event)"
 
 # Session revocation wins while a GIS command is queued behind the workspace lock.
-# This uses the real session revoke SQL path (audit + sessions.revoked_at), under
-# the same least-privilege application role, rather than a postgres-owner mandate UPDATE.
+# This is a database-level session-state race under the application DB role only.
+# It is NOT an end-to-end test of the Worker/API revoke endpoint or its authorization
+# route. Keep that API-path acceptance separate; do not overstate this DB race.
 cat >"$tmp/session-revoke-a.sql" <<'SQL'
 BEGIN;
 SELECT set_config('ayn.subject','gis-concurrency-owner',true);
@@ -470,4 +471,4 @@ session_revoked_count="$(psqlx -c "SELECT count(*) FROM ayn_office.sessions WHER
 test "$session_revoked_count" = "1"
 session_late_dataset_count="$(psqlx -c "SELECT count(*) FROM ayn_office.gis_datasets WHERE workspace_id='gis-concurrency-workspace' AND dataset_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee71'")"
 test "$session_late_dataset_count" = "0"
-echo "PASS: session revoke-vs-GIS-command race (queued command rejected; no dataset created)"
+echo "PASS: DB-level session-state revoke-vs-GIS-command race (queued command rejected; no dataset created; Worker/API endpoint not exercised)"
