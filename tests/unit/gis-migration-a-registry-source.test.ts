@@ -179,6 +179,14 @@ it('checks revoke replay before rejecting an already-revoked grant', async () =>
   expect(duplicateRevoke).toBeGreaterThan(replay)
 })
 
+it('keeps schema assertion and trigger helpers private from the Worker role', async () => {
+  const sql = await readSql('database/postgres/proposals/gis_migration_a_registry_v2.sql')
+  expect(sql).toMatch(/REVOKE ALL ON FUNCTION gis_assert_mandate_workspace\(text,text,text\),[\s\S]*?gis_registry_insert_guard\(\),gis_reject_history_mutation\(\)\s+FROM PUBLIC, ayn_staging_iam_agenda;/)
+  expect(sql).not.toMatch(/GRANT EXECUTE ON FUNCTION gis_assert_mandate_workspace/)
+  expect(sql).not.toMatch(/GRANT EXECUTE ON FUNCTION gis_assert_registry_actor/)
+  expect(sql).toMatch(/GRANT SELECT ON gis_datasets,[\s\S]*?TO ayn_staging_iam_agenda;/)
+})
+
 it('keeps the read-only preflight safe when the staging Worker role is absent', async () => {
   const preflight = await readSql('database/postgres/preflight/gis_migration_a_preflight.sql')
   expect(preflight).toContain('BEGIN TRANSACTION READ ONLY;')
