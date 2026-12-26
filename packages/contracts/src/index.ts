@@ -61,3 +61,5 @@ export * from './campaign-area-coverage'
 export * from './campaign-runtime-pora-context'
 
 export * from './campaign-runtime-catalog-binding'
+
+export * from './gis-geometry'
