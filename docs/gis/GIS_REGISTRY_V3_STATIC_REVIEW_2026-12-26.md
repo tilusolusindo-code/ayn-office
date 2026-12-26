@@ -326,3 +326,41 @@ Do not mark the feature complete after fixing only these two static findings. Th
 The current scope commands still need end-to-end validation against the actual API revoke implementation in `apps/api/src/access/postgres-delegation.ts`. A database session-state race is not a substitute for this test.
 
 **Decision:** these are static review findings, not yet reproduced CI failures. Do not claim CI has failed on these findings until a run confirms it. Keep PR #73 Draft. No numbered migration, staging/production SQL, PostGIS install, or geometry import.
+
+
+## Integrated acceptance update — CI #189 — 2026-12-26
+
+This section supersedes earlier status statements above where they describe exact-target authorization or scope lifecycle as still blocked. It records only the evidence available at the current PR head.
+
+Current PR head: `fd4c4c3e9285a3228f0d50257c195b732744e953`  
+CI: https://github.com/tilusolusindo-code/ayn-office/actions/runs/51954686588  
+PR #73 remains Draft and open.
+
+### Verified in CI #189
+
+- Contract suite: 9 tests passed across 2 files, including the authenticated PostgreSQL Worker API revoke integration test.
+- PostgreSQL 17.12 clean-install job passed.
+- Exact-target lookup: application-role direct execution denied; exact workspace-bound target lookup succeeds only through the private definer boundary; transaction-local context cleanup verified.
+- Cross-subject scope lifecycle: grant, revoke, audit-event assertions, and revoke replay after target mandate revocation passed.
+- Scope revoke idempotency: same-request concurrent replay produced one revoke event; changed-payload replay rejected.
+- Distinct-request concurrent revoke against one grant: one revoke succeeded, the competing request conflicted, and exactly one revoke event remained.
+- Dataset create and version-submit races passed.
+- Archive-vs-grant and archive-vs-pending-submit serialization passed.
+- Database session-state revoke-vs-GIS-command race passed: the queued GIS command was rejected after the mandate became inactive.
+- The API-level mandate revoke integration test passed: authenticated DELETE route returned 204; mandate became inactive; access audit and notification were recorded; repeated DELETE returned 404 without duplicate audit; the exact-target chain helper rejected the revoked target.
+
+### Important boundary of the evidence
+
+The API-level revoke test is a route-level integration test using PGlite and the PostgreSQL repository adapter. It proves the Worker route calls the PostgreSQL mandate revocation path and that the GIS exact-target authorization helper rejects the revoked target afterward. It does **not** yet prove a real two-connection race in which the Worker/API DELETE request competes concurrently with a GIS scope grant/revoke command against PostgreSQL 17.12.
+
+The PostgreSQL 17.12 concurrency runner explicitly labels its revoke-vs-GIS-command case as a database session-state race; it does not invoke the Worker/API endpoint. Do not describe that race as end-to-end API concurrency.
+
+### Remaining acceptance before merge
+
+1. Add a disposable PostgreSQL 17.12 multi-connection harness that invokes the actual mandate-revoke repository/API mutation path while a GIS scope grant is waiting, then asserts the command fails closed and no late scope event is written. If invoking the Worker route from the real PostgreSQL harness is impractical, document and test the repository transaction path directly, while retaining the route-level test as a separate gate.
+2. Add the inverse ordering: scope grant completes before mandate revoke; assert the scope event remains immutable but the target mandate is inactive and no future authorization can use it.
+3. Verify that downstream GIS data access actually consults the current active mandate chain and the immutable scope grant/revoke event stream. The current command/event tests alone do not prove every future GIS reader enforces those events.
+4. Finish the implementation surface: numbered migration only after approval, PostGIS deployment and geometry import, API read paths, and map UI remain unimplemented/not authorized.
+5. Human/legal review of source reuse permissions remains mandatory before importing or redistributing any real boundary dataset.
+
+**Decision:** CI #189 is green for its declared contract, clean-install, lifecycle, exact-target, replay, and current concurrency matrix. This is not a production GO. Keep PR #73 Draft. No staging/production SQL, numbered migration, PostGIS installation, geometry import, or merge is authorized.
