@@ -46,15 +46,12 @@ FOR EACH ROW EXECUTE FUNCTION gis_reject_geometry_payload_mutation();
 ALTER TABLE gis_dataset_geometry_payloads ENABLE ROW LEVEL SECURITY;
 ALTER TABLE gis_dataset_geometry_payloads FORCE ROW LEVEL SECURITY;
 
--- Deliberately no application SELECT/INSERT/UPDATE/DELETE grants and no RLS policy.
--- A future ingestion/read function must validate the canonical checksum, run the
--- dependency-free geometry validator, and call gis_can_read_dataset_version in
--- the same transaction before any payload bytes are returned.
+-- Application roles receive no direct payload table privileges. Controlled
+-- ingestion and read policies are installed below for their NOLOGIN definers.
 
 REVOKE ALL ON gis_dataset_geometry_payloads FROM PUBLIC, ayn_staging_iam_agenda;
 REVOKE ALL ON FUNCTION gis_reject_geometry_payload_mutation() FROM PUBLIC, ayn_staging_iam_agenda;
 
-COMMIT;
 
 
 
