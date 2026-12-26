@@ -27,7 +27,6 @@ async function waitForLock(observer, label) {
       WHERE datname=current_database()
         AND pid<>pg_backend_pid()
         AND wait_event_type='Lock'
-        AND query LIKE '%change_mandate_role%'
     `)
     if (Number(waiting.count) > 0) return
     await new Promise((resolvePause) => setTimeout(resolvePause, 25))
