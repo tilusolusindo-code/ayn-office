@@ -125,3 +125,43 @@ Every race must assert final immutable event counts and exact outcomes, not mere
 Keep PR #73 as draft. Do not merge, create a numbered migration, install PostGIS, import geometry, or apply SQL to staging/production yet. The current tests are isolated disposable PostgreSQL 17.12 acceptance only.
 
 **No migrations were applied. No geometry was imported. No PostGIS extension was installed. Production remains NO-GO.**
+
+
+## Follow-up: cross-subject mandate visibility failure (Run #102)
+
+The latest clean-install run confirms the precise failing point:
+
+- Create and submit races passed.
+- Same-request revoke replay passed.
+- Changed-payload replay rejection passed.
+- Different-request revoke race passed (one revoke event).
+- The target-mandate seed/grant failed before entering its two-session barrier with `GIS target mandate unavailable` from `gis_require_registry_actor_pair(text,text)`.
+
+The current `gis_definer_mandate_read` policy is:
+
+```sql
+USING (subject = ayn_office.verified_staging_subject())
+```
+
+That policy intentionally hides every other subject's mandate from the definer role. However, `gis_require_registry_actor_pair` must inspect and lock one exact target mandate in the actor's workspace. The current policy therefore makes cross-subject grants impossible. This is not evidence that the target mandate is inactive; it is an RLS visibility failure.
+
+### Safe design requirements before changing policy
+
+Do not broaden mandate SELECT to all rows in a workspace. That would allow the definer role to enumerate other members' subject IDs, role assignments, expiry and revocation state.
+
+A replacement must satisfy all of these properties:
+
+1. Authenticate the actor from a verified session and selected active workspace-wide mandate before target lookup.
+2. Permit inspection of only the exact target mandate ID supplied to the authenticated command, and only when that mandate belongs to the already-verified actor workspace.
+3. Return only the minimum information needed for authorization; do not expose a general mandate listing interface.
+4. Lock actor and target rows in deterministic ID order and revalidate both after locks.
+5. Verify the target is still active after locks, including its delegation chain, before inserting a grant event.
+6. Keep direct SELECT by the application role and the dedicated definer role from enumerating other subjects' mandates.
+7. Prove negative cases: wrong workspace, unknown target ID, revoked/expired target, inactive delegation parent, forged session subject/token, and direct table enumeration all fail.
+8. Avoid recursive RLS predicates. A policy predicate that queries `active_mandates` or the same RLS-protected `mandates` relation risks recursive policy evaluation.
+
+One possible implementation direction is a narrowly scoped authorization predicate/helper that validates the verified session, actor mandate, target ID and workspace internally and returns only a boolean or minimal row-lock result. Its owner, search_path, EXECUTE ACL, dependencies, and bypass behavior must be explicitly audited; it must not become a generic cross-workspace lookup function. Do not implement this direction until the disposable CI harness proves the positive and negative cases above.
+
+### Current verified state
+
+Run #102: contract job passed; PostgreSQL 17.12 clean-install job failed at target mandate availability. The actor-revocation race has not yet been accepted as passing. PR #73 remains Draft/open. No numbered migration, staging SQL, production SQL, PostGIS installation or geometry import is authorized.
