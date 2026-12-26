@@ -480,6 +480,21 @@ BEGIN
     WHERE d.workspace_id=p_workspace_id AND d.dataset_id=p_dataset_id AND d.action='archived') THEN
     RAISE EXCEPTION 'Dataset already archived' USING ERRCODE='55000';
   END IF;
+  -- Do not strand an unresolved version: decisions are blocked after archival.
+  IF EXISTS (
+    SELECT 1 FROM ayn_office.gis_dataset_decisions submitted
+    WHERE submitted.workspace_id=p_workspace_id AND submitted.dataset_id=p_dataset_id
+      AND submitted.action='submitted' AND submitted.decision_no=1
+      AND NOT EXISTS (
+        SELECT 1 FROM ayn_office.gis_dataset_decisions terminal
+        WHERE terminal.workspace_id=submitted.workspace_id
+          AND terminal.dataset_id=submitted.dataset_id
+          AND terminal.version_id=submitted.version_id
+          AND terminal.decision_no=2
+      )
+  ) THEN
+    RAISE EXCEPTION 'Cannot archive dataset with a pending version decision' USING ERRCODE='55000';
+  END IF;
   INSERT INTO ayn_office.gis_dataset_decisions(
     workspace_id,dataset_id,version_id,decision_id,request_id,action,decision_no,
     request_payload,actor_mandate_id,actor_subject,reason_code
