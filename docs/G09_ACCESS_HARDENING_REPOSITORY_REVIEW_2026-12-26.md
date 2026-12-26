@@ -3,7 +3,7 @@
 Date: 2026-12-26
 Base: `9bf4b1b66296dc3555f9e23e4649a07c0cc72e5a` (GIS PR #63 merge)
 Branch: `security/g09-access-hardening-review-20261226`
-Status: source review and remediation plan only. No application code, SQL, grants, migrations, staging data, feature flags, or deployments changed.
+Status: repository-only remediation draft added in migration 0058 with a focused regression-test update. Not executed; no staging data, feature flags, or deployments changed.
 
 ## Scope
 
