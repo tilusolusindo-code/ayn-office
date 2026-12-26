@@ -1,0 +1,88 @@
+-- Exact selected-mandate, workspace, dataset, version and grant read authorization.
+-- Disposable PostgreSQL 17.12 only. Run after shared concurrency setup.
+BEGIN;
+
+DO $read_owner_assert$
+BEGIN
+  IF pg_get_userbyid((SELECT proowner FROM pg_catalog.pg_proc WHERE oid='ayn_office.gis_can_read_dataset_version(text,text,uuid,uuid)'::regprocedure)) <> 'ayn_gis_read_definer' THEN
+    RAISE EXCEPTION 'GIS read authorization function must have its dedicated read-only owner';
+  END IF;
+  IF has_function_privilege('ayn_gis_read_definer','ayn_office.gis_grant_dataset_scope(text,uuid,uuid,text,uuid,uuid,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'GIS read definer must not execute grant commands';
+  END IF;
+END;
+$read_owner_assert$;
+
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+DO $grant$
+DECLARE result_text text;
+BEGIN
+  SELECT result INTO result_text FROM ayn_office.gis_grant_dataset_scope(
+    'gis-concurrency-workspace',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea1',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea2',
+    'gis-concurrency-target-mandate',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2',
+    'exact_read_authorization'
+  );
+  IF result_text<>'granted' THEN RAISE EXCEPTION 'Expected synthetic grant, got %',result_text; END IF;
+END;
+$grant$;
+RESET ROLE;
+
+INSERT INTO ayn_office.sessions(id_hash,subject,started_at,expires_at)
+VALUES (
+  encode(sha256(convert_to(repeat('b',64),'UTF8')),'hex'),
+  'gis-concurrency-target',ayn_office.epoch_seconds(),ayn_office.epoch_seconds()+1800
+)
+ON CONFLICT (id_hash) DO NOTHING;
+
+SELECT set_config('ayn.subject','gis-concurrency-target',true);
+SELECT set_config('ayn.session_token',repeat('b',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-target-mandate',true);
+SELECT set_config('ayn.gis_read_workspace','forged-workspace',true);
+SELECT set_config('ayn.gis_read_dataset','ffffffff-ffff-4fff-8fff-ffffffffffff',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+DO $allow$
+DECLARE allowed boolean;
+BEGIN
+  SELECT ayn_office.gis_can_read_dataset_version(
+    'gis-concurrency-workspace','gis-concurrency-target-mandate',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2'
+  ) INTO allowed;
+  IF allowed IS DISTINCT FROM true THEN RAISE EXCEPTION 'Exact active grant should authorize read'; END IF;
+  IF current_setting('ayn.gis_read_workspace',true)<>'forged-workspace'
+     OR current_setting('ayn.gis_read_dataset',true)<>'ffffffff-ffff-4fff-8fff-ffffffffffff' THEN
+    RAISE EXCEPTION 'Read function did not restore caller context';
+  END IF;
+  SELECT ayn_office.gis_can_read_dataset_version(
+    'gis-concurrency-workspace','gis-concurrency-target2-mandate',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2'
+  ) INTO allowed;
+  IF allowed IS DISTINCT FROM false THEN RAISE EXCEPTION 'Different selected mandate must be denied'; END IF;
+  SELECT ayn_office.gis_can_read_dataset_version(
+    'other-workspace','gis-concurrency-target-mandate',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2'
+  ) INTO allowed;
+  IF allowed IS DISTINCT FROM false THEN RAISE EXCEPTION 'Workspace mismatch must be denied'; END IF;
+  SELECT ayn_office.gis_can_read_dataset_version(
+    'gis-concurrency-workspace','gis-concurrency-target-mandate',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeff'
+  ) INTO allowed;
+  IF allowed IS DISTINCT FROM false THEN RAISE EXCEPTION 'Version mismatch must be denied'; END IF;
+END;
+$allow$;
+DO $no_direct$
+DECLARE n bigint;
+BEGIN
+  SELECT count(*) INTO n FROM ayn_office.gis_datasets;
+  IF n<>0 THEN RAISE EXCEPTION 'Grantee directly enumerated GIS datasets'; END IF;
+  SELECT count(*) INTO n FROM ayn_office.gis_mandate_dataset_scope_events;
+  IF n<>0 THEN RAISE EXCEPTION 'Grantee directly enumerated scope events'; END IF;
+END;
+$no_direct$;
+ROLLBACK;

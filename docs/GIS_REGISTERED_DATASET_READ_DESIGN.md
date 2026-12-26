@@ -205,3 +205,28 @@ A future delegated read must use a separate exact selected-mandate authorization
 path, bound to workspace + dataset + immutable version and active grant/revoke/
 approval/archive state. The grant itself is not permission to enumerate registry
 metadata. PostgreSQL 17.12 acceptance is required before this is verified.
+
+
+## Exact selected-mandate read prototype — 2026-12-26
+
+A disposable PostgreSQL 17.12 prototype uses a separate NOLOGIN, NOBYPASSRLS
+ayn_gis_read_definer role and one public boolean entry point:
+gis_can_read_dataset_version(workspace, selected_mandate, dataset, version).
+The function authenticates the session through staging_actor(true), requires
+the exact selected mandate, takes a shared workspace lock (which conflicts
+with the exclusive workspace lock used by GIS grant/revoke/archive commands),
+then revalidates the mandate before checking exact dataset/version, active grant,
+matching revoke absence, approval, archive absence, and view-service reuse
+permission. It returns only a boolean, not metadata or geometry.
+
+Transaction-local context is overwritten inside the definer and restored before
+return. RLS policies on the read-definer role expose only the exact workspace,
+dataset, version, and target mandate rows during the check. Direct application
+role SELECT remains governed by the owner-only metadata policies.
+
+This is a prototype, not an API route or production migration. The acceptance
+runner must prove exact grant allow, different selected mandate deny, workspace
+and version mismatch deny, forged caller context denial, and no direct metadata
+enumeration. Ancestor/target revocation, archive, grant-revoke races, and
+cross-workspace duplicate UUIDs remain explicit additional acceptance cases
+before this can be promoted beyond a boolean authorization primitive.

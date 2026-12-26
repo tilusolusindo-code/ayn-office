@@ -262,3 +262,19 @@ it('restricts GIS Registry V3 metadata enumeration to workspace owners', async (
   }
   expect(schema).toContain('Direct registry metadata is governance-only')
 })
+
+
+it('requires the exact selected-mandate PostgreSQL GIS read authorization prototype', async () => {
+  const readSql = await readSource('database/postgres/proposals/gis_registry_v3_read_authorization.sql')
+  const roleSql = await readSource('tests/postgres/gis-registry-v3-definer-role.sql')
+  const testSql = await readSource('tests/postgres/gis-registry-v3-read-authorization.sql')
+  expect(readSql).toContain('CREATE FUNCTION gis_can_read_dataset_version')
+  expect(readSql).toContain('FOR SHARE')
+  expect(readSql).toContain('approved_for_uat')
+  expect(readSql).toContain("r.action='revoked'")
+  expect(readSql).toContain("archived.action='archived'")
+  expect(readSql).toContain('ayn_gis_read_definer')
+  expect(roleSql).toContain('CREATE ROLE ayn_gis_read_definer')
+  expect(testSql).toContain('Different selected mandate must be denied')
+  expect(testSql).toContain('Forged caller context')
+})

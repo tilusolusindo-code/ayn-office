@@ -21,6 +21,8 @@ psqlx -f tests/postgres/gis-registry-v3-exact-target-lookup-prototype.sql >"$tmp
 echo "PASS: isolated exact-target lookup primitive (app denial, exact workspace-bound read, context cleanup)"
 psqlx -f tests/postgres/gis-registry-v3-grantee-metadata-denial.sql >"$tmp/grantee-metadata-denial.log"
 echo "PASS: delegated grantee cannot enumerate registry metadata; owner retains governance visibility"
+psqlx -f tests/postgres/gis-registry-v3-read-authorization.sql >"$tmp/read-authorization.log"
+echo "PASS: exact selected-mandate dataset/version read authorization and forged-context denial"
 
 cat >"$tmp/create-a.sql" <<'SQL'
 BEGIN;

@@ -107,7 +107,8 @@ jobs:
             database/postgres/0022_staging_request_scope.sql \
             database/postgres/proposals/gis_registry_v3_schema.sql \
             database/postgres/proposals/gis_registry_v3_commands.sql \
-            database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql
+            database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql \
+            database/postgres/proposals/gis_registry_v3_read_authorization.sql
           do
             echo "Applying isolated fixture: $file"
             psql -v ON_ERROR_STOP=1 -f "$file"
