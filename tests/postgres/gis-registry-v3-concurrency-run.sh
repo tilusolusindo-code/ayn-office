@@ -350,6 +350,12 @@ echo "PASS: two-session distinct-request revoke race (one revoked; one conflict;
 # Cross-subject exact-target authorization is covered by the dedicated lifecycle test
 # appended below; the legacy blocker marker is intentionally retired.
 
+# This lifecycle test shares the approved scope fixture. Run it before the
+# following archive race permanently archives that dataset.
+# Cross-subject scope authorization integration check.
+psqlx -f tests/postgres/gis-registry-v3-cross-subject-scope.sql >"$tmp/cross-subject-scope.log"
+echo "PASS: cross-subject scope lifecycle"
+
 # Archive wins the dataset-row lock; a queued grant must re-check archived state.
 cat >"$tmp/archive-before-grant-a.sql" <<'SQL'
 BEGIN;
@@ -416,9 +422,6 @@ echo "PASS: archive-vs-grant race (archive wins; queued grant rejected; no late 
 # This is a database-level session-state race under the application DB role only.
 # It is NOT an end-to-end test of the Worker/API revoke endpoint or its authorization
 # route. Keep that API-path acceptance separate; do not overstate this DB race.
-# Cross-subject scope authorization integration check.
-psqlx -f tests/postgres/gis-registry-v3-cross-subject-scope.sql >"$tmp/cross-subject-scope.log"
-echo "PASS: cross-subject scope lifecycle"
 
 cat >"$tmp/session-revoke-a.sql" <<'SQL'
 BEGIN;
