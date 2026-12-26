@@ -96,10 +96,11 @@ it('executes GIS registry and scope proposals through the staging role with repl
 
     await pg.exec(
       "INSERT INTO ayn_office.workspaces(id,name) VALUES ('w','GIS synthetic workspace');"+
-      "INSERT INTO ayn_office.identities(subject,email,created_at) VALUES ('owner','owner@example.invalid',"+now+"),('assistant','assistant@example.invalid',"+now+");"+
+      "INSERT INTO ayn_office.identities(subject,email,created_at) VALUES ('owner','owner@example.invalid',"+now+"),('assistant','assistant@example.invalid',"+now+"),('assistant-active','assistant-active@example.invalid',"+now+");"+
       "INSERT INTO ayn_office.mandates(id,subject,workspace_id,event_id,division_id,role,parent_id,starts_at,expires_at) VALUES "+
       "('owner-mandate','owner','w',NULL,NULL,'owner',NULL,"+(now-10)+","+expiry+"),"+
-      "('assistant-mandate','assistant','w',NULL,NULL,'assistant','owner-mandate',"+(now-10)+","+(expiry-100)+");"+
+      "('assistant-mandate','assistant','w',NULL,NULL,'assistant','owner-mandate',"+(now-10)+","+(expiry-100)+"),"+
+      "('assistant-active-mandate','assistant-active','w',NULL,NULL,'assistant','owner-mandate',"+(now-10)+","+(expiry-100)+");"+
       "INSERT INTO ayn_office.sessions(id_hash,subject,started_at,expires_at) VALUES ('"+tokenHash+"','owner',"+(now-10)+","+expiry+");"+
       "SET ROLE ayn_staging_iam_agenda;"
     )
@@ -246,10 +247,9 @@ it('executes GIS registry and scope proposals through the staging role with repl
     await expect(call(
       'SELECT * FROM ayn_office.gis_grant_dataset_scope($1,$2,$3,$4,$5,$6,$7)',
       ['w','40000000-0000-4000-8000-000000000004','50000000-0000-4000-8000-000000000004',
-        'assistant-mandate',dataset,version,'post archive grant']))
-      // Target mandate was already revoked earlier in this scenario, so authorization
-      // must fail closed before the archived-state check can be reached.
-      .rejects.toMatchObject({code:'42501'})
+        'assistant-active-mandate',dataset,version,'post archive grant']))
+      // This target mandate remains active, so 55000 isolates the archived-state guard.
+      .rejects.toMatchObject({code:'55000'})
 
     // A replay must not bypass revocation of the calling actor itself.
     await pg.exec("RESET ROLE; UPDATE ayn_office.mandates SET revoked_at=ayn_office.epoch_seconds() WHERE id='owner-mandate'; SET ROLE ayn_staging_iam_agenda;")
