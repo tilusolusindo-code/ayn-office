@@ -106,7 +106,7 @@ BEGIN
     'gis-concurrency-workspace',
     'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea3',
     'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea4',
-    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea2',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea1',
     'read_authorization_revocation'
   );
   IF result_text<>'revoked' THEN RAISE EXCEPTION 'Expected exact grant revoke, got %',result_text; END IF;
