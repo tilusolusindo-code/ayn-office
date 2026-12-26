@@ -102,7 +102,7 @@ it('lets the runtime role revoke a mandate: audited and notified without read ac
   try {
     for(const migration of ['0001_iam_foundation','0003_iam_lifecycle','0004_pora_events','0005_agenda',
       '0009_staging_iam_agenda_role','0011_staging_delegation_role','0022_staging_request_scope',
-      '0053_mandate_role_change','0054_staging_mandate_role_change_role','0055_mandate_lifecycle_audit_definer']) {
+      '0053_mandate_role_change','0054_staging_mandate_role_change_role','0055_mandate_lifecycle_audit_definer','0058_g09_access_hardening']) {
       await pg.exec(await baseline(migration+'.sql'))
     }
     await pg.exec(`
