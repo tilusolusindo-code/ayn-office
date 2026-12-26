@@ -68,7 +68,7 @@ export function supabaseReader(projectRef, secret, request = globalThis.fetch) {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === (await import('node:url')).pathToFileURL(process.argv[1]).href) {
   const { readFileSync } = await import('node:fs')
   const file = process.argv[2]
   if (!file) { globalThis.console.error('usage: node reconcile-passive-storage.mjs manifest.json  (SUPABASE_PROJECT_REF, SUPABASE_STORAGE_SECRET_KEY in env)'); process.exit(2) }
