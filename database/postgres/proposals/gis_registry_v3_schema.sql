@@ -104,7 +104,8 @@ CREATE TABLE gis_dataset_decisions (
     OR (action IN ('returned','approved_for_uat','rejected') AND version_id IS NOT NULL AND decision_no=2)
   ),
   CHECK (action<>'approved_for_uat' OR
-    (evidence_refs ?& ARRAY['license','attribution','checksum','crs','topology','feature_codes']))
+    (evidence_refs ?& ARRAY['license','permission','attribution','checksum','crs','topology','feature_codes','source_metadata']
+      AND (SELECT count(*) FROM jsonb_object_keys(evidence_refs))=8))
 );
 CREATE UNIQUE INDEX gis_dataset_decision_sequence_uq
   ON gis_dataset_decisions(workspace_id,dataset_id,version_id,decision_no)
