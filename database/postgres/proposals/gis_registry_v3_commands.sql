@@ -379,7 +379,7 @@ BEGIN
     IF ver.reuse_status NOT IN ('permission_granted','open_license_verified')
        OR cardinality(ver.intended_operations)=0
        OR NOT (ver.intended_operations <@ ver.permitted_operations)
-       OR jsonb_object_length(p_evidence_refs)<>8
+       OR (SELECT count(*) FROM jsonb_object_keys(p_evidence_refs))<>8
        OR NOT (p_evidence_refs ?& ARRAY['license','permission','attribution','checksum','crs','topology','feature_codes','source_metadata']) THEN
       RAISE EXCEPTION 'Reuse permission or evidence set incomplete' USING ERRCODE='22023';
     END IF;
