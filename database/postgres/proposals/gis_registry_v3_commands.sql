@@ -498,7 +498,7 @@ CREATE FUNCTION gis_require_registry_actor_pair(
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path=pg_catalog,ayn_office,pg_temp
-AS $
+AS $$
 DECLARE candidate record; locked_count integer;
 BEGIN
   IF p_target_mandate_id IS NULL OR length(btrim(p_target_mandate_id))=0 THEN
