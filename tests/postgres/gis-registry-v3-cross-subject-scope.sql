@@ -6,12 +6,10 @@ BEGIN;
 SELECT set_config('ayn.subject','gis-concurrency-owner',true);
 SELECT set_config('ayn.session_token',repeat('a',64),true);
 SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
-
 SET LOCAL ROLE ayn_staging_iam_agenda;
 
-DO $cross_subject$
-DECLARE grant_result text; revoke_result text; replay_result text;
-  grant_count bigint; revoke_count bigint;
+DO $grant_revoke$
+DECLARE grant_result text; revoke_result text; grant_count bigint; revoke_count bigint;
 BEGIN
   SELECT result INTO grant_result
   FROM ayn_office.gis_grant_dataset_scope(
@@ -53,14 +51,19 @@ BEGIN
     AND action='revoked'
     AND grant_event_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee41';
   IF revoke_count<>1 THEN RAISE EXCEPTION 'Cross-subject revoke event missing'; END IF;
+END;
+$grant_revoke$;
 
-  -- A completed revoke replay must not depend on the target remaining active.
-  RESET ROLE;
-  UPDATE ayn_office.mandates
-  SET revoked_at=ayn_office.epoch_seconds()
-  WHERE id='gis-concurrency-target-mandate' AND revoked_at IS NULL;
-  SET LOCAL ROLE ayn_staging_iam_agenda;
+-- A completed revoke replay must not depend on the target remaining active.
+RESET ROLE;
+UPDATE ayn_office.mandates
+SET revoked_at=ayn_office.epoch_seconds()
+WHERE id='gis-concurrency-target-mandate' AND revoked_at IS NULL;
+SET LOCAL ROLE ayn_staging_iam_agenda;
 
+DO $revoke_replay$
+DECLARE replay_result text;
+BEGIN
   SELECT result INTO replay_result
   FROM ayn_office.gis_revoke_dataset_scope(
     'gis-concurrency-workspace',
@@ -73,7 +76,7 @@ BEGIN
     RAISE EXCEPTION 'Revoke replay after target revocation expected replayed, got %',replay_result;
   END IF;
 END;
-$cross_subject$;
+$revoke_replay$;
 
 RESET ROLE;
 ROLLBACK;
