@@ -18,6 +18,7 @@ on:
       - 'tests/postgres/gis-registry-v3-concurrency-setup.sql'
       - 'tests/postgres/gis-registry-v3-concurrency-run.sh'
       - 'tests/postgres/gis-registry-v3-exact-target-lookup-prototype.sql'
+      - 'tests/postgres/gis-registry-v3-cross-subject-scope.sql'
       - '.github/workflows/gis-registry-v3.yml'
   push:
     branches:

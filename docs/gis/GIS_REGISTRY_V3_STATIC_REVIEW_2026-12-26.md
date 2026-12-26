@@ -364,3 +364,17 @@ The PostgreSQL 17.12 concurrency runner explicitly labels its revoke-vs-GIS-comm
 5. Human/legal review of source reuse permissions remains mandatory before importing or redistributing any real boundary dataset.
 
 **Decision:** CI #189 is green for its declared contract, clean-install, lifecycle, exact-target, replay, and current concurrency matrix. This is not a production GO. Keep PR #73 Draft. No staging/production SQL, numbered migration, PostGIS installation, geometry import, or merge is authorized.
+
+
+## Integrated acceptance update — CI #194/#195 and inverse-order mandate test — 2026-12-26
+
+Current branch head before this update: `5fa59d91a8fc64110cb9abcaecfa1154b6b4697d`.
+
+- Push CI #194: PostgreSQL 17.12 clean install and contract/API revoke tests passed.
+- PR CI #195: PostgreSQL 17.12 clean install and contract/API revoke tests passed.
+- The two-session repository mandate-revoke-vs-GIS-grant case passed in the disposable PostgreSQL runner. It exercises the same repository SQL transaction shape, while the authenticated Worker DELETE route remains separately covered by the Vitest/PGlite integration. Do not call this a real HTTP request racing across PostgreSQL connections.
+- Scope grant/revoke replay, distinct-request revoke conflict, cross-subject target lookup, archive-vs-grant, and target revocation checks remain green under the current runner.
+- Added an inverse-order acceptance case: grant scope to an active target mandate, revoke that mandate, then assert a subsequent scope grant is denied while the original grant event remains present and unchanged. This proves the command path fails closed after mandate revocation; it does not yet prove downstream GIS read endpoints enforce scope events because those read paths are not implemented.
+- Workflow path filters now include the cross-subject SQL fixture so future changes to this test actually trigger CI.
+
+**Still not a production GO:** downstream GIS read authorization, numbered migration, PostGIS deployment, geometry import, map UI, and legal reuse permission review remain outstanding. PR #73 stays Draft. No staging/production changes, migration application, PostGIS installation, geometry import, or merge.
