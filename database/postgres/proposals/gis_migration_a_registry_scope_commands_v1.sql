@@ -46,12 +46,10 @@ BEGIN
 
   -- New grants require an active target; lock actor + target in deterministic order.
   SELECT * INTO actor FROM ayn_office.gis_require_registry_actor_pair(p_workspace_id,p_target_mandate_id);
-  IF NOT EXISTS (
-    SELECT 1 FROM ayn_office.active_mandates m
-    WHERE m.id=p_target_mandate_id AND m.workspace_id=p_workspace_id
-  ) THEN
-    RAISE EXCEPTION 'Target mandate unavailable' USING ERRCODE='42501';
-  END IF;
+  -- gis_require_registry_actor_pair() has already locked and validated the
+  -- exact target plus its complete delegation ancestry under the dedicated
+  -- target-lookup RLS policy. Do not re-query active_mandates here: its
+  -- subject-scoped RLS intentionally hides a valid cross-subject target.
 
   PERFORM 1 FROM ayn_office.gis_datasets d
   WHERE d.workspace_id=p_workspace_id AND d.dataset_id=p_dataset_id FOR UPDATE;
