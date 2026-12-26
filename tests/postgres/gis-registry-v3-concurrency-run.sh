@@ -523,7 +523,7 @@ SELECT count(*) FROM ayn_office.gis_read_geometry_payload(
   'gis-concurrency-workspace',:'mandate',
   'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2'
 );
-\\echo READ_LOCK_HELD
+\echo READ_LOCK_HELD
 SELECT pg_sleep(1.5);
 COMMIT;
 SQL
