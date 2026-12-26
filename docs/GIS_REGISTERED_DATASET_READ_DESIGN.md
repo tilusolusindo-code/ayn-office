@@ -128,3 +128,64 @@ Positive tests must cover an active grant for the exact mandate/dataset/version 
 ## Next gate
 
 First design and review the later feature-storage/provenance layer. Then implement the minimal database authorization helper and route against disposable PostgreSQL 17.12, including RLS/ACL and two-session grant/revoke race tests. Only after those pass should the Product Owner consider staging approval.
+
+
+## Integrated read-authorization gate — 2026-12-26
+
+### Decision: keep registered feature reads unimplemented
+
+The grant/revoke command acceptance is now green, including both orderings around mandate revocation. That does not establish a safe read path. Do not add a Worker route, geometry endpoint, feature query, tile URL, or browser-side authorization shortcut until the database read boundary below has its own PostgreSQL 17.12 prototype.
+
+### Required read boundary (next implementation package)
+
+A read operation must execute inside one `scopePostgres` transaction and resolve the authenticated selected mandate through `staging_actor(true)`. The database authorization boundary must bind all of:
+
+- exact `workspace_id`;
+- exact currently selected `mandate_id` (not merely the subject);
+- exact `dataset_id` and immutable `version_id`;
+- dataset not archived;
+- exact version approved-for-UAT (`decision_no=2`);
+- at least one exact `all_features` grant event for that mandate/dataset/version;
+- no revoke event referencing that grant;
+- current mandate chain remains active at read time.
+
+The read helper must return only a boolean/minimal authorization descriptor or the permitted rows. It must not return a list of other mandates, grant targets, or unrelated workspace registry records.
+
+### RLS / SECURITY DEFINER design constraint
+
+The existing registry metadata policies intentionally expose registry metadata only to unscoped owner/assistant actors. Do not widen those policies to all workspace mandates. A delegated grantee cannot directly enumerate `gis_mandate_dataset_scope_events`.
+
+Before implementation, compare two disposable PostgreSQL 17.12 designs:
+
+1. A dedicated NOLOGIN/NOBYPASSRLS read-definer with transaction-local exact workspace/mandate/dataset/version context and RLS policies limited to those exact rows.
+2. A single SECURITY DEFINER read function that validates `staging_actor(true)`, verifies the exact grant/revoke/approval/archive state, and reads only the exact authorized dataset/version in the same function.
+
+Prefer the simpler design only after proving the app role cannot execute private helpers, set caller-controlled GUCs to widen visibility, enumerate rows directly, or query a different workspace/version. Pin search_path, inspect owner/membership/ACL/RLS catalogs, and test reset/cleanup of every transaction-local context key.
+
+### Required PostgreSQL 17.12 matrix
+
+| Case | Expected result |
+|---|---|
+| Exact active grant + approved version + active mandate | Allow exact dataset/version |
+| Same subject, different selected mandate | Deny |
+| Grant belongs to another workspace | Deny |
+| Grant belongs to another dataset or version | Deny |
+| Grant revoked | Deny |
+| Target mandate revoked or expired | Deny |
+| Any ancestor mandate revoked or expired | Deny |
+| Dataset archived | Deny |
+| Version not approved / decision number differs | Deny |
+| No grant / malformed context / missing session | Deny |
+| App role directly SELECTs grant events as grantee | No rows |
+| App role directly executes private read helper | Permission denied |
+| Caller sets or forges read-context GUCs | No additional rows / deny |
+| Grant and revoke race against read | No stale authorization after committed revoke |
+| Two workspaces share the same dataset/version UUID | No cross-workspace disclosure |
+
+### Geometry/data serving is a separate gate
+
+The registry currently stores provenance and version metadata, not geometry. A separate immutable feature-storage proposal must bind every feature batch to the exact registry version and artifact checksum. The first read response must include provenance, source/license status, CRS, version ID, and explicit synthetic/official status. Do not expose source URLs as browser-controlled fetch targets.
+
+### Current decision
+
+No registered GIS feature-read route exists. Existing fixture routes remain synthetic and development-only. No geometry store, numbered migration, PostGIS extension, import, map UI, staging/production mutation, or merge is authorized. Keep PR #73 Draft until the read-boundary prototype and its negative matrix pass.
