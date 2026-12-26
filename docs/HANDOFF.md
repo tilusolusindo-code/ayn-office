@@ -1497,3 +1497,8 @@ Preview ini tidak menganggap pekerjaan lokal tersebut sudah terintegrasi.
 
 ## 2026-12-25 malam — V1-24 ditutup
 - Android Chrome (tab browser) terang dan gelap, 22.37 WIB: bar navigasi sistem hitam, bukan merah, tidak menutupi bottom nav. Digabung dengan UAT iPhone (terang/gelap) dan perbaikan kolom tanggal iOS, V1-24 menjadi Selesai. Skor 61,5/85 (72%). Belum diuji: PWA terpasang di layar utama (Android). Production NO-GO.
+
+## 2026-12-26 — Tahap 1 kebersihan bukti
+- Penyebab tes gagal acak: `postgres-mandate-role-change` membaca notifikasi dengan `ORDER BY id` (uuid acak); diperbaiki menjadi `ORDER BY kind` (kesalahan tes, bukan aplikasi). Terjadi 3 dari 3 run penuh sebelum perbaikan.
+- Setelah perbaikan, pada ujung integrasi `9bf4b1b6` + perbaikan tes: unit penuh 159 berkas lulus, 504 tes lulus (6 berkas, 13 tes dilewati); e2e penuh Chromium desktop dan seluler berurutan: 182 lulus, 24 dilewati, 0 gagal (satu run bersih, 8,6 menit); `qa:ui-budget` lulus.
+- NOT TESTED: pemeriksaan 401 dari luar jaringan (menunggu pemilik), e2e terhadap staging. V1-26 tetap parsial. 61,5/85, production NO-GO.
