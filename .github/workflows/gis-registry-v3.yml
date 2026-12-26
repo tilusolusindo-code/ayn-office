@@ -1,5 +1,6 @@
 name: GIS Registry V3 isolated acceptance
 # Includes a disposable exact-target mandate lookup prototype; no staging migration.
+# The latest prototype captures target FOUND before clearing transaction-local context.
 
 on:
   pull_request:
