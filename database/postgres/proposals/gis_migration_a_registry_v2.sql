@@ -41,6 +41,7 @@ CREATE TABLE gis_dataset_versions (
   license_url text NOT NULL CHECK (license_url ~ '^https://'),
   reuse_status text NOT NULL CHECK (reuse_status IN ('unknown','permission_requested','permitted','restricted','prohibited')),
   permitted_operations text[] NOT NULL CHECK (permitted_operations <@ ARRAY['view_service','query_service','download','store_copy','transform','redistribute','commercial_use']::text[]),
+  intended_operations text[] NOT NULL CHECK (cardinality(intended_operations)>0 AND intended_operations <@ ARRAY['view_service','query_service','download','store_copy','transform','redistribute','commercial_use']::text[]),
   attribution_text text NOT NULL CHECK (length(btrim(attribution_text)) BETWEEN 1 AND 1000),
   valid_from date NOT NULL,
   valid_until date,
