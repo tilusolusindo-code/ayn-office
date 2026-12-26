@@ -589,13 +589,7 @@ BEGIN
     END IF;
 
     IF child_mandate.id IS NOT NULL THEN
-      expected_scope:=CASE
-        WHEN child_mandate.division_id IS NOT NULL THEN 'division'
-        WHEN child_mandate.event_id IS NOT NULL THEN 'event'
-        ELSE 'workspace'
-      END;
-      IF child_mandate.starts_at<current_mandate.starts_at
-         OR child_mandate.expires_at>current_mandate.expires_at
+      IF child_mandate.expires_at>current_mandate.expires_at
          OR (current_mandate.event_id IS NOT NULL
              AND child_mandate.event_id IS DISTINCT FROM current_mandate.event_id)
          OR (current_mandate.division_id IS NOT NULL
@@ -604,7 +598,24 @@ BEGIN
            SELECT 1 FROM ayn_office.access_delegation_rules r
            WHERE r.parent_role=current_mandate.role
              AND r.child_role=child_mandate.role
-             AND r.scope_kind=expected_scope
+             AND r.scope_kind=CASE
+               WHEN current_mandate.event_id IS NULL
+                 AND current_mandate.division_id IS NULL
+                 AND child_mandate.event_id IS NULL
+                 AND child_mandate.division_id IS NULL THEN 'workspace'
+               WHEN current_mandate.event_id IS NULL
+                 AND current_mandate.division_id IS NULL
+                 AND child_mandate.event_id IS NOT NULL
+                 AND child_mandate.division_id IS NULL THEN 'event'
+               WHEN current_mandate.event_id IS NOT NULL
+                 AND current_mandate.division_id IS NULL
+                 AND child_mandate.event_id IS NOT DISTINCT FROM current_mandate.event_id
+                 AND child_mandate.division_id IS NOT NULL THEN 'division'
+               WHEN current_mandate.division_id IS NOT NULL
+                 AND child_mandate.event_id IS NOT DISTINCT FROM current_mandate.event_id
+                 AND child_mandate.division_id IS NOT DISTINCT FROM current_mandate.division_id THEN 'inherit'
+               ELSE 'invalid'
+             END
          ) THEN
         RAISE EXCEPTION 'GIS target delegation chain inactive' USING ERRCODE='42501';
       END IF;
