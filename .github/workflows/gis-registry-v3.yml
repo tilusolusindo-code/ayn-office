@@ -31,6 +31,7 @@ on:
       - 'tests/postgres/gis-registry-v3-lifecycle.sql'
       - 'tests/postgres/gis-registry-v3-concurrency-setup.sql'
       - 'tests/postgres/gis-registry-v3-concurrency-run.sh'
+      - 'tests/postgres/gis-registry-v3-exact-target-lookup-prototype.sql'
       - '.github/workflows/gis-registry-v3.yml'
 
 permissions:
