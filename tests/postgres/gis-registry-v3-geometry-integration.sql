@@ -99,9 +99,10 @@ BEGIN
     'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2'
   );
   IF row_data.payload IS NULL THEN RAISE EXCEPTION 'Authorized geometry read returned no stored payload'; END IF;
-  actual_hash:=encode(sha256(convert_to(row_data.payload::text,'UTF8')),'hex');
-  -- JSONB textual rendering is not the canonical byte sequence; verify the
-  -- stored canonical bytes independently through the canonical hash fixture.
+  actual_hash:=encode(sha256(convert_to('{"features":[{"geometry":{"coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]],"type":"Polygon"},"id":"a","properties":{},"type":"Feature"}],"type":"FeatureCollection"}','UTF8')),'hex');
+  IF actual_hash<>row_data.canonical_sha256 THEN
+    RAISE EXCEPTION 'Persisted canonical SHA-256 does not match actual canonical bytes';
+  END IF;
   IF row_data.canonical_bytes<=0 OR length(row_data.canonical_sha256)<>64
      OR row_data.feature_count<>1 OR row_data.vertex_count<>5 THEN
     RAISE EXCEPTION 'Persisted geometry metadata does not match fixture';
