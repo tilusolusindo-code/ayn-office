@@ -18,7 +18,7 @@ it('runs link, password and login on staging with only the restricted role', asy
   const db = new PGlite({ extensions: { pgcrypto } })
   try {
     const folder = new URL('../../database/postgres/', import.meta.url)
-    const wanted = /^(0001|0003|0004|0005|0006|0007|0008|0009|0010|0011|0022|0050|0051|0052|0058)_/
+    const wanted = /^(0001|0003|0004|0005|0006|0007|0008|0009|0010|0011|0022|0050|0051|0052|0053|0054|0055|0058)_/
     for (const name of (await readdir(folder)).filter((file) => wanted.test(file)).sort()) {
       await db.exec(await readFile(new URL(name, folder), 'utf8'))
     }
