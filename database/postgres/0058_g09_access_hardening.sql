@@ -91,6 +91,7 @@ CREATE POLICY staging_iam_agenda_update ON access_notifications
 
 -- The audit trigger is the only writer of access notifications.
 ALTER FUNCTION notify_access_change() SECURITY DEFINER;
+ALTER FUNCTION notify_access_change() SET search_path = pg_catalog, ayn_office;
 REVOKE ALL ON FUNCTION notify_access_change() FROM PUBLIC;
 REVOKE INSERT ON access_notifications FROM ayn_staging_iam_agenda;
 
