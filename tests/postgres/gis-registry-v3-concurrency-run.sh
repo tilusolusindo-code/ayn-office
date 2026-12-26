@@ -194,3 +194,76 @@ grep -Fq 'PASS: archive blocked while version submission is pending' "$tmp/archi
 
 echo "PASS: two-session dataset create race (created/replayed)"
 echo "PASS: two-session version submit race (submitted/replayed)"
+
+
+# Scope revoke request-id replay race. Session A owns the workspace lock while
+# session B queues; B must observe the committed event and return replayed.
+cat >"$tmp/revoke-same-a.sql" <<'SQL'
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+DO $$ BEGIN
+  PERFORM 1 FROM ayn_office.workspaces WHERE id='gis-concurrency-workspace' FOR UPDATE;
+  PERFORM pg_sleep(1.5);
+END $$;
+SET LOCAL ROLE ayn_staging_iam_agenda;
+SELECT result FROM ayn_office.gis_revoke_dataset_scope(
+  'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee21',
+  'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee22',
+  'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee5','concurrent_same_request'
+);
+COMMIT;
+SQL
+cat >"$tmp/revoke-same-b.sql" <<'SQL'
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+SELECT result FROM ayn_office.gis_revoke_dataset_scope(
+  'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee21',
+  'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee22',
+  'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee5','concurrent_same_request'
+);
+COMMIT;
+SQL
+psqlx -f "$tmp/revoke-same-a.sql" >"$tmp/revoke-same-a.log" &
+a=$!
+sleep 0.2
+psqlx -f "$tmp/revoke-same-b.sql" >"$tmp/revoke-same-b.log" &
+b=$!
+wait "$a"
+wait "$b"
+grep -Fxq 'revoked' "$tmp/revoke-same-a.log"
+grep -Fxq 'replayed' "$tmp/revoke-same-b.log"
+revoke_count="$(psqlx -c "SELECT count(*) FROM ayn_office.gis_mandate_dataset_scope_events WHERE workspace_id='gis-concurrency-workspace' AND action='revoked' AND grant_event_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee5'")"
+test "$revoke_count" = "1"
+
+# Same request ID with a changed payload must not create a second event.
+psqlx <<'SQL' >"$tmp/revoke-changed-payload.log" 2>&1
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+DO $$
+BEGIN
+  BEGIN
+    PERFORM * FROM ayn_office.gis_revoke_dataset_scope(
+      'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee21',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee22',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee5','changed_payload'
+    );
+    RAISE EXCEPTION 'Changed-payload revoke replay unexpectedly succeeded';
+  EXCEPTION WHEN unique_violation THEN
+    RAISE NOTICE 'PASS: changed-payload request replay rejected';
+  END;
+END;
+$$;
+ROLLBACK;
+SQL
+grep -Fq 'PASS: changed-payload request replay rejected' "$tmp/revoke-changed-payload.log"
+
+echo "PASS: two-session scope revoke request replay (revoked/replayed; one event)"
+echo "PASS: changed-payload scope revoke replay rejected"
