@@ -87,6 +87,24 @@ Consequences for implementation:
 - A SECURITY DEFINER owner that is not a table owner will be subject to RLS. Add only policies that bind the row workspace to the verified actor context; never add an unconditional owner policy.
 - Transfer and assert ownership for the entire list atomically in disposable CI, including trigger functions, before running positive and negative acceptance. Do not partially transfer only public commands.
 
+## Verified-session RLS design constraints for a non-owner definer role
+
+The IAM dependency inspection confirms that `active_mandates` is declared `WITH (security_invoker = true)`. Its recursive query reads `mandates` and `access_delegation_rules` under the invoking role's privileges and RLS. `staging_actor(true)` calls `verified_staging_subject()`, which reads `sessions` and validates the subject, token digest, revocation state, and expiry.
+
+Therefore the dedicated GIS definer role cannot safely be enabled by granting table SELECT alone. Its policy path must be designed and tested as one unit:
+
+1. **Session proof:** grant only the minimum read access to `sessions`; its RLS predicate must restrict rows to the current `ayn.subject` and the digest derived from the current `ayn.session_token`, with strict token-format validation. This is the trust anchor for `verified_staging_subject()`. Never use an unconditional session policy.
+2. **Mandate visibility:** allow the role to read only mandates belonging to the subject returned by `verified_staging_subject()`. This must support the recursive `active_mandates` view while preventing cross-subject mandate enumeration.
+3. **Delegation rules:** grant read access only if required by the view; verify whether the table is RLS-enabled and whether its contents are non-sensitive, static authorization configuration. Do not infer that from the view definition.
+4. **Lock privileges:** `SELECT FOR UPDATE` on `workspaces` and `mandates` requires the corresponding row-lock privilege path, including the necessary UPDATE privilege and UPDATE policy. For `workspaces`, the existing application pattern uses an UPDATE policy that permits row locking but rejects row changes with `WITH CHECK (false)`; test that exact behavior under the new role. For `mandates`, a narrow no-op UPDATE privilege/policy must be considered carefully and tested against the table's existing UPDATE triggers and policies.
+5. **GIS data:** grant only the table operations needed by command functions and triggers. Add workspace-bound policies tied to the verified session/selected mandate; do not use caller-supplied workspace IDs as the sole authorization predicate.
+6. **Ownership:** transfer every SECURITY DEFINER command and assertion/insert-guard function to the dedicated role. Keep the history-mutation trigger invoker-context unless a demonstrated requirement says otherwise. Revoke schema CREATE and assert function owners, role attributes, ACLs, memberships, table grants, and policies.
+7. **Negative acceptance:** prove no session/mandate/GIS row leakage across subjects/workspaces, no direct GIS writes, no caller-selected workspace escalation, and no command success after session revocation or mandate deactivation. Include trigger execution for each table branch.
+
+### Current conclusion
+
+Do not create a production-ready definer role or transfer function ownership yet. The present proposal's broad application-role IAM policies do not automatically authorize a separate owner role, and the session/mandate RLS policy design is not yet implemented or proven. First build a disposable-CI-only policy harness, then execute the existing authenticated positive-session and negative-isolation tests under the dedicated role. This remains a merge blocker; no staging or production change is authorized by this review.
+
 ## Scope concurrency acceptance matrix
 
 Implement these as two-session tests on disposable PostgreSQL 17.12, using separate connections and deterministic barriers (not timing-only sleeps):
