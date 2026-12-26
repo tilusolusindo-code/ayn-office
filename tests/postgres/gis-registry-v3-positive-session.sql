@@ -22,6 +22,11 @@ VALUES (
   'gis-positive-owner',ayn_office.epoch_seconds(),ayn_office.epoch_seconds()+1800
 );
 
+-- Establish verified synthetic session context before insert guards validate seed rows.
+SELECT set_config('ayn.subject','gis-positive-owner',true);
+SELECT set_config('ayn.session_token',repeat('d',64),true);
+SELECT set_config('ayn.mandate','gis-positive-owner-mandate',true);
+
 -- Seed a visible row and a cross-workspace row as the isolated database owner.
 INSERT INTO ayn_office.gis_datasets(
   workspace_id,dataset_id,dataset_kind,producer_name,steward_name,source_portal,
@@ -36,9 +41,6 @@ INSERT INTO ayn_office.gis_datasets(
   'positive-hidden','ID-JK','Other workspace dataset','https://example.invalid/hidden',
   'gis-positive-owner-mandate');
 
-SELECT set_config('ayn.subject','gis-positive-owner',true);
-SELECT set_config('ayn.session_token',repeat('d',64),true);
-SELECT set_config('ayn.mandate','gis-positive-owner-mandate',true);
 SET LOCAL ROLE ayn_staging_iam_agenda;
 
 DO $gis_positive$
