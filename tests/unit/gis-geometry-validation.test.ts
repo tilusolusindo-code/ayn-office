@@ -33,6 +33,11 @@ describe('synthetic GIS geometry validation', () => {
     expect(await codes(fc(feat('a', [[[0, 0], [1, 0], [Number.NaN as unknown as number, 1], [0, 0]]])))).toContain('coordinate_invalid');
     expect(await codes(fc(feat('a', [[[0, 0], [1, 0], ['1', 1], [0, 0]]])))).toContain('coordinate_invalid');
   });
+  it('rejects a pathological ring before quadratic topology validation', async () => {
+    const ring = Array.from({ length: 1001 }, (_, i) => [i / 10000, (i % 2) / 10000]);
+    ring.push(ring[0]);
+    expect(await codes(fc(feat('large', [ring])))).toContain('ring_vertex_limit_exceeded');
+  });
   it('rejects self-intersecting bow-tie, duplicate and bad feature ids, and invalid hole topology', async () => {
     expect(await codes(fc(feat('a', [[[0, 0], [2, 2], [2, 0], [0, 2], [0, 0]]])))).toContain('ring_self_intersection');
     expect(await codes(fc(feat('a', sq(0, 0)), feat('a', sq(5, 5))))).toContain('feature_id_duplicate');

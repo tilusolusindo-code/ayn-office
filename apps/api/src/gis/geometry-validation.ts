@@ -3,6 +3,9 @@
 // Accepts only GeoJSON FeatureCollection of Polygon/MultiPolygon in EPSG:4326.
 export const GIS_MAX_FEATURES = 500;
 export const GIS_MAX_VERTICES = 20000;
+// Pairwise ring topology checks are quadratic; cap each ring so the global
+// vertex budget also bounds worst-case CPU spent on one pathological ring.
+export const GIS_MAX_RING_VERTICES = 1000;
 export const GIS_CRS = 'EPSG:4326';
 
 export type GeometryIssue = { code: string; path: string };
@@ -112,6 +115,7 @@ export async function validateSyntheticGeometry(input: unknown, crs: string): Pr
       (poly as unknown[]).forEach((r, ri) => {
         const rp = `${pp}.ring[${ri}]`;
         if (!Array.isArray(r) || r.length < 4) { bad = true; return add('ring_too_short', rp); }
+        if (r.length > GIS_MAX_RING_VERTICES) { bad = true; return add('ring_vertex_limit_exceeded', rp); }
         const ring: Pos[] = [];
         for (const pt of r as unknown[]) {
           if (!Array.isArray(pt) || pt.length !== 2 || !isNum(pt[0]) || !isNum(pt[1])) { bad = true; return add('coordinate_invalid', rp); }
