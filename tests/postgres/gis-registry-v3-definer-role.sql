@@ -9,6 +9,8 @@ CREATE ROLE ayn_gis_target_lookup_definer
   NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
 GRANT USAGE ON SCHEMA ayn_office TO ayn_gis_registry_definer;
 GRANT SELECT ON ayn_office.sessions TO ayn_gis_registry_definer;
+GRANT SELECT ON ayn_office.mandates TO ayn_gis_registry_definer;
+GRANT UPDATE (id) ON ayn_office.mandates TO ayn_gis_registry_definer;
 GRANT EXECUTE ON FUNCTION ayn_office.epoch_seconds(),
   ayn_office.verified_staging_subject(),
   ayn_office.staging_actor(boolean)
