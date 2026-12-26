@@ -20,9 +20,9 @@ DO $$ BEGIN
   PERFORM 1 FROM ayn_office.workspaces WHERE id='gis-concurrency-workspace' FOR UPDATE;
   PERFORM pg_sleep(1.5);
 END $$;
-SELECT set_config('ayn.subject','gis-concurrency-owner',true) AS _subject \\gset
-SELECT set_config('ayn.session_token',repeat('g',64),true) AS _session \\gset
-SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true) AS _mandate \\gset
+SELECT set_config('ayn.subject','gis-concurrency-owner',true)
+SELECT set_config('ayn.session_token',repeat('g',64),true)
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true)
 SET LOCAL ROLE ayn_staging_iam_agenda;
 SELECT result FROM ayn_office.gis_create_dataset(
   'gis-concurrency-workspace','77777777-7777-4777-8777-777777777777',
@@ -33,9 +33,9 @@ COMMIT;
 SQL
 cat >"$tmp/create-b.sql" <<'SQL'
 BEGIN;
-SELECT set_config('ayn.subject','gis-concurrency-owner',true) AS _subject \\gset
-SELECT set_config('ayn.session_token',repeat('g',64),true) AS _session \\gset
-SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true) AS _mandate \\gset
+SELECT set_config('ayn.subject','gis-concurrency-owner',true)
+SELECT set_config('ayn.session_token',repeat('g',64),true)
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true)
 SET LOCAL ROLE ayn_staging_iam_agenda;
 SELECT result FROM ayn_office.gis_create_dataset(
   'gis-concurrency-workspace','77777777-7777-4777-8777-777777777777',
@@ -51,9 +51,9 @@ DO $$ BEGIN
   PERFORM 1 FROM ayn_office.workspaces WHERE id='gis-concurrency-workspace' FOR UPDATE;
   PERFORM pg_sleep(1.5);
 END $$;
-SELECT set_config('ayn.subject','gis-concurrency-owner',true) AS _subject \\gset
-SELECT set_config('ayn.session_token',repeat('g',64),true) AS _session \\gset
-SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true) AS _mandate \\gset
+SELECT set_config('ayn.subject','gis-concurrency-owner',true)
+SELECT set_config('ayn.session_token',repeat('g',64),true)
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true)
 SET LOCAL ROLE ayn_staging_iam_agenda;
 SELECT result FROM ayn_office.gis_submit_dataset_version(
   'gis-concurrency-workspace','77777777-7777-4777-8777-777777777777',
@@ -73,9 +73,9 @@ COMMIT;
 SQL
 cat >"$tmp/submit-b.sql" <<'SQL'
 BEGIN;
-SELECT set_config('ayn.subject','gis-concurrency-owner',true) AS _subject \\gset
-SELECT set_config('ayn.session_token',repeat('g',64),true) AS _session \\gset
-SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true) AS _mandate \\gset
+SELECT set_config('ayn.subject','gis-concurrency-owner',true)
+SELECT set_config('ayn.session_token',repeat('g',64),true)
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true)
 SET LOCAL ROLE ayn_staging_iam_agenda;
 SELECT result FROM ayn_office.gis_submit_dataset_version(
   'gis-concurrency-workspace','77777777-7777-4777-8777-777777777777',
@@ -103,8 +103,8 @@ psqlx -f "$tmp/create-b.sql" >"$tmp/create-b.log" &
 b=$!
 wait "$a"
 wait "$b"
-grep -qx 'created' "$tmp/create-a.log"
-grep -qx 'replayed' "$tmp/create-b.log"
+grep -Fxq 'created' "$tmp/create-a.log"
+grep -Fxq 'replayed' "$tmp/create-b.log"
 
 # Repeat the two-session race for version submission and request-id replay.
 psqlx -f "$tmp/submit-a.sql" >"$tmp/submit-a.log" &
@@ -114,8 +114,8 @@ psqlx -f "$tmp/submit-b.sql" >"$tmp/submit-b.log" &
 b=$!
 wait "$a"
 wait "$b"
-grep -qx 'submitted' "$tmp/submit-a.log"
-grep -qx 'replayed' "$tmp/submit-b.log"
+grep -Fxq 'submitted' "$tmp/submit-a.log"
+grep -Fxq 'replayed' "$tmp/submit-b.log"
 
 echo "PASS: two-session dataset create race (created/replayed)"
 echo "PASS: two-session version submit race (submitted/replayed)"
