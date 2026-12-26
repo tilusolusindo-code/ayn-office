@@ -51,7 +51,7 @@ export function supabaseReader(projectRef, secret, request = globalThis.fetch) {
             headers: { ...headers, 'Content-Type': 'application/json' },
             body: JSON.stringify({ prefix, limit: 100, offset }),
           })
-          if (!r.ok) throw new Error('Storage list failed')
+          if (!r.ok) throw new Error(`Storage list failed: HTTP ${r.status}`)
           const page = await r.json()
           for (const o of page) if (o.id !== null) out.push({ key: `${prefix}/${o.name}`, size: o.metadata?.size ?? 0 })
           if (page.length < 100) break
@@ -61,8 +61,14 @@ export function supabaseReader(projectRef, secret, request = globalThis.fetch) {
     },
     async read(key) {
       const r = await request(`${base}authenticated/ayn-office-private/${key}`, { headers, redirect: 'manual', signal: globalThis.AbortSignal.timeout(10000) })
-      if (r.status === 404 || r.status === 400) return null
-      if (!r.ok) throw new Error('Storage read failed')
+      if (r.status === 404) return null
+      if (r.status === 400) {
+        // The authenticated endpoint can wrap a missing object in 400; anything else is a configuration error.
+        const text = await r.text().catch(() => '')
+        if (/not[_ ]?found|NoSuchKey/i.test(text)) return null
+        throw new Error('Storage read failed: HTTP 400')
+      }
+      if (!r.ok) throw new Error(`Storage read failed: HTTP ${r.status}`)
       return new Uint8Array(await r.arrayBuffer())
     },
   }
