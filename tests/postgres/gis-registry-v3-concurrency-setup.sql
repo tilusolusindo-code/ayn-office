@@ -13,11 +13,11 @@ INSERT INTO ayn_office.mandates(
 );
 INSERT INTO ayn_office.sessions(id_hash,subject,started_at,expires_at)
 VALUES (
-  encode(sha256(convert_to(repeat('g',64),'UTF8')),'hex'),
+  encode(sha256(convert_to(repeat('a',64),'UTF8')),'hex'),
   'gis-concurrency-owner',ayn_office.epoch_seconds(),ayn_office.epoch_seconds()+1800
 );
 SELECT set_config('ayn.subject','gis-concurrency-owner',true);
-SELECT set_config('ayn.session_token',repeat('g',64),true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
 SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
 -- Dataset is intentionally not created here; the concurrent create race creates it.
 COMMIT;
