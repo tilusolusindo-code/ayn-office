@@ -416,6 +416,10 @@ echo "PASS: archive-vs-grant race (archive wins; queued grant rejected; no late 
 # This is a database-level session-state race under the application DB role only.
 # It is NOT an end-to-end test of the Worker/API revoke endpoint or its authorization
 # route. Keep that API-path acceptance separate; do not overstate this DB race.
+# Cross-subject scope authorization integration check.
+psqlx -f tests/postgres/gis-registry-v3-cross-subject-scope.sql >"$tmp/cross-subject-scope.log"
+echo "PASS: cross-subject scope lifecycle"
+
 cat >"$tmp/session-revoke-a.sql" <<'SQL'
 BEGIN;
 SELECT set_config('ayn.subject','gis-concurrency-owner',true);
@@ -476,6 +480,3 @@ session_late_dataset_count="$(psqlx -c "SELECT count(*) FROM ayn_office.gis_data
 test "$session_late_dataset_count" = "0"
 echo "PASS: DB-level session-state revoke-vs-GIS-command race (queued command rejected; no dataset created; Worker/API endpoint not exercised)"
 
-# Cross-subject scope authorization integration check.
-psqlx -f tests/postgres/gis-registry-v3-cross-subject-scope.sql >"$tmp/cross-subject-scope.log"
-echo "PASS: cross-subject scope lifecycle"
