@@ -31,10 +31,10 @@ async function main() {
 
     await first.unsafe(`
       INSERT INTO ayn_office.workspaces(id,name) VALUES ('g09-w','G09 concurrency fixture');
-      INSERT INTO ayn_office.identities(subject,email,active) VALUES
-        ('g09-owner','g09-owner@example.invalid',true),
-        ('g09-assistant','g09-assistant@example.invalid',true),
-        ('g09-target','g09-target@example.invalid',true);
+      INSERT INTO ayn_office.identities(subject,email,created_at) VALUES
+        ('g09-owner','g09-owner@example.invalid',1),
+        ('g09-assistant','g09-assistant@example.invalid',1),
+        ('g09-target','g09-target@example.invalid',1);
       INSERT INTO ayn_office.access_events(workspace_id,id,name)
         VALUES ('g09-w','g09-event','G09 synthetic event');
       INSERT INTO ayn_office.mandates
