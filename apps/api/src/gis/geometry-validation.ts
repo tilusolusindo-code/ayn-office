@@ -38,7 +38,7 @@ function onSeg(a: Pos, b: Pos, p: Pos): boolean {
 }
 function segmentsIntersect(a: Pos, b: Pos, c: Pos, d: Pos): boolean {
   const o1 = orient(a, b, c), o2 = orient(a, b, d), o3 = orient(c, d, a), o4 = orient(c, d, b);
-  if (o1 !== o2 && o3 !== o4) return true;
+  if (o1 * o2 < 0 && o3 * o4 < 0) return true;
   return (o1 === 0 && onSeg(a, b, c)) || (o2 === 0 && onSeg(a, b, d)) ||
     (o3 === 0 && onSeg(c, d, a)) || (o4 === 0 && onSeg(c, d, b));
 }
@@ -51,6 +51,20 @@ function ringSelfIntersects(ring: Pos[]): boolean {
       if (adjacent) continue;
       if (segmentsIntersect(ring[i], ring[i + 1], ring[j], ring[j + 1])) return true;
     }
+  }
+  return false;
+}
+function ringsIntersect(a: Pos[], b: Pos[]): boolean {
+  for (let i = 0; i < a.length - 1; i++) {
+    for (let j = 0; j < b.length - 1; j++) {
+      if (segmentsIntersect(a[i], a[i + 1], b[j], b[j + 1])) return true;
+    }
+  }
+  return false;
+}
+function hasAdjacentDuplicate(ring: Pos[]): boolean {
+  for (let i = 0; i < ring.length - 1; i++) {
+    if (ring[i][0] === ring[i + 1][0] && ring[i][1] === ring[i + 1][1]) return true;
   }
   return false;
 }
@@ -106,14 +120,28 @@ export async function validateSyntheticGeometry(input: unknown, crs: string): Pr
         }
         vertices += ring.length;
         if (ring[0][0] !== ring[ring.length - 1][0] || ring[0][1] !== ring[ring.length - 1][1]) { bad = true; return add('ring_not_closed', rp); }
+        if (hasAdjacentDuplicate(ring)) { bad = true; return add('ring_duplicate_adjacent_vertex', rp); }
         if (vertices <= GIS_MAX_VERTICES && ringSelfIntersects(ring)) { bad = true; return add('ring_self_intersection', rp); }
         if (area(ring) === 0) { bad = true; return add('ring_zero_area', rp); }
         rings.push(ring);
       });
       if (vertices > GIS_MAX_VERTICES) return add('vertex_limit_exceeded', pp);
-      if (!bad) rings.slice(1).forEach((h, hi) => {
-        if (!h.every((p) => pointInRing(p, rings[0]))) add('hole_outside_shell', `${pp}.ring[${hi + 1}]`);
-      });
+      if (!bad && rings.length > 1) {
+        const shell = rings[0];
+        for (let hi = 1; hi < rings.length; hi++) {
+          const hole = rings[hi];
+          if (!hole.every((p) => pointInRing(p, shell)) || ringsIntersect(hole, shell)) {
+            add('hole_outside_shell', `${pp}.ring[${hi}]`);
+          }
+          for (let hj = 1; hj < hi; hj++) {
+            const other = rings[hj];
+            if (ringsIntersect(hole, other) || pointInRing(hole[0], other) || pointInRing(other[0], hole)) {
+              add('holes_overlap', `${pp}.ring[${hi}]`);
+              break;
+            }
+          }
+        }
+      }
     });
   });
   if (vertices > GIS_MAX_VERTICES) add('vertex_limit_exceeded', '$');

@@ -33,10 +33,15 @@ describe('synthetic GIS geometry validation', () => {
     expect(await codes(fc(feat('a', [[[0, 0], [1, 0], [Number.NaN as unknown as number, 1], [0, 0]]])))).toContain('coordinate_invalid');
     expect(await codes(fc(feat('a', [[[0, 0], [1, 0], ['1', 1], [0, 0]]])))).toContain('coordinate_invalid');
   });
-  it('rejects self-intersecting bow-tie, duplicate and bad feature ids, holes outside shell', async () => {
+  it('rejects self-intersecting bow-tie, duplicate and bad feature ids, and invalid hole topology', async () => {
     expect(await codes(fc(feat('a', [[[0, 0], [2, 2], [2, 0], [0, 2], [0, 0]]])))).toContain('ring_self_intersection');
     expect(await codes(fc(feat('a', sq(0, 0)), feat('a', sq(5, 5))))).toContain('feature_id_duplicate');
     expect(await codes(fc(feat('bad id!', sq(0, 0))))).toContain('feature_id_invalid');
     expect(await codes(fc(feat('h', [sq(0, 0, 10)[0], [[20, 20], [20, 21], [21, 21], [21, 20], [20, 20]]])))).toContain('hole_outside_shell');
+    expect(await codes(fc(feat('h', [sq(0, 0, 10)[0], [[9, 2], [9, 4], [11, 4], [11, 2], [9, 2]]])))).toContain('hole_outside_shell');
+    const holeA = [[2, 2], [2, 6], [6, 6], [6, 2], [2, 2]];
+    const holeB = [[4, 4], [4, 8], [8, 8], [8, 4], [4, 4]];
+    expect(await codes(fc(feat('h', [sq(0, 0, 10)[0], holeA, holeB])))).toContain('holes_overlap');
+    expect(await codes(fc(feat('h', [sq(0, 0, 10)[0], [[2, 2], [2, 4], [4, 4], [4, 2], [2, 2], [2, 2]]])))).toContain('ring_duplicate_adjacent_vertex');
   });
 });
