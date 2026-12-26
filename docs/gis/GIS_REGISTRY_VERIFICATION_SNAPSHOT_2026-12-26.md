@@ -41,3 +41,14 @@ This confirms the SQL proposal files remain at the pre-implementation baseline. 
 - No PostgreSQL 17.12 disposable instance was available for this check.
 - No GIS migration was applied.
 - No PostGIS extension or geometry import was performed.
+
+
+## Follow-up contract commit
+
+A single canonical implementation contract was added after this snapshot:
+
+- File: `docs/gis/GIS_REGISTRY_V3_IMPLEMENTATION_CONTRACT.md`
+- Commit: `74a38299e8c0ca8f2f58339649eab2b123e44c67`
+- It resolves the vocabulary mismatch by adopting the design's exact reuse-status values and requires version-bound evidence, operation-scope checks, replay semantics, ACL/RLS and PostgreSQL 17.12 tests.
+
+This is a design/acceptance contract only. The proposal SQL remains unchanged and the implementation blockers above remain open.
