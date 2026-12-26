@@ -24,6 +24,8 @@ on:
       - 'apps/api/src/gis/geometry-validation.ts'
       - 'tests/postgres/gis-registry-v3-read-authorization.sql'
       - 'database/postgres/proposals/gis_registry_v3_read_authorization.sql'
+      - 'database/postgres/proposals/gis_registry_v3_geometry_storage.sql'
+      - 'tests/postgres/gis-registry-v3-geometry-storage.sql'
       - 'tests/postgres/gis-registry-v3-cross-subject-scope.sql'
       - '.github/workflows/gis-registry-v3.yml'
   push:
@@ -47,6 +49,8 @@ on:
       - 'apps/api/src/gis/geometry-validation.ts'
       - 'tests/postgres/gis-registry-v3-read-authorization.sql'
       - 'database/postgres/proposals/gis_registry_v3_read_authorization.sql'
+      - 'database/postgres/proposals/gis_registry_v3_geometry_storage.sql'
+      - 'tests/postgres/gis-registry-v3-geometry-storage.sql'
       - '.github/workflows/gis-registry-v3.yml'
 
 permissions:
@@ -117,6 +121,7 @@ jobs:
             database/postgres/proposals/gis_registry_v3_commands.sql \
             database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql \
             database/postgres/proposals/gis_registry_v3_read_authorization.sql
+            database/postgres/proposals/gis_registry_v3_geometry_storage.sql
           do
             echo "Applying isolated fixture: $file"
             psql -v ON_ERROR_STOP=1 -f "$file"
@@ -124,6 +129,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -c "SELECT version();"
           echo "Installing isolated least-privilege GIS SECURITY DEFINER owner and asserting ACL/RLS"
           psql -v ON_ERROR_STOP=1 -f tests/postgres/gis-registry-v3-definer-role.sql
+          echo "Running isolated geometry payload storage invariants"
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/gis-registry-v3-geometry-storage.sql
           echo "Running isolated GIS Registry V3 ACL/RLS smoke checks"
           psql -v ON_ERROR_STOP=1 -f tests/postgres/gis-registry-v3-acl-smoke.sql
           echo "Running authenticated-session GIS Registry V3 RLS/Worker command acceptance"
