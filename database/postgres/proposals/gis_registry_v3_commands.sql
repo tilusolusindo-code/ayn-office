@@ -381,6 +381,30 @@ BEGIN
     ) THEN
       RAISE EXCEPTION 'Checksum evidence does not match source artifact' USING ERRCODE='22023';
     END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM jsonb_each_text(p_evidence_refs) e(kind,evidence_id)
+      JOIN ayn_office.gis_dataset_version_evidence ev
+        ON ev.workspace_id=p_workspace_id AND ev.dataset_id=p_dataset_id
+       AND ev.version_id=p_version_id AND ev.evidence_id=e.evidence_id
+      WHERE e.kind='license' AND ev.evidence_uri=ver.license_url
+    ) OR NOT EXISTS (
+      SELECT 1 FROM jsonb_each_text(p_evidence_refs) e(kind,evidence_id)
+      JOIN ayn_office.gis_dataset_version_evidence ev
+        ON ev.workspace_id=p_workspace_id AND ev.dataset_id=p_dataset_id
+       AND ev.version_id=p_version_id AND ev.evidence_id=e.evidence_id
+      WHERE e.kind='source_metadata' AND ev.evidence_uri=ver.source_metadata_url
+    ) THEN
+      RAISE EXCEPTION 'License or source metadata evidence URL mismatch' USING ERRCODE='22023';
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM jsonb_each_text(p_evidence_refs) e(kind,evidence_id)
+      JOIN ayn_office.gis_dataset_version_evidence ev
+        ON ev.workspace_id=p_workspace_id AND ev.dataset_id=p_dataset_id
+       AND ev.version_id=p_version_id AND ev.evidence_id=e.evidence_id
+      WHERE e.kind='permission' AND ev.evidence_sha256 IS NOT NULL
+    ) THEN
+      RAISE EXCEPTION 'Permission evidence must have a captured artifact checksum' USING ERRCODE='22023';
+    END IF;
     IF ver.source_artifact_url !~ '^https://' OR ver.source_metadata_url !~ '^https://'
        OR ver.attribution_text IS NULL OR length(btrim(ver.attribution_text))=0 THEN
       RAISE EXCEPTION 'Source provenance incomplete' USING ERRCODE='22023';
