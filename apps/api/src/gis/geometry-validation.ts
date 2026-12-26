@@ -7,6 +7,7 @@ export const GIS_MAX_VERTICES = 20000;
 // vertex budget also bounds worst-case CPU spent on one pathological ring.
 export const GIS_MAX_RING_VERTICES = 1000;
 export const GIS_MAX_TOPOLOGY_COMPARISONS = 1_000_000;
+export const GIS_MAX_CANONICAL_BYTES = 5 * 1024 * 1024;
 type TopologyBudget = { remaining: number };
 export const GIS_CRS = 'EPSG:4326';
 
@@ -19,13 +20,25 @@ type Pos = [number, number];
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
-export function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
-  if (value && typeof value === 'object') {
-    const o = value as Record<string, unknown>;
-    return `{${Object.keys(o).sort().map((k) => `${JSON.stringify(k)}:${canonicalJson(o[k])}`).join(',')}}`;
+export function canonicalJson(value: unknown, seen = new Set<object>(), depth = 0): string {
+  if (depth > 100) throw new TypeError('Canonical JSON nesting limit exceeded');
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return JSON.stringify(value);
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw new TypeError('Canonical JSON numbers must be finite');
+    return JSON.stringify(value);
   }
-  return JSON.stringify(value);
+  if (typeof value !== 'object') throw new TypeError('Value is not JSON-compatible');
+  if (seen.has(value)) throw new TypeError('Canonical JSON cannot contain cycles');
+  seen.add(value);
+  try {
+    if (Array.isArray(value)) return `[${value.map((item) => canonicalJson(item, seen, depth + 1)).join(',')}]`;
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) throw new TypeError('Canonical JSON objects must be plain objects');
+    const object = value as Record<string, unknown>;
+    return `{${Object.keys(object).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(object[key], seen, depth + 1)}`).join(',')}}`;
+  } finally {
+    seen.delete(value);
+  }
 }
 
 export async function sha256Hex(text: string): Promise<string> {
@@ -165,6 +178,20 @@ export async function validateSyntheticGeometry(input: unknown, crs: string): Pr
   });
   if (vertices > GIS_MAX_VERTICES) add('vertex_limit_exceeded', '$');
   if (issues.length) return { ok: false, issues };
-  const canonical = canonicalJson(input);
+  let canonical: string;
+  try {
+    canonical = canonicalJson(input);
+  } catch {
+    add('canonicalization_failed', '
+}
+);
+    return { ok: false, issues };
+  }
+  if (new TextEncoder().encode(canonical).byteLength > GIS_MAX_CANONICAL_BYTES) {
+    add('canonical_payload_too_large', '
+}
+);
+    return { ok: false, issues };
+  }
   return { ok: true, featureCount: fc.features.length, vertexCount: vertices, canonical, sha256: await sha256Hex(canonical) };
 }

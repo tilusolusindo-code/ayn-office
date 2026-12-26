@@ -15,6 +15,17 @@ describe('synthetic GIS geometry validation', () => {
     expect(a.ok && b.ok && a.sha256 === b.sha256 && /^[0-9a-f]{64}$/.test(a.sha256)).toBe(true);
     expect(canonicalJson({ b: 1, a: [2, { d: 1, c: 2 }] })).toBe('{"a":[2,{"c":2,"d":1}],"b":1}');
   });
+  it('rejects non-JSON values, cyclic objects and excessive canonical payloads', async () => {
+    const nonJson = fc(feat('bad', sq(0, 0)));
+    (nonJson.features[0] as { properties: { invalid?: unknown } }).properties.invalid = undefined;
+    expect(await codes(nonJson)).toContain('canonicalization_failed');
+    const cyclic: { type: string; features: unknown[]; self?: unknown } = { type: 'FeatureCollection', features: [feat('cycle', sq(0, 0))] };
+    cyclic.self = cyclic;
+    expect(await codes(cyclic)).toContain('canonicalization_failed');
+    const oversized = fc(feat('large', sq(0, 0)));
+    (oversized.features[0] as { properties: { note: string } }).properties.note = 'x'.repeat(5 * 1024 * 1024 + 1);
+    expect(await codes(oversized)).toContain('canonical_payload_too_large');
+  });
   it('accepts a polygon with a valid hole', async () => {
     const r = await validateSyntheticGeometry(fc(feat('h', [sq(0, 0, 10)[0], [[2, 2], [2, 4], [4, 4], [4, 2], [2, 2]]])), 'EPSG:4326');
     expect(r.ok).toBe(true);
