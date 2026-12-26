@@ -492,6 +492,78 @@ BEGIN
 END;
 $$;
 
+-- Record one immutable evidence item against an existing version.
+-- Evidence IDs are supplied by the caller but are unique only within that version.
+CREATE FUNCTION gis_record_dataset_version_evidence(
+  p_workspace_id text,
+  p_dataset_id uuid,
+  p_version_id uuid,
+  p_evidence_id text,
+  p_evidence_kind text,
+  p_evidence_uri text,
+  p_evidence_sha256 text,
+  p_notes text
+) RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path=pg_catalog,ayn_office,pg_temp
+AS $
+DECLARE actor record;
+BEGIN
+  SELECT * INTO actor FROM ayn_office.gis_require_registry_actor(p_workspace_id);
+  IF p_evidence_id IS NULL OR length(btrim(p_evidence_id)) NOT BETWEEN 1 AND 180
+     OR p_evidence_kind NOT IN ('license','attribution','checksum','crs','topology','feature_codes')
+     OR p_evidence_uri IS NULL OR (p_evidence_uri !~ '^https://' AND p_evidence_uri !~ '^urn:')
+     OR (p_evidence_sha256 IS NOT NULL AND p_evidence_sha256 !~ '^[0-9a-f]{64} gis_require_registry_actor(text), gis_require_registry_actor_pair(text,text),
+  gis_create_dataset(text,uuid,text,text,text,text,text,text,text),
+  gis_submit_dataset_version(text,uuid,uuid,uuid,text,date,text,text,text,text,text,timestamptz,text,text,text,text,text[],text[],text,date,date,date,text,text,integer,text,text,text,text,text,text,integer,text,text),
+  gis_record_dataset_version_evidence(text,uuid,uuid,text,text,text,text,text),
+  gis_decide_dataset_version(text,uuid,uuid,uuid,text,text,jsonb),
+  gis_archive_dataset(text,uuid,uuid,text)
+FROM PUBLIC;
+
+GRANT EXECUTE ON FUNCTION gis_record_dataset_version_evidence(text,uuid,uuid,text,text,text,text,text),
+  gis_create_dataset(text,uuid,text,text,text,text,text,text,text),
+  gis_submit_dataset_version(text,uuid,uuid,uuid,text,date,text,text,text,text,text,timestamptz,text,text,text,text,text[],text[],text,date,date,date,text,text,integer,text,text,text,text,text,text,integer,text,text),
+  gis_decide_dataset_version(text,uuid,uuid,uuid,text,text,jsonb),
+  gis_archive_dataset(text,uuid,uuid,text)
+TO ayn_staging_iam_agenda;
+
+COMMIT;
+
+-- Static review blockers:
+-- - Verify PL/pgSQL composite row/record behavior and trigger interaction on PostgreSQL 17.12.
+-- - Verify actor context is set transaction-locally by the Worker before RPC execution.
+-- - Verify SECURITY DEFINER owner and ACLs in disposable PostgreSQL tests.
+-- - Add tests for exact payload replay, request UUID conflict, concurrent archive/approval,
+--   actor revocation races, and all denied mandate/workspace cases.
+-- - Do not apply or enable routes until test and Product Owner gates pass.
+)
+     OR (p_notes IS NOT NULL AND length(p_notes)>1000) THEN
+    RAISE EXCEPTION 'Invalid GIS evidence record' USING ERRCODE='22023';
+  END IF;
+  PERFORM 1 FROM ayn_office.gis_datasets d
+  WHERE d.workspace_id=p_workspace_id AND d.dataset_id=p_dataset_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Dataset not found' USING ERRCODE='P0002'; END IF;
+  PERFORM 1 FROM ayn_office.gis_dataset_versions v
+  WHERE v.workspace_id=p_workspace_id AND v.dataset_id=p_dataset_id AND v.version_id=p_version_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Dataset version not found' USING ERRCODE='P0002'; END IF;
+  IF EXISTS (SELECT 1 FROM ayn_office.gis_dataset_decisions d
+    WHERE d.workspace_id=p_workspace_id AND d.dataset_id=p_dataset_id
+      AND d.version_id=p_version_id AND d.decision_no=2) THEN
+    RAISE EXCEPTION 'Evidence is closed after version decision' USING ERRCODE='55000';
+  END IF;
+  INSERT INTO ayn_office.gis_dataset_version_evidence(
+    workspace_id,dataset_id,version_id,evidence_id,evidence_kind,evidence_uri,
+    evidence_sha256,captured_at,captured_by_mandate_id,notes
+  ) VALUES (
+    p_workspace_id,p_dataset_id,p_version_id,btrim(p_evidence_id),p_evidence_kind,
+    p_evidence_uri,p_evidence_sha256,clock_timestamp(),actor.mandate_id,p_notes
+  );
+  RETURN 'recorded';
+END;
+$;
+
 REVOKE ALL ON FUNCTION gis_lock_command_request(text,uuid), gis_require_registry_actor(text), gis_require_registry_actor_pair(text,text),
   gis_create_dataset(text,uuid,text,text,text,text,text,text,text),
   gis_submit_dataset_version(text,uuid,uuid,uuid,text,date,text,text,text,text,text,timestamptz,text,text,text,text,text[],text[],text,date,date,date,text,text,integer,text,text,text,text,text,text,integer,text,text),
