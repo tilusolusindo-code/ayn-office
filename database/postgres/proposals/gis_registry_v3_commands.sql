@@ -205,6 +205,12 @@ BEGIN
   SELECT * INTO ds FROM ayn_office.gis_datasets d
   WHERE d.workspace_id=p_workspace_id AND d.dataset_id=p_dataset_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Dataset not found' USING ERRCODE='P0002'; END IF;
+  IF p_source_item_id_snapshot IS DISTINCT FROM ds.source_item_id
+     OR p_producer_name_snapshot IS DISTINCT FROM ds.producer_name
+     OR p_steward_name_snapshot IS DISTINCT FROM ds.steward_name
+     OR p_source_portal_snapshot IS DISTINCT FROM ds.source_portal THEN
+    RAISE EXCEPTION 'Version provenance does not match immutable dataset identity' USING ERRCODE='22023';
+  END IF;
   IF EXISTS (SELECT 1 FROM ayn_office.gis_dataset_decisions d
     WHERE d.workspace_id=p_workspace_id AND d.dataset_id=p_dataset_id AND d.action='archived') THEN
     RAISE EXCEPTION 'Dataset archived' USING ERRCODE='55000';
