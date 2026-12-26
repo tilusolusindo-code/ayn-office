@@ -347,6 +347,10 @@ SELECT set_config('ayn.subject','gis-concurrency-owner',true);
 SELECT set_config('ayn.session_token',repeat('a',64),true);
 SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
 DO $$ BEGIN
+  -- Match production command lock order: workspace first, then dataset.
+  PERFORM 1 FROM ayn_office.workspaces
+  WHERE id='gis-concurrency-workspace'
+  FOR UPDATE;
   PERFORM 1 FROM ayn_office.gis_datasets
   WHERE workspace_id='gis-concurrency-workspace'
     AND dataset_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1'
