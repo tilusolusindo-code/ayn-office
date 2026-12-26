@@ -332,3 +332,5 @@ GRANT EXECUTE ON FUNCTION ayn_office.gis_store_geometry_payload(text,uuid,uuid,j
   TO ayn_staging_iam_agenda;
 GRANT EXECUTE ON FUNCTION ayn_office.gis_read_geometry_payload(text,text,uuid,uuid)
   TO ayn_staging_iam_agenda;
+
+COMMIT;
