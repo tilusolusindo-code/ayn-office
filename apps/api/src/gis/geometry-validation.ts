@@ -182,15 +182,11 @@ export async function validateSyntheticGeometry(input: unknown, crs: string): Pr
   try {
     canonical = canonicalJson(input);
   } catch {
-    add('canonicalization_failed', '
-}
-);
+    add('canonicalization_failed', '$');
     return { ok: false, issues };
   }
   if (new TextEncoder().encode(canonical).byteLength > GIS_MAX_CANONICAL_BYTES) {
-    add('canonical_payload_too_large', '
-}
-);
+    add('canonical_payload_too_large', '$');
     return { ok: false, issues };
   }
   return { ok: true, featureCount: fc.features.length, vertexCount: vertices, canonical, sha256: await sha256Hex(canonical) };
