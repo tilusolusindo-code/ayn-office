@@ -14,6 +14,10 @@ psqlx() { psql -X -q -A -t -v ON_ERROR_STOP=1 "$@"; }
 
 psqlx -f tests/postgres/gis-registry-v3-concurrency-setup.sql >"$tmp/setup.log"
 
+# Verify the isolated exact-target lookup boundary after fixtures and definer roles exist.
+psqlx -f tests/postgres/gis-registry-v3-exact-target-lookup-prototype.sql >"$tmp/exact-target-lookup.log"
+echo "PASS: isolated exact-target lookup primitive (app denial, exact workspace-bound read, context cleanup)"
+
 cat >"$tmp/create-a.sql" <<'SQL'
 BEGIN;
 SELECT set_config('ayn.subject','gis-concurrency-owner',true);
