@@ -32,13 +32,13 @@ PR #73: https://github.com/tilusolusindo-code/ayn-office/pull/73
 | Archive racing with unresolved submission | Pass — current concurrency runner confirms archive is blocked |
 | Evidence/decision replay and changed-payload UUID reuse coverage | Incomplete |
 | Scope grant/revoke concurrency and replay matrix | Incomplete |
-| SECURITY DEFINER owner, owner role attributes, table ownership, inherited grants, FORCE RLS behavior | Requires deeper verification |
+| SECURITY DEFINER owner, owner role attributes, table ownership, inherited grants, FORCE RLS behavior | Blocked: CI creates functions as superuser `postgres`; dedicated least-privilege owner not yet implemented |
 | Exact live integration schema/session-context compatibility | Requires review; synthetic CI is not proof of deployed staging compatibility |
 | Legal permission evidence review for intended reuse operations | Human/legal review required |
 
 ## Remaining blockers
 
-1. **SECURITY DEFINER trust boundary:** verify the owner of every exposed and private SECURITY DEFINER function, whether that owner is superuser/BYPASSRLS/table owner, pinned search_path, function ACL, inherited role grants, and FORCE RLS behavior. The current ACL smoke does not prove all of these.
+1. **SECURITY DEFINER trust boundary (confirmed CI limitation):** proposal SQL is installed by the PostgreSQL CI superuser (`postgres`), so functions created without an explicit `ALTER FUNCTION ... OWNER TO` inherit a superuser owner in this acceptance environment. This proves syntax/lifecycle behavior only; it does not validate a safe production owner. Before merge, define a dedicated NOLOGIN/NOSUPERUSER/NOBYPASSRLS function-owner role, grant only required schema/table privileges, verify whether FORCE ROW LEVEL SECURITY is required, and assert owner attributes + function ACL + inherited memberships for every SECURITY DEFINER function. Do not simply change ownership until the policies and trigger/function privilege dependencies are tested.
 2. **Scope command concurrency:** add two-connection tests for duplicate concurrent revoke, grant-vs-archive, target mandate revocation while a command waits, and request replay/payload mismatch for grant and revoke.
 3. **Idempotency coverage:** add replay and changed-payload request-ID reuse tests for evidence and decision commands, including actor identity binding.
 4. **Integration compatibility:** compare `staging_actor(true)`, `active_mandates`, mandate/session context, and role ownership assumptions with the exact integration schema. Do not infer this from synthetic fixtures.
