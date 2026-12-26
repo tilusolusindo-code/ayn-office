@@ -124,7 +124,7 @@ it('keeps a complete SECURITY DEFINER inventory with pinned search_path', async 
       const name = match[1]
       if (!/SECURITY DEFINER/i.test(fn)) continue
       discovered.push(name)
-      expect(fn, name + ' must pin search_path').toMatch(/SET search_path\s*=\s*pg_catalog\s*(,|$)/i)
+      expect(fn, name + ' must pin search_path').toMatch(/SET search_path\s*=\s*pg_catalog(?=\s|,|$)/i)
       expect(fn, name + ' must not resolve writable public schema').not.toMatch(/SET search_path\s*=.*\bpublic\b/i)
     }
   }
