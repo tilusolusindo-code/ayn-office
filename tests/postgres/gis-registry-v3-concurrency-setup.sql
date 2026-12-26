@@ -19,6 +19,17 @@ VALUES (
 SELECT set_config('ayn.subject','gis-concurrency-owner',true);
 SELECT set_config('ayn.session_token',repeat('a',64),true);
 SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+-- Synthetic target mandate for target-revocation race coverage.
+INSERT INTO ayn_office.identities(subject,email,created_at)
+VALUES ('gis-concurrency-target','gis-concurrency-target@example.invalid',ayn_office.epoch_seconds());
+INSERT INTO ayn_office.mandates(
+  id,subject,workspace_id,event_id,division_id,role,parent_id,starts_at,expires_at
+) VALUES (
+  'gis-concurrency-target-mandate','gis-concurrency-target','gis-concurrency-workspace',
+  NULL,NULL,'assistant','gis-concurrency-owner-mandate',
+  ayn_office.epoch_seconds()-60,ayn_office.epoch_seconds()+1800
+);
+
 -- Dataset is intentionally not created here; the concurrent create race creates it.
 
 -- Approved synthetic dataset/version fixture for scope grant/revoke races.
