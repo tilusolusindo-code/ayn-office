@@ -50,20 +50,24 @@ it('does not allow fixture area aggregates to be mistaken for registered officia
 })
 
 
-it('does not expose a registered dataset/geometry read route before the grant-bound storage path exists', async () => {
+it('mounts registered geometry only behind development, V3.3, and explicit geometry release gates', async () => {
   const staging = await readSource('apps/api/src/postgres-staging.ts')
-  const design = await readSource('docs/GIS_REGISTERED_DATASET_READ_DESIGN.md')
-  const protocol = await readSource('docs/GIS_API_READ_ROUTE_AUDIT.md')
-  // Existing GIS mounts are inside the development-only profile block.
+  const route = await readSource('apps/api/src/gis/geometry-routes.ts')
+  const repository = await readSource('apps/api/src/gis/postgres-gis-geometry.ts')
+  const storage = await readSource('database/postgres/proposals/gis_registry_v3_geometry_storage.sql')
   expect(staging).toContain("if (profile==='development') {")
-  expect(staging).toContain("app.route('/',catalogGisRoutes(requestIdentity,database,enableV33))")
-  expect(staging).toContain("if(localFeatures.gisFixtureReads===true)")
-  // Registry read is explicitly design-only until a feature store and exact
-  // active-grant authorization boundary are implemented and tested.
-  expect(design).toContain('Status: design only; no API endpoint, SQL function, migration, or database object was created.')
-  expect(design).toContain('no registered geometry/feature storage table')
-  expect(design).toContain('At least one grant event exists for the exact workspace + target mandate + dataset + version')
-  expect(protocol).toContain('No registry-backed production or staging layer read route was found')
+  expect(staging).toContain("enableV33(env)&&env.ENABLE_POSTGRES_STAGING_GIS_GEOMETRY==='true'")
+  expect(route).toContain("c.env.APP_MODE!=='development'||!enabled(c.env)")
+  expect(route).toContain('scopePostgres(database(c.env),a.identity.subject,a.token,a.mandateId)')
+  expect(route).toContain('sameOrigin(c)')
+  expect(repository).toContain('validateSyntheticGeometry')
+  expect(repository).toContain('sha256Hex(result.canonical)')
+  expect(repository).toContain('gis_store_geometry_payload')
+  expect(repository).toContain('gis_read_geometry_payload')
+  expect(storage).toContain('FOR SHARE')
+  expect(storage).toContain('gis_geometry_access_audit')
+  expect(storage).toContain('ayn_gis_ingest_definer')
+  expect(storage).toContain('ayn_gis_read_definer')
 })
 
 it('keeps the offline DKI code audit utility local-only and identifier-preserving', async () => {
