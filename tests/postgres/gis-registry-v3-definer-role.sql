@@ -89,7 +89,7 @@ BEGIN
       relation
     );
     EXECUTE format(
-      'CREATE POLICY gis_definer_insert ON ayn_office.%I FOR INSERT TO ayn_gis_registry_definer WITH CHECK (EXISTS (SELECT 1 FROM ayn_office.staging_actor(true) a WHERE a.workspace_id=workspace_id AND a.role IN (''owner'',''assistant'') AND a.event_id IS NULL AND a.division_id IS NULL))',
+      'CREATE POLICY gis_definer_insert ON ayn_office.%1$I FOR INSERT TO ayn_gis_registry_definer WITH CHECK (EXISTS (SELECT 1 FROM ayn_office.staging_actor(true) a WHERE a.workspace_id=%1$I.workspace_id AND a.role IN (''owner'',''assistant'') AND a.event_id IS NULL AND a.division_id IS NULL))',
       relation
     );
   END LOOP;
@@ -97,7 +97,7 @@ BEGIN
     'gis_datasets','gis_dataset_versions','gis_mandate_dataset_scope_events'
   ] LOOP
     EXECUTE format(
-      'CREATE POLICY gis_definer_lock ON ayn_office.%I FOR UPDATE TO ayn_gis_registry_definer USING (EXISTS (SELECT 1 FROM ayn_office.staging_actor(true) a WHERE a.workspace_id=workspace_id AND a.role IN (''owner'',''assistant'') AND a.event_id IS NULL AND a.division_id IS NULL)) WITH CHECK (false)',
+      'CREATE POLICY gis_definer_lock ON ayn_office.%1$I FOR UPDATE TO ayn_gis_registry_definer USING (EXISTS (SELECT 1 FROM ayn_office.staging_actor(true) a WHERE a.workspace_id=%1$I.workspace_id AND a.role IN (''owner'',''assistant'') AND a.event_id IS NULL AND a.division_id IS NULL)) WITH CHECK (false)',
       relation
     );
   END LOOP;
