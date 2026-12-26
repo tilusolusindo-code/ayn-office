@@ -110,3 +110,20 @@ The same policy review must cover `visible_team_task_notifications`, `visible_te
 **No code patch or database migration is included in this commit.** The source review identifies where the changes belong and the order required to avoid breaking session/password flows or weakening audit history. The next implementation commit should be a narrow IAM/G09 change with tests, not a GIS geometry change.
 
 GIS remains not ready for staging UAT until G09, the operational registry/API, and the official data gates are complete. Production remains NO-GO.
+
+
+## Follow-up source inspection: audit writer dependency map (2026-12-26)
+
+The API currently writes directly to `ayn_office.access_audit` from these PostgreSQL paths:
+
+- `apps/api/src/access/postgres-sessions.ts`: `session.started` and `session.revoked`.
+- `apps/api/src/access/postgres-password.ts`: `session.started.password`, `password.link.issued`, and `password.set`.
+- `apps/api/src/access/postgres-delegation.ts`: delegation/invitation audit events are primarily emitted by database triggers around mutations; verify each trigger path before changing grants.
+
+The password and session repositories run through the scoped request client, but their audit CTEs are still direct table INSERTs. Therefore, revoking IAM INSERT on `access_audit` now would break session creation/revocation and password setup/login flows. A safe least-privilege change requires replacing those CTE writes with narrowly scoped database command functions, preserving the existing atomicity and response behavior, then adding regression coverage for all five event types. This is intentionally not attempted as a blanket grant revocation.
+
+The latest draft migration's audit trigger function delimiter was corrected in commit `5b0dac2`. This is a source edit only; it has not been executed by PostgreSQL. Do not infer migration validity or test success from the GitHub commit.
+
+## Current stop condition
+
+Do not revoke `access_audit` INSERT yet. First implement and test the session/password command-function boundary, then test both identities against notification SELECT/UPDATE and test that a fabricated `mandate.role_changed` row cannot suppress a genuine `mandate.revoked` audit. Only after PGlite and PostgreSQL 17.12 validation should a staging migration be considered.
