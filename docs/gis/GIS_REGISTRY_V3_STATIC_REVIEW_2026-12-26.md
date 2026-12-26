@@ -2,51 +2,50 @@
 
 Date: 2026-12-26  
 Branch: `feat/gis-registry-v3-implementation-20261226`  
-Status: **NOT READY TO APPLY**. Proposal-only; no staging or production changes.
+Status: **NOT READY TO MERGE OR APPLY**. Proposal-only; no staging or production changes.
 
-## Changes made in this review pass
+## Verified implementation and acceptance
 
-- Repaired a duplicated, malformed DDL tail in `gis_registry_v3_schema.sql`; the file now has one evidence table, one decision table, and one terminal COMMIT.
-- Added `gis_require_registry_actor_pair(text,text)` to the V3 command layer. It locks actor and target mandate rows in deterministic ID order and revalidates the actor after acquiring both locks.
-- Updated the scope command proposal's dependency header to reference the V3 schema and command files.
+- Dataset identity and version provenance are immutable; evidence is bound to a specific dataset version.
+- Decision stream is append-only. A version has one submission and one terminal decision.
+- Resubmission model: a returned/rejected version is never edited or resubmitted in place. Corrections create a new `version_id` under the same dataset, preserving the previous version, evidence, and decision history.
+- Submission rejects a second unresolved version for the same dataset.
+- Approval requires the complete eight-kind evidence set, exact evidence ID/kind binding, checksum match to the artifact, license URL match, metadata URL match, and a captured permission artifact checksum.
+- Archival is blocked while any version remains unresolved; submission after archival is rejected.
+- Scope grant/revoke commands use the V3 actor-pair helper, which locks actor and target mandates in deterministic ID order and revalidates the actor after locking.
+- Direct application table writes remain revoked; application reads are RLS-protected; command functions are explicitly granted.
 
-Commits:
-- `de13e4c` — remove invalid duplicate DDL tail.
-- `da542d1` — deterministic actor/target mandate locking helper.
-- `f566eeb` — align scope-command dependency documentation.
+## Latest CI evidence
 
-## Static checks performed
+Current PR head: `2f7f71903e1ec95e4c9d0eb1dfde52d4f85b44cf`  
+PR #73: https://github.com/tilusolusindo-code/ayn-office/pull/73
 
-| Check | Result |
+| Gate | Result |
 |---|---|
-| Schema has a single COMMIT and one evidence/decision table | Pass after repair |
-| Schema and command layer use version-bound evidence table | Pass |
-| Command layer has public EXECUTE revokes and Worker grants | Present; ACL ownership still requires database verification |
-| Scope helper is now defined in V3 command layer | Pass |
-| Scope command dependency header points to V3 files | Pass |
-| PostgreSQL 17.12 clean install (schema + command + scope proposal files) | Pass — GitHub Actions run `51933764425` |
-| Vitest V3 contract suite | Pass — GitHub Actions run `51933764425` |
-| Isolated PostgreSQL 17.12 clean install (schema + command + scope proposal files) | Pass — run `51934640709`, commit `6488bc06` |
-| Vitest V3 contract suite, including pending-version archive guard | Pass — run `51934640709`, commit `6488bc06` |
-| Negative ACL/RLS smoke (no session context: fail-closed reads, no direct table writes, no helper EXECUTE, required command EXECUTE, no BYPASSRLS/superuser) | Pass — run `51934640709`, job `160571306558` |
-| Positive authenticated-session RLS visibility, cross-workspace isolation, Worker `gis_create_dataset()` invocation, identical replay, and changed-payload rejection | Pass — PostgreSQL 17.12 run `51935515349`, job `160574033409`; PR run `51935518726`, job `160574043098` |
-| Positive test fixture rollback | Pass — transaction ends with `ROLLBACK` in both PostgreSQL runs |
-| Full version/evidence/decision/archive lifecycle acceptance | Not run |
-| Two-connection races (create/submit/evidence/decision/archive and scope grant/revoke) | Not run |
+| PostgreSQL 17.12 clean install of synthetic IAM prerequisites + V3 proposal SQL | Pass — push run `51938144157`, PR run `51938151158` |
+| GIS Registry V3 contract tests | Pass — same push and PR runs |
+| Negative ACL/RLS smoke: fail-closed reads, no direct writes, private helper EXECUTE denied, no app-role BYPASSRLS/superuser | Pass in earlier isolated run `51934640709` |
+| Positive authenticated-session RLS, cross-workspace isolation, Worker create command, create replay and changed-payload rejection | Pass — isolated runs `51935515349` / `51935518726` |
+| Full lifecycle: create, submit, pending archive rejection, evidence capture, incomplete/misbound evidence rejection, approval, late-evidence rejection, archive/replay, post-archive submit rejection | Pass — included in current PostgreSQL acceptance workflow |
+| Returned version followed by corrected submission using a new version ID | Pass — lifecycle fixture asserts the prior version remains immutable and the new version can be submitted |
+| Two-session create race and submit replay race | Pass — current concurrency runner |
+| Archive racing with unresolved submission | Pass — current concurrency runner confirms archive is blocked |
+| Evidence/decision replay and changed-payload UUID reuse coverage | Incomplete |
+| Scope grant/revoke concurrency and replay matrix | Incomplete |
+| SECURITY DEFINER owner, owner role attributes, table ownership, inherited grants, FORCE RLS behavior | Requires deeper verification |
+| Exact live integration schema/session-context compatibility | Requires review; synthetic CI is not proof of deployed staging compatibility |
+| Legal permission evidence review for intended reuse operations | Human/legal review required |
 
 ## Remaining blockers
 
-1. **Do not execute on staging or production.** Clean-install, contract, negative ACL/RLS, positive authenticated-session RLS, cross-workspace isolation, Worker create command, and create replay checks pass in disposable PostgreSQL 17.12. They do not prove the full version/evidence/decision/archive lifecycle or concurrency safety.
-2. The scope proposal still needs a full review against the V3 helper signatures, grant/revoke replay behavior, and concurrent revoke behavior.
-3. Confirm the actual `staging_actor(true)`, `active_mandates`, mandate locking, and role ownership semantics from the current integration schema. Positive-session tests now exercise the owner context and Worker create command in an isolated synthetic database, but this is not a substitute for reviewing the exact deployed staging schema.
-4. Confirm SECURITY DEFINER owner, search_path, function ACL, table ownership, RLS bypass/force-RLS behavior, and inherited role grants in a disposable database.
-5. Approval records the evidence references and declared permitted/intended operation arrays, but a human reviewer must inspect the captured permission document and attest that it actually authorizes every intended operation. A checksum alone is not a legal permission.
-6. Check request replay semantics for evidence and dataset creation against exact actor identity and full canonical payload; test changed-payload UUID reuse.
-7. Add test coverage for rejected -> resubmit lifecycle if that transition is intended. Current decision sequence constraints only allow decision_no 1 and 2 per version; a returned/rejected version cannot simply be resubmitted without a deliberately designed next-version or decision-sequence model.
-8. Add scope command tests for target revocation race, duplicate concurrent revoke, grant-vs-archive race, and revoked actor waiting on workspace lock.
+1. **SECURITY DEFINER trust boundary:** verify the owner of every exposed and private SECURITY DEFINER function, whether that owner is superuser/BYPASSRLS/table owner, pinned search_path, function ACL, inherited role grants, and FORCE RLS behavior. The current ACL smoke does not prove all of these.
+2. **Scope command concurrency:** add two-connection tests for duplicate concurrent revoke, grant-vs-archive, target mandate revocation while a command waits, and request replay/payload mismatch for grant and revoke.
+3. **Idempotency coverage:** add replay and changed-payload request-ID reuse tests for evidence and decision commands, including actor identity binding.
+4. **Integration compatibility:** compare `staging_actor(true)`, `active_mandates`, mandate/session context, and role ownership assumptions with the exact integration schema. Do not infer this from synthetic fixtures.
+5. **Permission evidence:** a checksum proves file identity, not legal authority. A human reviewer must verify that the captured permission actually authorizes each intended operation, including download, storage, transformation, redistribution, and commercial use where selected.
 
-## Required next gate
+## Decision and safety boundary
 
-The latest push run `51935515349` and pull-request run `51935518726` both passed their contract and PostgreSQL 17.12 jobs. The positive-session job confirms own-workspace visibility, cross-workspace isolation, Worker dataset creation, identical replay, and changed-payload rejection; the synthetic transaction rolls back. Next add full version/evidence/decision/archive lifecycle tests and two-connection race tests for command replay and scope grant/revoke/archive interactions. Confirm function owner/ACL and session-context semantics against the exact integration schema. Only then prepare a numbered staging migration for explicit Product Owner approval.
+Keep PR #73 as draft. Do not merge, create a numbered migration, install PostGIS, import geometry, or apply SQL to staging/production yet. The current tests are isolated disposable PostgreSQL 17.12 acceptance only.
 
 **No migrations were applied. No geometry was imported. No PostGIS extension was installed. Production remains NO-GO.**
