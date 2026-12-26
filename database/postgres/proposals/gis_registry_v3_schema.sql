@@ -286,31 +286,36 @@ REVOKE ALL ON FUNCTION gis_assert_mandate_workspace(text,text,text),
 GRANT SELECT ON gis_datasets, gis_dataset_versions, gis_dataset_decisions,
   gis_mandate_dataset_scope_events, gis_dataset_version_evidence TO ayn_staging_iam_agenda;
 
+-- Direct registry metadata is governance-only. A delegated assistant may
+-- receive a version-bound feature grant, but that grant does not expose the
+-- workspace registry, evidence, decisions, or other recipients' grant events.
+-- Any future grantee read must use a separate exact-mandate authorization
+-- function; do not broaden these policies to assistant.
 CREATE POLICY gis_dataset_read ON gis_datasets FOR SELECT TO ayn_staging_iam_agenda
 USING (EXISTS (
   SELECT 1 FROM ayn_office.staging_actor(true) a
   WHERE a.workspace_id=gis_datasets.workspace_id
-    AND a.role IN ('owner','assistant') AND a.event_id IS NULL AND a.division_id IS NULL
+    AND a.role='owner' AND a.event_id IS NULL AND a.division_id IS NULL
 ));
 CREATE POLICY gis_dataset_version_read ON gis_dataset_versions FOR SELECT TO ayn_staging_iam_agenda
 USING (EXISTS (
   SELECT 1 FROM ayn_office.staging_actor(true) a
   WHERE a.workspace_id=gis_dataset_versions.workspace_id
-    AND a.role IN ('owner','assistant') AND a.event_id IS NULL AND a.division_id IS NULL
+    AND a.role='owner' AND a.event_id IS NULL AND a.division_id IS NULL
 ));
 CREATE POLICY gis_dataset_evidence_read ON gis_dataset_version_evidence FOR SELECT TO ayn_staging_iam_agenda
-USING (EXISTS (SELECT 1 FROM ayn_office.staging_actor(true) a WHERE a.workspace_id=gis_dataset_version_evidence.workspace_id AND a.role IN ('owner','assistant') AND a.event_id IS NULL AND a.division_id IS NULL));
+USING (EXISTS (SELECT 1 FROM ayn_office.staging_actor(true) a WHERE a.workspace_id=gis_dataset_version_evidence.workspace_id AND a.role='owner' AND a.event_id IS NULL AND a.division_id IS NULL));
 CREATE POLICY gis_dataset_decision_read ON gis_dataset_decisions FOR SELECT TO ayn_staging_iam_agenda
 USING (EXISTS (
   SELECT 1 FROM ayn_office.staging_actor(true) a
   WHERE a.workspace_id=gis_dataset_decisions.workspace_id
-    AND a.role IN ('owner','assistant') AND a.event_id IS NULL AND a.division_id IS NULL
+    AND a.role='owner' AND a.event_id IS NULL AND a.division_id IS NULL
 ));
 CREATE POLICY gis_scope_event_read ON gis_mandate_dataset_scope_events FOR SELECT TO ayn_staging_iam_agenda
 USING (EXISTS (
   SELECT 1 FROM ayn_office.staging_actor(true) a
   WHERE a.workspace_id=gis_mandate_dataset_scope_events.workspace_id
-    AND a.role IN ('owner','assistant') AND a.event_id IS NULL AND a.division_id IS NULL
+    AND a.role='owner' AND a.event_id IS NULL AND a.division_id IS NULL
 ));
 
 COMMIT;

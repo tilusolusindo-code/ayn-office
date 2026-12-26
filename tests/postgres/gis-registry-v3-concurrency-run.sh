@@ -19,6 +19,8 @@ psqlx -f tests/postgres/gis-registry-v3-concurrency-setup.sql >"$tmp/setup.log"
 # This runs only in the disposable PostgreSQL 17.12 CI database.
 psqlx -f tests/postgres/gis-registry-v3-exact-target-lookup-prototype.sql >"$tmp/exact-target-lookup.log"
 echo "PASS: isolated exact-target lookup primitive (app denial, exact workspace-bound read, context cleanup)"
+psqlx -f tests/postgres/gis-registry-v3-grantee-metadata-denial.sql >"$tmp/grantee-metadata-denial.log"
+echo "PASS: delegated grantee cannot enumerate registry metadata; owner retains governance visibility"
 
 cat >"$tmp/create-a.sql" <<'SQL'
 BEGIN;

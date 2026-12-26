@@ -189,3 +189,19 @@ The registry currently stores provenance and version metadata, not geometry. A s
 ### Current decision
 
 No registered GIS feature-read route exists. Existing fixture routes remain synthetic and development-only. No geometry store, numbered migration, PostGIS extension, import, map UI, staging/production mutation, or merge is authorized. Keep PR #73 Draft until the read-boundary prototype and its negative matrix pass.
+
+
+## Governance metadata access correction — 2026-12-26
+
+Direct SELECT access to the five registry metadata tables is restricted to an
+authenticated workspace-wide owner mandate. An assistant mandate, even when
+active and explicitly granted a dataset/version, does not receive direct
+visibility into datasets, versions, evidence, decisions, or scope-event history.
+This is a conservative interim boundary and may reduce direct registry browsing
+for assistant operators. It avoids treating the broad assistant role as proof
+of registry-governance authority.
+
+A future delegated read must use a separate exact selected-mandate authorization
+path, bound to workspace + dataset + immutable version and active grant/revoke/
+approval/archive state. The grant itself is not permission to enumerate registry
+metadata. PostgreSQL 17.12 acceptance is required before this is verified.

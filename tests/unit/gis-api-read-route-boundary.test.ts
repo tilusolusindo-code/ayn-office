@@ -240,3 +240,24 @@ it('requires exact mandate-bound authorization and a separate PostgreSQL read-bo
   expect(schema).toContain("a.role IN ('owner','assistant') AND a.event_id IS NULL AND a.division_id IS NULL")
   expect(schema).not.toMatch(/CREATE POLICY gis_scope_event_read[\\s\\S]*?USING \\(true\\)/)
 })
+
+
+it('restricts GIS Registry V3 metadata enumeration to workspace owners', async () => {
+  const schema = await readSource('database/postgres/proposals/gis_registry_v3_schema.sql')
+  const policyTables = [
+    ['gis_dataset_read','gis_datasets'],
+    ['gis_dataset_version_read','gis_dataset_versions'],
+    ['gis_dataset_evidence_read','gis_dataset_version_evidence'],
+    ['gis_dataset_decision_read','gis_dataset_decisions'],
+    ['gis_scope_event_read','gis_mandate_dataset_scope_events'],
+  ] as const
+  for (const [policy, table] of policyTables) {
+    const start = schema.indexOf(`CREATE POLICY ${policy} ON ${table}`)
+    expect(start, `missing policy ${policy}`).toBeGreaterThanOrEqual(0)
+    const next = schema.indexOf('CREATE POLICY ', start + 1)
+    const body = schema.slice(start, next < 0 ? schema.length : next)
+    expect(body).toContain("a.role='owner'")
+    expect(body).not.toContain("'assistant'")
+  }
+  expect(schema).toContain('Direct registry metadata is governance-only')
+})
