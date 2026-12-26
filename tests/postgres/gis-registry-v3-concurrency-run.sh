@@ -363,153 +363,6 @@ echo "PASS: two-session distinct-request revoke race (one revoked; one conflict;
 psqlx -f tests/postgres/gis-registry-v3-cross-subject-scope.sql >"$tmp/cross-subject-scope.log"
 echo "PASS: cross-subject scope lifecycle"
 
-# Archive wins the dataset-row lock; a queued grant must re-check archived state.
-cat >"$tmp/archive-before-grant-a.sql" <<'SQL'
-BEGIN;
-SELECT set_config('ayn.subject','gis-concurrency-owner',true);
-SELECT set_config('ayn.session_token',repeat('a',64),true);
-SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
-DO $$ BEGIN
-  -- Match production command lock order: workspace first, then dataset.
-  PERFORM 1 FROM ayn_office.workspaces
-  WHERE id='gis-concurrency-workspace'
-  FOR UPDATE;
-  PERFORM 1 FROM ayn_office.gis_datasets
-  WHERE workspace_id='gis-concurrency-workspace'
-    AND dataset_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1'
-  FOR UPDATE;
-  PERFORM pg_sleep(1.5);
-END $$;
-SET LOCAL ROLE ayn_staging_iam_agenda;
-SELECT result FROM ayn_office.gis_archive_dataset(
-  'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
-  'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee41','archive_before_queued_grant'
-);
-COMMIT;
-SQL
-cat >"$tmp/archive-before-grant-b.sql" <<'SQL'
-BEGIN;
-SELECT set_config('ayn.subject','gis-concurrency-owner',true);
-SELECT set_config('ayn.session_token',repeat('a',64),true);
-SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
-SET LOCAL ROLE ayn_staging_iam_agenda;
-DO $$
-BEGIN
-  BEGIN
-    PERFORM * FROM ayn_office.gis_grant_dataset_scope(
-      'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee42',
-      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee43',
-      'gis-concurrency-owner-mandate',
-      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
-      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2',
-      'grant_after_archive'
-    );
-    RAISE EXCEPTION 'Grant unexpectedly succeeded after dataset archive';
-  EXCEPTION WHEN SQLSTATE '55000' THEN
-    RAISE NOTICE 'PASS: queued grant rejected after archive';
-  END;
-END;
-$$;
-COMMIT;
-SQL
-psqlx -f "$tmp/archive-before-grant-a.sql" >"$tmp/archive-before-grant-a.log" &
-a=$!
-sleep 0.2
-psqlx -f "$tmp/archive-before-grant-b.sql" >"$tmp/archive-before-grant-b.log" 2>&1 &
-b=$!
-wait "$a"
-wait "$b"
-grep -Fxq 'archived' "$tmp/archive-before-grant-a.log"
-grep -Fq 'PASS: queued grant rejected after archive' "$tmp/archive-before-grant-b.log"
-late_grant_count="$(psqlx -c "SELECT count(*) FROM ayn_office.gis_mandate_dataset_scope_events WHERE workspace_id='gis-concurrency-workspace' AND request_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee43' AND action='granted'")"
-test "$late_grant_count" = "0"
-echo "PASS: archive-vs-grant race (archive wins; queued grant rejected; no late grant event)"
-
-# Actual PostgreSQL delegation repository mutation path (the same parent CTE,
-# workspace lock, and guarded UPDATE used by postgresDelegation.revokeMandate)
-# races a GIS scope grant. This is DB-level execution of the real repository SQL
-# path; the authenticated Worker DELETE route remains covered separately by Vitest.
-cat >"$tmp/api-mandate-revoke-a.sql" <<'SQL'
-BEGIN;
-SELECT set_config('ayn.subject','gis-concurrency-owner',true);
-SELECT set_config('ayn.session_token',repeat('a',64),true);
-SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
-SET LOCAL ROLE ayn_staging_iam_agenda;
-WITH parent AS (
-  SELECT m.* FROM ayn_office.active_mandates m
-  JOIN ayn_office.identities i ON i.subject=m.subject
-  JOIN ayn_office.sessions s ON s.subject=i.subject
-  WHERE s.id_hash=encode(sha256(convert_to(repeat('a',64),'UTF8')),'hex')
-    AND i.subject='gis-concurrency-owner'
-    AND i.email='gis-concurrency-owner@example.invalid'
-    AND m.id='gis-concurrency-owner-mandate'
-    AND s.revoked_at IS NULL AND s.expires_at>ayn_office.epoch_seconds()
-    AND EXISTS (SELECT 1 FROM ayn_office.access_delegation_rules r WHERE r.parent_role=m.role)
-)
-SELECT w.id FROM ayn_office.workspaces w
-JOIN parent p ON p.workspace_id=w.id
-FOR UPDATE OF w;
-SELECT pg_sleep(1.5);
-WITH parent AS (
-  SELECT m.* FROM ayn_office.active_mandates m
-  JOIN ayn_office.identities i ON i.subject=m.subject
-  JOIN ayn_office.sessions s ON s.subject=i.subject
-  WHERE s.id_hash=encode(sha256(convert_to(repeat('a',64),'UTF8')),'hex')
-    AND i.subject='gis-concurrency-owner'
-    AND i.email='gis-concurrency-owner@example.invalid'
-    AND m.id='gis-concurrency-owner-mandate'
-    AND s.revoked_at IS NULL AND s.expires_at>ayn_office.epoch_seconds()
-    AND EXISTS (SELECT 1 FROM ayn_office.access_delegation_rules r WHERE r.parent_role=m.role)
-)
-UPDATE ayn_office.mandates SET revoked_at=ayn_office.epoch_seconds()
-WHERE id=(
-  SELECT m.id FROM parent p
-  JOIN ayn_office.active_mandates m ON m.parent_id=p.id
-  WHERE m.id='gis-concurrency-target2-mandate'
-)
-RETURNING id;
-COMMIT;
-SQL
-cat >"$tmp/api-mandate-revoke-b.sql" <<'SQL'
-BEGIN;
-SELECT set_config('ayn.subject','gis-concurrency-owner',true);
-SELECT set_config('ayn.session_token',repeat('a',64),true);
-SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
-SET LOCAL ROLE ayn_staging_iam_agenda;
-DO $body$
-BEGIN
-  BEGIN
-    PERFORM * FROM ayn_office.gis_grant_dataset_scope(
-      'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee81',
-      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee82',
-      'gis-concurrency-target2-mandate',
-      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
-      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2',
-      'grant_after_api_mandate_revoke'
-    );
-    RAISE EXCEPTION 'GIS scope grant unexpectedly succeeded after repository mandate revoke';
-  EXCEPTION WHEN insufficient_privilege THEN
-    RAISE NOTICE 'PASS: queued GIS grant rejected after repository mandate revoke';
-  END;
-END;
-$body$;
-COMMIT;
-SQL
-psqlx -f "$tmp/api-mandate-revoke-a.sql" >"$tmp/api-mandate-revoke-a.log" &
-a=$!
-sleep 0.2
-psqlx -f "$tmp/api-mandate-revoke-b.sql" >"$tmp/api-mandate-revoke-b.log" 2>&1 &
-b=$!
-wait "$a"
-wait "$b"
-grep -Fq 'gis-concurrency-target2-mandate' "$tmp/api-mandate-revoke-a.log"
-grep -Fq 'PASS: queued GIS grant rejected after repository mandate revoke' "$tmp/api-mandate-revoke-b.log"
-api_revoke_late_grant_count="$(psqlx -c "SELECT count(*) FROM ayn_office.gis_mandate_dataset_scope_events WHERE workspace_id='gis-concurrency-workspace' AND request_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee82' AND action='granted'")"
-test "$api_revoke_late_grant_count" = "0"
-api_revoke_audit_count="$(psqlx -c "SELECT count(*) FROM ayn_office.access_audit WHERE action='mandate.revoked' AND target_id='gis-concurrency-target2-mandate'")"
-test "$api_revoke_audit_count" = "1"
-echo "PASS: repository API mandate revoke-vs-GIS grant race (revoke wins; queued grant rejected; no late scope event)"
-
 # Geometry read/revoke races. Every pair below uses two independent psql
 # processes/connections. The read transaction deliberately remains open after
 # the authorized function returns, so its FOR SHARE lock must block revoke.
@@ -657,6 +510,154 @@ SQL
 grep -Fxq '0' "$tmp/scope-read-after-first-revoke.log"
 echo "PASS: geometry read-vs-scope revoke (revoke commit first; read denied)"
 
+
+
+# Archive wins the dataset-row lock; a queued grant must re-check archived state.
+cat >"$tmp/archive-before-grant-a.sql" <<'SQL'
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+DO $$ BEGIN
+  -- Match production command lock order: workspace first, then dataset.
+  PERFORM 1 FROM ayn_office.workspaces
+  WHERE id='gis-concurrency-workspace'
+  FOR UPDATE;
+  PERFORM 1 FROM ayn_office.gis_datasets
+  WHERE workspace_id='gis-concurrency-workspace'
+    AND dataset_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1'
+  FOR UPDATE;
+  PERFORM pg_sleep(1.5);
+END $$;
+SET LOCAL ROLE ayn_staging_iam_agenda;
+SELECT result FROM ayn_office.gis_archive_dataset(
+  'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
+  'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee41','archive_before_queued_grant'
+);
+COMMIT;
+SQL
+cat >"$tmp/archive-before-grant-b.sql" <<'SQL'
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+DO $$
+BEGIN
+  BEGIN
+    PERFORM * FROM ayn_office.gis_grant_dataset_scope(
+      'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee42',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee43',
+      'gis-concurrency-owner-mandate',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2',
+      'grant_after_archive'
+    );
+    RAISE EXCEPTION 'Grant unexpectedly succeeded after dataset archive';
+  EXCEPTION WHEN SQLSTATE '55000' THEN
+    RAISE NOTICE 'PASS: queued grant rejected after archive';
+  END;
+END;
+$$;
+COMMIT;
+SQL
+psqlx -f "$tmp/archive-before-grant-a.sql" >"$tmp/archive-before-grant-a.log" &
+a=$!
+sleep 0.2
+psqlx -f "$tmp/archive-before-grant-b.sql" >"$tmp/archive-before-grant-b.log" 2>&1 &
+b=$!
+wait "$a"
+wait "$b"
+grep -Fxq 'archived' "$tmp/archive-before-grant-a.log"
+grep -Fq 'PASS: queued grant rejected after archive' "$tmp/archive-before-grant-b.log"
+late_grant_count="$(psqlx -c "SELECT count(*) FROM ayn_office.gis_mandate_dataset_scope_events WHERE workspace_id='gis-concurrency-workspace' AND request_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee43' AND action='granted'")"
+test "$late_grant_count" = "0"
+echo "PASS: archive-vs-grant race (archive wins; queued grant rejected; no late grant event)"
+
+# Actual PostgreSQL delegation repository mutation path (the same parent CTE,
+# workspace lock, and guarded UPDATE used by postgresDelegation.revokeMandate)
+# races a GIS scope grant. This is DB-level execution of the real repository SQL
+# path; the authenticated Worker DELETE route remains covered separately by Vitest.
+cat >"$tmp/api-mandate-revoke-a.sql" <<'SQL'
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+WITH parent AS (
+  SELECT m.* FROM ayn_office.active_mandates m
+  JOIN ayn_office.identities i ON i.subject=m.subject
+  JOIN ayn_office.sessions s ON s.subject=i.subject
+  WHERE s.id_hash=encode(sha256(convert_to(repeat('a',64),'UTF8')),'hex')
+    AND i.subject='gis-concurrency-owner'
+    AND i.email='gis-concurrency-owner@example.invalid'
+    AND m.id='gis-concurrency-owner-mandate'
+    AND s.revoked_at IS NULL AND s.expires_at>ayn_office.epoch_seconds()
+    AND EXISTS (SELECT 1 FROM ayn_office.access_delegation_rules r WHERE r.parent_role=m.role)
+)
+SELECT w.id FROM ayn_office.workspaces w
+JOIN parent p ON p.workspace_id=w.id
+FOR UPDATE OF w;
+SELECT pg_sleep(1.5);
+WITH parent AS (
+  SELECT m.* FROM ayn_office.active_mandates m
+  JOIN ayn_office.identities i ON i.subject=m.subject
+  JOIN ayn_office.sessions s ON s.subject=i.subject
+  WHERE s.id_hash=encode(sha256(convert_to(repeat('a',64),'UTF8')),'hex')
+    AND i.subject='gis-concurrency-owner'
+    AND i.email='gis-concurrency-owner@example.invalid'
+    AND m.id='gis-concurrency-owner-mandate'
+    AND s.revoked_at IS NULL AND s.expires_at>ayn_office.epoch_seconds()
+    AND EXISTS (SELECT 1 FROM ayn_office.access_delegation_rules r WHERE r.parent_role=m.role)
+)
+UPDATE ayn_office.mandates SET revoked_at=ayn_office.epoch_seconds()
+WHERE id=(
+  SELECT m.id FROM parent p
+  JOIN ayn_office.active_mandates m ON m.parent_id=p.id
+  WHERE m.id='gis-concurrency-target2-mandate'
+)
+RETURNING id;
+COMMIT;
+SQL
+cat >"$tmp/api-mandate-revoke-b.sql" <<'SQL'
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+DO $body$
+BEGIN
+  BEGIN
+    PERFORM * FROM ayn_office.gis_grant_dataset_scope(
+      'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee81',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee82',
+      'gis-concurrency-target2-mandate',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2',
+      'grant_after_api_mandate_revoke'
+    );
+    RAISE EXCEPTION 'GIS scope grant unexpectedly succeeded after repository mandate revoke';
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE NOTICE 'PASS: queued GIS grant rejected after repository mandate revoke';
+  END;
+END;
+$body$;
+COMMIT;
+SQL
+psqlx -f "$tmp/api-mandate-revoke-a.sql" >"$tmp/api-mandate-revoke-a.log" &
+a=$!
+sleep 0.2
+psqlx -f "$tmp/api-mandate-revoke-b.sql" >"$tmp/api-mandate-revoke-b.log" 2>&1 &
+b=$!
+wait "$a"
+wait "$b"
+grep -Fq 'gis-concurrency-target2-mandate' "$tmp/api-mandate-revoke-a.log"
+grep -Fq 'PASS: queued GIS grant rejected after repository mandate revoke' "$tmp/api-mandate-revoke-b.log"
+api_revoke_late_grant_count="$(psqlx -c "SELECT count(*) FROM ayn_office.gis_mandate_dataset_scope_events WHERE workspace_id='gis-concurrency-workspace' AND request_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee82' AND action='granted'")"
+test "$api_revoke_late_grant_count" = "0"
+api_revoke_audit_count="$(psqlx -c "SELECT count(*) FROM ayn_office.access_audit WHERE action='mandate.revoked' AND target_id='gis-concurrency-target2-mandate'")"
+test "$api_revoke_audit_count" = "1"
+echo "PASS: repository API mandate revoke-vs-GIS grant race (revoke wins; queued grant rejected; no late scope event)"
 
 # Session revocation wins while a GIS command is queued behind the workspace lock.
 # This is a database-level session-state race under the application DB role only.
