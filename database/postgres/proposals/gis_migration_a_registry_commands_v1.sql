@@ -223,6 +223,7 @@ CREATE FUNCTION gis_submit_dataset_version(
   p_license_url text,
   p_reuse_status text,
   p_permitted_operations text[],
+  p_intended_operations text[],
   p_attribution_text text,
   p_valid_from date,
   p_valid_until date,
@@ -259,6 +260,9 @@ BEGIN
      OR p_reuse_status NOT IN ('unknown','permission_requested','permitted','restricted','prohibited')
      OR p_permitted_operations IS NULL
      OR NOT (p_permitted_operations <@ ARRAY['view_service','query_service','download','store_copy','transform','redistribute','commercial_use']::text[])
+     OR p_intended_operations IS NULL OR cardinality(p_intended_operations)=0
+     OR NOT (p_intended_operations <@ ARRAY['view_service','query_service','download','store_copy','transform','redistribute','commercial_use']::text[])
+     OR NOT (p_intended_operations <@ p_permitted_operations)
      OR p_attribution_text IS NULL OR length(btrim(p_attribution_text)) NOT BETWEEN 1 AND 1000 THEN
     RAISE EXCEPTION 'Invalid GIS source provenance or reuse declaration' USING ERRCODE='22023';
   END IF;
@@ -277,7 +281,7 @@ BEGIN
          'steward_name_snapshot',p_steward_name_snapshot,'retrieved_at',p_retrieved_at,
          'license_identifier',p_license_identifier,'license_url',p_license_url,
          'reuse_status',p_reuse_status,'permitted_operations',to_jsonb(p_permitted_operations),
-         'attribution_text',p_attribution_text,
+         'intended_operations',to_jsonb(p_intended_operations),'attribution_text',p_attribution_text,
          'valid_from',p_valid_from,'valid_until',p_valid_until,'crs',p_crs,
          'geometry_format',p_geometry_format,'feature_count',p_feature_count,
          'artifact_sha256',p_artifact_sha256,'normalized_sha256',p_normalized_sha256,
@@ -312,7 +316,7 @@ BEGIN
     workspace_id,dataset_id,version_id,source_release,source_published_at,
     source_artifact_url,source_metadata_url,source_item_id_snapshot,producer_name_snapshot,
     steward_name_snapshot,retrieved_at,license_identifier,license_url,reuse_status,
-    permitted_operations,attribution_text,valid_from,valid_until,
+    permitted_operations,intended_operations,attribution_text,valid_from,valid_until,
     crs,geometry_format,feature_count,artifact_sha256,normalized_sha256,license_evidence_ref,
     attribution_evidence_ref,topology_evidence_ref,feature_code_evidence_ref,election_year,
     electoral_level,created_by_mandate_id
@@ -320,7 +324,7 @@ BEGIN
     p_workspace_id,p_dataset_id,p_version_id,p_source_release,p_source_published_at,
     p_source_artifact_url,p_source_metadata_url,btrim(p_source_item_id_snapshot),btrim(p_producer_name_snapshot),
     btrim(p_steward_name_snapshot),p_retrieved_at,btrim(p_license_identifier),p_license_url,p_reuse_status,
-    p_permitted_operations,btrim(p_attribution_text),p_valid_from,p_valid_until,
+    p_permitted_operations,p_intended_operations,btrim(p_attribution_text),p_valid_from,p_valid_until,
     p_crs,p_geometry_format,p_feature_count,p_artifact_sha256,p_normalized_sha256,p_license_evidence_ref,
     p_attribution_evidence_ref,p_topology_evidence_ref,p_feature_code_evidence_ref,p_election_year,
     p_electoral_level,actor.mandate_id
@@ -412,7 +416,7 @@ BEGIN
        OR ver.attribution_text IS NULL OR ver.source_artifact_url IS NULL
        OR ver.source_metadata_url IS NULL OR ver.source_item_id_snapshot IS NULL
        OR ver.artifact_sha256 IS NULL
-       OR NOT (ARRAY['view_service']::text[] <@ ver.permitted_operations)
+       OR NOT (ver.intended_operations <@ ver.permitted_operations)
        OR NOT (p_evidence_refs ?& ARRAY['license','attribution','checksum','crs','topology','feature_codes'])
        OR EXISTS (
          SELECT 1 FROM unnest(ARRAY['license','attribution','checksum','crs','topology','feature_codes']) k(kind)
@@ -490,7 +494,7 @@ $$;
 
 REVOKE ALL ON FUNCTION gis_lock_command_request(text,uuid), gis_require_registry_actor(text), gis_require_registry_actor_pair(text,text),
   gis_create_dataset(text,uuid,text,text,text,text,text,text,text),
-  gis_submit_dataset_version(text,uuid,uuid,uuid,text,date,text,text,text,text,text,timestamptz,text,text,text,text,text[],text,date,date,date,text,text,integer,text,text,text,text,text,text,integer,text,text),
+  gis_submit_dataset_version(text,uuid,uuid,uuid,text,date,text,text,text,text,text,timestamptz,text,text,text,text,text[],text[],text,date,date,date,text,text,integer,text,text,text,text,text,text,integer,text,text),
   gis_decide_dataset_version(text,uuid,uuid,uuid,text,text,jsonb),
   gis_archive_dataset(text,uuid,uuid,text)
 FROM PUBLIC;
