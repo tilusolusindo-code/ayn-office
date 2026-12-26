@@ -1494,3 +1494,6 @@ Preview ini tidak menganggap pekerjaan lokal tersebut sudah terintegrasi.
 ## 2026-12-25 — UAT iPhone V1-24 dan perbaikan kolom tanggal iOS
 - iPhone (terang dan gelap): pemilih tanggal dan waktu, cincin fokus dan keyboard, lingkaran hari ini, area aman bar bawah: PASS. Temuan: kolom Mulai/Selesai di formulir Agenda baru melebar dan terpotong di tepi kanan (Safari iOS). Perbaikan CSS `0cfc139` (Worker `1f194c80-6867-4f3e-a47c-26395eace43f`, deployment `ad77aa9a-cd20-4815-98ad-d51fd80fea01`): sejajar di kedua tema pada iPhone. Catatan kecil: teks tanggal rata atas, belum di tengah vertikal dalam kolom.
 - Belum: bar navigasi sistem Android pada tema terang dan gelap (catatan 20 Des: merah terang), jadi V1-24 tetap parsial. Skor 61/85, production NO-GO.
+
+## 2026-12-25 malam — V1-24 ditutup
+- Android Chrome (tab browser) terang dan gelap, 22.37 WIB: bar navigasi sistem hitam, bukan merah, tidak menutupi bottom nav. Digabung dengan UAT iPhone (terang/gelap) dan perbaikan kolom tanggal iOS, V1-24 menjadi Selesai. Skor 61,5/85 (72%). Belum diuji: PWA terpasang di layar utama (Android). Production NO-GO.
