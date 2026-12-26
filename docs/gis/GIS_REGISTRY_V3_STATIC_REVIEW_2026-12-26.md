@@ -228,3 +228,41 @@ The PostgreSQL log reports these explicit outcomes:
 **Interpretation:** GitHub Actions reports the run as successful because the known cross-subject scenario is explicitly marked BLOCKED rather than asserted as a passing test. This run does not satisfy the complete authorization acceptance matrix and is not approval to merge PR #73. In particular, no claim is made that target-mandate revocation races safely against a new grant.
 
 The next code gate remains the narrow, non-enumerating exact-target authorization primitive plus a real application-path target-revocation race test. Until those exist and pass on disposable PostgreSQL 17.12, PR #73 remains Draft. No numbered migration, staging/production SQL, PostGIS installation, or geometry import is authorized.
+
+
+## Follow-up code-path review — exact-target authorization (2026-12-26)
+
+Reviewed the current proposal implementations in:
+
+- `database/postgres/proposals/gis_registry_v3_commands.sql`
+- `database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql`
+- `apps/api/src/access/postgres-delegation.ts`
+
+### Confirmed implementation gap
+
+`gis_require_registry_actor_pair(workspace_id, target_mandate_id)` currently performs its target lock through a direct query of `ayn_office.mandates`, constrained by workspace and the two exact IDs. It then counts visible rows and expects both actor and target to be visible. Under the current subject-scoped mandate RLS policy, a different-subject target is invisible to this definer context; the function raises `GIS target mandate unavailable` before grant/revoke can complete. The existing cross-subject race is therefore not a passing test and cannot be fixed by broadening the policy to all mandates in a workspace.
+
+The grant command subsequently checks `active_mandates` after the pair helper returns, but that does not solve the initial RLS-hidden target row. The revoke command similarly calls the pair helper after locating the prior grant event. Neither path currently proves an exact-target lookup for another subject.
+
+### Separate application-path gap
+
+`apps/api/src/access/postgres-delegation.ts` implements `revokeMandate(childId)` using a direct `UPDATE ayn_office.mandates SET revoked_at=...` inside the delegated-access transaction. The current GIS concurrency runner does not invoke this Worker/API method. Its session-state race writes the session audit/session tables directly as the application DB role; this is useful database-level coverage, but it is not an API endpoint test and it is not a mandate-revocation race.
+
+### Required design before implementation
+
+Do not introduce a generic mandate lookup, workspace-wide mandate read policy, or caller-controlled subject/workspace authority. A candidate exact-target primitive must:
+
+1. Derive the actor only from the verified session and selected active workspace mandate.
+2. Accept only one explicit target mandate ID and the already-verified workspace ID.
+3. Reveal only a minimal result for that target; it must not return rows or counts for other mandates.
+4. Acquire actor/target locks in deterministic order and re-check actor, target expiry/revocation, workspace, and delegation-parent chain after the locks.
+5. Have reviewed owner, SECURITY DEFINER, search_path, EXECUTE ACL, row_security/BYPASSRLS behavior, and function dependencies.
+6. Fail closed for unknown target, wrong workspace, revoked/expired target, inactive delegation parent, forged session context, and direct table enumeration by the app role.
+
+The current code does not yet meet these requirements. No speculative SQL helper was added because its safety depends on the actual definer owner and RLS execution semantics; implementing before those are proven could create a mandate disclosure path.
+
+### CI status interpretation
+
+Run [#51945278082](https://github.com/tilusolusindo-code/ayn-office/actions/runs/51945278082) completed both workflow jobs successfully. The concurrency log explicitly reports cross-subject target mandate revoke-vs-grant as `BLOCKED`; other listed races passed. This is a green workflow with a known excluded acceptance case, not a complete security acceptance and not merge approval.
+
+**Decision:** PR #73 remains Draft. No numbered migration, staging/production SQL, PostGIS installation, or geometry import is authorized.
