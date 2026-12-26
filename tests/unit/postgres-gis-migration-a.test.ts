@@ -202,6 +202,22 @@ it('executes GIS registry and scope proposals through the staging role with repl
       ['w','60000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000002','granted','assistant-mandate',dataset,version,'all_features',[], 'owner-mandate','owner','direct write']))
       .rejects.toMatchObject({code:'42501'})
 
+    // The application role is read-only on every registry table. Lifecycle
+    // writes must go through the SECURITY DEFINER command API; direct UPDATE
+    // or DELETE must remain unavailable even for otherwise valid rows.
+    for (const statement of [
+      "UPDATE ayn_office.gis_datasets SET title=title WHERE workspace_id='w'",
+      "DELETE FROM ayn_office.gis_datasets WHERE workspace_id='w'",
+      "UPDATE ayn_office.gis_dataset_versions SET source_release=source_release WHERE workspace_id='w'",
+      "DELETE FROM ayn_office.gis_dataset_versions WHERE workspace_id='w'",
+      "UPDATE ayn_office.gis_dataset_decisions SET reason_code=reason_code WHERE workspace_id='w'",
+      "DELETE FROM ayn_office.gis_dataset_decisions WHERE workspace_id='w'",
+      "UPDATE ayn_office.gis_mandate_dataset_scope_events SET reason_code=reason_code WHERE workspace_id='w'",
+      "DELETE FROM ayn_office.gis_mandate_dataset_scope_events WHERE workspace_id='w'",
+    ]) {
+      await expect(call(statement,[])).rejects.toMatchObject({code:'42501'})
+    }
+
     const archiveRequest='30000000-0000-4000-8000-000000000003'
     const archived=await call<{result:string;decision_id:string}>(
       'SELECT * FROM ayn_office.gis_archive_dataset($1,$2,$3,$4)',
