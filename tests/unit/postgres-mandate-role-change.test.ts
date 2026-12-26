@@ -188,7 +188,8 @@ it('refuses a mandate revoked before the role transition and leaves no orphan ro
 
 
 
-it('rolls back the role transition and marker when the guarded revoke affects no row',async()=>{
+
+it('rolls back the old mandate revoke and audit marker if replacement creation fails',async()=>{
   const pg=new PGlite()
   const exp=Math.floor(Date.now()/1000)+3600
   const cookie='5'.repeat(64),hash=await hashToken(cookie)
@@ -206,14 +207,8 @@ it('rolls back the role transition and marker when the guarded revoke affects no
       INSERT INTO ayn_office.access_events VALUES ('w','e','Event sintetis');
       INSERT INTO ayn_office.mandates(id,subject,workspace_id,event_id,division_id,role,parent_id,starts_at,expires_at) VALUES
         ('root','owner','w',NULL,NULL,'owner',NULL,1,${exp+600}),
-        ('solo','solo','w','e',NULL,'event_lead','root',1,${exp+300});
-      CREATE FUNCTION ayn_office.suppress_test_revoke() RETURNS trigger LANGUAGE plpgsql AS $$
-      BEGIN
-        IF OLD.id='solo' AND NEW.revoked_at IS NOT NULL THEN RETURN NULL; END IF;
-        RETURN NEW;
-      END $$;
-      CREATE TRIGGER suppress_test_revoke BEFORE UPDATE ON ayn_office.mandates
-      FOR EACH ROW EXECUTE FUNCTION ayn_office.suppress_test_revoke();`)
+        ('solo','solo','w','e',NULL,'event_lead','root',1,${exp+300}),
+        ('replacement','solo','w',NULL,NULL,'treasurer','root',1,${exp+300});`)
     expect(await postgresSessions(pg).startSession(owner,hash,exp)).toBe(true)
     await pg.exec('SET ROLE ayn_staging_iam_agenda')
     const scoped=scopePostgres(pg,'owner',cookie,'root')
@@ -221,7 +216,7 @@ it('rolls back the role transition and marker when the guarded revoke affects no
       "SELECT ayn_office.change_mandate_role('root','solo','event_lead','treasurer','replacement')"
     )).rejects.toThrow()
     await pg.exec('RESET ROLE')
-    expect((await pg.query("SELECT count(*)::int AS n FROM ayn_office.mandates WHERE id='replacement'")).rows[0]).toEqual({n:0})
+    expect((await pg.query("SELECT revoked_at FROM ayn_office.mandates WHERE id='solo'")).rows[0]?.revoked_at).toBeNull()
     expect((await pg.query("SELECT count(*)::int AS n FROM ayn_office.access_audit WHERE action='mandate.role_changed'")).rows[0]).toEqual({n:0})
     expect((await pg.query("SELECT count(*)::int AS n FROM ayn_office.mandate_role_change_context")).rows[0]).toEqual({n:0})
   } finally { await pg.close() }
