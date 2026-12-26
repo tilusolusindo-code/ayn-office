@@ -9,6 +9,7 @@ on:
       - 'database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql'
       - 'tests/unit/gis-registry-v3-contract.test.ts'
       - 'tests/postgres/gis-registry-v3-acl-smoke.sql'
+      - 'tests/postgres/gis-registry-v3-definer-role.sql'
       - 'tests/postgres/gis-registry-v3-positive-session.sql'
       - 'tests/postgres/gis-registry-v3-lifecycle.sql'
       - 'tests/postgres/gis-registry-v3-concurrency-setup.sql'
@@ -100,6 +101,8 @@ jobs:
             psql -v ON_ERROR_STOP=1 -f "$file"
           done
           psql -v ON_ERROR_STOP=1 -c "SELECT version();"
+          echo "Installing isolated least-privilege GIS SECURITY DEFINER owner and asserting ACL/RLS"
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/gis-registry-v3-definer-role.sql
           echo "Running isolated GIS Registry V3 ACL/RLS smoke checks"
           psql -v ON_ERROR_STOP=1 -f tests/postgres/gis-registry-v3-acl-smoke.sql
           echo "Running authenticated-session GIS Registry V3 RLS/Worker command acceptance"
