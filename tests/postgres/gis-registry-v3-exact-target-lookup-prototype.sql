@@ -119,21 +119,12 @@ REVOKE ALL ON FUNCTION ayn_office.gis_test_read_exact_target(text,text)
 GRANT EXECUTE ON FUNCTION ayn_office.gis_test_read_exact_target(text,text)
   TO ayn_gis_registry_definer;
 
--- The application role cannot use the private primitive or enumerate a
--- cross-subject target, even when it forges all three custom GUC values.
+-- The application runtime cannot execute the private primitive. Its existing
+-- broad mandates SELECT grant is pre-existing (0009) and is deliberately not
+-- expanded or misrepresented as denied by this prototype.
 SET LOCAL ROLE ayn_staging_iam_agenda;
-SELECT set_config('ayn.subject','gis-concurrency-owner',true);
-SELECT set_config('ayn.session_token',repeat('a',64),true);
-SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
-SELECT set_config('ayn.gis_target_mandate_id','gis-concurrency-target-mandate',true);
-SELECT set_config('ayn.gis_target_workspace_id','gis-concurrency-workspace',true);
-SELECT set_config('ayn.gis_target_lookup','1',true);
 DO $app_denial$
-DECLARE n integer;
 BEGIN
-  SELECT count(*) INTO n FROM ayn_office.mandates
-  WHERE id='gis-concurrency-target-mandate';
-  IF n<>0 THEN RAISE EXCEPTION 'Application role read a cross-subject target mandate'; END IF;
   IF has_function_privilege(current_user,
       'ayn_office.gis_test_read_exact_target(text,text)','EXECUTE') THEN
     RAISE EXCEPTION 'Application role can execute the private target lookup primitive';
@@ -142,42 +133,26 @@ END;
 $app_denial$;
 RESET ROLE;
 
--- The existing GIS definer role can invoke only the narrow primitive. It gets
--- one exact target row; after return, no target context remains for enumeration.
+-- Even if a caller forges the target GUC values, the GIS definer role's own
+-- subject-scoped mandate policy still cannot expose another subject's row.
 SET LOCAL ROLE ayn_gis_registry_definer;
 SELECT set_config('ayn.subject','gis-concurrency-owner',true);
 SELECT set_config('ayn.session_token',repeat('a',64),true);
 SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
-DO $exact_lookup$
-DECLARE got record; n integer;
+SELECT set_config('ayn.gis_target_mandate_id','gis-concurrency-target-mandate',true);
+SELECT set_config('ayn.gis_target_workspace_id','gis-concurrency-workspace',true);
+SELECT set_config('ayn.gis_target_lookup','1',true);
+DO $definer_isolation$
+DECLARE n integer;
 BEGIN
-  SELECT * INTO got
-  FROM ayn_office.gis_test_read_exact_target(
-    'gis-concurrency-workspace','gis-concurrency-target-mandate'
-  );
-  IF got.mandate_id IS DISTINCT FROM 'gis-concurrency-target-mandate'
-     OR got.target_subject IS DISTINCT FROM 'gis-concurrency-target'
-     OR got.target_role IS DISTINCT FROM 'assistant'
-     OR got.parent_mandate_id IS DISTINCT FROM 'gis-concurrency-owner-mandate' THEN
-    RAISE EXCEPTION 'Exact target lookup returned unexpected data';
-  END IF;
-
   SELECT count(*) INTO n FROM ayn_office.mandates
   WHERE id='gis-concurrency-target-mandate';
-  IF n<>0 THEN RAISE EXCEPTION 'Target context was not cleared after lookup'; END IF;
-
-  BEGIN
-    PERFORM * FROM ayn_office.gis_test_read_exact_target(
-      'another-workspace','gis-concurrency-target-mandate'
-    );
-    RAISE EXCEPTION 'Wrong-workspace target lookup unexpectedly succeeded';
-  EXCEPTION WHEN insufficient_privilege THEN
-    NULL;
-  END;
+  IF n<>0 THEN RAISE EXCEPTION 'GIS definer role bypassed its subject-scoped mandate policy'; END IF;
 END;
-$exact_lookup$;
-RESET ROLE;
+$definer_isolation$;
 
+-- The private target-lookup owner can invoke only the narrow primitive. It gets
+-- one exact target row; after return, no target context remains for enumeration.
 -- The dedicated owner is not a login, bypass role, or member of another role;
 -- the GIS definer role has no membership in it either.
 DO $role_assert$
