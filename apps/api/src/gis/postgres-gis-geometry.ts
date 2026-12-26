@@ -42,7 +42,7 @@ export function postgresGisGeometry(db:Db) {
       if(new TextEncoder().encode(checked.canonical).byteLength>maxBytes)throw new GisGeometryError('invalid_geometry')
       try {
         const {rows}=await db.query<{result:string}>(`SELECT ayn_office.gis_store_geometry_payload(
-          $1,$2::uuid,$3::uuid,$4::jsonb,$5,$6,$7,$8,$9,$10
+          $1,$2::uuid,$3::uuid,$4::text::jsonb,$5,$6,$7,$8,$9,$10
         ) AS result`,[input.workspaceId,input.datasetId,input.versionId,JSON.stringify(input.payload),
           checked.canonical,checked.featureCount,checked.vertexCount,checked.sha256,
           new TextEncoder().encode(checked.canonical).byteLength,validatorVersion])
