@@ -1,5 +1,6 @@
--- PROPOSAL ONLY — depends on gis_migration_a_registry_v2.sql and
--- gis_migration_a_registry_commands_v1.sql. NOT a numbered migration.
+-- PROPOSAL ONLY — GIS Registry V3 scope command layer.
+-- Depends on gis_registry_v3_schema.sql and gis_registry_v3_commands.sql.
+-- NOT a numbered migration; do not execute before PostgreSQL 17.12 acceptance.
 -- Feature allowlists are intentionally rejected until a validated feature inventory exists.
 BEGIN;
 SET LOCAL search_path=ayn_office,pg_catalog;
@@ -17,7 +18,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path=pg_catalog,ayn_office,pg_temp
 AS $$
-DECLARE actor record; target_subject text; prior ayn_office.gis_mandate_dataset_scope_events%ROWTYPE;
+DECLARE actor record; prior ayn_office.gis_mandate_dataset_scope_events%ROWTYPE;
   new_event uuid:=p_event_id;
 BEGIN
   IF p_event_id IS NULL OR p_request_id IS NULL OR p_target_mandate_id IS NULL
@@ -45,12 +46,10 @@ BEGIN
 
   -- New grants require an active target; lock actor + target in deterministic order.
   SELECT * INTO actor FROM ayn_office.gis_require_registry_actor_pair(p_workspace_id,p_target_mandate_id);
-  IF NOT EXISTS (
-    SELECT 1 FROM ayn_office.active_mandates m
-    WHERE m.id=p_target_mandate_id AND m.workspace_id=p_workspace_id
-  ) THEN
-    RAISE EXCEPTION 'Target mandate unavailable' USING ERRCODE='42501';
-  END IF;
+  -- gis_require_registry_actor_pair() has already locked and validated the
+  -- exact target plus its complete delegation ancestry under the dedicated
+  -- target-lookup RLS policy. Do not re-query active_mandates here: its
+  -- subject-scoped RLS intentionally hides a valid cross-subject target.
 
   PERFORM 1 FROM ayn_office.gis_datasets d
   WHERE d.workspace_id=p_workspace_id AND d.dataset_id=p_dataset_id FOR UPDATE;

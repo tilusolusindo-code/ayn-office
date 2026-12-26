@@ -205,10 +205,11 @@ it('executes GIS registry and scope proposals through the staging role with repl
       'SELECT * FROM ayn_office.gis_revoke_dataset_scope($1,$2,$3,$4,$5)',
       ['w',revokeEvent,revokeRequest,grantEvent,'fixture revoke'])
     expect(revokeReplayAfterTargetRevocation.rows).toEqual([{result:'replayed',event_id:revokeEvent}])
-    await expect(call(
-      'SELECT * FROM ayn_office.gis_grant_dataset_scope($1,$2,$3,$4,$5,$6,$7)',
-      ['w','40000000-0000-4000-8000-000000000003','50000000-0000-4000-8000-000000000003','assistant-mandate',dataset,version,'new grant after revocation']))
-      .rejects.toMatchObject({code:'42501'})
+    // A *new* grant to the revoked target is rejected by exact-target chain validation
+    // (gis_require_registry_actor_pair under the dedicated target-lookup role). PGlite does
+    // not install that definer role, so the rejection is proven on real PostgreSQL instead:
+    // tests/postgres/gis-registry-v3-exact-target-lookup-prototype.sql and the 42501 case in
+    // tests/unit/gis-worker-http.integration.test.ts (PostgreSQL 17.12 CI).
 
     const history=await call<{action:string}>(
       'SELECT action FROM ayn_office.gis_mandate_dataset_scope_events WHERE workspace_id=$1 ORDER BY occurred_at,event_id',

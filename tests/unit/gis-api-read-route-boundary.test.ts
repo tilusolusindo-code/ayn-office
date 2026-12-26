@@ -50,20 +50,24 @@ it('does not allow fixture area aggregates to be mistaken for registered officia
 })
 
 
-it('does not expose a registered dataset/geometry read route before the grant-bound storage path exists', async () => {
+it('mounts registered geometry only behind development, V3.3, and explicit geometry release gates', async () => {
   const staging = await readSource('apps/api/src/postgres-staging.ts')
-  const design = await readSource('docs/GIS_REGISTERED_DATASET_READ_DESIGN.md')
-  const protocol = await readSource('docs/GIS_API_READ_ROUTE_AUDIT.md')
-  // Existing GIS mounts are inside the development-only profile block.
+  const route = await readSource('apps/api/src/gis/geometry-routes.ts')
+  const repository = await readSource('apps/api/src/gis/postgres-gis-geometry.ts')
+  const storage = await readSource('database/postgres/proposals/gis_registry_v3_geometry_storage.sql')
   expect(staging).toContain("if (profile==='development') {")
-  expect(staging).toContain("app.route('/',catalogGisRoutes(requestIdentity,database,enableV33))")
-  expect(staging).toContain("if(localFeatures.gisFixtureReads===true)")
-  // Registry read is explicitly design-only until a feature store and exact
-  // active-grant authorization boundary are implemented and tested.
-  expect(design).toContain('Status: design only; no API endpoint, SQL function, migration, or database object was created.')
-  expect(design).toContain('no registered geometry/feature storage table')
-  expect(design).toContain('At least one grant event exists for the exact workspace + target mandate + dataset + version')
-  expect(protocol).toContain('No registry-backed production or staging layer read route was found')
+  expect(staging).toContain("enableV33(env)&&env.ENABLE_POSTGRES_STAGING_GIS_GEOMETRY==='true'")
+  expect(route).toContain("c.env.APP_MODE!=='development'||!enabled(c.env)")
+  expect(route).toContain('scopePostgres(database(c.env),a.identity.subject,a.token,a.mandateId)')
+  expect(route).toContain('sameOrigin(c)')
+  expect(repository).toContain('validateSyntheticGeometry')
+  expect(repository).toContain('sha256Hex(result.canonical)')
+  expect(repository).toContain('gis_store_geometry_payload')
+  expect(repository).toContain('gis_read_geometry_payload')
+  expect(storage).toContain('FOR SHARE')
+  expect(storage).toContain('gis_geometry_access_audit')
+  expect(storage).toContain('ayn_gis_ingest_definer')
+  expect(storage).toContain('ayn_gis_read_definer')
 })
 
 it('keeps the offline DKI code audit utility local-only and identifier-preserving', async () => {
@@ -225,4 +229,56 @@ it('keeps registry metadata RLS separate from dataset feature grants', async () 
   // Registry metadata reads must never be treated as authorization to serve features.
   expect(schema).not.toContain('CREATE POLICY gis_feature_read')
   expect(schema).not.toContain('GRANT SELECT ON gis_dataset_features')
+})
+
+
+it('requires exact mandate-bound authorization and a separate PostgreSQL read-boundary gate', async () => {
+  const design = await readSource('docs/GIS_REGISTERED_DATASET_READ_DESIGN.md')
+  const schema = await readSource('database/postgres/proposals/gis_registry_v3_schema.sql')
+  expect(design).toContain('dedicated NOLOGIN/NOBYPASSRLS read-definer')
+  expect(design).toContain('exact active selected mandate')
+  expect(design).toContain('Two workspaces share the same dataset/version UUID')
+  expect(design).toContain('No registered GIS feature-read route exists')
+  expect(design).toContain('Grant and revoke race against read')
+  // V3 governance metadata is owner-only; delegated assistant grants do not imply registry enumeration.
+  expect(schema).toContain('Direct registry metadata is governance-only')
+  expect(schema).toContain("a.role='owner' AND a.event_id IS NULL AND a.division_id IS NULL")
+  expect(schema).not.toMatch(/CREATE POLICY gis_scope_event_read[\\s\\S]*?USING \\(true\\)/)
+})
+
+
+it('restricts GIS Registry V3 metadata enumeration to workspace owners', async () => {
+  const schema = await readSource('database/postgres/proposals/gis_registry_v3_schema.sql')
+  const policyTables = [
+    ['gis_dataset_read','gis_datasets'],
+    ['gis_dataset_version_read','gis_dataset_versions'],
+    ['gis_dataset_evidence_read','gis_dataset_version_evidence'],
+    ['gis_dataset_decision_read','gis_dataset_decisions'],
+    ['gis_scope_event_read','gis_mandate_dataset_scope_events'],
+  ] as const
+  for (const [policy, table] of policyTables) {
+    const start = schema.indexOf(`CREATE POLICY ${policy} ON ${table}`)
+    expect(start, `missing policy ${policy}`).toBeGreaterThanOrEqual(0)
+    const next = schema.indexOf('CREATE POLICY ', start + 1)
+    const body = schema.slice(start, next < 0 ? schema.length : next)
+    expect(body).toContain("a.role='owner'")
+    expect(body).not.toContain("'assistant'")
+  }
+  expect(schema).toContain('Direct registry metadata is governance-only')
+})
+
+
+it('requires the exact selected-mandate PostgreSQL GIS read authorization prototype', async () => {
+  const readSql = await readSource('database/postgres/proposals/gis_registry_v3_read_authorization.sql')
+  const roleSql = await readSource('tests/postgres/gis-registry-v3-definer-role.sql')
+  const testSql = await readSource('tests/postgres/gis-registry-v3-read-authorization.sql')
+  expect(readSql).toContain('CREATE FUNCTION gis_can_read_dataset_version')
+  expect(readSql).toContain('FOR SHARE')
+  expect(readSql).toContain('approved_for_uat')
+  expect(readSql).toContain("r.action='revoked'")
+  expect(readSql).toContain("archived.action='archived'")
+  expect(readSql).toContain('ayn_gis_read_definer')
+  expect(readSql).toContain('CREATE ROLE ayn_gis_read_definer')
+  expect(testSql).toContain('Different selected mandate must be denied')
+  expect(testSql).toContain('forged-workspace')
 })

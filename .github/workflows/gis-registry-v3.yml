@@ -1,0 +1,165 @@
+name: GIS Registry V3 isolated acceptance
+# Includes a disposable exact-target mandate lookup prototype; no staging migration.
+# The latest prototype captures target FOUND before clearing transaction-local context.
+
+on:
+  pull_request:
+    branches:
+      - integration/ayn-office-independent-20261220
+    paths:
+      - 'database/postgres/proposals/gis_registry_v3_*.sql'
+      - 'database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql'
+      - 'tests/unit/gis-registry-v3-contract.test.ts'
+      - 'tests/unit/gis-registry-v3-api-revoke.test.ts'
+      - 'tests/postgres/gis-registry-v3-acl-smoke.sql'
+      - 'tests/postgres/gis-registry-v3-definer-role.sql'
+      - 'tests/postgres/gis-registry-v3-positive-session.sql'
+      - 'tests/postgres/gis-registry-v3-lifecycle.sql'
+      - 'tests/postgres/gis-registry-v3-concurrency-setup.sql'
+      - 'tests/postgres/gis-registry-v3-concurrency-run.sh'
+      - 'tests/postgres/gis-registry-v3-exact-target-lookup-prototype.sql'
+      - 'tests/postgres/gis-registry-v3-grantee-metadata-denial.sql'
+      - 'tests/unit/gis-api-read-route-boundary.test.ts'
+      - 'tests/unit/gis-geometry-validation.test.ts'
+      - 'tests/unit/gis-worker-http.integration.test.ts'
+      - 'apps/api/src/gis/**'
+      - 'apps/api/src/gis/geometry-validation.ts'
+      - 'apps/api/src/gis/geometry-routes.ts'
+      - 'apps/api/src/gis/postgres-gis-geometry.ts'
+      - 'apps/api/src/postgres-staging.ts'
+      - 'apps/api/src/env.ts'
+      - 'packages/contracts/src/gis-geometry.ts'
+      - 'packages/contracts/src/index.ts'
+      - 'tests/unit/gis-geometry-api-boundary.test.ts'
+      - 'tests/postgres/gis-registry-v3-read-authorization.sql'
+      - 'database/postgres/proposals/gis_registry_v3_read_authorization.sql'
+      - 'database/postgres/proposals/gis_registry_v3_geometry_storage.sql'
+      - 'tests/postgres/gis-registry-v3-geometry-storage.sql'
+      - 'tests/postgres/gis-registry-v3-cross-subject-scope.sql'
+      - '.github/workflows/gis-registry-v3.yml'
+  push:
+    branches:
+      - feat/gis-registry-v3-implementation-20261226
+    paths:
+      - 'database/postgres/proposals/gis_registry_v3_*.sql'
+      - 'database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql'
+      - 'tests/unit/gis-registry-v3-contract.test.ts'
+      - 'tests/unit/gis-registry-v3-api-revoke.test.ts'
+      - 'tests/postgres/gis-registry-v3-acl-smoke.sql'
+      - 'tests/postgres/gis-registry-v3-definer-role.sql'
+      - 'tests/postgres/gis-registry-v3-positive-session.sql'
+      - 'tests/postgres/gis-registry-v3-lifecycle.sql'
+      - 'tests/postgres/gis-registry-v3-concurrency-setup.sql'
+      - 'tests/postgres/gis-registry-v3-concurrency-run.sh'
+      - 'tests/postgres/gis-registry-v3-exact-target-lookup-prototype.sql'
+      - 'tests/postgres/gis-registry-v3-grantee-metadata-denial.sql'
+      - 'tests/unit/gis-api-read-route-boundary.test.ts'
+      - 'tests/unit/gis-geometry-validation.test.ts'
+      - 'tests/unit/gis-worker-http.integration.test.ts'
+      - 'apps/api/src/gis/**'
+      - 'apps/api/src/gis/geometry-validation.ts'
+      - 'tests/postgres/gis-registry-v3-read-authorization.sql'
+      - 'database/postgres/proposals/gis_registry_v3_read_authorization.sql'
+      - 'database/postgres/proposals/gis_registry_v3_geometry_storage.sql'
+      - 'tests/postgres/gis-registry-v3-geometry-storage.sql'
+      - '.github/workflows/gis-registry-v3.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gis-registry-v3-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vitest run tests/unit/gis-registry-v3-contract.test.ts tests/unit/gis-registry-v3-api-revoke.test.ts tests/unit/gis-api-read-route-boundary.test.ts tests/unit/gis-geometry-validation.test.ts
+
+  postgres-17-12-clean-install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_DB: ayn_gis_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ayn_gis_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGDATABASE: ayn_gis_test
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Apply only synthetic IAM prerequisites and V3 proposal files
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in \
+            database/postgres/0001_iam_foundation.sql \
+            database/postgres/0003_iam_lifecycle.sql \
+            database/postgres/0004_pora_events.sql \
+            database/postgres/0005_agenda.sql \
+            database/postgres/0009_staging_iam_agenda_role.sql \
+            database/postgres/0011_staging_delegation_role.sql \
+            database/postgres/0022_staging_request_scope.sql \
+            database/postgres/proposals/gis_registry_v3_schema.sql \
+            database/postgres/proposals/gis_registry_v3_commands.sql \
+            database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql \
+            database/postgres/proposals/gis_registry_v3_read_authorization.sql \
+            database/postgres/proposals/gis_registry_v3_geometry_storage.sql \
+            database/postgres/proposals/gis_registry_v3_security_owners.sql
+          do
+            echo "Applying isolated fixture: $file"
+            psql -v ON_ERROR_STOP=1 -f "$file"
+          done
+          psql -v ON_ERROR_STOP=1 -c "SELECT version();"
+          echo "Installing isolated least-privilege GIS SECURITY DEFINER owner and asserting ACL/RLS"
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/gis-registry-v3-definer-role.sql
+          echo "Running isolated geometry payload storage invariants"
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/gis-registry-v3-geometry-storage.sql
+          echo "Running isolated GIS Registry V3 ACL/RLS smoke checks"
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/gis-registry-v3-acl-smoke.sql
+          echo "Running authenticated-session GIS Registry V3 RLS/Worker command acceptance"
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/gis-registry-v3-positive-session.sql
+          echo "Running full synthetic GIS Registry V3 version/evidence/decision/archive lifecycle"
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/gis-registry-v3-lifecycle.sql
+          echo "Running two-session GIS Registry V3 command race acceptance"
+          bash tests/postgres/gis-registry-v3-concurrency-run.sh
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Worker HTTP integration against the real handler and disposable PostgreSQL 17.12
+        env:
+          AYN_GIS_HTTP_ADMIN_URL: postgres://postgres:postgres@127.0.0.1:5432/ayn_gis_test
+        run: pnpm exec vitest run tests/unit/gis-worker-http.integration.test.ts
