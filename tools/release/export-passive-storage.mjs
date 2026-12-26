@@ -49,7 +49,7 @@ export async function verifyExport(dir, read = readFile) {
   return { files: manifest.files.length, ...bad, ok: bad.missing === 0 && bad.altered === 0 }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === (await import('node:url')).pathToFileURL(process.argv[1]).href) {
   const [mode, a, b] = process.argv.slice(2)
   if (mode === 'verify' && a) {
     const report = await verifyExport(a)
