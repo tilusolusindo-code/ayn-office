@@ -12,16 +12,44 @@ The current proposal explicitly excludes geometry storage and PostGIS. This is a
 
 ## 2. Candidate source roles
 
-### Jakarta Satu — primary candidate for DKI operational boundary reference
+### DPMPTSP DKI Jakarta ArcGIS FeatureServer — concrete polygon candidate, reuse pending
 
-Official portal description says Jakarta Satu integrates spatial data from DKI Jakarta regional agencies and uses a single DKI base map; public information is updated periodically. Its Smart RDTR map exposes administrative boundary layers for province/city, district, urban village, RW, and RT.
+The public ArcGIS REST layer metadata currently exposes:
+- Service: https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hosted/Batas_Administrasi_Kelurahan_DKI_Jakarta/FeatureServer
+- Layer 0: Batas Administrasi Kelurahan DKI Jakarta
+- Feature count shown in layer title: 85
+- Geometry: esriGeometryPolygon
+- Query formats: JSON, geoJSON, PBF
+- Spatial reference: WKID 32748 (UTM zone 48S)
+- Candidate administrative attributes: wadmkd, wadmkc, wadmkk, kdepum, kdcpum, kdpkab
+- Service item id: b5502a02bdad4964a81eb93a1fb03597
+- Copyright Text field is blank in the exposed layer metadata.
+
+Metadata reference:
+- https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hosted/Batas_Administrasi_Kelurahan_DKI_Jakarta/FeatureServer/layers
+
+This is a concrete geometry candidate, not yet an approved source. The metadata page does not establish the producer's data license, right to bulk-export/mirror, update cadence, authoritative code-system mapping, or topology quality. Do not download/import or persist geometry until DPMPTSP/source steward confirms reuse and attribution terms in writing and the exact layer item metadata is captured.
+
+### Jakarta Satu — authoritative portal candidate and source discovery
+
+Official portal description says Jakarta Satu integrates spatial data from DKI Jakarta regional agencies and uses a single DKI base map. Smart RDTR visibly lists administrative boundary layers for province/city, district, urban village, RW, and RT.
 
 References:
 - https://jakartasatu.jakarta.go.id/geoportal/informasi/tentang
 - https://jakartasatu.jakarta.go.id/geoportal/layanan/smart-rdtr/peta
 - https://jakartasatu.jakarta.go.id/geoportal/informasi/panduan-teknis
 
-Use as the first candidate for DKI-specific operational polygons only after the exact layer service, downloadable/exportable artifact, metadata, publisher, update date, attribution, and reuse terms are captured. Public visualization alone does not establish an open download license or permission to mirror the geometry.
+Important legal distinction: Jakarta Satu's published terms prohibit copying, reselling, or exploiting any part of its service/use/access without written permission. This restriction applies to use of Jakarta Satu service/content; do not assume it governs the separately hosted DPMPTSP FeatureServer unless the data lineage or terms explicitly say so. Request written permission before mirroring or bulk extraction from Jakarta Satu.
+
+Terms:
+- https://jakartasatu.jakarta.go.id/geoportal/syarat-ketentuan
+
+### Satu Data Jakarta — attribute/code cross-check
+
+The dataset “Batas Wilayah Provinsi DKI Jakarta” is sourced from Biro Pemerintahan Sekretariat Daerah; metadata says open data, period 2025, last file update 26 February 2026, metadata updated 12 March 2026. It provides 533 tabular rows describing boundaries and administrative names, not polygon geometry. Use it as an attribute/boundary-description cross-check, not as a geometry source.
+
+Reference:
+- https://satudata.jakarta.go.id/dataset/batas-wilayah-provinsi-dki-jakarta
 
 ### BIG / Ina-Geoportal — national reference and cross-check
 
