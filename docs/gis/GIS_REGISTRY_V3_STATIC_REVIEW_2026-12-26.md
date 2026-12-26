@@ -60,6 +60,33 @@ Required isolated-CI implementation sequence:
 
 The exact IAM call graph matters: `staging_actor(true)` reads `active_mandates`, which depends on verified subject/session context. Existing integration migrations grant the application role broad IAM SELECT policies, but those policies do not automatically apply to the new definer role. The new role needs its own narrow read path or a separately audited helper. This is why the ownership fix must be implemented and tested as a coherent package.
 
+## SECURITY DEFINER inventory and privilege dependencies
+
+Static source inventory across the three proposal SQL files identifies these functions as SECURITY DEFINER and therefore in scope for explicit owner/ACL assertions:
+
+| File | Functions |
+|---|---|
+| `gis_registry_v3_schema.sql` | `gis_assert_mandate_workspace(text,text,text)`, `gis_registry_insert_guard()` |
+| `gis_registry_v3_commands.sql` | `gis_require_registry_actor(text)`, `gis_lock_command_request(text,uuid)`, `gis_create_dataset(...)`, `gis_submit_dataset_version(...)`, `gis_record_dataset_version_evidence(...)`, `gis_decide_dataset_version(...)`, `gis_archive_dataset(...)`, `gis_require_registry_actor_pair(text,text)` |
+| `gis_migration_a_registry_scope_commands_v1.sql` | `gis_grant_dataset_scope(...)`, `gis_revoke_dataset_scope(...)` |
+
+`gis_reject_history_mutation()` is a normal invoker-context trigger function, not SECURITY DEFINER; do not accidentally include it in the definer-owner transfer list. It still needs an explicit function ACL review.
+
+### Required privilege call graph for the dedicated owner
+
+- Registry actor helper: calls `staging_actor(true)`, reads the selected workspace, and locks `workspaces` and `mandates` rows.
+- Actor-pair helper: reads `staging_actor(true)`, locks actor and target `mandates` in deterministic ID order, then revalidates the actor.
+- Mandate assertion trigger helper: reads and locks `mandates`, then reads `staging_actor(true)`; scope-event inserts validate both actor and target mandate.
+- Command functions: read/write GIS datasets, versions, evidence, decisions, and scope events; issue request/dataset advisory locks; call private helpers.
+- Scope grant: additionally locks dataset and version rows and reads the approval/archive decision stream.
+- Scope revoke: reads and locks the original grant event and checks prior revocation.
+
+Consequences for implementation:
+- `SELECT ... FOR UPDATE` on IAM rows needs appropriate row-level privileges and RLS policies for the dedicated owner; ordinary SELECT grants alone are insufficient.
+- The owner must not receive a general-purpose ability to impersonate arbitrary workspace actors. Access to `staging_actor(true)` must continue to rely on verified transaction/session context.
+- A SECURITY DEFINER owner that is not a table owner will be subject to RLS. Add only policies that bind the row workspace to the verified actor context; never add an unconditional owner policy.
+- Transfer and assert ownership for the entire list atomically in disposable CI, including trigger functions, before running positive and negative acceptance. Do not partially transfer only public commands.
+
 ## Scope concurrency acceptance matrix
 
 Implement these as two-session tests on disposable PostgreSQL 17.12, using separate connections and deterministic barriers (not timing-only sleeps):
