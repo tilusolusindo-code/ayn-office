@@ -62,7 +62,7 @@ it('does not expose a registered dataset/geometry read route before the grant-bo
   // active-grant authorization boundary are implemented and tested.
   expect(design).toContain('Status: design only; no API endpoint, SQL function, migration, or database object was created.')
   expect(design).toContain('no registered geometry/feature storage table')
-  expect(design).toContain('exact active grant')
+  expect(design).toContain('At least one grant event exists for the exact workspace + target mandate + dataset + version')
   expect(protocol).toContain('No registry-backed production or staging layer read route was found')
 })
 
