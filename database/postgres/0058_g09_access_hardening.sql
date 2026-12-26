@@ -11,7 +11,7 @@ CREATE TABLE mandate_role_change_context (
 REVOKE ALL ON mandate_role_change_context FROM PUBLIC, ayn_staging_iam_agenda;
 
 CREATE OR REPLACE FUNCTION audit_mandate_lifecycle() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, ayn_office AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, ayn_office AS $$
 BEGIN
   IF OLD.revoked_at IS NULL AND NEW.revoked_at IS NOT NULL THEN
     DELETE FROM mandate_role_change_context
@@ -25,7 +25,7 @@ BEGIN
   END IF;
   RETURN NULL;
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION audit_mandate_lifecycle() FROM PUBLIC;
 
 -- Re-check the authenticated database session inside the SECURITY DEFINER boundary.
