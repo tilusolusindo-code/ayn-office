@@ -217,13 +217,12 @@ it('keeps registry metadata RLS separate from dataset feature grants', async () 
     ['gis_scope_event_read','gis_mandate_dataset_scope_events'],
   ] as const
   for (const [policy, table] of policies) {
-    const escaped = table.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    const pattern = new RegExp('CREATE POLICY ' + policy + ' ON ' + escaped + '[\\s\\S]*?USING \\(EXISTS \\([\\s\\S]*?a\\.workspace_id=' + escaped + '\\.workspace_id[\\s\\S]*?a\\.role IN \\(\\'owner\\',\\'assistant\\'\\)[\\s\\S]*?a\\.event_id IS NULL AND a\\.division_id IS NULL[\\s\\S]*?\\)\\);')
+    const pattern = new RegExp(`CREATE POLICY ${policy} ON ${table}[\\s\\S]*?USING \\(EXISTS \\([\\s\\S]*?a\\.workspace_id=${table}\\.workspace_id[\\s\\S]*?a\\.role IN \\('owner','assistant'\\)[\\s\\S]*?a\\.event_id IS NULL AND a\\.division_id IS NULL[\\s\\S]*?\\)\\);`)
     expect(schema).toMatch(pattern)
   }
   expect(schema).toContain('GRANT SELECT ON gis_datasets, gis_dataset_versions, gis_dataset_decisions,')
   expect(schema).toContain('FROM PUBLIC, ayn_staging_iam_agenda;')
-  // A registry SELECT policy must not become the authorization check for serving feature data.
+  // Registry metadata reads must never be treated as authorization to serve features.
   expect(schema).not.toContain('CREATE POLICY gis_feature_read')
   expect(schema).not.toContain('GRANT SELECT ON gis_dataset_features')
 })
