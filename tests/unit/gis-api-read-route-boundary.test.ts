@@ -61,7 +61,7 @@ it('does not expose a registered dataset/geometry read route before the grant-bo
   // Registry read is explicitly design-only until a feature store and exact
   // active-grant authorization boundary are implemented and tested.
   expect(design).toContain('Status: design only; no API endpoint, SQL function, migration, or database object was created.')
-  expect(design).toContain('no geometry/feature storage table')
+  expect(design).toContain('no registered geometry/feature storage table')
   expect(design).toContain('exact active grant')
   expect(protocol).toContain('No registry-backed production or staging layer read route was found')
 })
@@ -113,7 +113,7 @@ it('does not present the mounted catalog aggregate as an official geometry layer
   expect(route).toContain("metric:'catalog_activity_starts'")
   expect(route).not.toContain('FeatureCollection')
   expect(route).not.toContain('geometry:')
-  expect(registeredDesign).toContain('no geometry/feature storage table')
+  expect(registeredDesign).toContain('no registered geometry/feature storage table')
 })
 
 
