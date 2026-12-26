@@ -179,6 +179,12 @@ it('checks revoke replay before rejecting an already-revoked grant', async () =>
   expect(duplicateRevoke).toBeGreaterThan(replay)
 })
 
+it('removes the unused direct registry actor assertion helper', async () => {
+  const sql = await readSql('database/postgres/proposals/gis_migration_a_registry_v2.sql')
+  expect(sql).not.toContain('CREATE FUNCTION gis_assert_registry_actor(')
+  expect(sql).not.toContain('gis_assert_registry_actor(text,text,text)')
+})
+
 it('keeps schema assertion and trigger helpers private from the Worker role', async () => {
   const sql = await readSql('database/postgres/proposals/gis_migration_a_registry_v2.sql')
   expect(sql).toMatch(/REVOKE ALL ON FUNCTION gis_assert_mandate_workspace\(text,text,text\),[\s\S]*?gis_registry_insert_guard\(\),gis_reject_history_mutation\(\)\s+FROM PUBLIC, ayn_staging_iam_agenda;/)
