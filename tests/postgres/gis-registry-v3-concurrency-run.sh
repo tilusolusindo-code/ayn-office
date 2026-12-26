@@ -24,6 +24,9 @@ echo "PASS: delegated grantee cannot enumerate registry metadata; owner retains 
 psqlx -f tests/postgres/gis-registry-v3-read-authorization.sql >"$tmp/read-authorization.log"
 echo "PASS: exact selected-mandate dataset/version read authorization and forged-context denial"
 
+psqlx -f tests/postgres/gis-registry-v3-geometry-integration.sql >"$tmp/geometry-integration.log"
+echo "PASS: persisted geometry checksum, read, audit, immutability, ingestion eligibility, and revoke integration"
+
 cat >"$tmp/create-a.sql" <<'SQL'
 BEGIN;
 SELECT set_config('ayn.subject','gis-concurrency-owner',true);
