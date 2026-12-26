@@ -20,6 +20,7 @@ on:
     paths:
       - 'database/postgres/proposals/gis_migration_a_*.sql'
       - 'tests/unit/*gis-migration-a*.test.ts'
+      - 'tests/unit/gis-api-read-route-boundary.test.ts'
       - 'apps/api/src/access/postgres-delegation.ts'
       - 'apps/api/src/postgres/request-scope.ts'
       - 'package.json'
