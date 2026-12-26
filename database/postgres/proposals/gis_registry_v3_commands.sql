@@ -219,6 +219,21 @@ BEGIN
     WHERE v.workspace_id=p_workspace_id AND v.dataset_id=p_dataset_id AND v.version_id=p_version_id) THEN
     RAISE EXCEPTION 'Version ID already exists' USING ERRCODE='23505';
   END IF;
+  -- A dataset may have only one unresolved submission at a time. Returned and
+  -- rejected versions are immutable terminal records; corrections are submitted
+  -- as a new version_id, preserving the full review history.
+  IF EXISTS (
+    SELECT 1 FROM ayn_office.gis_dataset_decisions d
+    WHERE d.workspace_id=p_workspace_id AND d.dataset_id=p_dataset_id
+      AND d.action='submitted' AND d.decision_no=1
+      AND NOT EXISTS (
+        SELECT 1 FROM ayn_office.gis_dataset_decisions terminal
+        WHERE terminal.workspace_id=d.workspace_id AND terminal.dataset_id=d.dataset_id
+          AND terminal.version_id=d.version_id AND terminal.decision_no=2
+      )
+  ) THEN
+    RAISE EXCEPTION 'A dataset version is still awaiting a decision' USING ERRCODE='55000';
+  END IF;
 
   INSERT INTO ayn_office.gis_dataset_versions(
     workspace_id,dataset_id,version_id,source_release,source_published_at,
