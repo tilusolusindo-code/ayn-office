@@ -190,6 +190,10 @@ describe.skipIf(!adminUrl)('GIS geometry Worker HTTP integration (real handler, 
     await admin.query(`UPDATE ayn_office.mandates SET revoked_at=ayn_office.epoch_seconds() WHERE id='${M.revokeMandate}'`)
     const r=await get('grantee',ws,M.revokeMandate,D.revokeMandate,V.revokeMandate)
     expect(r.status).toBe(404);await noLeak(r)
+    // A new grant to the revoked target must fail closed (exact-target chain validation).
+    await expect(as(sub.owner,tokens.owner,M.owner,tx=>tx.query(
+      'SELECT * FROM ayn_office.gis_grant_dataset_scope($1,$2::uuid,$3::uuid,$4,$5::uuid,$6::uuid,$7)',
+      [ws,next(),next(),M.revokeMandate,D.ok,V.ok,'grant_after_revoke']))).rejects.toMatchObject({code:'42501'})
   })
 
   it('stops serving immediately after scope revoke',async()=>{

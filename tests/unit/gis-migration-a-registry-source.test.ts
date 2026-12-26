@@ -161,13 +161,16 @@ it.each([
   }
 })
 
-it('checks grant replay before requiring the target mandate to remain active', async () => {
+it('checks grant replay before exact-target chain validation and never re-queries active_mandates', async () => {
   const scope = await readSql('database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql')
   const grant = functionBody(scope, 'gis_grant_dataset_scope')
   const replay = grant.indexOf('SELECT * INTO prior')
-  const activeTarget = grant.indexOf('FROM ayn_office.active_mandates m')
+  // Target validation is delegated to the exact-target lookup definer; the grant body
+  // must not re-query active_mandates (its subject-scoped RLS hides a valid cross-subject target).
+  const exactTarget = grant.indexOf('gis_require_registry_actor_pair(p_workspace_id,p_target_mandate_id)')
   expect(replay).toBeGreaterThanOrEqual(0)
-  expect(activeTarget).toBeGreaterThan(replay)
+  expect(exactTarget).toBeGreaterThan(replay)
+  expect(grant).not.toContain('FROM ayn_office.active_mandates')
 })
 
 it('checks revoke replay before rejecting an already-revoked grant', async () => {
