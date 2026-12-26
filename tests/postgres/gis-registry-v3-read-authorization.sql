@@ -10,6 +10,56 @@ BEGIN
   IF has_function_privilege('ayn_gis_read_definer','ayn_office.gis_grant_dataset_scope(text,uuid,uuid,text,uuid,uuid,text)','EXECUTE') THEN
     RAISE EXCEPTION 'GIS read definer must not execute grant commands';
   END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_roles
+    WHERE rolname='ayn_gis_read_definer'
+      AND NOT rolcanlogin AND NOT rolsuper AND NOT rolbypassrls
+      AND NOT rolcreatedb AND NOT rolcreaterole AND NOT rolinherit
+  ) THEN
+    RAISE EXCEPTION 'GIS read definer must be a non-login, least-privilege role';
+  END IF;
+  IF pg_catalog.pg_has_role('ayn_staging_iam_agenda','ayn_gis_read_definer','MEMBER') THEN
+    RAISE EXCEPTION 'Worker role must not be able to SET ROLE to GIS read definer';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM pg_catalog.pg_auth_members am
+    JOIN pg_catalog.pg_roles granted ON granted.oid=am.roleid
+    JOIN pg_catalog.pg_roles member ON member.oid=am.member
+    WHERE granted.rolname='ayn_gis_read_definer'
+       OR member.rolname='ayn_gis_read_definer'
+  ) THEN
+    RAISE EXCEPTION 'GIS read definer must have no role memberships';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM pg_catalog.pg_class c
+    JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='ayn_office'
+      AND c.relname IN ('gis_datasets','gis_dataset_versions','gis_dataset_decisions','gis_mandate_dataset_scope_events')
+      AND pg_catalog.pg_get_userbyid(c.relowner)='ayn_gis_read_definer'
+  ) THEN
+    RAISE EXCEPTION 'GIS read definer must not own registry tables';
+  END IF;
+  IF has_table_privilege('ayn_gis_read_definer','ayn_office.gis_datasets','INSERT')
+     OR has_table_privilege('ayn_gis_read_definer','ayn_office.gis_datasets','UPDATE')
+     OR has_table_privilege('ayn_gis_read_definer','ayn_office.gis_datasets','DELETE')
+     OR has_table_privilege('ayn_gis_read_definer','ayn_office.gis_dataset_versions','INSERT')
+     OR has_table_privilege('ayn_gis_read_definer','ayn_office.gis_dataset_versions','UPDATE')
+     OR has_table_privilege('ayn_gis_read_definer','ayn_office.gis_dataset_versions','DELETE') THEN
+    RAISE EXCEPTION 'GIS read definer must not have registry write privileges';
+  END IF;
+  IF has_function_privilege('PUBLIC','ayn_office.gis_can_read_dataset_version(text,text,uuid,uuid)','EXECUTE')
+     OR NOT has_function_privilege('ayn_staging_iam_agenda','ayn_office.gis_can_read_dataset_version(text,text,uuid,uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'Read authorization function EXECUTE ACL is not least-privilege';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_proc p
+    WHERE p.oid='ayn_office.gis_can_read_dataset_version(text,text,uuid,uuid)'::regprocedure
+      AND p.prosecdef
+      AND 'row_security=on'=ANY(p.proconfig)
+      AND EXISTS (SELECT 1 FROM unnest(p.proconfig) cfg WHERE cfg LIKE 'search_path=pg_catalog%')
+  ) THEN
+    RAISE EXCEPTION 'Read authorization function must pin search_path and enable row_security';
+  END IF;
 END;
 $read_owner_assert$;
 
