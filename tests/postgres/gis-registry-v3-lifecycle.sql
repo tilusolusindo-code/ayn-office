@@ -104,6 +104,30 @@ BEGIN
     v_refs:=v_refs||jsonb_build_object(v_kind,v_id);
   END LOOP;
 
+
+  -- Approval must reject an incomplete evidence set.
+  BEGIN
+    PERFORM * FROM ayn_office.gis_decide_dataset_version(
+      'gis-lifecycle-workspace',v_dataset,v_version,
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa31',
+      'approved_for_uat','missing_evidence',v_refs-'topology'
+    );
+    RAISE EXCEPTION 'approval unexpectedly accepted incomplete evidence';
+  EXCEPTION WHEN SQLSTATE '22023' THEN NULL;
+  END;
+
+  -- Evidence references must resolve to the exact evidence ID and kind.
+  BEGIN
+    PERFORM * FROM ayn_office.gis_decide_dataset_version(
+      'gis-lifecycle-workspace',v_dataset,v_version,
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa32',
+      'approved_for_uat','wrong_evidence_binding',
+      v_refs||jsonb_build_object('topology','does-not-exist')
+    );
+    RAISE EXCEPTION 'approval unexpectedly accepted an unbound evidence reference';
+  EXCEPTION WHEN SQLSTATE '22023' THEN NULL;
+  END;
+
   SELECT result INTO v_result
   FROM ayn_office.gis_decide_dataset_version(
     'gis-lifecycle-workspace',v_dataset,v_version,
