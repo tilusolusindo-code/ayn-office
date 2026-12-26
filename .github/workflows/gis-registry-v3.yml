@@ -23,6 +23,7 @@ on:
       - 'database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql'
       - 'tests/unit/gis-registry-v3-contract.test.ts'
       - 'tests/postgres/gis-registry-v3-acl-smoke.sql'
+      - 'tests/postgres/gis-registry-v3-definer-role.sql'
       - 'tests/postgres/gis-registry-v3-positive-session.sql'
       - 'tests/postgres/gis-registry-v3-lifecycle.sql'
       - 'tests/postgres/gis-registry-v3-concurrency-setup.sql'
