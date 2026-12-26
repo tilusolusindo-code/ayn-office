@@ -1,5 +1,6 @@
--- PROPOSAL ONLY — depends on gis_migration_a_registry_v2.sql and
--- gis_migration_a_registry_commands_v1.sql. NOT a numbered migration.
+-- PROPOSAL ONLY — GIS Registry V3 scope command layer.
+-- Depends on gis_registry_v3_schema.sql and gis_registry_v3_commands.sql.
+-- NOT a numbered migration; do not execute before PostgreSQL 17.12 acceptance.
 -- Feature allowlists are intentionally rejected until a validated feature inventory exists.
 BEGIN;
 SET LOCAL search_path=ayn_office,pg_catalog;
@@ -17,7 +18,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path=pg_catalog,ayn_office,pg_temp
 AS $$
-DECLARE actor record; target_subject text; prior ayn_office.gis_mandate_dataset_scope_events%ROWTYPE;
+DECLARE actor record; prior ayn_office.gis_mandate_dataset_scope_events%ROWTYPE;
   new_event uuid:=p_event_id;
 BEGIN
   IF p_event_id IS NULL OR p_request_id IS NULL OR p_target_mandate_id IS NULL
