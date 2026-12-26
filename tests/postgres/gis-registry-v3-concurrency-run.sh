@@ -347,11 +347,8 @@ echo "PASS: two-session distinct-request revoke race (one revoked; one conflict;
 
 
 
-# Cross-subject target mandate revoke-vs-grant is deliberately NOT asserted here.
-# The isolated definer RLS policy currently cannot see another subject's mandate;
-# a queued grant therefore fails before it can prove the target-revocation race.
-# Keep this acceptance blocked until the exact-target authorization primitive exists.
-echo "BLOCKED: cross-subject target mandate revoke-vs-grant (RLS exact-target lookup unresolved)"
+# Cross-subject exact-target authorization is covered by the dedicated lifecycle test
+# appended below; the legacy blocker marker is intentionally retired.
 
 # Archive wins the dataset-row lock; a queued grant must re-check archived state.
 cat >"$tmp/archive-before-grant-a.sql" <<'SQL'
