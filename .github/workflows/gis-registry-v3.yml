@@ -1,0 +1,92 @@
+name: GIS Registry V3 isolated acceptance
+
+on:
+  pull_request:
+    branches:
+      - integration/ayn-office-independent-20261220
+    paths:
+      - 'database/postgres/proposals/gis_registry_v3_*.sql'
+      - 'database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql'
+      - 'tests/unit/gis-registry-v3-contract.test.ts'
+      - '.github/workflows/gis-registry-v3.yml'
+  push:
+    branches:
+      - feat/gis-registry-v3-implementation-20261226
+    paths:
+      - 'database/postgres/proposals/gis_registry_v3_*.sql'
+      - 'database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql'
+      - 'tests/unit/gis-registry-v3-contract.test.ts'
+      - '.github/workflows/gis-registry-v3.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gis-registry-v3-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vitest run tests/unit/gis-registry-v3-contract.test.ts
+
+  postgres-17-12-clean-install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_DB: ayn_gis_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ayn_gis_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGDATABASE: ayn_gis_test
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Apply only synthetic IAM prerequisites and V3 proposal files
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in \
+            database/postgres/0001_iam_foundation.sql \
+            database/postgres/0003_iam_lifecycle.sql \
+            database/postgres/0004_pora_events.sql \
+            database/postgres/0005_agenda.sql \
+            database/postgres/0009_staging_iam_agenda_role.sql \
+            database/postgres/0011_staging_delegation_role.sql \
+            database/postgres/0022_staging_request_scope.sql \
+            database/postgres/proposals/gis_registry_v3_schema.sql \
+            database/postgres/proposals/gis_registry_v3_commands.sql \
+            database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql
+          do
+            echo "Applying isolated fixture: $file"
+            psql -v ON_ERROR_STOP=1 -f "$file"
+          done
+          psql -v ON_ERROR_STOP=1 -c "SELECT version();"
