@@ -142,28 +142,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION gis_assert_registry_actor(
-  target_workspace text,
-  target_mandate text,
-  target_subject text
-) RETURNS void
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog, ayn_office, pg_temp
-AS $$
-DECLARE actor record;
-BEGIN
-  SELECT a.* INTO actor FROM ayn_office.staging_actor(true) a
-  WHERE a.workspace_id=target_workspace
-    AND a.id=target_mandate
-    AND a.subject=target_subject
-    AND a.role IN ('owner','assistant')
-    AND a.event_id IS NULL AND a.division_id IS NULL;
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'GIS registry actor invalid' USING ERRCODE='42501';
-  END IF;
-END;
-$$;
+
 
 CREATE FUNCTION gis_registry_insert_guard()
 RETURNS trigger
@@ -255,7 +234,6 @@ REVOKE ALL ON gis_datasets, gis_dataset_versions, gis_dataset_decisions,
 -- helpers private: direct application EXECUTE would expose an arbitrary
 -- mandate/workspace existence check and row-lock primitive.
 REVOKE ALL ON FUNCTION gis_assert_mandate_workspace(text,text,text),
-  gis_assert_registry_actor(text,text,text),
   gis_registry_insert_guard(),gis_reject_history_mutation()
   FROM PUBLIC, ayn_staging_iam_agenda;
 
