@@ -147,7 +147,7 @@ SELECT * FROM ayn_office.gis_decide_dataset_version(
  'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee51',
  'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee52','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee69',
  'approved_for_uat','race_a_approval_first',
- current_setting('ayn.gis_approval_race_evidence')::jsonb
+ '{"license":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee61","permission":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee62","attribution":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee63","checksum":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee64","crs":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee65","topology":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee66","feature_codes":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee67","source_metadata":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee68"}'::jsonb
 );
 \echo APPROVAL_TX_HELD
 SELECT pg_sleep(2);
@@ -223,7 +223,7 @@ SELECT * FROM ayn_office.gis_decide_dataset_version(
  'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee51',
  'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee52','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee70',
  'approved_for_uat','race_a_ingestion_first',
- current_setting('ayn.gis_approval_race_evidence')::jsonb
+ '{"license":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee61","permission":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee62","attribution":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee63","checksum":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee64","crs":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee65","topology":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee66","feature_codes":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee67","source_metadata":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee68"}'::jsonb
 );
 COMMIT;
 SQL
