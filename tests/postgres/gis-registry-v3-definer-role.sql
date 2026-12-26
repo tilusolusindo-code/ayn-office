@@ -10,6 +10,8 @@ CREATE ROLE ayn_gis_target_lookup_definer
 GRANT USAGE ON SCHEMA ayn_office TO ayn_gis_registry_definer;
 GRANT SELECT ON ayn_office.sessions TO ayn_gis_registry_definer;
 GRANT SELECT ON ayn_office.mandates TO ayn_gis_registry_definer;
+GRANT SELECT ON ayn_office.active_mandates, ayn_office.access_delegation_rules
+  TO ayn_gis_registry_definer;
 GRANT UPDATE (id) ON ayn_office.mandates TO ayn_gis_registry_definer;
 GRANT EXECUTE ON FUNCTION ayn_office.epoch_seconds(),
   ayn_office.verified_staging_subject(),
@@ -24,6 +26,8 @@ TO ayn_gis_target_lookup_definer;
 GRANT SELECT ON ayn_office.sessions, ayn_office.mandates,
   ayn_office.access_delegation_rules
 TO ayn_gis_target_lookup_definer;
+GRANT SELECT ON ayn_office.active_mandates
+  TO ayn_gis_target_lookup_definer;
 GRANT UPDATE (id) ON ayn_office.mandates TO ayn_gis_target_lookup_definer;
 CREATE POLICY gis_target_lookup_session_read ON ayn_office.sessions
   FOR SELECT TO ayn_gis_target_lookup_definer
