@@ -99,9 +99,10 @@ it('executes GIS registry and scope proposals through the staging role with repl
       "INSERT INTO ayn_office.identities(subject,email,created_at) VALUES ('owner','owner@example.invalid',"+now+"),('assistant','assistant@example.invalid',"+now+"),('assistant-active','assistant-active@example.invalid',"+now+"),('cross-target','cross-target@example.invalid',"+now+");"+
       "INSERT INTO ayn_office.mandates(id,subject,workspace_id,event_id,division_id,role,parent_id,starts_at,expires_at) VALUES "+
       "('owner-mandate','owner','w',NULL,NULL,'owner',NULL,"+(now-10)+","+expiry+"),"+
+      "('cross-owner-mandate','owner','w-cross',NULL,NULL,'owner',NULL,"+(now-10)+","+expiry+"),"+
       "('assistant-mandate','assistant','w',NULL,NULL,'assistant','owner-mandate',"+(now-10)+","+(expiry-100)+"),"+
       "('assistant-active-mandate','assistant-active','w',NULL,NULL,'assistant','owner-mandate',"+(now-10)+","+(expiry-100)+"),"+
-      "('cross-workspace-mandate','cross-target','w-cross',NULL,NULL,'assistant',NULL,"+(now-10)+","+(expiry-100)+");"+
+      "('cross-workspace-mandate','cross-target','w-cross',NULL,NULL,'assistant','cross-owner-mandate',"+(now-10)+","+(expiry-100)+");"+
       "INSERT INTO ayn_office.sessions(id_hash,subject,started_at,expires_at) VALUES ('"+tokenHash+"','owner',"+(now-10)+","+expiry+");"+
       "SET ROLE ayn_staging_iam_agenda;"
     )
