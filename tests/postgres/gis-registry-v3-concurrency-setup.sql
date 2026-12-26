@@ -5,6 +5,8 @@ INSERT INTO ayn_office.workspaces(id,name)
 VALUES ('gis-concurrency-workspace','GIS concurrency fixture');
 INSERT INTO ayn_office.identities(subject,email,created_at)
 VALUES ('gis-concurrency-owner','gis-concurrency-owner@example.invalid',ayn_office.epoch_seconds());
+INSERT INTO ayn_office.identities(subject,email,created_at)
+VALUES ('gis-concurrency-target','gis-concurrency-target@example.invalid',ayn_office.epoch_seconds());
 INSERT INTO ayn_office.mandates(
   id,subject,workspace_id,event_id,division_id,role,parent_id,starts_at,expires_at
 ) VALUES (
@@ -24,8 +26,6 @@ SELECT set_config('ayn.subject','gis-concurrency-owner',true);
 SELECT set_config('ayn.session_token',repeat('a',64),true);
 SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
 -- Synthetic target mandate for target-revocation race coverage.
-INSERT INTO ayn_office.identities(subject,email,created_at)
-VALUES ('gis-concurrency-target','gis-concurrency-target@example.invalid',ayn_office.epoch_seconds());
 INSERT INTO ayn_office.mandates(
   id,subject,workspace_id,event_id,division_id,role,parent_id,starts_at,expires_at
 ) VALUES (
