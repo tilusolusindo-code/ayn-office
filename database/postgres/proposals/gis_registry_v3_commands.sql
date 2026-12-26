@@ -527,6 +527,7 @@ DECLARE
   actor record;
   current_mandate record;
   child_mandate record;
+  has_child boolean:=false;
   current_id text;
   initial_target_subject text;
   initial_target_role text;
@@ -534,7 +535,6 @@ DECLARE
   chain_ids text[]:=ARRAY[]::text[];
   depth integer:=0;
   target_found boolean;
-  expected_scope text;
 BEGIN
   IF p_workspace_id IS NULL OR length(btrim(p_workspace_id))=0
      OR p_target_mandate_id IS NULL OR length(btrim(p_target_mandate_id))=0 THEN
@@ -588,7 +588,7 @@ BEGIN
       RAISE EXCEPTION 'GIS target mandate unavailable' USING ERRCODE='42501';
     END IF;
 
-    IF child_mandate.id IS NOT NULL THEN
+    IF has_child THEN
       IF child_mandate.expires_at>current_mandate.expires_at
          OR (current_mandate.event_id IS NOT NULL
              AND child_mandate.event_id IS DISTINCT FROM current_mandate.event_id)
@@ -631,6 +631,7 @@ BEGIN
     END IF;
 
     child_mandate:=current_mandate;
+    has_child:=true;
     current_id:=current_mandate.parent_id;
   END LOOP;
 
