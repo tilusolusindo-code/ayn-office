@@ -506,6 +506,145 @@ BEGIN
 END;
 $$;
 
+-- Exact-target lookup runs under a separate non-login owner with a narrowly
+-- scoped RLS policy. It never exposes a workspace-wide mandate listing.
+CREATE FUNCTION gis_lookup_exact_target_chain(
+  p_workspace_id text,
+  p_target_mandate_id text
+) RETURNS TABLE (
+  target_mandate_id text,
+  target_subject text,
+  target_role text,
+  parent_mandate_id text,
+  delegation_depth integer
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path=pg_catalog,ayn_office,pg_temp
+SET row_security=on
+AS $$
+DECLARE
+  actor record;
+  current_mandate record;
+  child_mandate record;
+  current_id text;
+  initial_target_subject text;
+  initial_target_role text;
+  initial_target_parent text;
+  chain_ids text[]:=ARRAY[]::text[];
+  depth integer:=0;
+  target_found boolean;
+  expected_scope text;
+BEGIN
+  IF p_workspace_id IS NULL OR length(btrim(p_workspace_id))=0
+     OR p_target_mandate_id IS NULL OR length(btrim(p_target_mandate_id))=0 THEN
+    RAISE EXCEPTION 'GIS target mandate required' USING ERRCODE='22023';
+  END IF;
+
+  -- The caller must already hold the workspace lock via
+  -- gis_require_registry_actor(); that serializes every mandate mutation.
+  SELECT a.id,a.subject,a.workspace_id,a.role,a.event_id,a.division_id
+    INTO actor
+  FROM ayn_office.staging_actor(true) a
+  WHERE a.workspace_id=p_workspace_id
+    AND a.role IN ('owner','assistant')
+    AND a.event_id IS NULL AND a.division_id IS NULL;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'GIS registry access denied' USING ERRCODE='42501';
+  END IF;
+
+  current_id:=p_target_mandate_id;
+  LOOP
+    IF current_id=ANY(chain_ids) OR depth>=16 THEN
+      RAISE EXCEPTION 'GIS target delegation chain invalid' USING ERRCODE='42501';
+    END IF;
+    chain_ids:=array_append(chain_ids,current_id);
+    depth:=depth+1;
+
+    -- One exact ID is exposed to the target-lookup RLS policy at a time.
+    PERFORM set_config('ayn.gis_target_mandate_id',current_id,true);
+    PERFORM set_config('ayn.gis_target_workspace_id',p_workspace_id,true);
+    PERFORM set_config('ayn.gis_target_lookup','1',true);
+    SELECT m.id,m.subject,m.workspace_id,m.event_id,m.division_id,m.role,
+           m.parent_id,m.starts_at,m.expires_at,m.revoked_at
+      INTO current_mandate
+    FROM ayn_office.mandates m
+    WHERE m.id=current_id AND m.workspace_id=p_workspace_id
+    FOR UPDATE;
+    target_found:=FOUND;
+    IF depth=1 AND target_found THEN
+      initial_target_subject:=current_mandate.subject;
+      initial_target_role:=current_mandate.role;
+      initial_target_parent:=current_mandate.parent_id;
+    END IF;
+    PERFORM set_config('ayn.gis_target_mandate_id','',true);
+    PERFORM set_config('ayn.gis_target_workspace_id','',true);
+    PERFORM set_config('ayn.gis_target_lookup','',true);
+
+    IF NOT target_found
+       OR current_mandate.revoked_at IS NOT NULL
+       OR current_mandate.starts_at>ayn_office.epoch_seconds()
+       OR current_mandate.expires_at<=ayn_office.epoch_seconds() THEN
+      RAISE EXCEPTION 'GIS target mandate unavailable' USING ERRCODE='42501';
+    END IF;
+
+    IF child_mandate.id IS NOT NULL THEN
+      expected_scope:=CASE
+        WHEN child_mandate.division_id IS NOT NULL THEN 'division'
+        WHEN child_mandate.event_id IS NOT NULL THEN 'event'
+        ELSE 'workspace'
+      END;
+      IF child_mandate.starts_at<current_mandate.starts_at
+         OR child_mandate.expires_at>current_mandate.expires_at
+         OR (current_mandate.event_id IS NOT NULL
+             AND child_mandate.event_id IS DISTINCT FROM current_mandate.event_id)
+         OR (current_mandate.division_id IS NOT NULL
+             AND child_mandate.division_id IS DISTINCT FROM current_mandate.division_id)
+         OR NOT EXISTS (
+           SELECT 1 FROM ayn_office.access_delegation_rules r
+           WHERE r.parent_role=current_mandate.role
+             AND r.child_role=child_mandate.role
+             AND r.scope_kind=expected_scope
+         ) THEN
+        RAISE EXCEPTION 'GIS target delegation chain inactive' USING ERRCODE='42501';
+      END IF;
+    END IF;
+
+    IF current_mandate.parent_id IS NULL THEN
+      IF current_mandate.role<>'owner'
+         OR current_mandate.event_id IS NOT NULL
+         OR current_mandate.division_id IS NOT NULL THEN
+        RAISE EXCEPTION 'GIS target delegation root invalid' USING ERRCODE='42501';
+      END IF;
+      EXIT;
+    END IF;
+
+    child_mandate:=current_mandate;
+    current_id:=current_mandate.parent_id;
+  END LOOP;
+
+  -- Revalidate the selected actor after the entire target chain is locked.
+  IF NOT EXISTS (
+    SELECT 1 FROM ayn_office.staging_actor(true) a
+    WHERE a.id=actor.id AND a.subject=actor.subject
+      AND a.workspace_id=p_workspace_id
+      AND a.role IN ('owner','assistant')
+      AND a.event_id IS NULL AND a.division_id IS NULL
+  ) THEN
+    RAISE EXCEPTION 'GIS registry access denied' USING ERRCODE='42501';
+  END IF;
+
+  target_mandate_id:=p_target_mandate_id;
+  target_subject:=initial_target_subject;
+  target_role:=initial_target_role;
+  parent_mandate_id:=initial_target_parent;
+  delegation_depth:=depth-1;
+  RETURN NEXT;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION gis_lookup_exact_target_chain(text,text) FROM PUBLIC;
+
 CREATE FUNCTION gis_require_registry_actor_pair(
   p_workspace_id text,
   p_target_mandate_id text
@@ -514,14 +653,8 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path=pg_catalog,ayn_office,pg_temp
 AS $$
-DECLARE candidate record; locked_count integer;
+DECLARE candidate record; target record;
 BEGIN
-  IF p_target_mandate_id IS NULL OR length(btrim(p_target_mandate_id))=0 THEN
-    RAISE EXCEPTION 'GIS target mandate required' USING ERRCODE='22023';
-  END IF;
-
-  -- Caller has already acquired the workspace lock through
-  -- gis_require_registry_actor(). Lock actor and target in stable ID order.
   SELECT a.id,a.subject INTO candidate
   FROM ayn_office.staging_actor(true) a
   WHERE a.workspace_id=p_workspace_id
@@ -529,25 +662,16 @@ BEGIN
     AND a.event_id IS NULL AND a.division_id IS NULL;
   IF NOT FOUND THEN RAISE EXCEPTION 'GIS registry access denied' USING ERRCODE='42501'; END IF;
 
-  PERFORM m.id
-  FROM ayn_office.mandates m
-  WHERE m.workspace_id=p_workspace_id
-    AND m.id IN (candidate.id,p_target_mandate_id)
-  ORDER BY m.id
-  FOR UPDATE;
-
-  SELECT count(*) INTO locked_count
-  FROM ayn_office.mandates m
-  WHERE m.workspace_id=p_workspace_id
-    AND m.id IN (candidate.id,p_target_mandate_id);
-  IF locked_count <> (CASE WHEN candidate.id=p_target_mandate_id THEN 1 ELSE 2 END) THEN
+  -- This private primitive exposes/locks the exact target and its delegation
+  -- ancestry under a dedicated RLS policy, never through the GIS definer role.
+  SELECT * INTO target
+  FROM ayn_office.gis_lookup_exact_target_chain(p_workspace_id,p_target_mandate_id);
+  IF NOT FOUND THEN
     RAISE EXCEPTION 'GIS target mandate unavailable' USING ERRCODE='42501';
   END IF;
 
-  -- Revalidate the actor only after both mandate locks are held.
   IF NOT EXISTS (
     SELECT 1 FROM ayn_office.staging_actor(true) a
-    JOIN ayn_office.mandates m ON m.id=a.id AND m.workspace_id=a.workspace_id
     WHERE a.id=candidate.id AND a.subject=candidate.subject
       AND a.workspace_id=p_workspace_id
       AND a.role IN ('owner','assistant')
