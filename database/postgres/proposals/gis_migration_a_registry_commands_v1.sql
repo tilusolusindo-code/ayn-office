@@ -500,7 +500,7 @@ REVOKE ALL ON FUNCTION gis_lock_command_request(text,uuid), gis_require_registry
 FROM PUBLIC;
 
 GRANT EXECUTE ON FUNCTION gis_create_dataset(text,uuid,text,text,text,text,text,text,text),
-  gis_submit_dataset_version(text,uuid,uuid,uuid,text,date,text,text,text,text,text,timestamptz,text,text,text,text,text[],text,date,date,date,text,text,integer,text,text,text,text,text,text,integer,text,text),
+  gis_submit_dataset_version(text,uuid,uuid,uuid,text,date,text,text,text,text,text,timestamptz,text,text,text,text,text[],text[],text,date,date,date,text,text,integer,text,text,text,text,text,text,integer,text,text),
   gis_decide_dataset_version(text,uuid,uuid,uuid,text,text,jsonb),
   gis_archive_dataset(text,uuid,uuid,text)
 TO ayn_staging_iam_agenda;
