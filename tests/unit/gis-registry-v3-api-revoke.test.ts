@@ -50,15 +50,16 @@ it('revokes a delegated mandate through the authenticated PostgreSQL Worker API 
     )
     const env={APP_MODE:'development',ACCESS_TEAM_DOMAIN:'fixture.cloudflareaccess.com',ACCESS_AUDIENCE:'a'.repeat(64)}
     const headers={'Cf-Access-Jwt-Assertion':owner.subject,Cookie:sessionCookie+'='+cookie,Origin:'http://localhost'}
+    await pg.exec('BEGIN')
     await pg.exec(`
-      SET ROLE ayn_staging_iam_agenda;
+      SET LOCAL ROLE ayn_gis_registry_definer;
       SELECT set_config('ayn.subject','gis-api-owner',true);
       SELECT set_config('ayn.session_token',${"'"+"7".repeat(64)+"'"},true);
       SELECT set_config('ayn.mandate','gis-api-root',true);
     `)
     expect((await pg.query("SELECT mandate_id,actor_subject FROM ayn_office.gis_require_registry_actor_pair('gis-api-workspace','gis-api-child')")).rows)
       .toEqual([{mandate_id:'gis-api-root',actor_subject:'gis-api-owner'}])
-    await pg.exec('RESET ROLE')
+    await pg.exec('ROLLBACK')
 
     const response=await router.request(
       '/api/v1/access/delegation/gis-api-root/mandates/gis-api-child',
@@ -70,15 +71,16 @@ it('revokes a delegated mandate through the authenticated PostgreSQL Worker API 
     await pg.exec('RESET ROLE')
     expect((await pg.query("SELECT id FROM ayn_office.active_mandates WHERE id='gis-api-child'")).rows).toEqual([])
 
+    await pg.exec('BEGIN')
     await pg.exec(`
-      SET ROLE ayn_staging_iam_agenda;
+      SET LOCAL ROLE ayn_gis_registry_definer;
       SELECT set_config('ayn.subject','gis-api-owner',true);
       SELECT set_config('ayn.session_token',${"'"+"7".repeat(64)+"'"},true);
       SELECT set_config('ayn.mandate','gis-api-root',true);
     `)
     await expect(pg.query("SELECT * FROM ayn_office.gis_require_registry_actor_pair('gis-api-workspace','gis-api-child')"))
       .rejects.toThrow(/GIS target mandate unavailable|GIS target delegation chain inactive/)
-    await pg.exec('RESET ROLE')
+    await pg.exec('ROLLBACK')
     expect((await pg.query("SELECT revoked_at IS NOT NULL AS revoked FROM ayn_office.mandates WHERE id='gis-api-child'")).rows)
       .toEqual([{revoked:true}])
     expect((await pg.query("SELECT action,actor_subject,target_id FROM ayn_office.access_audit WHERE action='mandate.revoked'")).rows)
