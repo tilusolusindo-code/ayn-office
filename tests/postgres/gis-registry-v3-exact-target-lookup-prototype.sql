@@ -70,6 +70,7 @@ AS $$
 DECLARE
   actor record;
   target record;
+  target_found boolean := false;
 BEGIN
   -- Authenticate and authorize the caller before setting any cross-subject context.
   SELECT a.id,a.subject,a.workspace_id,a.role,a.event_id,a.division_id
@@ -97,12 +98,13 @@ BEGIN
   WHERE m.id=p_target_mandate_id
     AND m.workspace_id=p_workspace_id
   FOR UPDATE;
+  target_found := FOUND;
 
   PERFORM set_config('ayn.gis_target_mandate_id','',true);
   PERFORM set_config('ayn.gis_target_workspace_id','',true);
   PERFORM set_config('ayn.gis_target_lookup','',true);
 
-  IF NOT FOUND THEN
+  IF NOT target_found THEN
     RAISE EXCEPTION 'GIS target mandate unavailable' USING ERRCODE='42501';
   END IF;
 
