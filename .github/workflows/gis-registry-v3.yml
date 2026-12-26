@@ -10,6 +10,7 @@ on:
       - 'database/postgres/proposals/gis_registry_v3_*.sql'
       - 'database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql'
       - 'tests/unit/gis-registry-v3-contract.test.ts'
+      - 'tests/unit/gis-registry-v3-api-revoke.test.ts'
       - 'tests/postgres/gis-registry-v3-acl-smoke.sql'
       - 'tests/postgres/gis-registry-v3-definer-role.sql'
       - 'tests/postgres/gis-registry-v3-positive-session.sql'
@@ -25,6 +26,7 @@ on:
       - 'database/postgres/proposals/gis_registry_v3_*.sql'
       - 'database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql'
       - 'tests/unit/gis-registry-v3-contract.test.ts'
+      - 'tests/unit/gis-registry-v3-api-revoke.test.ts'
       - 'tests/postgres/gis-registry-v3-acl-smoke.sql'
       - 'tests/postgres/gis-registry-v3-definer-role.sql'
       - 'tests/postgres/gis-registry-v3-positive-session.sql'
@@ -55,7 +57,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vitest run tests/unit/gis-registry-v3-contract.test.ts
+      - run: pnpm exec vitest run tests/unit/gis-registry-v3-contract.test.ts tests/unit/gis-registry-v3-api-revoke.test.ts
 
   postgres-17-12-clean-install:
     runs-on: ubuntu-latest

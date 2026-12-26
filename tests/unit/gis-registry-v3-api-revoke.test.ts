@@ -44,7 +44,7 @@ it('revokes a delegated mandate through the authenticated PostgreSQL Worker API 
       },
     )
     const env={APP_MODE:'development',ACCESS_TEAM_DOMAIN:'fixture.cloudflareaccess.com',ACCESS_AUDIENCE:'a'.repeat(64)}
-    const headers={'Cf-Access-Jwt-Assertion':owner.subject,Cookie:sessionCookie+'='+cookie,Origin:'https://fixture.example.invalid'}
+    const headers={'Cf-Access-Jwt-Assertion':owner.subject,Cookie:sessionCookie+'='+cookie,Origin:'http://localhost'}
     const response=await router.request(
       '/api/v1/access/delegation/gis-api-root/mandates/gis-api-child',
       {method:'DELETE',headers},
