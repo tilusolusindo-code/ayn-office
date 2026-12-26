@@ -10,17 +10,15 @@ CREATE TABLE gis_datasets (
   workspace_id text NOT NULL REFERENCES workspaces(id),
   dataset_id uuid NOT NULL,
   dataset_kind text NOT NULL CHECK (dataset_kind IN ('administrative_boundary','electoral_district_boundary')),
-  producer_name text NOT NULL CHECK (length(btrim(producer_name)) BETWEEN 1 AND 180),
-  steward_name text NOT NULL CHECK (length(btrim(steward_name)) BETWEEN 1 AND 180),
-  source_portal text NOT NULL CHECK (length(btrim(source_portal)) BETWEEN 1 AND 180),
-  source_item_id text NOT NULL CHECK (length(btrim(source_item_id)) BETWEEN 1 AND 240),
+  publisher text NOT NULL CHECK (publisher IN ('BIG','KPU','other_reviewed')),
   jurisdiction_code text NOT NULL CHECK (jurisdiction_code = 'ID-JK'),
   title text NOT NULL CHECK (length(btrim(title)) BETWEEN 1 AND 180),
   source_url text NOT NULL CHECK (source_url ~ '^https://'),
   created_by_mandate_id text NOT NULL REFERENCES mandates(id),
   created_at timestamptz NOT NULL DEFAULT statement_timestamp(),
   PRIMARY KEY (workspace_id,dataset_id),
-  CHECK (dataset_kind IN ('administrative_boundary','electoral_district_boundary'))
+  CHECK ((dataset_kind='administrative_boundary' AND publisher='BIG')
+      OR (dataset_kind='electoral_district_boundary' AND publisher='KPU'))
 );
 
 -- Version facts are immutable. Lifecycle state is derived from the append-only
@@ -31,18 +29,6 @@ CREATE TABLE gis_dataset_versions (
   version_id uuid NOT NULL,
   source_release text NOT NULL CHECK (length(btrim(source_release)) BETWEEN 1 AND 120),
   source_published_at date,
-  source_artifact_url text NOT NULL CHECK (source_artifact_url ~ '^https://'),
-  source_metadata_url text NOT NULL CHECK (source_metadata_url ~ '^https://'),
-  source_item_id_snapshot text NOT NULL CHECK (length(btrim(source_item_id_snapshot)) BETWEEN 1 AND 240),
-  producer_name_snapshot text NOT NULL CHECK (length(btrim(producer_name_snapshot)) BETWEEN 1 AND 180),
-  steward_name_snapshot text NOT NULL CHECK (length(btrim(steward_name_snapshot)) BETWEEN 1 AND 180),
-  retrieved_at timestamptz NOT NULL,
-  license_identifier text NOT NULL CHECK (length(btrim(license_identifier)) BETWEEN 1 AND 180),
-  license_url text NOT NULL CHECK (license_url ~ '^https://'),
-  reuse_status text NOT NULL CHECK (reuse_status IN ('unknown','permission_requested','permitted','restricted','prohibited')),
-  permitted_operations text[] NOT NULL CHECK (permitted_operations <@ ARRAY['view_service','query_service','download','store_copy','transform','redistribute','commercial_use']::text[]),
-  intended_operations text[] NOT NULL CHECK (cardinality(intended_operations)>0 AND intended_operations <@ ARRAY['view_service','query_service','download','store_copy','transform','redistribute','commercial_use']::text[]),
-  attribution_text text NOT NULL CHECK (length(btrim(attribution_text)) BETWEEN 1 AND 1000),
   valid_from date NOT NULL,
   valid_until date,
   crs text NOT NULL CHECK (length(btrim(crs)) BETWEEN 1 AND 80),
@@ -65,23 +51,6 @@ CREATE TABLE gis_dataset_versions (
       OR (election_year BETWEEN 1950 AND 2100 AND electoral_level IS NOT NULL))
 );
 
--- Evidence records are immutable and bound to a single dataset version.
-CREATE TABLE gis_dataset_version_evidence (
-  workspace_id text NOT NULL,
-  dataset_id uuid NOT NULL,
-  version_id uuid NOT NULL,
-  evidence_id text NOT NULL CHECK (length(btrim(evidence_id)) BETWEEN 1 AND 180),
-  evidence_kind text NOT NULL CHECK (evidence_kind IN ('license','attribution','checksum','crs','topology','feature_codes')),
-  evidence_uri text NOT NULL CHECK (evidence_uri ~ '^https://' OR evidence_uri ~ '^urn:'),
-  evidence_sha256 text CHECK (evidence_sha256 IS NULL OR evidence_sha256 ~ '^[0-9a-f]{64}$'),
-  captured_at timestamptz NOT NULL,
-  captured_by_mandate_id text NOT NULL REFERENCES mandates(id),
-  notes text CHECK (notes IS NULL OR length(notes) <= 1000),
-  PRIMARY KEY (workspace_id,dataset_id,version_id,evidence_id),
-  FOREIGN KEY (workspace_id,dataset_id,version_id)
-    REFERENCES gis_dataset_versions(workspace_id,dataset_id,version_id)
-);
-
 -- Decisions are append-only. Approval evidence is mandatory for UAT approval.
 CREATE TABLE gis_dataset_decisions (
   workspace_id text NOT NULL,
@@ -95,7 +64,7 @@ CREATE TABLE gis_dataset_decisions (
   actor_mandate_id text NOT NULL REFERENCES mandates(id),
   actor_subject text NOT NULL REFERENCES identities(subject),
   reason_code text NOT NULL CHECK (length(btrim(reason_code)) BETWEEN 1 AND 80),
-  evidence_refs jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(evidence_refs)='object'),
+  evidence_refs jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(evidence_refs)='array'),
   occurred_at timestamptz NOT NULL DEFAULT statement_timestamp(),
   PRIMARY KEY (workspace_id,decision_id),
   UNIQUE (workspace_id,request_id),
@@ -195,12 +164,6 @@ BEGIN
       WHERE a.workspace_id=NEW.workspace_id AND a.id=NEW.created_by_mandate_id
         AND a.role IN ('owner','assistant') AND a.event_id IS NULL AND a.division_id IS NULL)
       INTO actor_found;
-  ELSIF TG_TABLE_NAME='gis_dataset_version_evidence' THEN
-    PERFORM ayn_office.gis_assert_mandate_workspace(NEW.workspace_id,NEW.captured_by_mandate_id);
-    SELECT EXISTS (SELECT 1 FROM ayn_office.staging_actor(true) a
-      WHERE a.workspace_id=NEW.workspace_id AND a.id=NEW.captured_by_mandate_id
-        AND a.role IN ('owner','assistant') AND a.event_id IS NULL AND a.division_id IS NULL)
-      INTO actor_found;
   ELSIF TG_TABLE_NAME='gis_dataset_decisions' THEN
     PERFORM ayn_office.gis_assert_mandate_workspace(NEW.workspace_id,NEW.actor_mandate_id,NEW.actor_subject);
     SELECT EXISTS (SELECT 1 FROM ayn_office.staging_actor(true) a
@@ -233,9 +196,6 @@ FOR EACH ROW EXECUTE FUNCTION gis_registry_insert_guard();
 CREATE TRIGGER gis_dataset_decisions_insert_guard
 BEFORE INSERT ON gis_dataset_decisions
 FOR EACH ROW EXECUTE FUNCTION gis_registry_insert_guard();
-CREATE TRIGGER gis_dataset_evidence_insert_guard
-BEFORE INSERT ON gis_dataset_version_evidence
-FOR EACH ROW EXECUTE FUNCTION gis_registry_insert_guard();
 CREATE TRIGGER gis_scope_events_insert_guard
 BEFORE INSERT ON gis_mandate_dataset_scope_events
 FOR EACH ROW EXECUTE FUNCTION gis_registry_insert_guard();
@@ -253,9 +213,6 @@ $$;
 CREATE TRIGGER gis_dataset_versions_immutable
 BEFORE UPDATE OR DELETE ON gis_dataset_versions
 FOR EACH ROW EXECUTE FUNCTION gis_reject_history_mutation();
-CREATE TRIGGER gis_dataset_evidence_immutable
-BEFORE UPDATE OR DELETE ON gis_dataset_version_evidence
-FOR EACH ROW EXECUTE FUNCTION gis_reject_history_mutation();
 CREATE TRIGGER gis_dataset_decisions_immutable
 BEFORE UPDATE OR DELETE ON gis_dataset_decisions
 FOR EACH ROW EXECUTE FUNCTION gis_reject_history_mutation();
@@ -269,11 +226,10 @@ FOR EACH ROW EXECUTE FUNCTION gis_reject_history_mutation();
 ALTER TABLE gis_datasets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE gis_dataset_versions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE gis_dataset_decisions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE gis_dataset_version_evidence ENABLE ROW LEVEL SECURITY;
 ALTER TABLE gis_mandate_dataset_scope_events ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON gis_datasets, gis_dataset_versions, gis_dataset_decisions,
-  gis_mandate_dataset_scope_events, gis_dataset_version_evidence FROM PUBLIC;
+  gis_mandate_dataset_scope_events FROM PUBLIC;
 -- Trigger execution runs as the trigger function owner. Keep the assertion
 -- helpers private: direct application EXECUTE would expose an arbitrary
 -- mandate/workspace existence check and row-lock primitive.
@@ -282,7 +238,7 @@ REVOKE ALL ON FUNCTION gis_assert_mandate_workspace(text,text,text),
   FROM PUBLIC, ayn_staging_iam_agenda;
 
 GRANT SELECT ON gis_datasets, gis_dataset_versions, gis_dataset_decisions,
-  gis_mandate_dataset_scope_events, gis_dataset_version_evidence TO ayn_staging_iam_agenda;
+  gis_mandate_dataset_scope_events TO ayn_staging_iam_agenda;
 
 CREATE POLICY gis_dataset_read ON gis_datasets FOR SELECT TO ayn_staging_iam_agenda
 USING (EXISTS (
@@ -294,12 +250,6 @@ CREATE POLICY gis_dataset_version_read ON gis_dataset_versions FOR SELECT TO ayn
 USING (EXISTS (
   SELECT 1 FROM ayn_office.staging_actor(true) a
   WHERE a.workspace_id=gis_dataset_versions.workspace_id
-    AND a.role IN ('owner','assistant') AND a.event_id IS NULL AND a.division_id IS NULL
-));
-CREATE POLICY gis_dataset_evidence_read ON gis_dataset_version_evidence FOR SELECT TO ayn_staging_iam_agenda
-USING (EXISTS (
-  SELECT 1 FROM ayn_office.staging_actor(true) a
-  WHERE a.workspace_id=gis_dataset_version_evidence.workspace_id
     AND a.role IN ('owner','assistant') AND a.event_id IS NULL AND a.division_id IS NULL
 ));
 CREATE POLICY gis_dataset_decision_read ON gis_dataset_decisions FOR SELECT TO ayn_staging_iam_agenda
