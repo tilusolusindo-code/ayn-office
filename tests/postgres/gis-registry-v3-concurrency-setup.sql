@@ -268,6 +268,142 @@ BEGIN
   -- Evidence IDs are persisted in this fixture; independent sessions pass them explicitly.
 END;
 $approval_race_fixture$;
+
+-- Dedicated Worker HTTP fixtures. All records and geometry remain synthetic.
+DO $worker_geometry_fixture$
+DECLARE
+  ds constant uuid:='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee91';
+  ver constant uuid:='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee92';
+  empty_ver constant uuid:='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee94';
+  refs jsonb:='{}'::jsonb;
+  kind text;
+  result_text text;
+  payload constant text:='{"features":[{"geometry":{"coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]],"type":"Polygon"},"id":"worker-fixture","properties":{},"type":"Feature"}],"type":"FeatureCollection"}';
+BEGIN
+  SELECT result INTO result_text FROM ayn_office.gis_create_dataset(
+    'gis-concurrency-workspace',ds,'administrative_boundary',
+    'Synthetic worker producer','Synthetic worker steward','Synthetic worker portal',
+    'worker-http-source','Worker HTTP dataset','https://example.invalid/worker-http'
+  );
+  IF result_text<>'created' THEN RAISE EXCEPTION 'worker fixture create failed: %',result_text; END IF;
+
+  SELECT result INTO result_text FROM ayn_office.gis_submit_dataset_version(
+    'gis-concurrency-workspace',ds,ver,'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea1',
+    'worker-release-1',DATE '2026-01-01',
+    'https://example.invalid/worker.geojson','https://example.invalid/worker-metadata.json',
+    'worker-http-source','Synthetic worker producer','Synthetic worker steward','Synthetic worker portal',
+    statement_timestamp(),statement_timestamp(),'Synthetic permission record','https://example.invalid/license',
+    'permission_granted',ARRAY['view_service']::text[],ARRAY['view_service']::text[],
+    'Synthetic worker attribution',DATE '2026-01-01',NULL,'EPSG:4326','GeoJSON',1,
+    repeat('a',64),NULL,NULL,NULL,'worker_http_submission'
+  );
+  IF result_text<>'submitted' THEN RAISE EXCEPTION 'worker version submit failed: %',result_text; END IF;
+
+  FOREACH kind IN ARRAY ARRAY['license','permission','attribution','checksum','crs','topology','feature_codes','source_metadata'] LOOP
+    PERFORM * FROM ayn_office.gis_record_dataset_version_evidence(
+      'gis-concurrency-workspace',ds,ver,'worker-v1-'||kind,
+      (CASE kind
+        WHEN 'license' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea2'
+        WHEN 'permission' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea3'
+        WHEN 'attribution' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea4'
+        WHEN 'checksum' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea5'
+        WHEN 'crs' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea6'
+        WHEN 'topology' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea7'
+        WHEN 'feature_codes' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea8'
+        ELSE 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea9'
+      END)::uuid,
+      kind,
+      CASE kind WHEN 'license' THEN 'https://example.invalid/license'
+        WHEN 'source_metadata' THEN 'https://example.invalid/worker-metadata.json'
+        ELSE 'urn:synthetic:worker:'||kind END,
+      CASE kind WHEN 'checksum' THEN repeat('a',64)
+        WHEN 'permission' THEN repeat('b',64) ELSE NULL END,
+      'Synthetic Worker HTTP evidence'
+    );
+    refs:=refs||jsonb_build_object(kind,'worker-v1-'||kind);
+  END LOOP;
+
+  PERFORM ayn_office.gis_store_geometry_payload(
+    'gis-concurrency-workspace',ds,ver,
+    '{"type":"FeatureCollection","features":[{"type":"Feature","id":"worker-fixture","properties":{},"geometry":{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]]}}]}'::jsonb,
+    payload,1,5,encode(sha256(convert_to(payload,'UTF8')),'hex'),
+    octet_length(payload),'ayn-geojson-polygon-v1'
+  );
+  SELECT result INTO result_text FROM ayn_office.gis_decide_dataset_version(
+    'gis-concurrency-workspace',ds,ver,'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeaa',
+    'approved_for_uat','worker_fixture_approved',refs
+  );
+  IF result_text<>'approved_for_uat' THEN RAISE EXCEPTION 'worker v1 approval failed: %',result_text; END IF;
+
+  -- A separately approved version intentionally has no stored geometry payload.
+  refs:='{}'::jsonb;
+  SELECT result INTO result_text FROM ayn_office.gis_submit_dataset_version(
+    'gis-concurrency-workspace',ds,empty_ver,'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeab',
+    'worker-release-empty',DATE '2026-01-01',
+    'https://example.invalid/worker-empty.geojson','https://example.invalid/worker-empty-metadata.json',
+    'worker-http-source','Synthetic worker producer','Synthetic worker steward','Synthetic worker portal',
+    statement_timestamp(),statement_timestamp(),'Synthetic permission record','https://example.invalid/license',
+    'permission_granted',ARRAY['view_service']::text[],ARRAY['view_service']::text[],
+    'Synthetic worker attribution',DATE '2026-01-01',NULL,'EPSG:4326','GeoJSON',1,
+    repeat('c',64),NULL,NULL,NULL,'worker_empty_submission'
+  );
+  IF result_text<>'submitted' THEN RAISE EXCEPTION 'worker empty version submit failed: %',result_text; END IF;
+  FOREACH kind IN ARRAY ARRAY['license','permission','attribution','checksum','crs','topology','feature_codes','source_metadata'] LOOP
+    PERFORM * FROM ayn_office.gis_record_dataset_version_evidence(
+      'gis-concurrency-workspace',ds,empty_ver,'worker-empty-'||kind,
+      (CASE kind
+        WHEN 'license' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeac'
+        WHEN 'permission' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeead'
+        WHEN 'attribution' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeae'
+        WHEN 'checksum' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeaf'
+        WHEN 'crs' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea0'
+        WHEN 'topology' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea1'
+        WHEN 'feature_codes' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea2'
+        ELSE 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea3'
+      END)::uuid,
+      kind,
+      CASE kind WHEN 'license' THEN 'https://example.invalid/license'
+        WHEN 'source_metadata' THEN 'https://example.invalid/worker-empty-metadata.json'
+        ELSE 'urn:synthetic:worker-empty:'||kind END,
+      CASE kind WHEN 'checksum' THEN repeat('c',64)
+        WHEN 'permission' THEN repeat('d',64) ELSE NULL END,
+      'Synthetic Worker empty-payload evidence'
+    );
+    refs:=refs||jsonb_build_object(kind,'worker-empty-'||kind);
+  END LOOP;
+  SELECT result INTO result_text FROM ayn_office.gis_decide_dataset_version(
+    'gis-concurrency-workspace',ds,empty_ver,'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea4',
+    'approved_for_uat','worker_empty_fixture_approved',refs
+  );
+  IF result_text<>'approved_for_uat' THEN RAISE EXCEPTION 'worker empty version approval failed: %',result_text; END IF;
+
+  SELECT result INTO result_text FROM ayn_office.gis_grant_dataset_scope(
+    'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea5',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea6',
+    'gis-concurrency-target8-mandate',ds,ver,'worker_target8_grant'
+  );
+  IF result_text<>'granted' THEN RAISE EXCEPTION 'worker target8 grant failed: %',result_text; END IF;
+  SELECT result INTO result_text FROM ayn_office.gis_grant_dataset_scope(
+    'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea7',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea8',
+    'gis-concurrency-target9-mandate',ds,ver,'worker_target9_grant'
+  );
+  IF result_text<>'granted' THEN RAISE EXCEPTION 'worker target9 grant failed: %',result_text; END IF;
+  SELECT result INTO result_text FROM ayn_office.gis_grant_dataset_scope(
+    'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea9',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeaa',
+    'gis-concurrency-target10-mandate',ds,ver,'worker_target10_grant'
+  );
+  IF result_text<>'granted' THEN RAISE EXCEPTION 'worker target10 grant failed: %',result_text; END IF;
+  SELECT result INTO result_text FROM ayn_office.gis_grant_dataset_scope(
+    'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeab',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeac',
+    'gis-concurrency-target10-mandate',ds,empty_ver,'worker_target10_empty_version_grant'
+  );
+  IF result_text<>'granted' THEN RAISE EXCEPTION 'worker target10 empty-version grant failed: %',result_text; END IF;
+END;
+$worker_geometry_fixture$;
+
 RESET ROLE;
 
 COMMIT;
