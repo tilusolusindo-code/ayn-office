@@ -53,6 +53,12 @@ it('moves a person to a workspace-level role in one audited step and refuses eve
     expect(forged.rows[0]?.outcome).toBe('not_found')
     await pg.exec("SELECT set_config('ayn.session_token','" + cookie + "',false)")
 
+    // A valid session cannot substitute another person's mandate as its selected actor scope.
+    const wrongMandateScoped=scopePostgres(pg,'owner',cookie,'asst')
+    const wrongMandate=await wrongMandateScoped.query<{outcome:string}>(
+      "SELECT ayn_office.change_mandate_role('root','solo','event_lead','treasurer','wrong-mandate-id') AS outcome")
+    expect(wrongMandate.rows[0]?.outcome).toBe('not_found')
+
     // The owner sees every active descendant; an assistant still sees only direct children.
     const tree=await ownerRepo.listMandates(undefined,true,true)
     expect(tree?.entries.map(e=>e.id).sort()).toEqual(['asst','divl','lead','solo'])
@@ -141,7 +147,7 @@ it('lets the runtime role revoke a mandate: audited and notified without read ac
       .toEqual(['invitation.issued','mandate.role_changed','mandate.renewed','mandate.revoked','invitation.revoked'])
     expect((await pg.query("SELECT action,actor_subject FROM ayn_office.access_audit WHERE target_id='asst' AND action='mandate.revoked'")).rows)
       .toEqual([{action:'mandate.revoked',actor_subject:'owner'}])
-    expect((await pg.query("SELECT kind,recipient_subject FROM ayn_office.access_notifications WHERE mandate_id='asst' ORDER BY id")).rows)
+    expect((await pg.query("SELECT kind,recipient_subject FROM ayn_office.access_notifications WHERE mandate_id='asst' ORDER BY audit_id")).rows)
       .toEqual([{kind:'granted',recipient_subject:'pa'},{kind:'renewed',recipient_subject:'pa'},{kind:'revoked',recipient_subject:'pa'}])
   } finally { await pg.close() }
 })
