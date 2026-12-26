@@ -336,10 +336,18 @@ BEGIN
   END;
   IF NOT denied THEN RAISE EXCEPTION 'Expired target unexpectedly authorized'; END IF;
 
-  UPDATE ayn_office.mandates SET revoked_at=ayn_office.epoch_seconds()
-  WHERE id='gis-concurrency-chain-assistant-mandate' AND revoked_at IS NULL;
+END;
+$negative_lookup$;
 
-  denied:=false;
+-- Change the synthetic ancestor as the disposable database owner, then return
+-- to the GIS definer caller for the authorization assertion.
+RESET ROLE;
+UPDATE ayn_office.mandates SET revoked_at=ayn_office.epoch_seconds()
+WHERE id='gis-concurrency-chain-assistant-mandate' AND revoked_at IS NULL;
+SET LOCAL ROLE ayn_gis_registry_definer;
+DO $revoked_ancestor_lookup$
+DECLARE denied boolean:=false;
+BEGIN
   BEGIN
     PERFORM * FROM ayn_office.gis_test_read_exact_target(
       'gis-concurrency-workspace','gis-concurrency-chain-event-lead-mandate'
@@ -348,7 +356,7 @@ BEGIN
   END;
   IF NOT denied THEN RAISE EXCEPTION 'Target with revoked intermediate ancestor unexpectedly authorized'; END IF;
 END;
-$negative_lookup$;
+$revoked_ancestor_lookup$;
 
 -- Verify all transaction-local exact-target context has been cleared.
 DO $context_cleanup$
