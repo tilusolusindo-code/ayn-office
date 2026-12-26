@@ -6,7 +6,7 @@ import postgres from 'postgres'
 const url = process.env.G09_DATABASE_URL
 if (!url) throw new Error('G09_DATABASE_URL is required')
 
-const admin = postgres(url, { max: 2, onnotice: () => {} })
+const admin = postgres(url, { max: 3, onnotice: () => {} })
 const token = 'a'.repeat(64)
 const tokenHash = createHash('sha256').update(token).digest('hex')
 const expiresAt = Math.floor(Date.now() / 1000) + 3600
@@ -37,6 +37,9 @@ async function waitForLock(observer, label) {
 async function main() {
   const first = await admin.reserve()
   const second = await admin.reserve()
+  // Observe lock waits from a third backend so the observer is never coupled
+  // to either transaction being tested.
+  const observer = await admin.reserve()
   try {
     for (const migration of migrations) {
       const source = await readFile(resolve(process.cwd(), 'database/postgres', migration), 'utf8')
@@ -93,7 +96,7 @@ async function main() {
     })
 
     // Observe PostgreSQL's lock wait directly instead of relying on a timing-only sleep.
-    await waitForLock(first, 'role-change race')
+    await waitForLock(observer, 'role-change race')
     if (secondSettled) throw new Error('Second backend completed while the first transaction retained its workspace lock')
 
     await first.unsafe('COMMIT')
@@ -120,7 +123,7 @@ async function main() {
       revokeRaceSettled = true
       return result
     })
-    await waitForLock(first, 'revoke/role-change race')
+    await waitForLock(observer, 'revoke/role-change race')
     if (revokeRaceSettled) throw new Error('Role transition completed while the API revoke transaction retained its workspace lock')
     await first.unsafe('COMMIT')
     const revokeRaceResult = await revokeRace
@@ -159,6 +162,7 @@ async function main() {
     await second.unsafe('ROLLBACK').catch(() => {})
     first.release()
     second.release()
+    observer.release()
     await admin.end()
   }
 }
