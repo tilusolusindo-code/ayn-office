@@ -1,0 +1,74 @@
+name: G09 access hardening tests
+
+on:
+  push:
+    branches:
+      - security/g09-access-hardening-review-20261226
+      - integration/g09-staging-ready-20261226
+    paths:
+      - 'database/postgres/00*.sql'
+      - 'database/postgres/005*.sql'
+      - 'apps/api/src/access/postgres-*.ts'
+      - 'apps/api/src/postgres/request-scope.ts'
+      - 'apps/api/test-support/g09-postgres-concurrency.integration.mjs'
+      - 'tests/unit/postgres-mandate-role-change.test.ts'
+      - 'tests/unit/postgres-password-staging.test.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'vitest.config.ts'
+      - '.github/workflows/g09-access-hardening.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: g09-access-hardening-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  g09-postgres-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: g09_test
+          POSTGRES_PASSWORD: g09_test
+          POSTGRES_DB: g09_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U g09_test -d g09_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      G09_DATABASE_URL: postgres://g09_test:g09_test@127.0.0.1:5432/g09_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run G09 PostgreSQL and PGlite regression tests
+        run: >-
+          pnpm exec vitest run
+          tests/unit/postgres-mandate-role-change.test.ts
+          tests/unit/postgres-password-staging.test.ts
+
+      - name: Run real PostgreSQL two-connection concurrency test
+        run: node apps/api/test-support/g09-postgres-concurrency.integration.mjs
