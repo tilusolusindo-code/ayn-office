@@ -182,6 +182,61 @@ BEGIN
     RAISE EXCEPTION 'submission unexpectedly accepted after archive';
   EXCEPTION WHEN SQLSTATE '55000' THEN NULL;
   END;
+
+  -- A returned/rejected version stays immutable; corrections use a new version_id.
+  PERFORM * FROM ayn_office.gis_create_dataset(
+    'gis-lifecycle-workspace','77777777-7777-4777-8777-777777777777',
+    'administrative_boundary','Synthetic producer','Synthetic steward','Synthetic portal',
+    'resubmit-source','Resubmission dataset','https://example.invalid/resubmit'
+  );
+
+  SELECT result INTO v_submit
+  FROM ayn_office.gis_submit_dataset_version(
+    'gis-lifecycle-workspace','77777777-7777-4777-8777-777777777777',
+    '88888888-8888-4888-8888-888888888888',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa41',
+    'synthetic-release-1',DATE '2026-01-01',
+    'https://example.invalid/resubmit-v1.geojson',
+    'https://example.invalid/resubmit-metadata.json',
+    'resubmit-source','Synthetic producer','Synthetic steward','Synthetic portal',
+    statement_timestamp(),statement_timestamp(),
+    'Synthetic permission record','https://example.invalid/license',
+    'permission_granted',ARRAY['view_service']::text[],
+    ARRAY['view_service']::text[],'Synthetic attribution',
+    DATE '2026-01-01',NULL,'EPSG:4326','GeoJSON',1,
+    repeat('d',64),NULL,NULL,NULL,'initial_resubmission_test'
+  );
+  IF v_submit<>'submitted' THEN RAISE EXCEPTION 'first resubmission fixture expected submitted'; END IF;
+
+  SELECT result INTO v_result
+  FROM ayn_office.gis_decide_dataset_version(
+    'gis-lifecycle-workspace','77777777-7777-4777-8777-777777777777',
+    '88888888-8888-4888-8888-888888888888',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa42',
+    'returned','needs_correction','{}'::jsonb
+  );
+  IF v_result<>'returned' THEN RAISE EXCEPTION 'returned decision expected returned'; END IF;
+
+  SELECT result INTO v_submit
+  FROM ayn_office.gis_submit_dataset_version(
+    'gis-lifecycle-workspace','77777777-7777-4777-8777-777777777777',
+    '99999999-9999-4999-8999-999999999999',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa43',
+    'synthetic-release-2',DATE '2026-02-01',
+    'https://example.invalid/resubmit-v2.geojson',
+    'https://example.invalid/resubmit-metadata-v2.json',
+    'resubmit-source','Synthetic producer','Synthetic steward','Synthetic portal',
+    statement_timestamp(),statement_timestamp(),
+    'Synthetic permission record','https://example.invalid/license',
+    'permission_granted',ARRAY['view_service']::text[],
+    ARRAY['view_service']::text[],'Synthetic attribution',
+    DATE '2026-02-01',NULL,'EPSG:4326','GeoJSON',1,
+    repeat('e',64),NULL,NULL,NULL,'corrected_resubmission'
+  );
+  IF v_submit<>'submitted' THEN
+    RAISE EXCEPTION 'new version after returned decision expected submitted, got %',v_submit;
+  END IF;
+
 END;
 $gis_lifecycle$;
 
