@@ -523,6 +523,7 @@ SELECT count(*) FROM ayn_office.gis_read_geometry_payload(
   'gis-concurrency-workspace',:'mandate',
   'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2'
 );
+\\echo READ_LOCK_HELD
 SELECT pg_sleep(1.5);
 COMMIT;
 SQL
@@ -553,7 +554,8 @@ SQL
 # reads with the same selected mandate must return zero rows.
 psqlx -v mandate=gis-concurrency-target4-mandate -f "$tmp/geometry-read-a.sql" >"$tmp/mandate-read-first.log" &
 a=$!
-sleep 0.2
+for _ in $(seq 1 100); do grep -Fq 'READ_LOCK_HELD' "$tmp/mandate-read-first.log" && break; sleep 0.05; done
+grep -Fq 'READ_LOCK_HELD' "$tmp/mandate-read-first.log"
 start="$(date +%s%N)"
 psqlx -v target=gis-concurrency-target4-mandate -f "$tmp/mandate-revoke.sql" >"$tmp/mandate-revoke-after-read.log" &
 b=$!
@@ -608,7 +610,8 @@ COMMIT;
 SQL
 psqlx -v mandate=gis-concurrency-target6-mandate -f "$tmp/geometry-read-a.sql" >"$tmp/scope-read-first.log" &
 a=$!
-sleep 0.2
+for _ in $(seq 1 100); do grep -Fq 'READ_LOCK_HELD' "$tmp/scope-read-first.log" && break; sleep 0.05; done
+grep -Fq 'READ_LOCK_HELD' "$tmp/scope-read-first.log"
 start="$(date +%s%N)"
 psqlx -v event=eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeb0 \
   -v request=eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeb1 \
