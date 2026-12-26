@@ -28,7 +28,7 @@ BEGIN
   IF NOT FOUND THEN RETURN 'not_found'; END IF;
 
   PERFORM 1 FROM mandates m
-  WHERE m.id IN (actor_id,target_id)
+  WHERE m.id IN (actor_id,target_id) AND m.workspace_id=locked_workspace
   ORDER BY m.id
   FOR UPDATE;
   
