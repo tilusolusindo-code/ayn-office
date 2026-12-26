@@ -510,73 +510,6 @@ api_revoke_audit_count="$(psqlx -c "SELECT count(*) FROM ayn_office.access_audit
 test "$api_revoke_audit_count" = "1"
 echo "PASS: repository API mandate revoke-vs-GIS grant race (revoke wins; queued grant rejected; no late scope event)"
 
-# Session revocation wins while a GIS command is queued behind the workspace lock.
-# This is a database-level session-state race under the application DB role only.
-# It is NOT an end-to-end test of the Worker/API revoke endpoint or its authorization
-# route. Keep that API-path acceptance separate; do not overstate this DB race.
-
-cat >"$tmp/session-revoke-a.sql" <<'SQL'
-BEGIN;
-SELECT set_config('ayn.subject','gis-concurrency-owner',true);
-SELECT set_config('ayn.session_token',repeat('a',64),true);
-SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
-SET LOCAL ROLE ayn_staging_iam_agenda;
-DO $$ BEGIN
-  PERFORM 1 FROM ayn_office.workspaces
-  WHERE id='gis-concurrency-workspace'
-  FOR UPDATE;
-  PERFORM pg_sleep(1.5);
-END $$;
-INSERT INTO ayn_office.access_audit(action,actor_subject,occurred_at)
-SELECT 'session.revoked',subject,ayn_office.epoch_seconds()
-FROM ayn_office.sessions
-WHERE id_hash=encode(sha256(convert_to(repeat('a',64),'UTF8')),'hex')
-  AND revoked_at IS NULL AND expires_at>ayn_office.epoch_seconds();
-UPDATE ayn_office.sessions SET revoked_at=ayn_office.epoch_seconds()
-WHERE id_hash=encode(sha256(convert_to(repeat('a',64),'UTF8')),'hex')
-  AND revoked_at IS NULL AND expires_at>ayn_office.epoch_seconds();
-COMMIT;
-SQL
-cat >"$tmp/session-revoke-b.sql" <<'SQL'
-BEGIN;
-SELECT set_config('ayn.subject','gis-concurrency-owner',true);
-SELECT set_config('ayn.session_token',repeat('a',64),true);
-SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
-SET LOCAL ROLE ayn_staging_iam_agenda;
-DO $$
-BEGIN
-  BEGIN
-    PERFORM * FROM ayn_office.gis_create_dataset(
-      'gis-concurrency-workspace',
-      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee71',
-      'administrative_boundary',
-      'Synthetic producer','Synthetic steward','Synthetic portal',
-      'session-revoke-race','Session revoke race','https://example.invalid/session-revoke'
-    );
-    RAISE EXCEPTION 'GIS command unexpectedly succeeded after session revocation';
-  EXCEPTION WHEN insufficient_privilege THEN
-    RAISE NOTICE 'PASS: queued GIS command rejected after session revocation';
-  END;
-END;
-$$;
-COMMIT;
-SQL
-psqlx -f "$tmp/session-revoke-a.sql" >"$tmp/session-revoke-a.log" &
-a=$!
-sleep 0.2
-psqlx -f "$tmp/session-revoke-b.sql" >"$tmp/session-revoke-b.log" 2>&1 &
-b=$!
-wait "$a"
-wait "$b"
-grep -Fq 'PASS: queued GIS command rejected after session revocation' "$tmp/session-revoke-b.log"
-session_revoked_count="$(psqlx -c "SELECT count(*) FROM ayn_office.sessions WHERE id_hash=encode(sha256(convert_to(repeat('a',64),'UTF8')),'hex') AND revoked_at IS NOT NULL")"
-test "$session_revoked_count" = "1"
-session_late_dataset_count="$(psqlx -c "SELECT count(*) FROM ayn_office.gis_datasets WHERE workspace_id='gis-concurrency-workspace' AND dataset_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee71'")"
-test "$session_late_dataset_count" = "0"
-echo "PASS: DB-level session-state revoke-vs-GIS-command race (queued command rejected; no dataset created; Worker/API endpoint not exercised)"
-
-
-
 # Geometry read/revoke races. Every pair below uses two independent psql
 # processes/connections. The read transaction deliberately remains open after
 # the authorized function returns, so its FOR SHARE lock must block revoke.
@@ -677,9 +610,9 @@ psqlx -v mandate=gis-concurrency-target6-mandate -f "$tmp/geometry-read-a.sql" >
 a=$!
 sleep 0.2
 start="$(date +%s%N)"
-psqlx -v event=eeeeeeee-eeee-4eee-8eee-eeeeeeeeeead \
-  -v request=eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeaf \
-  -v grant_event=eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeae \
+psqlx -v event=eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeb0 \
+  -v request=eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeb1 \
+  -v grant_event=eeeeeeee-eeee-4eee-8eee-eeeeeeeeeead \
   -v reason=geometry_scope_read_first -f "$tmp/scope-revoke.sql" >"$tmp/scope-revoke-after-read.log" &
 b=$!
 wait "$a"; wait "$b"
@@ -702,9 +635,9 @@ grep -Fxq '0' "$tmp/scope-read-after-revoke.log"
 echo "PASS: geometry read-vs-scope revoke (read lock first; revoke waited; next read denied)"
 
 # E: scope revoke commits first, and a separate connection cannot retrieve payload.
-psqlx -v event=eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeab \
-  -v request=eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea1 \
-  -v grant_event=eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeac \
+psqlx -v event=eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeb2 \
+  -v request=eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeb3 \
+  -v grant_event=eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeaf \
   -v reason=geometry_scope_revoke_first -f "$tmp/scope-revoke.sql" >"$tmp/scope-revoke-first.log"
 psqlx <<'SQL' >"$tmp/scope-read-after-first-revoke.log"
 BEGIN;
@@ -720,4 +653,72 @@ ROLLBACK;
 SQL
 grep -Fxq '0' "$tmp/scope-read-after-first-revoke.log"
 echo "PASS: geometry read-vs-scope revoke (revoke commit first; read denied)"
+
+
+# Session revocation wins while a GIS command is queued behind the workspace lock.
+# This is a database-level session-state race under the application DB role only.
+# It is NOT an end-to-end test of the Worker/API revoke endpoint or its authorization
+# route. Keep that API-path acceptance separate; do not overstate this DB race.
+
+cat >"$tmp/session-revoke-a.sql" <<'SQL'
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+DO $$ BEGIN
+  PERFORM 1 FROM ayn_office.workspaces
+  WHERE id='gis-concurrency-workspace'
+  FOR UPDATE;
+  PERFORM pg_sleep(1.5);
+END $$;
+INSERT INTO ayn_office.access_audit(action,actor_subject,occurred_at)
+SELECT 'session.revoked',subject,ayn_office.epoch_seconds()
+FROM ayn_office.sessions
+WHERE id_hash=encode(sha256(convert_to(repeat('a',64),'UTF8')),'hex')
+  AND revoked_at IS NULL AND expires_at>ayn_office.epoch_seconds();
+UPDATE ayn_office.sessions SET revoked_at=ayn_office.epoch_seconds()
+WHERE id_hash=encode(sha256(convert_to(repeat('a',64),'UTF8')),'hex')
+  AND revoked_at IS NULL AND expires_at>ayn_office.epoch_seconds();
+COMMIT;
+SQL
+cat >"$tmp/session-revoke-b.sql" <<'SQL'
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+DO $$
+BEGIN
+  BEGIN
+    PERFORM * FROM ayn_office.gis_create_dataset(
+      'gis-concurrency-workspace',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee71',
+      'administrative_boundary',
+      'Synthetic producer','Synthetic steward','Synthetic portal',
+      'session-revoke-race','Session revoke race','https://example.invalid/session-revoke'
+    );
+    RAISE EXCEPTION 'GIS command unexpectedly succeeded after session revocation';
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE NOTICE 'PASS: queued GIS command rejected after session revocation';
+  END;
+END;
+$$;
+COMMIT;
+SQL
+psqlx -f "$tmp/session-revoke-a.sql" >"$tmp/session-revoke-a.log" &
+a=$!
+sleep 0.2
+psqlx -f "$tmp/session-revoke-b.sql" >"$tmp/session-revoke-b.log" 2>&1 &
+b=$!
+wait "$a"
+wait "$b"
+grep -Fq 'PASS: queued GIS command rejected after session revocation' "$tmp/session-revoke-b.log"
+session_revoked_count="$(psqlx -c "SELECT count(*) FROM ayn_office.sessions WHERE id_hash=encode(sha256(convert_to(repeat('a',64),'UTF8')),'hex') AND revoked_at IS NOT NULL")"
+test "$session_revoked_count" = "1"
+session_late_dataset_count="$(psqlx -c "SELECT count(*) FROM ayn_office.gis_datasets WHERE workspace_id='gis-concurrency-workspace' AND dataset_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee71'")"
+test "$session_late_dataset_count" = "0"
+echo "PASS: DB-level session-state revoke-vs-GIS-command race (queued command rejected; no dataset created; Worker/API endpoint not exercised)"
+
+
 
