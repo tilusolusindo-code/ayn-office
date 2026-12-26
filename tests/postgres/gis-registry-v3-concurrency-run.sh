@@ -132,6 +132,84 @@ grep -Fxq 'replayed' "$tmp/submit-b.log"
 
 
 
+
+# Approval evidence negative cases: empty, malformed shape, unknown binding,
+# and actor/session not authorized for the workspace. All fail before decision insert.
+psqlx <<'SQL' >"$tmp/approval-evidence-negative.log"
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+DO $evidence_negative$
+DECLARE evidence jsonb;
+BEGIN
+  BEGIN
+    PERFORM * FROM ayn_office.gis_decide_dataset_version(
+      'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee51',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee52','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee6a',
+      'approved_for_uat','empty_evidence','{}'::jsonb
+    );
+    RAISE EXCEPTION 'Empty evidence unexpectedly accepted';
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    RAISE NOTICE 'PASS: empty approval evidence rejected';
+  END;
+  BEGIN
+    PERFORM * FROM ayn_office.gis_decide_dataset_version(
+      'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee51',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee52','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee6b',
+      'approved_for_uat','malformed_evidence','[]'::jsonb
+    );
+    RAISE EXCEPTION 'Malformed evidence unexpectedly accepted';
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    RAISE NOTICE 'PASS: malformed approval evidence rejected';
+  END;
+  BEGIN
+    PERFORM * FROM ayn_office.gis_decide_dataset_version(
+      'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee51',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee52','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee6c',
+      'approved_for_uat','unknown_evidence',
+      '{"license":"00000000-0000-4000-8000-000000000000","permission":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee62","attribution":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee63","checksum":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee64","crs":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee65","topology":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee66","feature_codes":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee67","source_metadata":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee68"}'::jsonb
+    );
+    RAISE EXCEPTION 'Unknown evidence reference unexpectedly accepted';
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    RAISE NOTICE 'PASS: unknown approval evidence reference rejected';
+  END;
+END;
+$evidence_negative$;
+COMMIT;
+SQL
+grep -Fq 'PASS: empty approval evidence rejected' "$tmp/approval-evidence-negative.log"
+grep -Fq 'PASS: malformed approval evidence rejected' "$tmp/approval-evidence-negative.log"
+grep -Fq 'PASS: unknown approval evidence reference rejected' "$tmp/approval-evidence-negative.log"
+echo "PASS: approval evidence empty/malformed/unknown negative tests"
+
+psqlx <<'SQL' >"$tmp/approval-actor-negative.log"
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-target',true);
+SELECT set_config('ayn.session_token',repeat('c',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-target8-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+DO $actor_negative$
+BEGIN
+  BEGIN
+    PERFORM * FROM ayn_office.gis_decide_dataset_version(
+      'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee51',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee52','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee6d',
+      'approved_for_uat','unauthorized_actor',
+      '{"license":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee61","permission":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee62","attribution":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee63","checksum":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee64","crs":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee65","topology":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee66","feature_codes":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee67","source_metadata":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee68"}'::jsonb
+    );
+    RAISE EXCEPTION 'Unauthorized actor unexpectedly approved dataset';
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE NOTICE 'PASS: unauthorized approval actor rejected';
+  END;
+END;
+$actor_negative$;
+ROLLBACK;
+SQL
+grep -Fq 'PASS: unauthorized approval actor rejected' "$tmp/approval-actor-negative.log"
+echo "PASS: approval evidence cannot bypass actor/session/mandate authorization"
+
 # Race A: approval and ingestion serialize on the same workspace FOR UPDATE
 # lock acquired by gis_require_registry_actor(). We use two independent psql
 # processes plus pg_stat_activity/pg_blocking_pids to prove actual overlap.
