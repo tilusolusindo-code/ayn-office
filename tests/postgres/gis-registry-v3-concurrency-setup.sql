@@ -15,7 +15,7 @@ INSERT INTO ayn_office.mandates(
 );
 INSERT INTO ayn_office.sessions(id_hash,subject,started_at,expires_at)
 VALUES (
-  encode(sha256(convert_to(repeat('b',64),'UTF8')),'hex'),
+  encode(sha256(convert_to(repeat('c',64),'UTF8')),'hex'),
   'gis-concurrency-target',ayn_office.epoch_seconds(),ayn_office.epoch_seconds()+1800
 ),
 (
