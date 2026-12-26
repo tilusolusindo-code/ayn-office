@@ -101,6 +101,17 @@ BEGIN
     refs:=refs||jsonb_build_object(kind,'scope-'||kind);
   END LOOP;
 
+  -- Ingest synthetic GeoJSON while the version is submitted and awaiting decision.
+  PERFORM ayn_office.gis_store_geometry_payload(
+    'gis-concurrency-workspace',ds,ver,
+    '{"type":"FeatureCollection","features":[{"type":"Feature","id":"a","properties":{},"geometry":{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]]}}]}'::jsonb,
+    '{"features":[{"geometry":{"coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]],"type":"Polygon"},"id":"a","properties":{},"type":"Feature"}],"type":"FeatureCollection"}',
+    1,5,
+    encode(sha256(convert_to('{"features":[{"geometry":{"coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]],"type":"Polygon"},"id":"a","properties":{},"type":"Feature"}],"type":"FeatureCollection"}','UTF8')),'hex'),
+    octet_length('{"features":[{"geometry":{"coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]],"type":"Polygon"},"id":"a","properties":{},"type":"Feature"}],"type":"FeatureCollection"}'),
+    'ayn-geojson-polygon-v1'
+  );
+
   SELECT result INTO result_text FROM ayn_office.gis_decide_dataset_version(
     'gis-concurrency-workspace',ds,ver,
     'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee4',
