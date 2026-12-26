@@ -1,0 +1,85 @@
+import { readFile } from 'node:fs/promises'
+import { expect, it } from 'vitest'
+
+const root = new URL('../../', import.meta.url)
+const read = (path: string) => readFile(new URL(path, root), 'utf8')
+
+function body(sql: string, name: string) {
+  const start = sql.indexOf('CREATE FUNCTION ' + name + '(')
+  expect(start, name + ' declaration').toBeGreaterThanOrEqual(0)
+  const end = sql.indexOf('\n$$;', start)
+  expect(end, name + ' body terminator').toBeGreaterThan(start)
+  return sql.slice(start, end + 4)
+}
+
+it('keeps V3 schema, command and scope files separate proposal-only transactions', async () => {
+  const files = await Promise.all([
+    read('database/postgres/proposals/gis_registry_v3_schema.sql'),
+    read('database/postgres/proposals/gis_registry_v3_commands.sql'),
+    read('database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql'),
+  ])
+  for (const sql of files) {
+    expect((sql.match(/\bBEGIN;/g) ?? []).length).toBe(1)
+    expect((sql.match(/\bCOMMIT;/g) ?? []).length).toBe(1)
+    expect((sql.match(/\bROLLBACK;/g) ?? []).length).toBe(0)
+    expect(sql).toContain('PROPOSAL ONLY')
+  }
+  expect(files[0]).toContain('CREATE TABLE gis_dataset_version_evidence')
+  expect(files[1]).toContain('CREATE FUNCTION gis_record_dataset_version_evidence')
+  expect(files[2]).toContain('gis_registry_v3_schema.sql')
+  expect(files[2]).toContain('gis_registry_v3_commands.sql')
+})
+
+it('binds approval to exactly eight version-scoped evidence categories', async () => {
+  const schema = await read('database/postgres/proposals/gis_registry_v3_schema.sql')
+  const commands = await read('database/postgres/proposals/gis_registry_v3_commands.sql')
+  const table = schema.slice(schema.indexOf('CREATE TABLE gis_dataset_decisions'), schema.indexOf('CREATE UNIQUE INDEX gis_dataset_decision_sequence_uq'))
+  expect(table).toContain("'license','permission','attribution','checksum','crs','topology','feature_codes','source_metadata'")
+  expect(table).toContain("evidence_refs - ARRAY")
+  const approve = body(commands, 'gis_decide_dataset_version')
+  expect(approve).toContain("reuse_status IN ('permission_granted','open_license_verified')")
+  expect(approve).toContain("evidence_kind='permission'")
+  expect(approve).toContain('ev.evidence_sha256 IS NOT NULL')
+  expect(approve).toContain('ver.intended_operations <@ ver.permitted_operations')
+  expect(approve).toContain("evidence_kind='source_metadata'")
+  expect(approve).toContain('ver.source_metadata_url')
+})
+
+it('serializes each request and rejects replay with changed canonical payload', async () => {
+  const commands = await read('database/postgres/proposals/gis_registry_v3_commands.sql')
+  for (const name of ['gis_submit_dataset_version','gis_record_dataset_version_evidence','gis_decide_dataset_version','gis_archive_dataset']) {
+    const fn = body(commands, name)
+    const lock = fn.indexOf('gis_lock_command_request(p_workspace_id,p_request_id)')
+    const replay = fn.indexOf('SELECT * INTO prior')
+    expect(lock, name + ' request lock').toBeGreaterThanOrEqual(0)
+    expect(replay, name + ' replay lookup').toBeGreaterThan(lock)
+    expect(fn).toContain('Request ID already used with different payload')
+  }
+})
+
+it('locks actor and target mandates in deterministic order before scope mutation', async () => {
+  const commands = await read('database/postgres/proposals/gis_registry_v3_commands.sql')
+  const scope = await read('database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql')
+  const helper = body(commands, 'gis_require_registry_actor_pair')
+  expect(helper.indexOf('FROM ayn_office.workspaces w')).toBeLessThan(helper.indexOf('ORDER BY m.id'))
+  expect(helper).toContain('ORDER BY m.id')
+  expect(helper).toContain('FOR UPDATE')
+  expect(helper).toContain('Revalidate the actor only after both mandate locks')
+  for (const name of ['gis_grant_dataset_scope','gis_revoke_dataset_scope']) {
+    const fn = body(scope, name)
+    expect(fn.indexOf('SELECT * INTO prior')).toBeGreaterThan(fn.indexOf('gis_lock_command_request'))
+    expect(fn.indexOf('gis_require_registry_actor_pair')).toBeGreaterThan(fn.indexOf('SELECT * INTO prior'))
+  }
+})
+
+it('prevents overlapping pending submissions and direct application writes', async () => {
+  const commands = await read('database/postgres/proposals/gis_registry_v3_commands.sql')
+  const schema = await read('database/postgres/proposals/gis_registry_v3_schema.sql')
+  const submit = body(commands, 'gis_submit_dataset_version')
+  expect(submit).toContain('A dataset version is still awaiting a decision')
+  expect(submit).toContain("terminal.decision_no=2")
+  expect(schema).toMatch(/REVOKE ALL ON gis_datasets,[\s\S]*?FROM PUBLIC;/)
+  expect(schema).not.toMatch(/GRANT\s+(INSERT|UPDATE|DELETE)\s+ON\s+gis_/i)
+  expect(commands).toMatch(/REVOKE ALL ON FUNCTION[\s\S]*?FROM PUBLIC;/)
+  expect(commands).toMatch(/GRANT EXECUTE ON FUNCTION[\s\S]*?TO ayn_staging_iam_agenda;/)
+})
