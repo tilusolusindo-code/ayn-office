@@ -40,7 +40,8 @@ DECLARE
   verified_subject TEXT := verified_staging_subject();
 BEGIN
   SELECT m.* INTO actor FROM active_mandates m
-  WHERE m.id=actor_id AND m.role='owner' AND m.subject=verified_subject;
+  WHERE m.id=actor_id AND m.role='owner' AND m.subject=verified_subject
+    AND m.id=nullif(current_setting('ayn.mandate',true),'');
   IF NOT FOUND THEN RETURN 'not_found'; END IF;
 
   SELECT m.* INTO target FROM active_mandates m
