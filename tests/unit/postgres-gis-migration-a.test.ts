@@ -190,6 +190,12 @@ it('executes GIS registry and scope proposals through the staging role with repl
       ['w',revokeEvent,revokeRequest,grantEvent,'different reason']))
       .rejects.toMatchObject({code:'23505'})
 
+    // A distinct request/event cannot revoke the same grant twice.
+    await expect(call(
+      'SELECT * FROM ayn_office.gis_revoke_dataset_scope($1,$2,$3,$4,$5)',
+      ['w','40000000-0000-4000-8000-000000000006','50000000-0000-4000-8000-000000000006',grantEvent,'second revoke']))
+      .rejects.toMatchObject({code:'55000'})
+
     // Replays remain idempotent after the target mandate is revoked; a new grant must fail closed.
     await pg.exec("RESET ROLE; UPDATE ayn_office.mandates SET revoked_at=ayn_office.epoch_seconds() WHERE id='assistant-mandate'; SET ROLE ayn_staging_iam_agenda;")
     const grantReplayAfterTargetRevocation=await call<{result:string;event_id:string}>(
