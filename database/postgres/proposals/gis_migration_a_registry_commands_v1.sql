@@ -358,7 +358,7 @@ CREATE FUNCTION gis_decide_dataset_version(
   p_request_id uuid,
   p_action text,
   p_reason_code text,
-  p_evidence_refs jsonb DEFAULT '[]'::jsonb
+  p_evidence_refs jsonb DEFAULT '{}'::jsonb
 ) RETURNS TABLE(result text, decision_id uuid)
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -371,7 +371,7 @@ BEGIN
   SELECT * INTO actor FROM ayn_office.gis_require_registry_actor(p_workspace_id);
   IF p_action NOT IN ('returned','approved_for_uat','rejected') OR p_request_id IS NULL
      OR p_reason_code IS NULL OR length(btrim(p_reason_code)) NOT BETWEEN 1 AND 80
-     OR p_evidence_refs IS NULL OR jsonb_typeof(p_evidence_refs)<>'array' THEN
+     OR p_evidence_refs IS NULL OR jsonb_typeof(p_evidence_refs)<>'object' THEN
     RAISE EXCEPTION 'Invalid GIS decision payload' USING ERRCODE='22023';
   END IF;
 
