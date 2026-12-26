@@ -73,7 +73,7 @@ REVOKE ALL ON gis_geometry_access_audit FROM PUBLIC, ayn_staging_iam_agenda;
 REVOKE ALL ON SEQUENCE gis_geometry_access_audit_audit_id_seq FROM PUBLIC, ayn_staging_iam_agenda;
 CREATE FUNCTION gis_reject_geometry_audit_mutation()
 RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,ayn_office
-AS $$ BEGIN RAISE EXCEPTION 'GIS geometry access audit is append-only' USING ERRCODE='55000'; END; $$; $;
+AS $$ BEGIN RAISE EXCEPTION 'GIS geometry access audit is append-only' USING ERRCODE='55000'; END; $;
 CREATE TRIGGER gis_geometry_audit_immutable
 BEFORE UPDATE OR DELETE ON gis_geometry_access_audit
 FOR EACH ROW EXECUTE FUNCTION gis_reject_geometry_audit_mutation();
