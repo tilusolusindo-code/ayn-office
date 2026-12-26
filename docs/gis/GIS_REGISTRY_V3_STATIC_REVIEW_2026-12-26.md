@@ -201,3 +201,30 @@ The next implementation must land as one coherent change across the schema/comma
 - A successful raw SQL UPDATE as postgres is not proof of application revoke authorization.
 - A passing race test must assert the exact command outcomes and final event/mandate state.
 - Keep PR #73 Draft until the complete integrated matrix passes. No numbered migration, staging/production SQL, PostGIS install or geometry import is authorized by this audit.
+
+
+## CI evidence update — Run #106 (2026-12-26)
+
+Workflow: [GIS Registry V3 isolated acceptance](https://github.com/tilusolusindo-code/ayn-office/actions/runs/51944698714)
+
+Head commit: `cd861b865ec69d895bb40689ebb8e8247d98d0bb`.
+
+Both workflow jobs completed successfully:
+
+- `contract`: Vitest GIS Registry V3 contract test passed.
+- `postgres-17-12-clean-install`: proposal install, least-privilege owner/ACL/RLS smoke checks, authenticated-session acceptance, synthetic lifecycle, and concurrency runner completed successfully on PostgreSQL 17.12.
+
+The PostgreSQL log reports these explicit outcomes:
+
+- PASS — two-session dataset create race (`created/replayed`).
+- PASS — two-session version submit race (`submitted/replayed`).
+- PASS — same-request scope revoke replay (one event).
+- PASS — changed-payload replay rejected.
+- PASS — distinct-request revoke race (one revoke event; competing request conflicts).
+- BLOCKED — cross-subject target-mandate revoke-vs-grant; exact-target lookup remains unresolved under current RLS.
+- PASS — archive-vs-grant race; archive wins and no late grant event is recorded.
+- PASS — session-revoke-vs-GIS-command race; queued command is rejected and no dataset is created.
+
+**Interpretation:** GitHub Actions reports the run as successful because the known cross-subject scenario is explicitly marked BLOCKED rather than asserted as a passing test. This run does not satisfy the complete authorization acceptance matrix and is not approval to merge PR #73. In particular, no claim is made that target-mandate revocation races safely against a new grant.
+
+The next code gate remains the narrow, non-enumerating exact-target authorization primitive plus a real application-path target-revocation race test. Until those exist and pass on disposable PostgreSQL 17.12, PR #73 remains Draft. No numbered migration, staging/production SQL, PostGIS installation, or geometry import is authorized.
