@@ -94,3 +94,41 @@ it('prevents overlapping pending submissions and direct application writes', asy
   expect(commands).toMatch(/REVOKE ALL ON FUNCTION[\s\S]*?FROM PUBLIC;/)
   expect(commands).toMatch(/GRANT EXECUTE ON FUNCTION[\s\S]*?TO ayn_staging_iam_agenda;/)
 })
+
+
+it('keeps a complete SECURITY DEFINER inventory with pinned search_path', async () => {
+  const files = await Promise.all([
+    read('database/postgres/proposals/gis_registry_v3_schema.sql'),
+    read('database/postgres/proposals/gis_registry_v3_commands.sql'),
+    read('database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql'),
+  ])
+  const expected = [
+    'gis_assert_mandate_workspace',
+    'gis_registry_insert_guard',
+    'gis_require_registry_actor',
+    'gis_lock_command_request',
+    'gis_create_dataset',
+    'gis_submit_dataset_version',
+    'gis_record_dataset_version_evidence',
+    'gis_decide_dataset_version',
+    'gis_archive_dataset',
+    'gis_require_registry_actor_pair',
+    'gis_grant_dataset_scope',
+    'gis_revoke_dataset_scope',
+  ].sort()
+  const discovered: string[] = []
+  for (const sql of files) {
+    const declarations = [...sql.matchAll(/CREATE FUNCTION\\s+([a-zA-Z0-9_]+)\\s*\\([\\s\\S]*?\\n\\$\\$;/g)]
+    for (const match of declarations) {
+      const fn = match[0]
+      const name = match[1]
+      if (!/SECURITY DEFINER/i.test(fn)) continue
+      discovered.push(name)
+      expect(fn, name + ' must pin search_path').toMatch(/SET search_path\\s*=\\s*pg_catalog\\s*(,|$)/i)
+      expect(fn, name + ' must not resolve writable public schema').not.toMatch(/SET search_path\\s*=.*\\bpublic\\b/i)
+    }
+  }
+  expect(discovered.sort()).toEqual(expected)
+  const schema = files[0]
+  expect(body(schema, 'gis_reject_history_mutation')).not.toMatch(/SECURITY DEFINER/i)
+})
