@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+: "${PGHOST:=127.0.0.1}"
+: "${PGPORT:=5432}"
+: "${PGDATABASE:=ayn_gis_test}"
+: "${PGUSER:=postgres}"
+: "${PGPASSWORD:=postgres}"
+export PGHOST PGPORT PGDATABASE PGUSER PGPASSWORD
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+psqlx() { psql -X -q -A -t -v ON_ERROR_STOP=1 "$@"; }
+
+psqlx -f tests/postgres/gis-registry-v3-concurrency-setup.sql >"$tmp/setup.log"
+
+cat >"$tmp/create-a.sql" <<'SQL'
+BEGIN;
+DO $$ BEGIN
+  PERFORM 1 FROM ayn_office.workspaces WHERE id='gis-concurrency-workspace' FOR UPDATE;
+  PERFORM pg_sleep(1.5);
+END $$;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('g',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+SELECT result FROM ayn_office.gis_create_dataset(
+  'gis-concurrency-workspace','77777777-7777-4777-8777-777777777777',
+  'administrative_boundary','Synthetic producer','Synthetic steward','Synthetic portal',
+  'concurrency-source','Concurrency dataset','https://example.invalid/concurrency'
+);
+COMMIT;
+SQL
+cat >"$tmp/create-b.sql" <<'SQL'
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('g',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+SELECT result FROM ayn_office.gis_create_dataset(
+  'gis-concurrency-workspace','77777777-7777-4777-8777-777777777777',
+  'administrative_boundary','Synthetic producer','Synthetic steward','Synthetic portal',
+  'concurrency-source','Concurrency dataset','https://example.invalid/concurrency'
+);
+COMMIT;
+SQL
+
+cat >"$tmp/submit-a.sql" <<'SQL'
+BEGIN;
+DO $$ BEGIN
+  PERFORM 1 FROM ayn_office.workspaces WHERE id='gis-concurrency-workspace' FOR UPDATE;
+  PERFORM pg_sleep(1.5);
+END $$;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('g',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+SELECT result FROM ayn_office.gis_submit_dataset_version(
+  'gis-concurrency-workspace','77777777-7777-4777-8777-777777777777',
+  '88888888-8888-4888-8888-888888888888','99999999-9999-4999-8999-999999999991',
+  'synthetic-release-1',DATE '2026-01-01',
+  'https://example.invalid/concurrency-artifact.geojson',
+  'https://example.invalid/concurrency-metadata.json',
+  'concurrency-source','Synthetic producer','Synthetic steward','Synthetic portal',
+  statement_timestamp(),statement_timestamp(),
+  'Synthetic permission record','https://example.invalid/license',
+  'permission_granted',ARRAY['view_service','query_service']::text[],
+  ARRAY['view_service']::text[],'Synthetic attribution',
+  DATE '2026-01-01',NULL,'EPSG:4326','GeoJSON',1,
+  repeat('a',64),NULL,NULL,NULL,'concurrency_submit'
+);
+COMMIT;
+SQL
+cat >"$tmp/submit-b.sql" <<'SQL'
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('g',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+SELECT result FROM ayn_office.gis_submit_dataset_version(
+  'gis-concurrency-workspace','77777777-7777-4777-8777-777777777777',
+  '88888888-8888-4888-8888-888888888888','99999999-9999-4999-8999-999999999991',
+  'synthetic-release-1',DATE '2026-01-01',
+  'https://example.invalid/concurrency-artifact.geojson',
+  'https://example.invalid/concurrency-metadata.json',
+  'concurrency-source','Synthetic producer','Synthetic steward','Synthetic portal',
+  statement_timestamp(),statement_timestamp(),
+  'Synthetic permission record','https://example.invalid/license',
+  'permission_granted',ARRAY['view_service','query_service']::text[],
+  ARRAY['view_service']::text[],'Synthetic attribution',
+  DATE '2026-01-01',NULL,'EPSG:4326','GeoJSON',1,
+  repeat('a',64),NULL,NULL,NULL,'concurrency_submit'
+);
+COMMIT;
+SQL
+
+# A holds the workspace row lock while B enters the same command. The second
+# session must wait, then observe and replay the first committed operation.
+psqlx -f "$tmp/create-a.sql" >"$tmp/create-a.log" &
+a=$!
+sleep 0.2
+psqlx -f "$tmp/create-b.sql" >"$tmp/create-b.log" &
+b=$!
+wait "$a"
+wait "$b"
+grep -qx 'created' "$tmp/create-a.log"
+grep -qx 'replayed' "$tmp/create-b.log"
+
+# Repeat the two-session race for version submission and request-id replay.
+psqlx -f "$tmp/submit-a.sql" >"$tmp/submit-a.log" &
+a=$!
+sleep 0.2
+psqlx -f "$tmp/submit-b.sql" >"$tmp/submit-b.log" &
+b=$!
+wait "$a"
+wait "$b"
+grep -qx 'submitted' "$tmp/submit-a.log"
+grep -qx 'replayed' "$tmp/submit-b.log"
+
+echo "PASS: two-session dataset create race (created/replayed)"
+echo "PASS: two-session version submit race (submitted/replayed)"
