@@ -575,3 +575,149 @@ session_late_dataset_count="$(psqlx -c "SELECT count(*) FROM ayn_office.gis_data
 test "$session_late_dataset_count" = "0"
 echo "PASS: DB-level session-state revoke-vs-GIS-command race (queued command rejected; no dataset created; Worker/API endpoint not exercised)"
 
+
+
+# Geometry read/revoke races. Every pair below uses two independent psql
+# processes/connections. The read transaction deliberately remains open after
+# the authorized function returns, so its FOR SHARE lock must block revoke.
+cat >"$tmp/geometry-read-a.sql" <<'SQL'
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-target',true);
+SELECT set_config('ayn.session_token',repeat('c',64),true);
+SELECT set_config('ayn.mandate',:'mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+SELECT count(*) FROM ayn_office.gis_read_geometry_payload(
+  'gis-concurrency-workspace',:'mandate',
+  'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2'
+);
+SELECT pg_sleep(1.5);
+COMMIT;
+SQL
+
+# Mandate revoke: read wins, revoke blocks on workspace FOR UPDATE then commits.
+cat >"$tmp/mandate-revoke.sql" <<'SQL'
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+WITH parent AS (
+ SELECT m.* FROM ayn_office.active_mandates m
+ JOIN ayn_office.identities i ON i.subject=m.subject
+ JOIN ayn_office.sessions s ON s.subject=i.subject
+ WHERE s.id_hash=encode(sha256(convert_to(repeat('a',64),'UTF8')),'hex')
+   AND i.subject='gis-concurrency-owner' AND i.email='gis-concurrency-owner@example.invalid'
+   AND m.id='gis-concurrency-owner-mandate'
+   AND s.revoked_at IS NULL AND s.expires_at>ayn_office.epoch_seconds()
+)
+SELECT w.id FROM ayn_office.workspaces w JOIN parent p ON p.workspace_id=w.id FOR UPDATE OF w;
+UPDATE ayn_office.mandates SET revoked_at=ayn_office.epoch_seconds()
+WHERE id=:'target' AND revoked_at IS NULL RETURNING id;
+COMMIT;
+SQL
+
+# C: mandate read-first. Revoke must wait for the read transaction, then later
+# reads with the same selected mandate must return zero rows.
+psqlx -v mandate=gis-concurrency-target4-mandate -f "$tmp/geometry-read-a.sql" >"$tmp/mandate-read-first.log" &
+a=$!
+sleep 0.2
+start="$(date +%s%N)"
+psqlx -v target=gis-concurrency-target4-mandate -f "$tmp/mandate-revoke.sql" >"$tmp/mandate-revoke-after-read.log" &
+b=$!
+wait "$a"; wait "$b"
+elapsed="$((($(date +%s%N)-start)/1000000))"
+test "$elapsed" -ge 1000
+grep -Fxq '1' "$tmp/mandate-read-first.log"
+psqlx <<'SQL' >"$tmp/mandate-read-after-revoke.log"
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-target',true);
+SELECT set_config('ayn.session_token',repeat('c',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-target4-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+SELECT count(*) FROM ayn_office.gis_read_geometry_payload(
+ 'gis-concurrency-workspace','gis-concurrency-target4-mandate',
+ 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2'
+);
+ROLLBACK;
+SQL
+grep -Fxq '0' "$tmp/mandate-read-after-revoke.log"
+echo "PASS: geometry read-vs-mandate revoke (read lock first; revoke waited; next read denied)"
+
+# D: mandate revoke commits first; the independent read must be denied.
+psqlx -v target=gis-concurrency-target5-mandate -f "$tmp/mandate-revoke.sql" >"$tmp/mandate-revoke-first.log"
+psqlx <<'SQL' >"$tmp/mandate-read-after-first-revoke.log"
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-target',true);
+SELECT set_config('ayn.session_token',repeat('c',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-target5-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+SELECT count(*) FROM ayn_office.gis_read_geometry_payload(
+ 'gis-concurrency-workspace','gis-concurrency-target5-mandate',
+ 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2'
+);
+ROLLBACK;
+SQL
+grep -Fxq '0' "$tmp/mandate-read-after-first-revoke.log"
+echo "PASS: geometry read-vs-mandate revoke (revoke commit first; read denied)"
+
+# Dataset scope revoke: independent target6/target7 grants. Read transaction
+# holds FOR SHARE; scope command must wait on its FOR UPDATE workspace lock.
+cat >"$tmp/scope-revoke.sql" <<'SQL'
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+SELECT result FROM ayn_office.gis_revoke_dataset_scope(
+ 'gis-concurrency-workspace',:'event',:'request',:'grant_event',:'reason'
+);
+COMMIT;
+SQL
+psqlx -v mandate=gis-concurrency-target6-mandate -f "$tmp/geometry-read-a.sql" >"$tmp/scope-read-first.log" &
+a=$!
+sleep 0.2
+start="$(date +%s%N)"
+psqlx -v event=eeeeeeee-eeee-4eee-8eee-eeeeeeeeeead \
+  -v request=eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeaf \
+  -v grant_event=eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeae \
+  -v reason=geometry_scope_read_first -f "$tmp/scope-revoke.sql" >"$tmp/scope-revoke-after-read.log" &
+b=$!
+wait "$a"; wait "$b"
+elapsed="$((($(date +%s%N)-start)/1000000))"
+test "$elapsed" -ge 1000
+grep -Fxq '1' "$tmp/scope-read-first.log"
+psqlx <<'SQL' >"$tmp/scope-read-after-revoke.log"
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-target',true);
+SELECT set_config('ayn.session_token',repeat('c',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-target6-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+SELECT count(*) FROM ayn_office.gis_read_geometry_payload(
+ 'gis-concurrency-workspace','gis-concurrency-target6-mandate',
+ 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2'
+);
+ROLLBACK;
+SQL
+grep -Fxq '0' "$tmp/scope-read-after-revoke.log"
+echo "PASS: geometry read-vs-scope revoke (read lock first; revoke waited; next read denied)"
+
+# E: scope revoke commits first, and a separate connection cannot retrieve payload.
+psqlx -v event=eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeab \
+  -v request=eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea1 \
+  -v grant_event=eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeac \
+  -v reason=geometry_scope_revoke_first -f "$tmp/scope-revoke.sql" >"$tmp/scope-revoke-first.log"
+psqlx <<'SQL' >"$tmp/scope-read-after-first-revoke.log"
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-target',true);
+SELECT set_config('ayn.session_token',repeat('c',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-target7-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+SELECT count(*) FROM ayn_office.gis_read_geometry_payload(
+ 'gis-concurrency-workspace','gis-concurrency-target7-mandate',
+ 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2'
+);
+ROLLBACK;
+SQL
+grep -Fxq '0' "$tmp/scope-read-after-first-revoke.log"
+echo "PASS: geometry read-vs-scope revoke (revoke commit first; read denied)"
+
