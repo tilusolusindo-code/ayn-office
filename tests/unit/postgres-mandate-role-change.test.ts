@@ -17,7 +17,7 @@ it('moves a person to a workspace-level role in one audited step and refuses eve
   try {
     for(const migration of ['0001_iam_foundation','0003_iam_lifecycle','0004_pora_events','0005_agenda',
       '0009_staging_iam_agenda_role','0011_staging_delegation_role','0022_staging_request_scope',
-      '0053_mandate_role_change','0054_staging_mandate_role_change_role','0055_mandate_lifecycle_audit_definer']) {
+      '0053_mandate_role_change','0054_staging_mandate_role_change_role','0055_mandate_lifecycle_audit_definer','0058_g09_access_hardening']) {
       await pg.exec(await baseline(migration+'.sql'))
     }
     await pg.exec(`
@@ -44,6 +44,13 @@ it('moves a person to a workspace-level role in one audited step and refuses eve
     const paRepo=as(pa,paCookie,paHash,'asst')
     const change=(target:string,expectedRole:string,role:string)=>
       ownerRepo.changeRole(target,{expectedRole,role} as never)
+
+    // A forged subject GUC without a live session must not cross the SECURITY DEFINER boundary.
+    await pg.exec("SELECT set_config('ayn.subject','owner',false), set_config('ayn.session_token','" + "f".repeat(64) + "',false)")
+    const forged = await pg.query<{outcome:string}>(
+      "SELECT ayn_office.change_mandate_role('root','solo','event_lead','treasurer','forged-id') AS outcome")
+    expect(forged.rows[0]?.outcome).toBe('not_found')
+    await pg.exec("SELECT set_config('ayn.session_token','" + cookie + "',false)")
 
     // The owner sees every active descendant; an assistant still sees only direct children.
     const tree=await ownerRepo.listMandates(undefined,true,true)
