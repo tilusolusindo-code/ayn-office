@@ -44,6 +44,37 @@ PR #73: https://github.com/tilusolusindo-code/ayn-office/pull/73
 4. **Integration compatibility (static comparison started):** integration migration `0009_staging_iam_agenda_role.sql` defines `ayn_staging_iam_agenda` as `NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS`; migration `0022_staging_request_scope.sql` defines `verified_staging_subject()` and `staging_actor(boolean)` and grants their EXECUTE to that role. `staging_actor(true)` resolves the selected active mandate from the verified session subject. The GIS actor helper additionally takes a workspace row lock and mandate row lock. Remaining gap: the exact integration DDL has broad role-level SELECT policies on several IAM tables and update-lock semantics; validate the GIS helper's SELECT FOR UPDATE privileges/policies and concurrency behavior in disposable PostgreSQL, and confirm actual function owner/ACL after role setup. Static source comparison is not proof of deployed staging state.
 5. **Permission evidence:** a checksum proves file identity, not legal authority. A human reviewer must verify that the captured permission actually authorizes each intended operation, including download, storage, transformation, redistribution, and commercial use where selected.
 
+## Least-privilege function-owner implementation plan
+
+Do not solve the superuser-owner finding by running `ALTER FUNCTION ... OWNER TO` alone. The function owner is not a table owner, so RLS applies to its queries. The current GIS policies target only `ayn_staging_iam_agenda`; simply transferring ownership would likely break commands or tempt a broad RLS bypass.
+
+Required isolated-CI implementation sequence:
+
+1. Create `ayn_gis_registry_definer NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS`.
+2. Grant only required schema usage and narrowly scoped table privileges for the GIS command/trigger call graph; include the exact `workspaces` and `mandates` row-lock privileges and the minimum IAM view/function access needed by `staging_actor(true)`.
+3. Add explicit, workspace-bound RLS policies for this non-login role. Policies must derive workspace authorization from the verified session context, not from caller-supplied workspace IDs alone. Do not use `BYPASSRLS`, superuser, table ownership, or an unconditional policy.
+4. Transfer ownership of every GIS `SECURITY DEFINER` command, helper, and trigger function to this role. Revoke temporary schema CREATE privilege after ownership transfer.
+5. Assert owner role attributes, function owners, function EXECUTE ACLs, role memberships, table privileges, and RLS policy presence in CI.
+6. Run positive command/lifecycle tests and negative cross-workspace/direct-write tests after the ownership transfer. Also test trigger execution under the new owner.
+7. Decide whether `FORCE ROW LEVEL SECURITY` is required for GIS tables after verifying all table-owner and trigger paths; do not enable it blindly.
+
+The exact IAM call graph matters: `staging_actor(true)` reads `active_mandates`, which depends on verified subject/session context. Existing integration migrations grant the application role broad IAM SELECT policies, but those policies do not automatically apply to the new definer role. The new role needs its own narrow read path or a separately audited helper. This is why the ownership fix must be implemented and tested as a coherent package.
+
+## Scope concurrency acceptance matrix
+
+Implement these as two-session tests on disposable PostgreSQL 17.12, using separate connections and deterministic barriers (not timing-only sleeps):
+
+| Race | Required invariant |
+|---|---|
+| Same revoke request ID + same payload | One `revoked`, other `replayed`; exactly one revoke event |
+| Same revoke request ID + changed payload | One command wins; changed payload fails with unique-violation semantics; no extra event |
+| Different request IDs revoking same grant | Exactly one revoke event; second gets already-revoked conflict |
+| Grant vs dataset archive | Grant succeeds only if it serializes before archive; otherwise it fails after observing archived state; never grant after archive |
+| Target mandate revoke vs new grant | Grant must not succeed using a target mandate that is no longer active after acquiring deterministic mandate locks |
+| Actor mandate revoke vs grant/revoke command | Command must revalidate actor after locks and fail if actor authority was revoked first |
+
+Every race must assert final immutable event counts and exact outcomes, not merely that both sessions returned without SQL errors.
+
 ## Decision and safety boundary
 
 Keep PR #73 as draft. Do not merge, create a numbered migration, install PostGIS, import geometry, or apply SQL to staging/production yet. The current tests are isolated disposable PostgreSQL 17.12 acceptance only.
