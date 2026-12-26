@@ -525,7 +525,7 @@ BEGIN
   FROM ayn_office.mandates m
   WHERE m.workspace_id=p_workspace_id
     AND m.id IN (candidate.id,p_target_mandate_id);
-  IF locked_count <> CASE WHEN candidate.id=p_target_mandate_id THEN 1 ELSE 2 END THEN
+  IF locked_count <> (CASE WHEN candidate.id=p_target_mandate_id THEN 1 ELSE 2 END) THEN
     RAISE EXCEPTION 'GIS target mandate unavailable' USING ERRCODE='42501';
   END IF;
 
