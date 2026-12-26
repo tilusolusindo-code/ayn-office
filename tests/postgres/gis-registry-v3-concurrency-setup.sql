@@ -288,7 +288,7 @@ BEGIN
   IF result_text<>'created' THEN RAISE EXCEPTION 'worker fixture create failed: %',result_text; END IF;
 
   SELECT result INTO result_text FROM ayn_office.gis_submit_dataset_version(
-    'gis-concurrency-workspace',ds,ver,'eeeeeeee-eeee-4eee-8eee-eeeeeeeeebb6',
+    'gis-concurrency-workspace',ds,ver,'ffffffff-ffff-4fff-8fff-fffffffffff6',
     'worker-release-1',DATE '2026-01-01',
     'https://example.invalid/worker.geojson','https://example.invalid/worker-metadata.json',
     'worker-http-source','Synthetic worker producer','Synthetic worker steward','Synthetic worker portal',
@@ -303,8 +303,8 @@ BEGIN
     PERFORM * FROM ayn_office.gis_record_dataset_version_evidence(
       'gis-concurrency-workspace',ds,ver,'worker-v1-'||kind,
       (CASE kind
-        WHEN 'license' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeebb7'
-        WHEN 'permission' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeebb8'
+        WHEN 'license' THEN 'ffffffff-ffff-4fff-8fff-fffffffffff7'
+        WHEN 'permission' THEN 'ffffffff-ffff-4fff-8fff-fffffffffff8'
         WHEN 'attribution' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea4'
         WHEN 'checksum' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea5'
         WHEN 'crs' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea6'
@@ -352,14 +352,14 @@ BEGIN
     PERFORM * FROM ayn_office.gis_record_dataset_version_evidence(
       'gis-concurrency-workspace',ds,empty_ver,'worker-empty-'||kind,
       (CASE kind
-        WHEN 'license' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeebb1'
-        WHEN 'permission' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeebb2'
-        WHEN 'attribution' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeebb3'
-        WHEN 'checksum' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeebb4'
-        WHEN 'crs' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeebb5'
-        WHEN 'topology' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeebb6'
-        WHEN 'feature_codes' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeebb7'
-        ELSE 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeebb8'
+        WHEN 'license' THEN 'ffffffff-ffff-4fff-8fff-fffffffffff1'
+        WHEN 'permission' THEN 'ffffffff-ffff-4fff-8fff-fffffffffff2'
+        WHEN 'attribution' THEN 'ffffffff-ffff-4fff-8fff-fffffffffff3'
+        WHEN 'checksum' THEN 'ffffffff-ffff-4fff-8fff-fffffffffff4'
+        WHEN 'crs' THEN 'ffffffff-ffff-4fff-8fff-fffffffffff5'
+        WHEN 'topology' THEN 'ffffffff-ffff-4fff-8fff-fffffffffff6'
+        WHEN 'feature_codes' THEN 'ffffffff-ffff-4fff-8fff-fffffffffff7'
+        ELSE 'ffffffff-ffff-4fff-8fff-fffffffffff8'
       END)::uuid,
       kind,
       CASE kind WHEN 'license' THEN 'https://example.invalid/license'
@@ -397,7 +397,7 @@ BEGIN
   IF result_text<>'granted' THEN RAISE EXCEPTION 'worker target10 grant failed: %',result_text; END IF;
   SELECT result INTO result_text FROM ayn_office.gis_grant_dataset_scope(
     'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeab',
-    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeebb1',
+    'ffffffff-ffff-4fff-8fff-fffffffffff1',
     'gis-concurrency-target10-mandate',ds,empty_ver,'worker_target10_empty_version_grant'
   );
   IF result_text<>'granted' THEN RAISE EXCEPTION 'worker target10 empty-version grant failed: %',result_text; END IF;
