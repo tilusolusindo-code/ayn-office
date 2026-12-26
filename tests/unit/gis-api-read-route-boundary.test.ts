@@ -276,5 +276,5 @@ it('requires the exact selected-mandate PostgreSQL GIS read authorization protot
   expect(readSql).toContain('ayn_gis_read_definer')
   expect(readSql).toContain('CREATE ROLE ayn_gis_read_definer')
   expect(testSql).toContain('Different selected mandate must be denied')
-  expect(testSql).toContain('Forged caller context')
+  expect(testSql).toContain('forged-workspace')
 })
