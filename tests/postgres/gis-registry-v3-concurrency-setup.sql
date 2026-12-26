@@ -61,6 +61,11 @@ INSERT INTO ayn_office.mandates(id,subject,workspace_id,event_id,division_id,rol
  ('gis-concurrency-target6-mandate','gis-concurrency-target','gis-concurrency-workspace',NULL,NULL,'assistant','gis-concurrency-owner-mandate',ayn_office.epoch_seconds()-60,ayn_office.epoch_seconds()+1800),
  ('gis-concurrency-target7-mandate','gis-concurrency-target','gis-concurrency-workspace',NULL,NULL,'assistant','gis-concurrency-owner-mandate',ayn_office.epoch_seconds()-60,ayn_office.epoch_seconds()+1800);
 
+INSERT INTO ayn_office.mandates(id,subject,workspace_id,event_id,division_id,role,parent_id,starts_at,expires_at) VALUES
+ ('gis-concurrency-target8-mandate','gis-concurrency-target','gis-concurrency-workspace',NULL,NULL,'assistant','gis-concurrency-owner-mandate',ayn_office.epoch_seconds()-60,ayn_office.epoch_seconds()+1800),
+ ('gis-concurrency-target9-mandate','gis-concurrency-target','gis-concurrency-workspace',NULL,NULL,'assistant','gis-concurrency-owner-mandate',ayn_office.epoch_seconds()-60,ayn_office.epoch_seconds()+1800),
+ ('gis-concurrency-target10-mandate','gis-concurrency-target','gis-concurrency-workspace',NULL,NULL,'assistant','gis-concurrency-owner-mandate',ayn_office.epoch_seconds()-60,ayn_office.epoch_seconds()+1800);
+
 -- Dataset is intentionally not created here; the concurrent create race creates it.
 
 -- Approved synthetic dataset/version fixture for scope grant/revoke races.
