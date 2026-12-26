@@ -170,6 +170,60 @@ BEGIN
   IF result_text<>'granted' THEN RAISE EXCEPTION 'target5 scope fixture grant failed: %',result_text; END IF;
 END;
 $scope_fixture$;
+
+-- Separate submitted-but-unapproved version for approval-versus-ingestion races.
+DO $approval_race_fixture$
+DECLARE
+  ds constant uuid:='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee51';
+  ver constant uuid:='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee52';
+  refs jsonb:='{}'::jsonb;
+  kind text;
+  result_text text;
+BEGIN
+  SELECT result INTO result_text FROM ayn_office.gis_create_dataset(
+    'gis-concurrency-workspace',ds,'administrative_boundary',
+    'Synthetic producer','Synthetic steward','Synthetic portal',
+    'approval-race-source','Approval race dataset','https://example.invalid/approval-race'
+  );
+  IF result_text<>'created' THEN RAISE EXCEPTION 'approval race create failed: %',result_text; END IF;
+  SELECT result INTO result_text FROM ayn_office.gis_submit_dataset_version(
+    'gis-concurrency-workspace',ds,ver,'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee53',
+    'approval-race-release',DATE '2026-01-01',
+    'https://example.invalid/approval-race.geojson',
+    'https://example.invalid/approval-race-metadata.json',
+    'approval-race-source','Synthetic producer','Synthetic steward','Synthetic portal',
+    statement_timestamp(),statement_timestamp(),'Synthetic permission record','https://example.invalid/license',
+    'permission_granted',ARRAY['view_service']::text[],ARRAY['view_service']::text[],
+    'Synthetic attribution',DATE '2026-01-01',NULL,'EPSG:4326','GeoJSON',1,
+    repeat('a',64),NULL,NULL,NULL,'approval_race_submission'
+  );
+  IF result_text<>'submitted' THEN RAISE EXCEPTION 'approval race submit failed: %',result_text; END IF;
+  FOREACH kind IN ARRAY ARRAY['license','permission','attribution','checksum','crs','topology','feature_codes','source_metadata'] LOOP
+    PERFORM * FROM ayn_office.gis_record_dataset_version_evidence(
+      'gis-concurrency-workspace',ds,ver,'approval-'||kind,
+      (CASE kind
+        WHEN 'license' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee61'
+        WHEN 'permission' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee62'
+        WHEN 'attribution' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee63'
+        WHEN 'checksum' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee64'
+        WHEN 'crs' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee65'
+        WHEN 'topology' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee66'
+        WHEN 'feature_codes' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee67'
+        ELSE 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee68'
+      END)::uuid,
+      kind,
+      CASE kind WHEN 'license' THEN 'https://example.invalid/license'
+        WHEN 'source_metadata' THEN 'https://example.invalid/approval-race-metadata.json'
+        ELSE 'urn:synthetic:'||kind END,
+      CASE kind WHEN 'checksum' THEN repeat('a',64)
+        WHEN 'permission' THEN repeat('b',64) ELSE NULL END,
+      'Synthetic approval race evidence'
+    );
+    refs:=refs||jsonb_build_object(kind,'approval-'||kind);
+  END LOOP;
+  PERFORM set_config('ayn.gis_approval_race_evidence',refs::text,true);
+END;
+$approval_race_fixture$;
 RESET ROLE;
 
 COMMIT;
