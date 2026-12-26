@@ -232,12 +232,13 @@ it('requires exact mandate-bound authorization and a separate PostgreSQL read-bo
   const design = await readSource('docs/GIS_REGISTERED_DATASET_READ_DESIGN.md')
   const schema = await readSource('database/postgres/proposals/gis_registry_v3_schema.sql')
   expect(design).toContain('dedicated NOLOGIN/NOBYPASSRLS read-definer')
-  expect(design).toContain('same selected mandate')
+  expect(design).toContain('exact active selected mandate')
   expect(design).toContain('Two workspaces share the same dataset/version UUID')
   expect(design).toContain('No registered GIS feature-read route exists')
   expect(design).toContain('Grant and revoke race against read')
-  // Keep metadata RLS owner/assistant-only; a grantee must not gain broad SELECT.
-  expect(schema).toContain("a.role IN ('owner','assistant') AND a.event_id IS NULL AND a.division_id IS NULL")
+  // V3 governance metadata is owner-only; delegated assistant grants do not imply registry enumeration.
+  expect(schema).toContain('Direct registry metadata is governance-only')
+  expect(schema).toContain("a.role='owner' AND a.event_id IS NULL AND a.division_id IS NULL")
   expect(schema).not.toMatch(/CREATE POLICY gis_scope_event_read[\\s\\S]*?USING \\(true\\)/)
 })
 
