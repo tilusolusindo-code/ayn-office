@@ -85,7 +85,7 @@ BEGIN
     'gis_dataset_version_evidence','gis_mandate_dataset_scope_events'
   ] LOOP
     EXECUTE format(
-      'CREATE POLICY gis_definer_read ON ayn_office.%I FOR SELECT TO ayn_gis_registry_definer USING (EXISTS (SELECT 1 FROM ayn_office.staging_actor(true) a WHERE a.workspace_id=workspace_id AND a.role IN (''owner'',''assistant'') AND a.event_id IS NULL AND a.division_id IS NULL))',
+      'CREATE POLICY gis_definer_read ON ayn_office.%1$I FOR SELECT TO ayn_gis_registry_definer USING (EXISTS (SELECT 1 FROM ayn_office.staging_actor(true) a WHERE a.workspace_id=%1$I.workspace_id AND a.role IN (''owner'',''assistant'') AND a.event_id IS NULL AND a.division_id IS NULL))',
       relation
     );
     EXECUTE format(
