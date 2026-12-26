@@ -50,6 +50,12 @@ INSERT INTO ayn_office.mandates(
   ayn_office.epoch_seconds()-60,ayn_office.epoch_seconds()+1800
 );
 
+INSERT INTO ayn_office.mandates(
+  id,subject,workspace_id,event_id,division_id,role,parent_id,starts_at,expires_at
+) VALUES
+  ('gis-concurrency-target4-mandate','gis-concurrency-target','gis-concurrency-workspace',NULL,NULL,'assistant','gis-concurrency-owner-mandate',ayn_office.epoch_seconds()-60,ayn_office.epoch_seconds()+1800),
+  ('gis-concurrency-target5-mandate','gis-concurrency-target','gis-concurrency-workspace',NULL,NULL,'assistant','gis-concurrency-owner-mandate',ayn_office.epoch_seconds()-60,ayn_office.epoch_seconds()+1800);
+
 -- Dataset is intentionally not created here; the concurrent create race creates it.
 
 -- Approved synthetic dataset/version fixture for scope grant/revoke races.
@@ -151,6 +157,17 @@ BEGIN
     'gis-concurrency-target3-mandate',ds,ver,'scope_race_target3_grant'
   );
   IF result_text<>'granted' THEN RAISE EXCEPTION 'target3 scope fixture grant failed: %',result_text; END IF;
+
+  SELECT result INTO result_text FROM ayn_office.gis_grant_dataset_scope(
+    'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea9',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeaa','gis-concurrency-target4-mandate',ds,ver,'scope_race_target4_grant'
+  );
+  IF result_text<>'granted' THEN RAISE EXCEPTION 'target4 scope fixture grant failed: %',result_text; END IF;
+  SELECT result INTO result_text FROM ayn_office.gis_grant_dataset_scope(
+    'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeab',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeac','gis-concurrency-target5-mandate',ds,ver,'scope_race_target5_grant'
+  );
+  IF result_text<>'granted' THEN RAISE EXCEPTION 'target5 scope fixture grant failed: %',result_text; END IF;
 END;
 $scope_fixture$;
 RESET ROLE;
