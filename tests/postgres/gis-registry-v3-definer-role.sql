@@ -26,13 +26,30 @@ CREATE POLICY gis_target_lookup_session_read ON ayn_office.sessions
   FOR SELECT TO ayn_gis_target_lookup_definer
   USING (
     subject = nullif(current_setting('ayn.subject',true),'')
-    AND current_setting('ayn.session_token',true) ~ '^[0-9a-f]{64}
--- security_invoker views require privileges on their base relations.
-GRANT SELECT ON ayn_office.active_mandates, ayn_office.access_delegation_rules
-TO ayn_gis_registry_definer;
-GRANT SELECT ON ayn_office.sessions, ayn_office.mandates
-TO ayn_gis_registry_definer;
-GRANT UPDATE (revoked_at) ON ayn_office.mandates TO ayn_gis_registry_definer;
+    AND current_setting('ayn.session_token',true) ~ '^[0-9a-f]{64}$'
+    AND id_hash = encode(sha256(convert_to(current_setting('ayn.session_token',true),'UTF8')),'hex')
+  );
+CREATE POLICY gis_target_lookup_mandate_read ON ayn_office.mandates
+  FOR SELECT TO ayn_gis_target_lookup_definer
+  USING (
+    subject = ayn_office.verified_staging_subject()
+    OR (
+      id = nullif(current_setting('ayn.gis_target_mandate_id',true),'')
+      AND workspace_id = nullif(current_setting('ayn.gis_target_workspace_id',true),'')
+      AND current_setting('ayn.gis_target_lookup',true)='1'
+    )
+  );
+CREATE POLICY gis_target_lookup_mandate_lock ON ayn_office.mandates
+  FOR UPDATE TO ayn_gis_target_lookup_definer
+  USING (
+    subject = ayn_office.verified_staging_subject()
+    OR (
+      id = nullif(current_setting('ayn.gis_target_mandate_id',true),'')
+      AND workspace_id = nullif(current_setting('ayn.gis_target_workspace_id',true),'')
+      AND current_setting('ayn.gis_target_lookup',true)='1'
+    )
+  )
+  WITH CHECK (false);
 
 -- Session RLS is deliberately independent of verified_staging_subject() to
 -- avoid recursive RLS evaluation on sessions itself. A matching 256-bit
