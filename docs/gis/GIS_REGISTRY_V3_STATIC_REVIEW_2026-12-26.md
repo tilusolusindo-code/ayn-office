@@ -299,3 +299,30 @@ The active mandate model is recursive: a child is active only while every ancest
 ### Implementation gate
 
 Before writing this helper into the GIS command proposal, add a disposable SQL prototype and prove the full positive/negative matrix with `SET ROLE ayn_staging_iam_agenda`, then verify function owner, pinned search_path, ACL, role memberships, and RLS policy behavior from catalog state. The prototype must not be included in a numbered migration. Until then, the current target authorization remains BLOCKED and PR #73 remains Draft.
+
+
+## Integrated target-chain implementation review — 2026-12-26
+
+Reviewed the current branch implementation in `database/postgres/proposals/gis_registry_v3_commands.sql`, `database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql`, and `tests/postgres/gis-registry-v3-definer-role.sql`. This review supersedes the earlier statement that the exact-target primitive was not yet implemented; the branch now contains a dedicated `ayn_gis_target_lookup_definer` and `gis_lookup_exact_target_chain()`.
+
+### Confirmed progress
+
+- The target lookup runs under a separate NOLOGIN/NOBYPASSRLS owner.
+- The target lookup policy is limited to an exact mandate ID and workspace held in transaction-local context.
+- The application role does not receive EXECUTE on the private lookup function.
+- The helper walks parent links and checks expiry, revocation, role/scope delegation rules, and root-owner shape.
+- The scope grant/revoke commands call the actor-pair helper rather than querying another subject's mandate directly.
+
+### Two implementation blockers found by static review
+
+1. **Uninitialized PL/pgSQL record access.** In `gis_lookup_exact_target_chain()`, `child_mandate` is declared as an untyped `record` but is not assigned before the first loop iteration evaluates `IF child_mandate.id IS NOT NULL THEN`. On the first iteration, accessing a field of an unassigned record can raise `record "child_mandate" is not assigned yet`. Initialize an explicit boolean/typed row state or guard the first iteration without dereferencing the record. Add a positive single-level target test and a multi-level chain test that prove this path executes.
+
+2. **Mandate row-lock order is not deterministic.** The loop locks the requested target first, then each ancestor in parent traversal order. This does not satisfy the earlier acceptance requirement to lock all actor/target/ancestor mandate IDs in deterministic order. Concurrent commands starting at different descendants in the same chain can acquire overlapping rows in opposite order and deadlock. Under the workspace lock, first collect the exact ancestry IDs without locking, lock the complete set in sorted ID order, then re-read and revalidate the complete chain after all locks are held. Verify every mandate mutation path obeys the same workspace-first serialization contract; otherwise the workspace lock alone is not sufficient.
+
+### Integrated package still required
+
+Do not mark the feature complete after fixing only these two static findings. The same disposable PostgreSQL 17.12 package must cover: (a) single- and multi-level valid cross-subject targets; (b) revoked/expired target and revoked/expired intermediate parent; (c) wrong workspace, unknown ID, forged session and caller-set GUC; (d) direct app-role enumeration and direct private-helper EXECUTE denial; (e) concurrent grant/revoke and target-mandate revoke using the real application mutation path; (f) lock-order/deadlock repetition; and (g) final immutable event and mandate state assertions.
+
+The current scope commands still need end-to-end validation against the actual API revoke implementation in `apps/api/src/access/postgres-delegation.ts`. A database session-state race is not a substitute for this test.
+
+**Decision:** these are static review findings, not yet reproduced CI failures. Do not claim CI has failed on these findings until a run confirms it. Keep PR #73 Draft. No numbered migration, staging/production SQL, PostGIS install, or geometry import.
