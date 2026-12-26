@@ -6,7 +6,7 @@ import postgres from 'postgres'
 const url = process.env.G09_DATABASE_URL
 if (!url) throw new Error('G09_DATABASE_URL is required')
 
-const admin = postgres(url, { max: 1, onnotice: () => {} })
+const admin = postgres(url, { max: 2, onnotice: () => {} })
 const token = 'a'.repeat(64)
 const tokenHash = createHash('sha256').update(token).digest('hex')
 const expiresAt = Math.floor(Date.now() / 1000) + 3600
