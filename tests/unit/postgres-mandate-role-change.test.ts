@@ -142,6 +142,6 @@ it('lets the runtime role revoke a mandate: audited and notified without read ac
     expect((await pg.query("SELECT action,actor_subject FROM ayn_office.access_audit WHERE target_id='asst' AND action='mandate.revoked'")).rows)
       .toEqual([{action:'mandate.revoked',actor_subject:'owner'}])
     expect((await pg.query("SELECT kind,recipient_subject FROM ayn_office.access_notifications WHERE mandate_id='asst' ORDER BY id")).rows)
-      .toEqual([{kind:'renewed',recipient_subject:'pa'},{kind:'revoked',recipient_subject:'pa'}])
+      .toEqual([{kind:'granted',recipient_subject:'pa'},{kind:'renewed',recipient_subject:'pa'},{kind:'revoked',recipient_subject:'pa'}])
   } finally { await pg.close() }
 })
