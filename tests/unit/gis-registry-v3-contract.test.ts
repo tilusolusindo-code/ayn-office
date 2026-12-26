@@ -61,7 +61,8 @@ it('locks actor and target mandates in deterministic order before scope mutation
   const commands = await read('database/postgres/proposals/gis_registry_v3_commands.sql')
   const scope = await read('database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql')
   const helper = body(commands, 'gis_require_registry_actor_pair')
-  expect(helper).toContain('Caller has already acquired the workspace lock')
+  expect(helper).toContain('gis_lookup_exact_target_chain')
+  expect(helper).toContain('Revalidate the authenticated actor after the entire target chain is locked')
   expect(helper).toContain('ORDER BY m.id')
   expect(helper).toContain('FOR UPDATE')
   expect(helper).toContain('Revalidate the actor only after both mandate locks')
@@ -112,6 +113,7 @@ it('keeps a complete SECURITY DEFINER inventory with pinned search_path', async 
     'gis_record_dataset_version_evidence',
     'gis_decide_dataset_version',
     'gis_archive_dataset',
+    'gis_lookup_exact_target_chain',
     'gis_require_registry_actor_pair',
     'gis_grant_dataset_scope',
     'gis_revoke_dataset_scope',
