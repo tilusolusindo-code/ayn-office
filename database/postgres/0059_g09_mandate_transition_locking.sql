@@ -11,7 +11,7 @@ DECLARE
   target mandates%ROWTYPE;
   locked_workspace TEXT;
   revoked_count INTEGER;
-  at_s BIGINT := epoch_seconds();
+  at_s BIGINT;
   until_s BIGINT;
   verified_subject TEXT := verified_staging_subject();
 BEGIN
