@@ -72,6 +72,17 @@ it('locks actor and target mandates in deterministic order before scope mutation
   }
 })
 
+
+it('prevents archiving a dataset while any submitted version is awaiting a decision', async () => {
+  const commands = await read('database/postgres/proposals/gis_registry_v3_commands.sql')
+  const archive = body(commands, 'gis_archive_dataset')
+  expect(archive).toContain('Cannot archive dataset with a pending version decision')
+  expect(archive).toContain("submitted.action='submitted'")
+  expect(archive).toContain('terminal.decision_no=2')
+  expect(archive.indexOf('Cannot archive dataset with a pending version decision'))
+    .toBeLessThan(archive.indexOf('INSERT INTO ayn_office.gis_dataset_decisions'))
+})
+
 it('prevents overlapping pending submissions and direct application writes', async () => {
   const commands = await read('database/postgres/proposals/gis_registry_v3_commands.sql')
   const schema = await read('database/postgres/proposals/gis_registry_v3_schema.sql')
