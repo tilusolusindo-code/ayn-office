@@ -56,6 +56,11 @@ INSERT INTO ayn_office.mandates(
   ('gis-concurrency-target4-mandate','gis-concurrency-target','gis-concurrency-workspace',NULL,NULL,'assistant','gis-concurrency-owner-mandate',ayn_office.epoch_seconds()-60,ayn_office.epoch_seconds()+1800),
   ('gis-concurrency-target5-mandate','gis-concurrency-target','gis-concurrency-workspace',NULL,NULL,'assistant','gis-concurrency-owner-mandate',ayn_office.epoch_seconds()-60,ayn_office.epoch_seconds()+1800);
 
+
+INSERT INTO ayn_office.mandates(id,subject,workspace_id,event_id,division_id,role,parent_id,starts_at,expires_at) VALUES
+ ('gis-concurrency-target6-mandate','gis-concurrency-target','gis-concurrency-workspace',NULL,NULL,'assistant','gis-concurrency-owner-mandate',ayn_office.epoch_seconds()-60,ayn_office.epoch_seconds()+1800),
+ ('gis-concurrency-target7-mandate','gis-concurrency-target','gis-concurrency-workspace',NULL,NULL,'assistant','gis-concurrency-owner-mandate',ayn_office.epoch_seconds()-60,ayn_office.epoch_seconds()+1800);
+
 -- Dataset is intentionally not created here; the concurrent create race creates it.
 
 -- Approved synthetic dataset/version fixture for scope grant/revoke races.
@@ -168,6 +173,17 @@ BEGIN
     'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeac','gis-concurrency-target5-mandate',ds,ver,'scope_race_target5_grant'
   );
   IF result_text<>'granted' THEN RAISE EXCEPTION 'target5 scope fixture grant failed: %',result_text; END IF;
+
+  SELECT result INTO result_text FROM ayn_office.gis_grant_dataset_scope(
+    'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeead',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeae','gis-concurrency-target6-mandate',ds,ver,'scope_race_target6_grant'
+  );
+  IF result_text<>'granted' THEN RAISE EXCEPTION 'target6 scope fixture grant failed: %',result_text; END IF;
+  SELECT result INTO result_text FROM ayn_office.gis_grant_dataset_scope(
+    'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeaf',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea0','gis-concurrency-target7-mandate',ds,ver,'scope_race_target7_grant'
+  );
+  IF result_text<>'granted' THEN RAISE EXCEPTION 'target7 scope fixture grant failed: %',result_text; END IF;
 END;
 $scope_fixture$;
 
