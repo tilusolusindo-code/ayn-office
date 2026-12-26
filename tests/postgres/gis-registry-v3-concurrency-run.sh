@@ -469,7 +469,7 @@ SELECT set_config('ayn.subject','gis-concurrency-owner',true);
 SELECT set_config('ayn.session_token',repeat('a',64),true);
 SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
 SET LOCAL ROLE ayn_staging_iam_agenda;
-DO $
+DO $body$
 BEGIN
   BEGIN
     PERFORM * FROM ayn_office.gis_grant_dataset_scope(
@@ -485,7 +485,7 @@ BEGIN
     RAISE NOTICE 'PASS: queued GIS grant rejected after repository mandate revoke';
   END;
 END;
-$;
+$body$;
 COMMIT;
 SQL
 psqlx -f "$tmp/api-mandate-revoke-a.sql" >"$tmp/api-mandate-revoke-a.log" &
