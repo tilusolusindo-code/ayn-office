@@ -165,3 +165,39 @@ One possible implementation direction is a narrowly scoped authorization predica
 ### Current verified state
 
 Run #102: contract job passed; PostgreSQL 17.12 clean-install job failed at target mandate availability. The actor-revocation race has not yet been accepted as passing. PR #73 remains Draft/open. No numbered migration, staging SQL, production SQL, PostGIS installation or geometry import is authorized.
+
+
+## Consolidated QA addendum — 2026-12-26
+
+### Findings confirmed by source inspection
+
+1. **The current cross-subject failure is structurally expected.** The disposable-CI owner harness gives `ayn_gis_registry_definer` a mandate SELECT policy of `subject = verified_staging_subject()`. The actor-pair helper queries `mandates` by the actor and an arbitrary target ID in the same workspace. A target owned by another subject is therefore filtered by RLS before the helper can count or lock it. This is not evidence that the target is inactive.
+2. **The helper's post-lock validation is incomplete as a reusable contract.** `gis_require_registry_actor_pair` revalidates the actor after locking both rows, but does not itself prove the target is still in `active_mandates`. The grant command currently performs that check after the helper returns. Keep this distinction explicit; any refactor must revalidate actor and target after both locks, before inserting the event.
+3. **The current CI race harness contains non-representative revocation operations.** In `gis-registry-v3-concurrency-run.sh`, the target- and actor-revoke setup transactions directly update `ayn_office.mandates.revoked_at` while connected as the database bootstrap user. They do not exercise the application delegation mutation path. The actual application path in `apps/api/src/access/postgres-delegation.ts`:
+   - starts a transaction through `mutate()`;
+   - authenticates the parent through the `parent` CTE (session digest, subject, email, selected mandate and active delegation capability);
+   - locks the authorized workspace row;
+   - revokes only the child selected by the `child` CTE.
+   
+   Therefore the current race output must not be described as proof that the production actor/target revoke path races safely. Replace those test operations with the exact application SQL/role/session path, or keep those race cases explicitly blocked until a shared test helper can exercise it. Do not use a raw postgres-owner UPDATE as a substitute.
+4. **G09 is not a generic revoke API.** Migration `0059_g09_mandate_transition_locking.sql` defines `change_mandate_role(actor_id,target_id,expected_role,next_role,next_id)`; it revokes the target as part of a role transition and creates a replacement mandate. It is not semantically equivalent to `postgresDelegation().revokeMandate()`. Do not force G09 into the target-revoke test or claim it covers generic delegation revoke.
+5. **The least-privilege role harness is not yet sufficient for target lookup.** It asserts the definer role is NOLOGIN/NOBYPASSRLS and transfers the 12 reviewed SECURITY DEFINER functions. Its mandate policy deliberately prevents cross-subject reads. Simply adding workspace-wide SELECT would violate the no-enumeration requirement; simply adding a caller-settable GUC target filter would also be unsafe because the application role can set custom GUC values. No policy relaxation or owner transfer should be merged without a non-forgeable exact-target authorization design.
+
+### Required integrated fix package
+
+The next implementation must land as one coherent change across the schema/command proposal, isolated owner harness, and acceptance tests:
+
+- Define a narrow target-authorization primitive that accepts only the authenticated command's exact target ID, derives the workspace from the verified selected actor (never trusts the caller's workspace alone), checks target workspace and active/delegation-chain state, and returns only the minimum authorization result.
+- Ensure the primitive cannot be used as a generic mandate enumeration or existence oracle. Its owner must have only the minimum underlying privilege; its search path and EXECUTE ACL must be pinned and asserted. Do not use BYPASSRLS, superuser, broad workspace-wide mandate visibility, or a caller-controlled GUC as the authorization capability.
+- Lock order must be workspace first, then actor/target mandate IDs in deterministic order. After both locks, revalidate both actor and target from authoritative active state. The grant insert must occur only after this revalidation.
+- Keep direct application SELECT on mandates constrained by existing policy. Add negative tests for other-subject enumeration, wrong workspace, unknown ID, revoked/expired target, inactive delegation parent, forged session subject/token, and attempted caller-controlled target context.
+- Rework actor/target revoke concurrency tests to call the real application mutation path under `ayn_staging_iam_agenda`, using the same verified session context, workspace lock and child authorization as `postgresDelegation().revokeMandate()`. Do not mutate mandates as postgres in a test that claims to validate application authorization.
+- Run the entire clean-install suite on disposable PostgreSQL 17.12 after all changes: definer role/ACL/RLS, authenticated positive session, negative isolation, full lifecycle, request replay, grant/revoke concurrency, archive races, actor/target revoke races, and final immutable event counts.
+
+### Acceptance interpretation
+
+- A passing contract test is not a passing database authorization test.
+- A passing owner/ACL smoke test is not proof of cross-subject target authorization.
+- A successful raw SQL UPDATE as postgres is not proof of application revoke authorization.
+- A passing race test must assert the exact command outcomes and final event/mandate state.
+- Keep PR #73 Draft until the complete integrated matrix passes. No numbered migration, staging/production SQL, PostGIS install or geometry import is authorized by this audit.
