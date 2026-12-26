@@ -478,3 +478,7 @@ test "$session_revoked_count" = "1"
 session_late_dataset_count="$(psqlx -c "SELECT count(*) FROM ayn_office.gis_datasets WHERE workspace_id='gis-concurrency-workspace' AND dataset_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee71'")"
 test "$session_late_dataset_count" = "0"
 echo "PASS: DB-level session-state revoke-vs-GIS-command race (queued command rejected; no dataset created; Worker/API endpoint not exercised)"
+
+# Cross-subject scope authorization integration check.
+psqlx -f tests/postgres/gis-registry-v3-cross-subject-scope.sql >"$tmp/cross-subject-scope.log"
+echo "PASS: cross-subject scope lifecycle"
