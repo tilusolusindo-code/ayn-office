@@ -299,6 +299,12 @@ BEGIN
   WHERE d.workspace_id=p_workspace_id AND d.dataset_id=p_dataset_id
   FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Dataset not found' USING ERRCODE='P0002'; END IF;
+  IF ds.producer_name IS DISTINCT FROM btrim(p_producer_name_snapshot)
+     OR ds.steward_name IS DISTINCT FROM btrim(p_steward_name_snapshot)
+     OR ds.source_item_id IS DISTINCT FROM btrim(p_source_item_id_snapshot)
+     OR ds.source_url IS DISTINCT FROM p_source_metadata_url THEN
+    RAISE EXCEPTION 'Version provenance does not match immutable dataset identity' USING ERRCODE='22023';
+  END IF;
 
   IF EXISTS (
     SELECT 1 FROM ayn_office.gis_dataset_decisions d
@@ -336,6 +342,12 @@ BEGIN
     p_workspace_id,p_dataset_id,p_version_id,new_decision,p_request_id,'submitted',1,
     jsonb_build_object(
       'source_release',p_source_release,'source_published_at',p_source_published_at,
+      'source_artifact_url',p_source_artifact_url,'source_metadata_url',p_source_metadata_url,
+      'source_item_id_snapshot',p_source_item_id_snapshot,'producer_name_snapshot',p_producer_name_snapshot,
+      'steward_name_snapshot',p_steward_name_snapshot,'retrieved_at',p_retrieved_at,
+      'license_identifier',p_license_identifier,'license_url',p_license_url,
+      'reuse_status',p_reuse_status,'permitted_operations',to_jsonb(p_permitted_operations),
+      'intended_operations',to_jsonb(p_intended_operations),'attribution_text',p_attribution_text,
       'valid_from',p_valid_from,'valid_until',p_valid_until,'crs',p_crs,
       'geometry_format',p_geometry_format,'feature_count',p_feature_count,
       'artifact_sha256',p_artifact_sha256,'normalized_sha256',p_normalized_sha256,
