@@ -26,14 +26,18 @@ Commits:
 | Scope command dependency header points to V3 files | Pass |
 | PostgreSQL 17.12 clean install (schema + command + scope proposal files) | Pass — GitHub Actions run `51933764425` |
 | Vitest V3 contract suite | Pass — GitHub Actions run `51933764425` |
-| Rollback / re-install failure / runtime ACL-RLS / replay / two-connection race tests | Not run |
-| PostgreSQL 17.12 concurrency and RLS tests | Not run |
+| Isolated PostgreSQL 17.12 clean install (schema + command + scope proposal files) | Pass — run `51934640709`, commit `6488bc06` |
+| Vitest V3 contract suite, including pending-version archive guard | Pass — run `51934640709`, commit `6488bc06` |
+| Negative ACL/RLS smoke (no session context: fail-closed reads, no direct table writes, no helper EXECUTE, required command EXECUTE, no BYPASSRLS/superuser) | Pass — run `51934640709`, job `160571306558` |
+| Positive authenticated-session RLS visibility and actual command invocation as Worker role | Not run |
+| Rollback / re-install failure / replay / changed-payload UUID reuse | Not run |
+| Two-connection races (grant-vs-revoke, duplicate revoke, grant-vs-archive) | Not run |
 
 ## Remaining blockers
 
-1. **Do not execute on staging or production.** The isolated PostgreSQL 17.12 CI clean-install gate now passes, but it is not a runtime security/concurrency acceptance suite and does not authorize deployment.
+1. **Do not execute on staging or production.** Clean-install, contract, and negative ACL/RLS smoke gates pass in disposable PostgreSQL 17.12, but they do not prove positive authenticated-session access, command transaction semantics, or concurrency safety.
 2. The scope proposal still needs a full review against the V3 helper signatures, grant/revoke replay behavior, and concurrent revoke behavior.
-3. Confirm the actual `staging_actor(true)`, `active_mandates`, mandate locking, and role ownership semantics from the current integration schema. Do not assume these dependencies from a proposal.
+3. Confirm the actual `staging_actor(true)`, `active_mandates`, mandate locking, and role ownership semantics from the current integration schema. The ACL smoke only checks the fail-closed/no-context case; it does not establish positive session-context visibility or successful Worker command execution.
 4. Confirm SECURITY DEFINER owner, search_path, function ACL, table ownership, RLS bypass/force-RLS behavior, and inherited role grants in a disposable database.
 5. Approval records the evidence references and declared permitted/intended operation arrays, but a human reviewer must inspect the captured permission document and attest that it actually authorizes every intended operation. A checksum alone is not a legal permission.
 6. Check request replay semantics for evidence and dataset creation against exact actor identity and full canonical payload; test changed-payload UUID reuse.
@@ -42,6 +46,6 @@ Commits:
 
 ## Required next gate
 
-Clean-install and contract gates passed on disposable PostgreSQL 17.12 (run `51933764425`, commit `57013ae3`). Next run rollback/re-install failure, negative ACL/RLS, replay, and two-connection race tests, including grant-vs-archive and duplicate concurrent revoke. Confirm function owner/ACL and session-context semantics against the exact integration schema. Only then prepare a numbered staging migration for explicit Product Owner approval.
+Clean-install, contract, and negative ACL/RLS smoke gates passed on disposable PostgreSQL 17.12 (run `51934640709`, commit `6488bc06`). Next run positive authenticated-session visibility and actual Worker command execution, rollback/re-install failure, replay and changed-payload UUID reuse, and two-connection race tests including grant-vs-archive and duplicate concurrent revoke. Confirm function owner/ACL and session-context semantics against the exact integration schema. Only then prepare a numbered staging migration for explicit Product Owner approval.
 
 **No migrations were applied. No geometry was imported. No PostGIS extension was installed. Production remains NO-GO.**
