@@ -86,7 +86,7 @@ CREATE TABLE gis_dataset_decisions (
   actor_mandate_id text NOT NULL REFERENCES mandates(id),
   actor_subject text NOT NULL REFERENCES identities(subject),
   reason_code text NOT NULL CHECK (length(btrim(reason_code)) BETWEEN 1 AND 80),
-  evidence_refs jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(evidence_refs)='array'),
+  evidence_refs jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(evidence_refs)='object'),
   occurred_at timestamptz NOT NULL DEFAULT statement_timestamp(),
   PRIMARY KEY (workspace_id,decision_id),
   UNIQUE (workspace_id,request_id),
@@ -243,6 +243,9 @@ END;
 $$;
 CREATE TRIGGER gis_dataset_versions_immutable
 BEFORE UPDATE OR DELETE ON gis_dataset_versions
+FOR EACH ROW EXECUTE FUNCTION gis_reject_history_mutation();
+CREATE TRIGGER gis_dataset_evidence_immutable
+BEFORE UPDATE OR DELETE ON gis_dataset_version_evidence
 FOR EACH ROW EXECUTE FUNCTION gis_reject_history_mutation();
 CREATE TRIGGER gis_dataset_decisions_immutable
 BEFORE UPDATE OR DELETE ON gis_dataset_decisions
