@@ -1,4 +1,5 @@
 name: GIS Registry V3 isolated acceptance
+# Includes a disposable exact-target mandate lookup prototype; no staging migration.
 
 on:
   pull_request:
