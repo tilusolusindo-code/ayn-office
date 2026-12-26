@@ -205,7 +205,7 @@ BEGIN
         'gis_require_registry_actor','gis_lock_command_request',
         'gis_create_dataset','gis_submit_dataset_version',
         'gis_record_dataset_version_evidence','gis_decide_dataset_version',
-        'gis_archive_dataset','gis_lookup_exact_target_chain','gis_require_registry_actor_pair',
+        'gis_archive_dataset','gis_require_registry_actor_pair',
         'gis_grant_dataset_scope','gis_revoke_dataset_scope'
       )
   LOOP
@@ -220,7 +220,7 @@ BEGIN
     END IF;
     n := n+1;
   END LOOP;
-  IF n <> 13 THEN RAISE EXCEPTION 'Expected 13 owned SECURITY DEFINER functions; found %',n; END IF;
+  IF n <> 12 THEN RAISE EXCEPTION 'Expected 12 registry-owned SECURITY DEFINER functions; found %',n; END IF;
   IF pg_get_userbyid((
       SELECT proowner FROM pg_catalog.pg_proc
       WHERE oid='ayn_office.gis_lookup_exact_target_chain(text,text)'::regprocedure
