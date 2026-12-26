@@ -251,14 +251,16 @@ ALTER TABLE gis_mandate_dataset_scope_events ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON gis_datasets, gis_dataset_versions, gis_dataset_decisions,
   gis_mandate_dataset_scope_events FROM PUBLIC;
+-- Trigger execution runs as the trigger function owner. Keep the assertion
+-- helpers private: direct application EXECUTE would expose an arbitrary
+-- mandate/workspace existence check and row-lock primitive.
 REVOKE ALL ON FUNCTION gis_assert_mandate_workspace(text,text,text),
   gis_assert_registry_actor(text,text,text),
-  gis_registry_insert_guard(),gis_reject_history_mutation() FROM PUBLIC;
+  gis_registry_insert_guard(),gis_reject_history_mutation()
+  FROM PUBLIC, ayn_staging_iam_agenda;
 
 GRANT SELECT ON gis_datasets, gis_dataset_versions, gis_dataset_decisions,
   gis_mandate_dataset_scope_events TO ayn_staging_iam_agenda;
-GRANT EXECUTE ON FUNCTION gis_assert_mandate_workspace(text,text,text),
-  gis_assert_registry_actor(text,text,text) TO ayn_staging_iam_agenda;
 
 CREATE POLICY gis_dataset_read ON gis_datasets FOR SELECT TO ayn_staging_iam_agenda
 USING (EXISTS (
