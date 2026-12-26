@@ -184,6 +184,29 @@ BEGIN
     'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeea0','gis-concurrency-target7-mandate',ds,ver,'scope_race_target7_grant'
   );
   IF result_text<>'granted' THEN RAISE EXCEPTION 'target7 scope fixture grant failed: %',result_text; END IF;
+
+  -- Prove each independently granted test mandate can read before races start.
+  PERFORM set_config('ayn.subject','gis-concurrency-target',true);
+  PERFORM set_config('ayn.session_token',repeat('c',64),true);
+  PERFORM set_config('ayn.mandate','gis-concurrency-target4-mandate',true);
+  IF NOT ayn_office.gis_can_read_dataset_version(
+    'gis-concurrency-workspace','gis-concurrency-target4-mandate',ds,ver
+  ) THEN RAISE EXCEPTION 'target4 geometry authorization fixture invalid'; END IF;
+  PERFORM set_config('ayn.mandate','gis-concurrency-target5-mandate',true);
+  IF NOT ayn_office.gis_can_read_dataset_version(
+    'gis-concurrency-workspace','gis-concurrency-target5-mandate',ds,ver
+  ) THEN RAISE EXCEPTION 'target5 geometry authorization fixture invalid'; END IF;
+  PERFORM set_config('ayn.mandate','gis-concurrency-target6-mandate',true);
+  IF NOT ayn_office.gis_can_read_dataset_version(
+    'gis-concurrency-workspace','gis-concurrency-target6-mandate',ds,ver
+  ) THEN RAISE EXCEPTION 'target6 geometry authorization fixture invalid'; END IF;
+  PERFORM set_config('ayn.mandate','gis-concurrency-target7-mandate',true);
+  IF NOT ayn_office.gis_can_read_dataset_version(
+    'gis-concurrency-workspace','gis-concurrency-target7-mandate',ds,ver
+  ) THEN RAISE EXCEPTION 'target7 geometry authorization fixture invalid'; END IF;
+  PERFORM set_config('ayn.subject','gis-concurrency-owner',true);
+  PERFORM set_config('ayn.session_token',repeat('a',64),true);
+  PERFORM set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
 END;
 $scope_fixture$;
 
