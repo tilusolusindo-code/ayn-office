@@ -20,6 +20,33 @@ BEGIN
 END;
 $privileges$;
 
+-- The database validates the canonical bytes and SHA-256 before actor
+-- authorization or insertion; a mismatched digest must be rejected.
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+DO $checksum_mismatch$
+DECLARE denied boolean:=false;
+BEGIN
+  BEGIN
+    PERFORM ayn_office.gis_store_geometry_payload(
+      'gis-concurrency-workspace',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2',
+      '{"type":"FeatureCollection","features":[{"type":"Feature","id":"a","properties":{},"geometry":{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]]}}]}'::jsonb,
+      '{"features":[{"geometry":{"coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]],"type":"Polygon"},"id":"a","properties":{},"type":"Feature"}],"type":"FeatureCollection"}',
+      1,5,repeat('0',64),
+      octet_length('{"features":[{"geometry":{"coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]],"type":"Polygon"},"id":"a","properties":{},"type":"Feature"}],"type":"FeatureCollection"}'),
+      'ayn-geojson-polygon-v1'
+    );
+  EXCEPTION WHEN SQLSTATE '22023' THEN denied:=true;
+  END;
+  IF NOT denied THEN RAISE EXCEPTION 'Ingestion accepted a checksum mismatch'; END IF;
+END;
+$checksum_mismatch$;
+RESET ROLE;
+
 -- Ingestion is only eligible while a version is submitted and unresolved.
 -- The shared fixture is already approved, so a second ingest must be denied
 -- and must not alter the decision ledger or its stored payload.
