@@ -204,6 +204,29 @@ BEGIN
     n := n+1;
   END LOOP;
   IF n <> 12 THEN RAISE EXCEPTION 'Expected 12 owned SECURITY DEFINER functions; found %',n; END IF;
+  IF pg_get_userbyid((
+      SELECT proowner FROM pg_catalog.pg_proc
+      WHERE oid='ayn_office.gis_lookup_exact_target_chain(text,text)'::regprocedure
+    )) <> 'ayn_gis_target_lookup_definer' THEN
+    RAISE EXCEPTION 'Exact-target chain helper must have its dedicated owner';
+  END IF;
+  IF has_function_privilege('ayn_staging_iam_agenda',
+      'ayn_office.gis_lookup_exact_target_chain(text,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'Application role must not execute exact-target chain helper';
+  END IF;
+  IF has_function_privilege('ayn_gis_registry_definer',
+      'ayn_office.gis_lookup_exact_target_chain(text,text)','EXECUTE')=false THEN
+    RAISE EXCEPTION 'GIS command definer must be able to call exact-target helper';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM pg_catalog.pg_auth_members am
+    JOIN pg_catalog.pg_roles granted ON granted.oid=am.roleid
+    JOIN pg_catalog.pg_roles member ON member.oid=am.member
+    WHERE granted.rolname='ayn_gis_target_lookup_definer'
+       OR member.rolname='ayn_gis_target_lookup_definer'
+  ) THEN
+    RAISE EXCEPTION 'Exact-target definer role must have no role memberships';
+  END IF;
   IF pg_get_userbyid((SELECT proowner FROM pg_proc WHERE oid='ayn_office.gis_reject_history_mutation()'::regprocedure)) = 'ayn_gis_registry_definer' THEN
     RAISE EXCEPTION 'History mutation trigger must remain invoker-context';
   END IF;
