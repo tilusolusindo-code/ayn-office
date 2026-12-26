@@ -34,7 +34,8 @@ async function main() {
       INSERT INTO ayn_office.identities(subject,email,created_at) VALUES
         ('g09-owner','g09-owner@example.invalid',1),
         ('g09-assistant','g09-assistant@example.invalid',1),
-        ('g09-target','g09-target@example.invalid',1);
+        ('g09-target','g09-target@example.invalid',1),
+        ('g09-target-race','g09-target-race@example.invalid',1);
       INSERT INTO ayn_office.access_events(workspace_id,id,name)
         VALUES ('g09-w','g09-event','G09 synthetic event');
       INSERT INTO ayn_office.mandates
@@ -42,7 +43,8 @@ async function main() {
       VALUES
         ('g09-root','g09-owner','g09-w',NULL,NULL,'owner',NULL,1,${expiresAt + 600}),
         ('g09-assistant-mandate','g09-assistant','g09-w',NULL,NULL,'assistant','g09-root',1,${expiresAt + 500}),
-        ('g09-target-mandate','g09-target','g09-w','g09-event',NULL,'event_lead','g09-assistant-mandate',1,${expiresAt + 300});
+        ('g09-target-mandate','g09-target','g09-w','g09-event',NULL,'event_lead','g09-assistant-mandate',1,${expiresAt + 300}),
+        ('g09-target-revoke-race','g09-target-race','g09-w','g09-event',NULL,'event_lead','g09-assistant-mandate',1,${expiresAt + 300});
     `)
     await first.unsafe(
       'INSERT INTO ayn_office.sessions(id_hash,subject,started_at,expires_at) VALUES ($1,$2,ayn_office.epoch_seconds(),$3)',
@@ -90,6 +92,34 @@ async function main() {
     }
     await second.unsafe('COMMIT')
 
+    // Race the role transition against the API's revoke mutation path. The revoke
+    // transaction acquires the workspace lock first, then changes the target.
+    await beginAsRuntimeOwner(first)
+    await first.unsafe("SELECT id FROM ayn_office.workspaces WHERE id='g09-w' FOR UPDATE")
+    const revoked = await first.unsafe(
+      "UPDATE ayn_office.mandates SET revoked_at=ayn_office.epoch_seconds() WHERE id='g09-target-revoke-race' AND revoked_at IS NULL RETURNING id",
+    )
+    if (revoked.length !== 1) throw new Error('Revoke transaction did not revoke the race fixture')
+
+    await beginAsRuntimeOwner(second)
+    let revokeRaceSettled = false
+    const revokeRace = second.unsafe(
+      "SELECT ayn_office.change_mandate_role('g09-root','g09-target-revoke-race','event_lead','treasurer','g09-revoke-race-replacement') AS outcome",
+    ).then((result) => {
+      revokeRaceSettled = true
+      return result
+    })
+    await pause(250)
+    if (revokeRaceSettled) {
+      throw new Error('Role transition did not wait for the API revoke transaction workspace lock')
+    }
+    await first.unsafe('COMMIT')
+    const revokeRaceResult = await revokeRace
+    if (revokeRaceResult[0]?.outcome !== 'not_found') {
+      throw new Error(`Role transition after concurrent revoke expected not_found; received ${revokeRaceResult[0]?.outcome}`)
+    }
+    await second.unsafe('COMMIT')
+
     const [state] = await first.unsafe(`
       SELECT
         (SELECT count(*)::int FROM ayn_office.mandates WHERE id='g09-replacement') AS replacement_count,
@@ -98,15 +128,23 @@ async function main() {
         (SELECT count(*)::int FROM ayn_office.access_audit
           WHERE action='mandate.role_changed' AND previous_mandate_id='g09-target-mandate') AS role_change_audits,
         (SELECT count(*)::int FROM ayn_office.access_audit
-          WHERE action='mandate.revoked' AND target_id='g09-target-mandate') AS revoke_audits
+          WHERE action='mandate.revoked' AND target_id='g09-target-mandate') AS revoke_audits,
+        (SELECT count(*)::int FROM ayn_office.mandates WHERE id='g09-revoke-race-replacement') AS revoke_race_replacement_count,
+        (SELECT revoked_at IS NOT NULL FROM ayn_office.mandates WHERE id='g09-target-revoke-race') AS revoke_race_target_revoked,
+        (SELECT count(*)::int FROM ayn_office.access_audit
+          WHERE action='mandate.revoked' AND target_id='g09-target-revoke-race') AS revoke_race_audits,
+        (SELECT count(*)::int FROM ayn_office.access_audit
+          WHERE action='mandate.role_changed' AND previous_mandate_id='g09-target-revoke-race') AS revoke_race_role_change_audits
     `)
     if (Number(state.replacement_count) !== 1 || Number(state.race_count) !== 0 ||
         state.target_revoked !== true || Number(state.role_change_audits) !== 1 ||
-        Number(state.revoke_audits) !== 0) {
+        Number(state.revoke_audits) !== 0 || Number(state.revoke_race_replacement_count) !== 0 ||
+        state.revoke_race_target_revoked !== true || Number(state.revoke_race_audits) !== 1 ||
+        Number(state.revoke_race_role_change_audits) !== 0) {
       throw new Error(`Unexpected final state: ${JSON.stringify(state)}`)
     }
 
-    console.log('PASS: two independent PostgreSQL backends serialized the role transition; exactly one replacement and one role-change audit committed.')
+    console.log('PASS: PostgreSQL concurrency tests serialized role-change/role-change and revoke/role-change races; exactly one valid transition committed in each case.')
   } finally {
     await first.unsafe('ROLLBACK').catch(() => {})
     await second.unsafe('ROLLBACK').catch(() => {})
