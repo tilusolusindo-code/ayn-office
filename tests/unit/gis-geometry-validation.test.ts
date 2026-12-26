@@ -33,6 +33,18 @@ describe('synthetic GIS geometry validation', () => {
     expect(await codes(fc(feat('a', [[[0, 0], [1, 0], [Number.NaN as unknown as number, 1], [0, 0]]])))).toContain('coordinate_invalid');
     expect(await codes(fc(feat('a', [[[0, 0], [1, 0], ['1', 1], [0, 0]]])))).toContain('coordinate_invalid');
   });
+  it('caps aggregate topology comparisons across multiple individually bounded rings', async () => {
+    const circle = (radius: number) => {
+      const points = Array.from({ length: 999 }, (_, i) => {
+        const angle = (2 * Math.PI * i) / 999;
+        return [radius * Math.cos(angle), radius * Math.sin(angle)];
+      });
+      points.push(points[0]);
+      return points;
+    };
+    expect(await codes(fc(feat('budget', [circle(0.8), circle(0.4), circle(0.2)]))))
+      .toContain('topology_work_limit_exceeded');
+  });
   it('rejects a pathological ring before quadratic topology validation', async () => {
     const ring = Array.from({ length: 1001 }, (_, i) => [i / 10000, (i % 2) / 10000]);
     ring.push(ring[0]);
