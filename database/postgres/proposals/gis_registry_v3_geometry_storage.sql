@@ -57,6 +57,31 @@ REVOKE ALL ON FUNCTION gis_reject_geometry_payload_mutation() FROM PUBLIC, ayn_s
 COMMIT;
 
 
+
+-- Minimal append-only audit of successful geometry payload access. No feature
+-- payload, source URL query, or bearer/session token is copied into this ledger.
+CREATE TABLE gis_geometry_access_audit (
+  audit_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  workspace_id text NOT NULL,
+  selected_mandate_id text NOT NULL,
+  actor_subject text NOT NULL,
+  dataset_id uuid NOT NULL,
+  version_id uuid NOT NULL,
+  outcome text NOT NULL CHECK (outcome IN ('served')),
+  occurred_at timestamptz NOT NULL DEFAULT statement_timestamp()
+);
+ALTER TABLE gis_geometry_access_audit ENABLE ROW LEVEL SECURITY;
+ALTER TABLE gis_geometry_access_audit FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON gis_geometry_access_audit FROM PUBLIC, ayn_staging_iam_agenda;
+REVOKE ALL ON SEQUENCE gis_geometry_access_audit_audit_id_seq FROM PUBLIC, ayn_staging_iam_agenda;
+CREATE FUNCTION gis_reject_geometry_audit_mutation()
+RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,ayn_office
+AS $ BEGIN RAISE EXCEPTION 'GIS geometry access audit is append-only' USING ERRCODE='55000'; END; $;
+CREATE TRIGGER gis_geometry_audit_immutable
+BEFORE UPDATE OR DELETE ON gis_geometry_access_audit
+FOR EACH ROW EXECUTE FUNCTION gis_reject_geometry_audit_mutation();
+REVOKE ALL ON FUNCTION gis_reject_geometry_audit_mutation() FROM PUBLIC, ayn_staging_iam_agenda;
+
 -- Dedicated ingestion boundary. This role is separate from registry governance
 -- and read delivery; it can insert immutable payload rows but cannot approve,
 -- grant, revoke, or enumerate registry metadata outside the exact workspace.
@@ -107,6 +132,15 @@ CREATE POLICY gis_ingest_payload_insert ON ayn_office.gis_dataset_geometry_paylo
 -- transaction-local context after gis_can_read_dataset_version has locked and
 -- authorized the workspace/mandate/dataset/version tuple.
 GRANT SELECT ON ayn_office.gis_dataset_geometry_payloads TO ayn_gis_read_definer;
+GRANT INSERT ON ayn_office.gis_geometry_access_audit TO ayn_gis_read_definer;
+GRANT USAGE, SELECT ON SEQUENCE ayn_office.gis_geometry_access_audit_audit_id_seq TO ayn_gis_read_definer;
+CREATE POLICY gis_read_audit_insert ON ayn_office.gis_geometry_access_audit
+  FOR INSERT TO ayn_gis_read_definer
+  WITH CHECK (
+    workspace_id=nullif(current_setting('ayn.gis_read_workspace',true),'')
+    AND selected_mandate_id=nullif(current_setting('ayn.gis_read_mandate',true),'')
+    AND actor_subject=nullif(current_setting('ayn.subject',true),'')
+  );
 CREATE POLICY gis_read_geometry_payload_exact ON ayn_office.gis_dataset_geometry_payloads
   FOR SELECT TO ayn_gis_read_definer
   USING (
@@ -239,6 +273,7 @@ SET search_path=pg_catalog,ayn_office,pg_temp
 SET row_security=on
 AS $$
 DECLARE
+  served integer:=0;
   old_workspace text:=current_setting('ayn.gis_read_workspace',true);
   old_dataset text:=current_setting('ayn.gis_read_dataset',true);
   old_version text:=current_setting('ayn.gis_read_version',true);
@@ -267,6 +302,12 @@ BEGIN
   JOIN ayn_office.gis_dataset_versions v
     ON v.workspace_id=p.workspace_id AND v.dataset_id=p.dataset_id AND v.version_id=p.version_id
   WHERE p.workspace_id=p_workspace_id AND p.dataset_id=p_dataset_id AND p.version_id=p_version_id;
+  GET DIAGNOSTICS served=ROW_COUNT;
+  IF served=1 THEN
+    INSERT INTO ayn_office.gis_geometry_access_audit(
+      workspace_id,selected_mandate_id,actor_subject,dataset_id,version_id,outcome
+    ) VALUES (p_workspace_id,p_selected_mandate_id,current_setting('ayn.subject',true),p_dataset_id,p_version_id,'served');
+  END IF;
 
   PERFORM set_config('ayn.gis_read_workspace',coalesce(old_workspace,''),true);
   PERFORM set_config('ayn.gis_read_dataset',coalesce(old_dataset,''),true);
