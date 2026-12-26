@@ -186,5 +186,5 @@ it('keeps the read-only preflight safe when the staging Worker role is absent', 
   expect(preflight).toContain("pg_catalog.acldefault('f',p.proowner)")
   expect(preflight).toContain("acl.grantee=0 AND acl.privilege_type='EXECUTE'")
   expect(preflight.trimEnd().endsWith('ROLLBACK;')).toBe(true)
-  expect(preflight).not.toMatch(/\\b(CREATE|ALTER|DROP|INSERT|UPDATE|DELETE|TRUNCATE)\\s+(TABLE|FUNCTION|ROLE|EXTENSION|INTO)\\b/i)
+  expect(preflight).not.toMatch(/\b(CREATE|ALTER|DROP|INSERT|UPDATE|DELETE|TRUNCATE)\s+(TABLE|FUNCTION|ROLE|EXTENSION|INTO)\b/i)
 })
