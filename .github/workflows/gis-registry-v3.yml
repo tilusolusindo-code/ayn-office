@@ -8,6 +8,7 @@ on:
       - 'database/postgres/proposals/gis_registry_v3_*.sql'
       - 'database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql'
       - 'tests/unit/gis-registry-v3-contract.test.ts'
+      - 'tests/postgres/gis-registry-v3-acl-smoke.sql'
       - '.github/workflows/gis-registry-v3.yml'
   push:
     branches:
@@ -90,3 +91,5 @@ jobs:
             psql -v ON_ERROR_STOP=1 -f "$file"
           done
           psql -v ON_ERROR_STOP=1 -c "SELECT version();"
+          echo "Running isolated GIS Registry V3 ACL/RLS smoke checks"
+          psql -v ON_ERROR_STOP=1 -f tests/postgres/gis-registry-v3-acl-smoke.sql
