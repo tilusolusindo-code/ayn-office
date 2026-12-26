@@ -51,6 +51,8 @@ CREATE POLICY gis_target_lookup_mandate_lock ON ayn_office.mandates
   )
   WITH CHECK (false);
 
+GRANT CREATE ON SCHEMA ayn_office TO ayn_gis_target_lookup_definer;
+
 CREATE FUNCTION ayn_office.gis_test_read_exact_target(
   p_workspace_id text,
   p_target_mandate_id text
@@ -114,6 +116,7 @@ $$;
 
 ALTER FUNCTION ayn_office.gis_test_read_exact_target(text,text)
   OWNER TO ayn_gis_target_lookup_definer;
+REVOKE CREATE ON SCHEMA ayn_office FROM ayn_gis_target_lookup_definer;
 REVOKE ALL ON FUNCTION ayn_office.gis_test_read_exact_target(text,text)
   FROM PUBLIC, ayn_staging_iam_agenda;
 GRANT EXECUTE ON FUNCTION ayn_office.gis_test_read_exact_target(text,text)
