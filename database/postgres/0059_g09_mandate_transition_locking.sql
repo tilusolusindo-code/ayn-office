@@ -61,6 +61,8 @@ BEGIN
   END IF;
 
   until_s := LEAST(target.expires_at, actor.expires_at);
+  -- Capture the transition timestamp only after all locks and active-state checks.
+  at_s := epoch_seconds();
 
   -- The marker is consumed by the lifecycle trigger only if this exact active mandate
   -- is actually revoked. Any failure raises and rolls the entire transaction back.
