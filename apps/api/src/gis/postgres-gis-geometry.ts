@@ -56,18 +56,24 @@ export function postgresGisGeometry(db:Db) {
       }
     },
     async read(input:{workspaceId:string;mandateId:string;datasetId:string;versionId:string}) {
-      const {rows}=await db.query<PayloadRow>(`SELECT * FROM ayn_office.gis_read_geometry_payload(
-        $1,$2,$3::uuid,$4::uuid
-      )`,[input.workspaceId,input.mandateId,input.datasetId,input.versionId])
-      const row=rows[0]
-      if(!row)throw new GisGeometryError('not_found')
-      const result=response(row,input.workspaceId,input.datasetId,input.versionId)
-      if(await sha256Hex(result.canonical)!==row.canonical_sha256)throw new GisGeometryError('unavailable')
-      const checked=await validateSyntheticGeometry(row.payload,row.crs)
-      if(!checked.ok||checked.sha256!==row.canonical_sha256||
-        checked.featureCount!==row.feature_count||checked.vertexCount!==row.vertex_count)
-        throw new GisGeometryError('unavailable')
-      return result.body
+      // Keep the workspace FOR SHARE lock acquired inside the SQL authorization
+      // function until canonicalization, checksum verification, and response
+      // contract validation have all completed. A concurrent revoke therefore
+      // cannot commit in the middle of the read-validation operation.
+      return db.transaction(async tx=>{
+        const {rows}=await tx.query<PayloadRow>(`SELECT * FROM ayn_office.gis_read_geometry_payload(
+          $1,$2,$3::uuid,$4::uuid
+        )`,[input.workspaceId,input.mandateId,input.datasetId,input.versionId])
+        const row=rows[0]
+        if(!row)throw new GisGeometryError('not_found')
+        const result=response(row,input.workspaceId,input.datasetId,input.versionId)
+        if(await sha256Hex(result.canonical)!==row.canonical_sha256)throw new GisGeometryError('unavailable')
+        const checked=await validateSyntheticGeometry(row.payload,row.crs)
+        if(!checked.ok||checked.sha256!==row.canonical_sha256||
+          checked.featureCount!==row.feature_count||checked.vertexCount!==row.vertex_count)
+          throw new GisGeometryError('unavailable')
+        return result.body
+      })
     },
   }
 }
