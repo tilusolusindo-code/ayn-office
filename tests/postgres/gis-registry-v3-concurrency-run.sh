@@ -340,6 +340,75 @@ test "$distinct_revoke_count" = "1"
 echo "PASS: two-session distinct-request revoke race (one revoked; one conflict; one event)"
 
 
+
+# Target mandate revocation wins workspace serialization; queued grant must revalidate target.
+psqlx <<'SQL' >"$tmp/target-revoke-seed.log"
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+SELECT result FROM ayn_office.gis_grant_dataset_scope(
+  'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee51',
+  'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee52',
+  'gis-concurrency-target-mandate',
+  'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
+  'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2',
+  'target_revoke_race_seed'
+);
+COMMIT;
+SQL
+cat >"$tmp/target-revoke-a.sql" <<'SQL'
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+DO $ BEGIN
+  PERFORM 1 FROM ayn_office.workspaces WHERE id='gis-concurrency-workspace' FOR UPDATE;
+  PERFORM 1 FROM ayn_office.mandates WHERE id='gis-concurrency-target-mandate' FOR UPDATE;
+  PERFORM pg_sleep(1.5);
+  UPDATE ayn_office.mandates SET revoked_at=ayn_office.epoch_seconds()
+  WHERE id='gis-concurrency-target-mandate' AND revoked_at IS NULL;
+END $;
+COMMIT;
+SQL
+cat >"$tmp/target-revoke-b.sql" <<'SQL'
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+DO $
+BEGIN
+  BEGIN
+    PERFORM * FROM ayn_office.gis_grant_dataset_scope(
+      'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee53',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee54',
+      'gis-concurrency-target-mandate',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2',
+      'grant_after_target_revoke'
+    );
+    RAISE EXCEPTION 'Grant unexpectedly succeeded after target mandate revocation';
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE NOTICE 'PASS: queued grant rejected after target mandate revocation';
+  END;
+END;
+$;
+COMMIT;
+SQL
+psqlx -f "$tmp/target-revoke-a.sql" >"$tmp/target-revoke-a.log" &
+a=$!
+sleep 0.2
+psqlx -f "$tmp/target-revoke-b.sql" >"$tmp/target-revoke-b.log" 2>&1 &
+b=$!
+wait "$a"
+wait "$b"
+grep -Fq 'PASS: queued grant rejected after target mandate revocation' "$tmp/target-revoke-b.log"
+target_late_grant_count="$(psqlx -c "SELECT count(*) FROM ayn_office.gis_mandate_dataset_scope_events WHERE workspace_id='gis-concurrency-workspace' AND request_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee54' AND action='granted'")"
+test "$target_late_grant_count" = "0"
+echo "PASS: target mandate revoke-vs-grant race (queued grant rejected; no late grant event)"
+
 # Archive wins the dataset-row lock; a queued grant must re-check archived state.
 cat >"$tmp/archive-before-grant-a.sql" <<'SQL'
 BEGIN;
