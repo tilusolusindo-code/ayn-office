@@ -20,11 +20,9 @@ DO $$ BEGIN
   PERFORM 1 FROM ayn_office.workspaces WHERE id='gis-concurrency-workspace' FOR UPDATE;
   PERFORM pg_sleep(1.5);
 END $$;
-DO $ BEGIN
-  PERFORM set_config('ayn.subject','gis-concurrency-owner',true);
-  PERFORM set_config('ayn.session_token',repeat('g',64),true);
-  PERFORM set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
-END $;
+SET LOCAL ayn.subject = 'gis-concurrency-owner';
+SET LOCAL ayn.session_token = 'gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg';
+SET LOCAL ayn.mandate = 'gis-concurrency-owner-mandate';
 SET LOCAL ROLE ayn_staging_iam_agenda;
 SELECT result FROM ayn_office.gis_create_dataset(
   'gis-concurrency-workspace','77777777-7777-4777-8777-777777777777',
@@ -35,11 +33,9 @@ COMMIT;
 SQL
 cat >"$tmp/create-b.sql" <<'SQL'
 BEGIN;
-DO $ BEGIN
-  PERFORM set_config('ayn.subject','gis-concurrency-owner',true);
-  PERFORM set_config('ayn.session_token',repeat('g',64),true);
-  PERFORM set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
-END $;
+SET LOCAL ayn.subject = 'gis-concurrency-owner';
+SET LOCAL ayn.session_token = 'gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg';
+SET LOCAL ayn.mandate = 'gis-concurrency-owner-mandate';
 SET LOCAL ROLE ayn_staging_iam_agenda;
 SELECT result FROM ayn_office.gis_create_dataset(
   'gis-concurrency-workspace','77777777-7777-4777-8777-777777777777',
@@ -55,11 +51,9 @@ DO $$ BEGIN
   PERFORM 1 FROM ayn_office.workspaces WHERE id='gis-concurrency-workspace' FOR UPDATE;
   PERFORM pg_sleep(1.5);
 END $$;
-DO $ BEGIN
-  PERFORM set_config('ayn.subject','gis-concurrency-owner',true);
-  PERFORM set_config('ayn.session_token',repeat('g',64),true);
-  PERFORM set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
-END $;
+SET LOCAL ayn.subject = 'gis-concurrency-owner';
+SET LOCAL ayn.session_token = 'gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg';
+SET LOCAL ayn.mandate = 'gis-concurrency-owner-mandate';
 SET LOCAL ROLE ayn_staging_iam_agenda;
 SELECT result FROM ayn_office.gis_submit_dataset_version(
   'gis-concurrency-workspace','77777777-7777-4777-8777-777777777777',
@@ -79,11 +73,9 @@ COMMIT;
 SQL
 cat >"$tmp/submit-b.sql" <<'SQL'
 BEGIN;
-DO $ BEGIN
-  PERFORM set_config('ayn.subject','gis-concurrency-owner',true);
-  PERFORM set_config('ayn.session_token',repeat('g',64),true);
-  PERFORM set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
-END $;
+SET LOCAL ayn.subject = 'gis-concurrency-owner';
+SET LOCAL ayn.session_token = 'gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg';
+SET LOCAL ayn.mandate = 'gis-concurrency-owner-mandate';
 SET LOCAL ROLE ayn_staging_iam_agenda;
 SELECT result FROM ayn_office.gis_submit_dataset_version(
   'gis-concurrency-workspace','77777777-7777-4777-8777-777777777777',
