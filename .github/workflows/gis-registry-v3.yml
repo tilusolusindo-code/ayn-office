@@ -20,6 +20,10 @@ on:
       - 'tests/postgres/gis-registry-v3-exact-target-lookup-prototype.sql'
       - 'tests/postgres/gis-registry-v3-grantee-metadata-denial.sql'
       - 'tests/unit/gis-api-read-route-boundary.test.ts'
+      - 'tests/unit/gis-geometry-validation.test.ts'
+      - 'apps/api/src/gis/geometry-validation.ts'
+      - 'tests/postgres/gis-registry-v3-read-authorization.sql'
+      - 'database/postgres/proposals/gis_registry_v3_read_authorization.sql'
       - 'tests/postgres/gis-registry-v3-cross-subject-scope.sql'
       - '.github/workflows/gis-registry-v3.yml'
   push:
@@ -39,6 +43,10 @@ on:
       - 'tests/postgres/gis-registry-v3-exact-target-lookup-prototype.sql'
       - 'tests/postgres/gis-registry-v3-grantee-metadata-denial.sql'
       - 'tests/unit/gis-api-read-route-boundary.test.ts'
+      - 'tests/unit/gis-geometry-validation.test.ts'
+      - 'apps/api/src/gis/geometry-validation.ts'
+      - 'tests/postgres/gis-registry-v3-read-authorization.sql'
+      - 'database/postgres/proposals/gis_registry_v3_read_authorization.sql'
       - '.github/workflows/gis-registry-v3.yml'
 
 permissions:
@@ -62,7 +70,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vitest run tests/unit/gis-registry-v3-contract.test.ts tests/unit/gis-registry-v3-api-revoke.test.ts tests/unit/gis-api-read-route-boundary.test.ts
+      - run: pnpm exec vitest run tests/unit/gis-registry-v3-contract.test.ts tests/unit/gis-registry-v3-api-revoke.test.ts tests/unit/gis-api-read-route-boundary.test.ts tests/unit/gis-geometry-validation.test.ts
 
   postgres-17-12-clean-install:
     runs-on: ubuntu-latest
