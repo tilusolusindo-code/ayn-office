@@ -13,6 +13,10 @@ INSERT INTO ayn_office.mandates(
 );
 INSERT INTO ayn_office.sessions(id_hash,subject,started_at,expires_at)
 VALUES (
+  encode(sha256(convert_to(repeat('b',64),'UTF8')),'hex'),
+  'gis-concurrency-target',ayn_office.epoch_seconds(),ayn_office.epoch_seconds()+1800
+),
+(
   encode(sha256(convert_to(repeat('a',64),'UTF8')),'hex'),
   'gis-concurrency-owner',ayn_office.epoch_seconds(),ayn_office.epoch_seconds()+1800
 );
@@ -125,6 +129,19 @@ BEGIN
     'gis-concurrency-owner-mandate',ds,ver,'scope_race_initial_grant'
   );
   IF result_text<>'granted' THEN RAISE EXCEPTION 'scope fixture grant failed: %',result_text; END IF;
+
+  SELECT result INTO result_text FROM ayn_office.gis_grant_dataset_scope(
+    'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee7',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee8',
+    'gis-concurrency-target-mandate',ds,ver,'scope_race_target_grant'
+  );
+  IF result_text<>'granted' THEN RAISE EXCEPTION 'target scope fixture grant failed: %',result_text; END IF;
+  SELECT result INTO result_text FROM ayn_office.gis_grant_dataset_scope(
+    'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee9',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee10',
+    'gis-concurrency-target2-mandate',ds,ver,'scope_race_target2_grant'
+  );
+  IF result_text<>'granted' THEN RAISE EXCEPTION 'target2 scope fixture grant failed: %',result_text; END IF;
 END;
 $scope_fixture$;
 RESET ROLE;
