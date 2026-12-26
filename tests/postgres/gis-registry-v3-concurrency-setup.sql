@@ -73,7 +73,7 @@ BEGIN
       END)::uuid,
       kind,
       CASE kind WHEN 'license' THEN 'https://example.invalid/license'
-        WHEN 'source_metadata' THEN 'https://example.invalid/metadata.json'
+        WHEN 'source_metadata' THEN 'https://example.invalid/scope-race-metadata.json'
         ELSE 'urn:synthetic:'||kind END,
       CASE kind WHEN 'checksum' THEN repeat('a',64)
         WHEN 'permission' THEN repeat('b',64) ELSE NULL END,
