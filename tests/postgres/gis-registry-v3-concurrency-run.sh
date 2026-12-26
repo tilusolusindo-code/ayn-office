@@ -267,3 +267,74 @@ grep -Fq 'PASS: changed-payload request replay rejected' "$tmp/revoke-changed-pa
 
 echo "PASS: two-session scope revoke request replay (revoked/replayed; one event)"
 echo "PASS: changed-payload scope revoke replay rejected"
+
+
+# Two distinct request IDs racing to revoke the same grant: exactly one event wins.
+psqlx <<'SQL' >"$tmp/revoke-distinct-grant.log"
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+SELECT result FROM ayn_office.gis_grant_dataset_scope(
+  'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee31',
+  'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee32',
+  'gis-concurrency-owner-mandate',
+  'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
+  'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2',
+  'distinct_request_revoke_race'
+);
+COMMIT;
+SQL
+
+cat >"$tmp/revoke-distinct-a.sql" <<'SQL'
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+DO $$ BEGIN
+  PERFORM 1 FROM ayn_office.workspaces WHERE id='gis-concurrency-workspace' FOR UPDATE;
+  PERFORM pg_sleep(1.5);
+END $$;
+SET LOCAL ROLE ayn_staging_iam_agenda;
+SELECT result FROM ayn_office.gis_revoke_dataset_scope(
+  'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee33',
+  'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee34',
+  'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee31','distinct_request_a'
+);
+COMMIT;
+SQL
+cat >"$tmp/revoke-distinct-b.sql" <<'SQL'
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+DO $$
+BEGIN
+  BEGIN
+    PERFORM * FROM ayn_office.gis_revoke_dataset_scope(
+      'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee35',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee36',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee31','distinct_request_b'
+    );
+    RAISE EXCEPTION 'Second distinct-request revoke unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '55000' THEN
+    RAISE NOTICE 'PASS: competing distinct-request revoke rejected';
+  END;
+END;
+$$;
+COMMIT;
+SQL
+psqlx -f "$tmp/revoke-distinct-a.sql" >"$tmp/revoke-distinct-a.log" &
+a=$!
+sleep 0.2
+psqlx -f "$tmp/revoke-distinct-b.sql" >"$tmp/revoke-distinct-b.log" 2>&1 &
+b=$!
+wait "$a"
+wait "$b"
+grep -Fxq 'revoked' "$tmp/revoke-distinct-a.log"
+grep -Fq 'PASS: competing distinct-request revoke rejected' "$tmp/revoke-distinct-b.log"
+distinct_revoke_count="$(psqlx -c "SELECT count(*) FROM ayn_office.gis_mandate_dataset_scope_events WHERE workspace_id='gis-concurrency-workspace' AND action='revoked' AND grant_event_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee31'")"
+test "$distinct_revoke_count" = "1"
+echo "PASS: two-session distinct-request revoke race (one revoked; one conflict; one event)"
