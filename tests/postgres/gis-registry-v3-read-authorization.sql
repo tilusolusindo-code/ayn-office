@@ -47,8 +47,17 @@ BEGIN
      OR has_table_privilege('ayn_gis_read_definer','ayn_office.gis_dataset_versions','DELETE') THEN
     RAISE EXCEPTION 'GIS read definer must not have registry write privileges';
   END IF;
-  IF has_function_privilege('PUBLIC','ayn_office.gis_can_read_dataset_version(text,text,uuid,uuid)','EXECUTE')
-     OR NOT has_function_privilege('ayn_staging_iam_agenda','ayn_office.gis_can_read_dataset_version(text,text,uuid,uuid)','EXECUTE') THEN
+  IF EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_proc p,
+         LATERAL pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) acl
+    WHERE p.oid='ayn_office.gis_can_read_dataset_version(text,text,uuid,uuid)'::regprocedure
+      AND acl.grantee=0 AND acl.privilege_type='EXECUTE'
+  ) OR NOT has_function_privilege(
+    'ayn_staging_iam_agenda',
+    'ayn_office.gis_can_read_dataset_version(text,text,uuid,uuid)',
+    'EXECUTE'
+  ) THEN
     RAISE EXCEPTION 'Read authorization function EXECUTE ACL is not least-privilege';
   END IF;
   IF NOT EXISTS (
