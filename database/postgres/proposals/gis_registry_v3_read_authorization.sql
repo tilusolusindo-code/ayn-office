@@ -78,58 +78,6 @@ CREATE POLICY gis_read_scope_exact ON ayn_office.gis_mandate_dataset_scope_event
     AND target_mandate_id=nullif(current_setting('ayn.gis_read_mandate',true),'')
   );
 
-CREATE POLICY gis_read_mandate_chain ON ayn_office.mandates
-  FOR SELECT TO ayn_gis_read_definer
-  USING (workspace_id=nullif(current_setting('ayn.gis_read_workspace',true),''));
-GRANT SELECT ON ayn_office.workspaces TO ayn_gis_read_definer;
-GRANT UPDATE (id) ON ayn_office.workspaces TO ayn_gis_read_definer;
-CREATE POLICY gis_read_workspace_select ON ayn_office.workspaces
-  FOR SELECT TO ayn_gis_read_definer
-  USING (
-    id=nullif(current_setting('ayn.gis_read_workspace',true),'')
-    AND EXISTS (SELECT 1 FROM ayn_office.staging_actor(true) a WHERE a.workspace_id=workspaces.id)
-  );
-CREATE POLICY gis_read_workspace_lock ON ayn_office.workspaces
-  FOR UPDATE TO ayn_gis_read_definer
-  USING (
-    id=nullif(current_setting('ayn.gis_read_workspace',true),'')
-    AND EXISTS (SELECT 1 FROM ayn_office.staging_actor(true) a WHERE a.workspace_id=workspaces.id)
-  ) WITH CHECK (false);
-GRANT SELECT ON ayn_office.gis_datasets, ayn_office.gis_dataset_versions,
-  ayn_office.gis_dataset_decisions, ayn_office.gis_mandate_dataset_scope_events
-TO ayn_gis_read_definer;
-CREATE POLICY gis_read_dataset_exact ON ayn_office.gis_datasets
-  FOR SELECT TO ayn_gis_read_definer
-  USING (
-    workspace_id=nullif(current_setting('ayn.gis_read_workspace',true),'')
-    AND dataset_id::text=nullif(current_setting('ayn.gis_read_dataset',true),'')
-  );
-CREATE POLICY gis_read_version_exact ON ayn_office.gis_dataset_versions
-  FOR SELECT TO ayn_gis_read_definer
-  USING (
-    workspace_id=nullif(current_setting('ayn.gis_read_workspace',true),'')
-    AND dataset_id::text=nullif(current_setting('ayn.gis_read_dataset',true),'')
-    AND version_id::text=nullif(current_setting('ayn.gis_read_version',true),'')
-  );
-CREATE POLICY gis_read_decision_exact ON ayn_office.gis_dataset_decisions
-  FOR SELECT TO ayn_gis_read_definer
-  USING (
-    workspace_id=nullif(current_setting('ayn.gis_read_workspace',true),'')
-    AND dataset_id::text=nullif(current_setting('ayn.gis_read_dataset',true),'')
-    AND (version_id::text=nullif(current_setting('ayn.gis_read_version',true),'')
-      OR (version_id IS NULL AND action='archived'))
-  );
-CREATE POLICY gis_read_scope_exact ON ayn_office.gis_mandate_dataset_scope_events
-  FOR SELECT TO ayn_gis_read_definer
-  USING (
-    workspace_id=nullif(current_setting('ayn.gis_read_workspace',true),'')
-    AND dataset_id::text=nullif(current_setting('ayn.gis_read_dataset',true),'')
-    AND version_id::text=nullif(current_setting('ayn.gis_read_version',true),'')
-    AND target_mandate_id=nullif(current_setting('ayn.gis_read_mandate',true),'')
-  );
-
-
-
 CREATE FUNCTION gis_can_read_dataset_version(
   p_workspace_id text,
   p_selected_mandate_id text,
