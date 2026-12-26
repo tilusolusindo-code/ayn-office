@@ -7,12 +7,16 @@ VALUES ('gis-positive-workspace','GIS positive-session fixture'),
        ('gis-positive-other-workspace','GIS isolation fixture');
 
 INSERT INTO ayn_office.identities(subject,email,created_at)
-VALUES ('gis-positive-owner','gis-positive-owner@example.invalid',ayn_office.epoch_seconds());
+VALUES ('gis-positive-owner','gis-positive-owner@example.invalid',ayn_office.epoch_seconds()),
+       ('gis-positive-other-owner','gis-positive-other-owner@example.invalid',ayn_office.epoch_seconds());
 
 INSERT INTO ayn_office.mandates(
   id,subject,workspace_id,event_id,division_id,role,parent_id,starts_at,expires_at
 ) VALUES (
   'gis-positive-owner-mandate','gis-positive-owner','gis-positive-workspace',
+  NULL,NULL,'owner',NULL,ayn_office.epoch_seconds()-60,ayn_office.epoch_seconds()+3600
+),(
+  'gis-positive-other-owner-mandate','gis-positive-other-owner','gis-positive-other-workspace',
   NULL,NULL,'owner',NULL,ayn_office.epoch_seconds()-60,ayn_office.epoch_seconds()+3600
 );
 
@@ -20,6 +24,9 @@ INSERT INTO ayn_office.sessions(id_hash,subject,started_at,expires_at)
 VALUES (
   encode(sha256(convert_to(repeat('d',64),'UTF8')),'hex'),
   'gis-positive-owner',ayn_office.epoch_seconds(),ayn_office.epoch_seconds()+1800
+),(
+  encode(sha256(convert_to(repeat('e',64),'UTF8')),'hex'),
+  'gis-positive-other-owner',ayn_office.epoch_seconds(),ayn_office.epoch_seconds()+1800
 );
 
 -- Establish verified synthetic session context before insert guards validate seed rows.
@@ -27,19 +34,35 @@ SELECT set_config('ayn.subject','gis-positive-owner',true);
 SELECT set_config('ayn.session_token',repeat('d',64),true);
 SELECT set_config('ayn.mandate','gis-positive-owner-mandate',true);
 
--- Seed a visible row and a cross-workspace row as the isolated database owner.
+-- Seed each workspace under its own verified synthetic session context.
 INSERT INTO ayn_office.gis_datasets(
   workspace_id,dataset_id,dataset_kind,producer_name,steward_name,source_portal,
   source_item_id,jurisdiction_code,title,source_url,created_by_mandate_id
-) VALUES
- ('gis-positive-workspace','11111111-1111-4111-8111-111111111111',
+) VALUES (
+  'gis-positive-workspace','11111111-1111-4111-8111-111111111111',
   'administrative_boundary','Synthetic producer','Synthetic steward','Synthetic portal',
   'positive-visible','ID-JK','Visible synthetic dataset','https://example.invalid/visible',
-  'gis-positive-owner-mandate'),
- ('gis-positive-other-workspace','22222222-2222-4222-8222-222222222222',
+  'gis-positive-owner-mandate'
+);
+
+SELECT set_config('ayn.subject','gis-positive-other-owner',true);
+SELECT set_config('ayn.session_token',repeat('e',64),true);
+SELECT set_config('ayn.mandate','gis-positive-other-owner-mandate',true);
+
+INSERT INTO ayn_office.gis_datasets(
+  workspace_id,dataset_id,dataset_kind,producer_name,steward_name,source_portal,
+  source_item_id,jurisdiction_code,title,source_url,created_by_mandate_id
+) VALUES (
+  'gis-positive-other-workspace','22222222-2222-4222-8222-222222222222',
   'administrative_boundary','Synthetic producer','Synthetic steward','Synthetic portal',
   'positive-hidden','ID-JK','Other workspace dataset','https://example.invalid/hidden',
-  'gis-positive-owner-mandate');
+  'gis-positive-other-owner-mandate'
+);
+
+-- Restore the first workspace session for the RLS and Worker command assertions.
+SELECT set_config('ayn.subject','gis-positive-owner',true);
+SELECT set_config('ayn.session_token',repeat('d',64),true);
+SELECT set_config('ayn.mandate','gis-positive-owner-mandate',true);
 
 SET LOCAL ROLE ayn_staging_iam_agenda;
 
