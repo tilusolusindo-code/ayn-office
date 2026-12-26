@@ -24,12 +24,14 @@ Commits:
 | Command layer has public EXECUTE revokes and Worker grants | Present; ACL ownership still requires database verification |
 | Scope helper is now defined in V3 command layer | Pass |
 | Scope command dependency header points to V3 files | Pass |
-| PostgreSQL parser / clean install / rollback | Not run |
+| PostgreSQL 17.12 clean install (schema + command + scope proposal files) | Pass — GitHub Actions run `51933764425` |
+| Vitest V3 contract suite | Pass — GitHub Actions run `51933764425` |
+| Rollback / re-install failure / runtime ACL-RLS / replay / two-connection race tests | Not run |
 | PostgreSQL 17.12 concurrency and RLS tests | Not run |
 
 ## Remaining blockers
 
-1. **Do not execute yet.** There is no disposable PostgreSQL 17.12 instance or `psql`/PostgreSQL server tooling available in the current work environment.
+1. **Do not execute on staging or production.** The isolated PostgreSQL 17.12 CI clean-install gate now passes, but it is not a runtime security/concurrency acceptance suite and does not authorize deployment.
 2. The scope proposal still needs a full review against the V3 helper signatures, grant/revoke replay behavior, and concurrent revoke behavior.
 3. Confirm the actual `staging_actor(true)`, `active_mandates`, mandate locking, and role ownership semantics from the current integration schema. Do not assume these dependencies from a proposal.
 4. Confirm SECURITY DEFINER owner, search_path, function ACL, table ownership, RLS bypass/force-RLS behavior, and inherited role grants in a disposable database.
@@ -40,6 +42,6 @@ Commits:
 
 ## Required next gate
 
-Run a clean install of schema, command layer, and scope layer in dependency order on disposable PostgreSQL 17.12 with the AYN IAM dependencies loaded. Run parser, rollback, re-install failure, negative ACL/RLS, replay, and two-connection race tests. Only then prepare a numbered staging migration for explicit Product Owner approval.
+Clean-install and contract gates passed on disposable PostgreSQL 17.12 (run `51933764425`, commit `57013ae3`). Next run rollback/re-install failure, negative ACL/RLS, replay, and two-connection race tests, including grant-vs-archive and duplicate concurrent revoke. Confirm function owner/ACL and session-context semantics against the exact integration schema. Only then prepare a numbered staging migration for explicit Product Owner approval.
 
 **No migrations were applied. No geometry was imported. No PostGIS extension was installed. Production remains NO-GO.**
