@@ -204,11 +204,12 @@ it('rolls back replacement, audit and marker when mandate revoke raises an error
     }
     await pg.exec(`
       INSERT INTO ayn_office.workspaces VALUES ('w','Kantor sintetis');
-      INSERT INTO ayn_office.identities VALUES ('owner','owner@example.invalid',1),('solo','solo@example.invalid',1);
+      INSERT INTO ayn_office.identities VALUES ('owner','owner@example.invalid',1),('pa','pa@example.invalid',1),('solo','solo@example.invalid',1);
       INSERT INTO ayn_office.access_events VALUES ('w','e','Event sintetis');
       INSERT INTO ayn_office.mandates(id,subject,workspace_id,event_id,division_id,role,parent_id,starts_at,expires_at) VALUES
         ('root','owner','w',NULL,NULL,'owner',NULL,1,${exp+600}),
-        ('solo','solo','w','e',NULL,'event_lead','root',1,${exp+300});
+        ('asst','pa','w',NULL,NULL,'assistant','root',1,${exp+500}),
+        ('solo','solo','w','e',NULL,'event_lead','asst',1,${exp+300});
       CREATE FUNCTION ayn_office.fail_test_revoke() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN
         IF OLD.id='solo' AND NEW.revoked_at IS NOT NULL THEN RAISE EXCEPTION 'synthetic revoke failure'; END IF;
