@@ -545,7 +545,7 @@ BEGIN
   actor_subject:=candidate.subject;
   RETURN NEXT;
 END;
-$;
+$$;
 
 REVOKE ALL ON FUNCTION
   gis_require_registry_actor(text),gis_require_registry_actor_pair(text,text),gis_lock_command_request(text,uuid),
