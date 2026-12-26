@@ -9,7 +9,7 @@ set -euo pipefail
 export PGHOST PGPORT PGDATABASE PGUSER PGPASSWORD
 
 tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
+trap 'status=$?; if [ "$status" -ne 0 ]; then echo "FAIL: PostgreSQL GIS harness; preserving failure evidence before cleanup"; for f in "$tmp"/*.log; do [ -f "$f" ] || continue; echo "--- $f"; cat "$f"; done; fi; rm -rf "$tmp"' EXIT
 psqlx() { psql -X -q -A -t -v ON_ERROR_STOP=1 "$@"; }
 
 psqlx -f tests/postgres/gis-registry-v3-concurrency-setup.sql >"$tmp/setup.log"
