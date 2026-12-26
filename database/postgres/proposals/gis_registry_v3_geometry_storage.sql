@@ -67,7 +67,7 @@ GRANT EXECUTE ON FUNCTION ayn_office.gis_require_registry_actor(text)
   TO ayn_gis_ingest_definer;
 GRANT SELECT ON ayn_office.gis_datasets, ayn_office.gis_dataset_versions,
   ayn_office.gis_dataset_decisions TO ayn_gis_ingest_definer;
-GRANT INSERT ON ayn_office.gis_dataset_geometry_payloads TO ayn_gis_ingest_definer;
+GRANT SELECT, INSERT ON ayn_office.gis_dataset_geometry_payloads TO ayn_gis_ingest_definer;
 
 CREATE POLICY gis_ingest_dataset_read ON ayn_office.gis_datasets
   FOR SELECT TO ayn_gis_ingest_definer
@@ -80,6 +80,13 @@ CREATE POLICY gis_ingest_version_read ON ayn_office.gis_dataset_versions
     AND version_id::text=nullif(current_setting('ayn.gis_ingest_version',true),'')
   );
 CREATE POLICY gis_ingest_decision_read ON ayn_office.gis_dataset_decisions
+  FOR SELECT TO ayn_gis_ingest_definer
+  USING (
+    workspace_id=nullif(current_setting('ayn.gis_ingest_workspace',true),'')
+    AND dataset_id::text=nullif(current_setting('ayn.gis_ingest_dataset',true),'')
+    AND version_id::text=nullif(current_setting('ayn.gis_ingest_version',true),'')
+  );
+CREATE POLICY gis_ingest_payload_read ON ayn_office.gis_dataset_geometry_payloads
   FOR SELECT TO ayn_gis_ingest_definer
   USING (
     workspace_id=nullif(current_setting('ayn.gis_ingest_workspace',true),'')
