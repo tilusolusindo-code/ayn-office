@@ -89,7 +89,9 @@ CREATE FUNCTION ayn_office.gis_test_read_exact_target(
   p_target_mandate_id text
 ) RETURNS TABLE (
   mandate_id text,
+  target_subject text,
   target_role text,
+  parent_mandate_id text,
   delegation_depth integer
 )
 LANGUAGE plpgsql
@@ -102,6 +104,9 @@ DECLARE
   current_mandate record;
   child_mandate record;
   current_id text;
+  initial_target_subject text;
+  initial_target_role text;
+  initial_target_parent text;
   chain_ids text[] := ARRAY[]::text[];
   depth integer := 0;
   target_found boolean := false;
@@ -142,6 +147,11 @@ BEGIN
     WHERE m.id=current_id AND m.workspace_id=p_workspace_id
     FOR UPDATE;
     target_found:=FOUND;
+    IF depth=1 AND target_found THEN
+      initial_target_subject:=current_mandate.subject;
+      initial_target_role:=current_mandate.role;
+      initial_target_parent:=current_mandate.parent_id;
+    END IF;
     PERFORM set_config('ayn.gis_target_mandate_id','',true);
     PERFORM set_config('ayn.gis_target_workspace_id','',true);
     PERFORM set_config('ayn.gis_target_lookup','',true);
@@ -210,14 +220,9 @@ BEGIN
   END IF;
 
   mandate_id:=p_target_mandate_id;
-  target_role:=(
-    SELECT m.role FROM ayn_office.mandates m
-    WHERE m.id=p_target_mandate_id AND m.workspace_id=p_workspace_id
-      AND m.subject=(
-        SELECT subject FROM ayn_office.mandates
-        WHERE id=p_target_mandate_id AND workspace_id=p_workspace_id
-      )
-  );
+  target_subject:=initial_target_subject;
+  target_role:=initial_target_role;
+  parent_mandate_id:=initial_target_parent;
   delegation_depth:=depth-1;
   RETURN NEXT;
 END;
@@ -262,6 +267,99 @@ BEGIN
   IF n<>0 THEN RAISE EXCEPTION 'GIS definer role bypassed its subject-scoped mandate policy'; END IF;
 END;
 $definer_isolation$;
+
+-- Positive exact-target checks: direct assistant and a two-edge event-lead chain.
+DO $positive_lookup$
+DECLARE got record;
+BEGIN
+  SELECT * INTO got FROM ayn_office.gis_test_read_exact_target(
+    'gis-concurrency-workspace','gis-concurrency-target-mandate'
+  );
+  IF got.mandate_id<>'gis-concurrency-target-mandate'
+     OR got.target_subject<>'gis-concurrency-target'
+     OR got.target_role<>'assistant'
+     OR got.parent_mandate_id<>'gis-concurrency-owner-mandate'
+     OR got.delegation_depth<>1 THEN
+    RAISE EXCEPTION 'Direct assistant exact-target lookup returned unexpected data: %',row_to_json(got);
+  END IF;
+
+  SELECT * INTO got FROM ayn_office.gis_test_read_exact_target(
+    'gis-concurrency-workspace','gis-concurrency-chain-event-lead-mandate'
+  );
+  IF got.mandate_id<>'gis-concurrency-chain-event-lead-mandate'
+     OR got.target_role<>'event_lead'
+     OR got.parent_mandate_id<>'gis-concurrency-chain-assistant-mandate'
+     OR got.delegation_depth<>2 THEN
+    RAISE EXCEPTION 'Delegated event-lead chain lookup returned unexpected data: %',row_to_json(got);
+  END IF;
+END;
+$positive_lookup$;
+
+-- Negative matrix: unknown ID, wrong workspace, directly revoked target,
+-- expired target, and a target whose intermediate ancestor is revoked.
+DO $negative_lookup$
+DECLARE denied boolean;
+BEGIN
+  denied:=false;
+  BEGIN
+    PERFORM * FROM ayn_office.gis_test_read_exact_target(
+      'gis-concurrency-workspace','does-not-exist'
+    );
+  EXCEPTION WHEN insufficient_privilege THEN denied:=true;
+  END;
+  IF NOT denied THEN RAISE EXCEPTION 'Unknown target unexpectedly authorized'; END IF;
+
+  denied:=false;
+  BEGIN
+    PERFORM * FROM ayn_office.gis_test_read_exact_target(
+      'another-workspace','gis-concurrency-target-mandate'
+    );
+  EXCEPTION WHEN insufficient_privilege THEN denied:=true;
+  END;
+  IF NOT denied THEN RAISE EXCEPTION 'Wrong-workspace target unexpectedly authorized'; END IF;
+
+  denied:=false;
+  BEGIN
+    PERFORM * FROM ayn_office.gis_test_read_exact_target(
+      'gis-concurrency-workspace','gis-concurrency-target2-mandate'
+    );
+  EXCEPTION WHEN insufficient_privilege THEN denied:=true;
+  END;
+  IF NOT denied THEN RAISE EXCEPTION 'Revoked target unexpectedly authorized'; END IF;
+
+  denied:=false;
+  BEGIN
+    PERFORM * FROM ayn_office.gis_test_read_exact_target(
+      'gis-concurrency-workspace','gis-concurrency-expired-target-mandate'
+    );
+  EXCEPTION WHEN insufficient_privilege THEN denied:=true;
+  END;
+  IF NOT denied THEN RAISE EXCEPTION 'Expired target unexpectedly authorized'; END IF;
+
+  UPDATE ayn_office.mandates SET revoked_at=ayn_office.epoch_seconds()
+  WHERE id='gis-concurrency-chain-assistant-mandate' AND revoked_at IS NULL;
+
+  denied:=false;
+  BEGIN
+    PERFORM * FROM ayn_office.gis_test_read_exact_target(
+      'gis-concurrency-workspace','gis-concurrency-chain-event-lead-mandate'
+    );
+  EXCEPTION WHEN insufficient_privilege THEN denied:=true;
+  END;
+  IF NOT denied THEN RAISE EXCEPTION 'Target with revoked intermediate ancestor unexpectedly authorized'; END IF;
+END;
+$negative_lookup$;
+
+-- Verify all transaction-local exact-target context has been cleared.
+DO $context_cleanup$
+BEGIN
+  IF coalesce(current_setting('ayn.gis_target_lookup',true),'')<>''
+     OR coalesce(current_setting('ayn.gis_target_mandate_id',true),'')<>''
+     OR coalesce(current_setting('ayn.gis_target_workspace_id',true),'')<>'' THEN
+    RAISE EXCEPTION 'Exact-target lookup context leaked after function return';
+  END IF;
+END;
+$context_cleanup$;
 
 -- The private target-lookup owner can invoke only the narrow primitive. It gets
 -- one exact target row; after return, no target context remains for enumeration.
