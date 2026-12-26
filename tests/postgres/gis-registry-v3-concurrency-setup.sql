@@ -20,4 +20,83 @@ SELECT set_config('ayn.subject','gis-concurrency-owner',true);
 SELECT set_config('ayn.session_token',repeat('a',64),true);
 SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
 -- Dataset is intentionally not created here; the concurrent create race creates it.
+
+-- Approved synthetic dataset/version fixture for scope grant/revoke races.
+-- Kept separate from the create/submit race dataset.
+SET LOCAL ROLE ayn_staging_iam_agenda;
+DO $scope_fixture$
+DECLARE
+  ds constant uuid:='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1';
+  ver constant uuid:='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2';
+  refs jsonb:='{}'::jsonb;
+  kind text;
+  result_text text;
+BEGIN
+  SELECT result INTO result_text FROM ayn_office.gis_create_dataset(
+    'gis-concurrency-workspace',ds,'administrative_boundary',
+    'Synthetic producer','Synthetic steward','Synthetic portal',
+    'scope-race-source','Scope race dataset','https://example.invalid/scope-race'
+  );
+  IF result_text<>'created' THEN RAISE EXCEPTION 'scope fixture create failed: %',result_text; END IF;
+
+  SELECT result INTO result_text FROM ayn_office.gis_submit_dataset_version(
+    'gis-concurrency-workspace',ds,ver,
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee3',
+    'scope-race-release-1',DATE '2026-01-01',
+    'https://example.invalid/scope-race.geojson',
+    'https://example.invalid/scope-race-metadata.json',
+    'scope-race-source','Synthetic producer','Synthetic steward','Synthetic portal',
+    statement_timestamp(),statement_timestamp(),
+    'Synthetic permission record','https://example.invalid/license',
+    'permission_granted',ARRAY['view_service']::text[],
+    ARRAY['view_service']::text[],'Synthetic attribution',
+    DATE '2026-01-01',NULL,'EPSG:4326','GeoJSON',1,
+    repeat('a',64),NULL,NULL,NULL,'scope_race_submission'
+  );
+  IF result_text<>'submitted' THEN RAISE EXCEPTION 'scope fixture submit failed: %',result_text; END IF;
+
+  FOREACH kind IN ARRAY ARRAY[
+    'license','permission','attribution','checksum',
+    'crs','topology','feature_codes','source_metadata'
+  ] LOOP
+    PERFORM * FROM ayn_office.gis_record_dataset_version_evidence(
+      'gis-concurrency-workspace',ds,ver,'scope-'||kind,
+      (CASE kind
+        WHEN 'license' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee11'
+        WHEN 'permission' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee12'
+        WHEN 'attribution' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee13'
+        WHEN 'checksum' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee14'
+        WHEN 'crs' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee15'
+        WHEN 'topology' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee16'
+        WHEN 'feature_codes' THEN 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee17'
+        ELSE 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee18'
+      END)::uuid,
+      kind,
+      CASE kind WHEN 'license' THEN 'https://example.invalid/license'
+        WHEN 'source_metadata' THEN 'https://example.invalid/metadata.json'
+        ELSE 'urn:synthetic:'||kind END,
+      CASE kind WHEN 'checksum' THEN repeat('a',64)
+        WHEN 'permission' THEN repeat('b',64) ELSE NULL END,
+      'Synthetic scope race evidence'
+    );
+    refs:=refs||jsonb_build_object(kind,'scope-'||kind);
+  END LOOP;
+
+  SELECT result INTO result_text FROM ayn_office.gis_decide_dataset_version(
+    'gis-concurrency-workspace',ds,ver,
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee4',
+    'approved_for_uat','synthetic_scope_fixture_approved',refs
+  );
+  IF result_text<>'approved_for_uat' THEN RAISE EXCEPTION 'scope fixture approval failed: %',result_text; END IF;
+
+  SELECT result INTO result_text FROM ayn_office.gis_grant_dataset_scope(
+    'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee5',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee6',
+    'gis-concurrency-owner-mandate',ds,ver,'scope_race_initial_grant'
+  );
+  IF result_text<>'granted' THEN RAISE EXCEPTION 'scope fixture grant failed: %',result_text; END IF;
+END;
+$scope_fixture$;
+RESET ROLE;
+
 COMMIT;
