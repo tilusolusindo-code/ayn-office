@@ -20,7 +20,7 @@ function response(row:PayloadRow,workspaceId:string,datasetId:string,versionId:s
   try {canonical=canonicalJson(row.payload)} catch {throw new GisGeometryError('unavailable')}
   const bytes=new TextEncoder().encode(canonical).byteLength
   if(bytes!==row.canonical_bytes||bytes>maxBytes)throw new GisGeometryError('unavailable')
-  return {canonical,bytes,body:gisGeometryResponse.parse({
+  const body=gisGeometryResponse.parse({
     workspaceId,datasetId,versionId,format:'GeoJSON',crs:row.crs,payload:row.payload,
     integrity:{verified:true,sha256:row.canonical_sha256,canonicalBytes:bytes,
       featureCount:row.feature_count,vertexCount:row.vertex_count,validatorVersion:row.validator_version},
@@ -28,7 +28,11 @@ function response(row:PayloadRow,workspaceId:string,datasetId:string,versionId:s
       steward:row.steward_name_snapshot,sourcePortal:row.source_portal_snapshot,
       sourceArtifactUrl:row.source_artifact_url,licenseIdentifier:row.license_identifier,
       licenseUrl:row.license_url,reuseStatus:row.reuse_status,attribution:row.attribution_text},
-  })}
+  });
+  // Bound the complete HTTP representation, not only the canonical GeoJSON.
+  if(new TextEncoder().encode(JSON.stringify(body)).byteLength>maxBytes)
+    throw new GisGeometryError('unavailable');
+  return {canonical,bytes,body}
 }
 export function postgresGisGeometry(db:Db) {
   return {
