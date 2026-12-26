@@ -1,6 +1,33 @@
 BEGIN;
 SET LOCAL search_path = ayn_office, pg_catalog;
 
+-- A private, transaction-scoped marker prevents a caller-writable audit row from suppressing
+-- the genuine revoke event. Only the SECURITY DEFINER role-change command can create this marker.
+CREATE TABLE mandate_role_change_context (
+  transaction_id BIGINT NOT NULL,
+  mandate_id TEXT NOT NULL REFERENCES mandates(id) ON DELETE CASCADE,
+  PRIMARY KEY (transaction_id,mandate_id)
+);
+REVOKE ALL ON mandate_role_change_context FROM PUBLIC, ayn_staging_iam_agenda;
+
+CREATE OR REPLACE FUNCTION audit_mandate_lifecycle() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, ayn_office AS $
+BEGIN
+  IF OLD.revoked_at IS NULL AND NEW.revoked_at IS NOT NULL THEN
+    DELETE FROM mandate_role_change_context
+    WHERE transaction_id=txid_current() AND mandate_id=NEW.id;
+    IF FOUND THEN RETURN NULL; END IF;
+    INSERT INTO access_audit(action,actor_subject,target_id,occurred_at,previous_expires_at)
+      SELECT 'mandate.revoked',subject,NEW.id,NEW.revoked_at,OLD.expires_at FROM mandates WHERE id=NEW.parent_id;
+  ELSIF NEW.expires_at>OLD.expires_at AND NEW.revoked_at IS NULL THEN
+    INSERT INTO access_audit(action,actor_subject,target_id,occurred_at,previous_expires_at,new_expires_at)
+      SELECT 'mandate.renewed',subject,NEW.id,epoch_seconds(),OLD.expires_at,NEW.expires_at FROM mandates WHERE id=NEW.parent_id;
+  END IF;
+  RETURN NULL;
+END;
+$;
+REVOKE ALL ON FUNCTION audit_mandate_lifecycle() FROM PUBLIC;
+
 -- Re-check the authenticated database session inside the SECURITY DEFINER boundary.
 -- A caller-controlled ayn.subject GUC alone is not an identity proof.
 CREATE OR REPLACE FUNCTION change_mandate_role(actor_id TEXT, target_id TEXT, expected_role TEXT, next_role TEXT, next_id TEXT)
@@ -42,6 +69,8 @@ BEGIN
     VALUES (next_id,target.subject,target.workspace_id,NULL,NULL,next_role,actor.id,at_s,until_s);
   INSERT INTO access_audit(action,actor_subject,target_id,occurred_at,previous_expires_at,new_expires_at,previous_mandate_id)
     VALUES ('mandate.role_changed',actor.subject,next_id,at_s,target.expires_at,until_s,target.id);
+  INSERT INTO mandate_role_change_context(transaction_id,mandate_id)
+    VALUES (txid_current(),target.id);
   UPDATE mandates SET revoked_at=at_s WHERE id=target.id;
   RETURN 'changed';
 END;
