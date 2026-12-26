@@ -265,7 +265,7 @@ BEGIN
     );
     refs:=refs||jsonb_build_object(kind,'approval-'||kind);
   END LOOP;
-  PERFORM set_config('ayn.gis_approval_race_evidence',refs::text,true);
+  -- Evidence IDs are persisted in this fixture; independent sessions pass them explicitly.
 END;
 $approval_race_fixture$;
 RESET ROLE;
