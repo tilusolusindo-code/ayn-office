@@ -338,3 +338,62 @@ grep -Fq 'PASS: competing distinct-request revoke rejected' "$tmp/revoke-distinc
 distinct_revoke_count="$(psqlx -c "SELECT count(*) FROM ayn_office.gis_mandate_dataset_scope_events WHERE workspace_id='gis-concurrency-workspace' AND action='revoked' AND grant_event_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee31'")"
 test "$distinct_revoke_count" = "1"
 echo "PASS: two-session distinct-request revoke race (one revoked; one conflict; one event)"
+
+
+# Archive wins the dataset-row lock; a queued grant must re-check archived state.
+cat >"$tmp/archive-before-grant-a.sql" <<'SQL'
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+DO $$ BEGIN
+  PERFORM 1 FROM ayn_office.gis_datasets
+  WHERE workspace_id='gis-concurrency-workspace'
+    AND dataset_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1'
+  FOR UPDATE;
+  PERFORM pg_sleep(1.5);
+END $$;
+SET LOCAL ROLE ayn_staging_iam_agenda;
+SELECT result FROM ayn_office.gis_archive_dataset(
+  'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
+  'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee41','archive_before_queued_grant'
+);
+COMMIT;
+SQL
+cat >"$tmp/archive-before-grant-b.sql" <<'SQL'
+BEGIN;
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+DO $$
+BEGIN
+  BEGIN
+    PERFORM * FROM ayn_office.gis_grant_dataset_scope(
+      'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee42',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee43',
+      'gis-concurrency-owner-mandate',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2',
+      'grant_after_archive'
+    );
+    RAISE EXCEPTION 'Grant unexpectedly succeeded after dataset archive';
+  EXCEPTION WHEN SQLSTATE '55000' THEN
+    RAISE NOTICE 'PASS: queued grant rejected after archive';
+  END;
+END;
+$$;
+COMMIT;
+SQL
+psqlx -f "$tmp/archive-before-grant-a.sql" >"$tmp/archive-before-grant-a.log" &
+a=$!
+sleep 0.2
+psqlx -f "$tmp/archive-before-grant-b.sql" >"$tmp/archive-before-grant-b.log" 2>&1 &
+b=$!
+wait "$a"
+wait "$b"
+grep -Fxq 'archived' "$tmp/archive-before-grant-a.log"
+grep -Fq 'PASS: queued grant rejected after archive' "$tmp/archive-before-grant-b.log"
+late_grant_count="$(psqlx -c "SELECT count(*) FROM ayn_office.gis_mandate_dataset_scope_events WHERE workspace_id='gis-concurrency-workspace' AND request_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee43' AND action='granted'")"
+test "$late_grant_count" = "0"
+echo "PASS: archive-vs-grant race (archive wins; queued grant rejected; no late grant event)"
