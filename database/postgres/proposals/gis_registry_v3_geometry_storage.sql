@@ -65,6 +65,8 @@ CREATE ROLE ayn_gis_ingest_definer
 GRANT USAGE ON SCHEMA ayn_office TO ayn_gis_ingest_definer;
 GRANT EXECUTE ON FUNCTION ayn_office.gis_require_registry_actor(text)
   TO ayn_gis_ingest_definer;
+GRANT EXECUTE ON FUNCTION ayn_office.gis_can_read_dataset_version(text,text,uuid,uuid)
+  TO ayn_gis_read_definer;
 GRANT SELECT ON ayn_office.gis_datasets, ayn_office.gis_dataset_versions,
   ayn_office.gis_dataset_decisions TO ayn_gis_ingest_definer;
 GRANT SELECT, INSERT ON ayn_office.gis_dataset_geometry_payloads TO ayn_gis_ingest_definer;
