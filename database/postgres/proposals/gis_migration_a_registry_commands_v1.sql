@@ -541,6 +541,11 @@ GRANT EXECUTE ON FUNCTION gis_record_dataset_version_evidence(text,uuid,uuid,tex
   gis_archive_dataset(text,uuid,uuid,text)
 TO ayn_staging_iam_agenda;
 
+REVOKE ALL ON FUNCTION gis_record_dataset_version_evidence(text,uuid,uuid,text,text,text,text,text)
+FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION gis_record_dataset_version_evidence(text,uuid,uuid,text,text,text,text,text)
+TO ayn_staging_iam_agenda;
+
 COMMIT;
 
 -- Static review blockers:
