@@ -204,7 +204,15 @@ BEGIN
       INTO actor_found;
   ELSIF TG_TABLE_NAME='gis_mandate_dataset_scope_events' THEN
     PERFORM ayn_office.gis_assert_mandate_workspace(NEW.workspace_id,NEW.actor_mandate_id,NEW.actor_subject);
-    PERFORM ayn_office.gis_assert_mandate_workspace(NEW.workspace_id,NEW.target_mandate_id);
+    -- The command has already validated the exact target chain. Revalidate through
+    -- the isolated target-lookup definer; the registry definer's subject-scoped
+    -- mandates policy must not be widened for cross-subject targets.
+    PERFORM 1 FROM ayn_office.gis_lookup_exact_target_chain(
+      NEW.workspace_id,NEW.target_mandate_id
+    );
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'GIS target mandate unavailable' USING ERRCODE='42501';
+    END IF;
     SELECT EXISTS (SELECT 1 FROM ayn_office.staging_actor(true) a
       WHERE a.workspace_id=NEW.workspace_id AND a.id=NEW.actor_mandate_id
         AND a.subject=NEW.actor_subject

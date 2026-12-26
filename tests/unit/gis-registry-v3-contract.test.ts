@@ -82,6 +82,13 @@ it('serializes target-chain inspection and scope mutations on the workspace lock
 })
 
 
+it('revalidates scope-event targets through the dedicated exact-target boundary', async () => {
+  const schema = await read('database/postgres/proposals/gis_registry_v3_schema.sql')
+  const guard = body(schema, 'gis_registry_insert_guard')
+  expect(guard).toContain('gis_lookup_exact_target_chain')
+  expect(guard).not.toContain('gis_assert_mandate_workspace(NEW.workspace_id,NEW.target_mandate_id)')
+})
+
 it('prevents archiving a dataset while any submitted version is awaiting a decision', async () => {
   const commands = await read('database/postgres/proposals/gis_registry_v3_commands.sql')
   const archive = body(commands, 'gis_archive_dataset')

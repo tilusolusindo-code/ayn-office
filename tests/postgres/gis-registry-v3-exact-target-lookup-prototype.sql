@@ -70,6 +70,33 @@ BEGIN
 END;
 $positive$;
 
+DO $trigger_target_guard$
+DECLARE denied boolean:=false;
+BEGIN
+  BEGIN
+    INSERT INTO ayn_office.gis_mandate_dataset_scope_events(
+      workspace_id,event_id,request_id,action,target_mandate_id,dataset_id,version_id,
+      grant_event_id,scope_kind,feature_codes,actor_mandate_id,actor_subject,reason_code
+    ) VALUES (
+      'gis-concurrency-workspace',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee91',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee92',
+      'granted','does-not-exist',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2',
+      NULL,'all_features','{}',
+      'gis-concurrency-owner-mandate','gis-concurrency-owner',
+      'trigger_unknown_target'
+    );
+  EXCEPTION WHEN insufficient_privilege THEN
+    denied:=true;
+  END;
+  IF NOT denied THEN
+    RAISE EXCEPTION 'Scope-event insert trigger accepted an unknown target mandate';
+  END IF;
+END;
+$trigger_target_guard$;
+
 DO $negative$
 DECLARE denied boolean;
 BEGIN
