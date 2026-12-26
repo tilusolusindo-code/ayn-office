@@ -61,7 +61,7 @@ RESET ROLE;
 -- The approved grant for target3 is independent of the metadata-denial and
 -- read-authorization fixtures. Read the persisted payload under that session.
 SELECT set_config('ayn.subject','gis-concurrency-target',true);
-SELECT set_config('ayn.session_token',repeat('d',64),true);
+SELECT set_config('ayn.session_token',repeat('c',64),true);
 SELECT set_config('ayn.mandate','gis-concurrency-target3-mandate',true);
 SET LOCAL ROLE ayn_staging_iam_agenda;
 DO $read_positive$
@@ -79,6 +79,12 @@ BEGIN
      OR row_data.feature_count<>1 OR row_data.vertex_count<>5 THEN
     RAISE EXCEPTION 'Persisted geometry metadata does not match fixture';
   END IF;
+END;
+$read_positive$;
+
+RESET ROLE;
+DO $audit_assert$
+BEGIN
   IF (SELECT count(*) FROM ayn_office.gis_geometry_access_audit
       WHERE workspace_id='gis-concurrency-workspace'
         AND selected_mandate_id='gis-concurrency-target3-mandate'
@@ -88,8 +94,8 @@ BEGIN
     RAISE EXCEPTION 'Successful geometry read was not audited';
   END IF;
 END;
-$read_positive$;
-
+$audit_assert$;
+SET LOCAL ROLE ayn_staging_iam_agenda;
 -- RLS and the immutable trigger prevent the app role from changing stored bytes.
 DO $immutable$
 DECLARE denied boolean:=false;
