@@ -152,7 +152,7 @@ SELECT result FROM ayn_office.gis_revoke_dataset_scope(
 );
 RESET ROLE;
 SELECT set_config('ayn.subject','gis-concurrency-target',true);
-SELECT set_config('ayn.session_token',repeat('d',64),true);
+SELECT set_config('ayn.session_token',repeat('c',64),true);
 SELECT set_config('ayn.mandate','gis-concurrency-target3-mandate',true);
 SET LOCAL ROLE ayn_staging_iam_agenda;
 DO $revoked$
