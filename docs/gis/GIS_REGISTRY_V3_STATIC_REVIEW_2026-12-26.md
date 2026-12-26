@@ -29,15 +29,16 @@ Commits:
 | Isolated PostgreSQL 17.12 clean install (schema + command + scope proposal files) | Pass — run `51934640709`, commit `6488bc06` |
 | Vitest V3 contract suite, including pending-version archive guard | Pass — run `51934640709`, commit `6488bc06` |
 | Negative ACL/RLS smoke (no session context: fail-closed reads, no direct table writes, no helper EXECUTE, required command EXECUTE, no BYPASSRLS/superuser) | Pass — run `51934640709`, job `160571306558` |
-| Positive authenticated-session RLS visibility and actual command invocation as Worker role | Not run |
-| Rollback / re-install failure / replay / changed-payload UUID reuse | Not run |
-| Two-connection races (grant-vs-revoke, duplicate revoke, grant-vs-archive) | Not run |
+| Positive authenticated-session RLS visibility, cross-workspace isolation, Worker `gis_create_dataset()` invocation, identical replay, and changed-payload rejection | Pass — PostgreSQL 17.12 run `51935515349`, job `160574033409`; PR run `51935518726`, job `160574043098` |
+| Positive test fixture rollback | Pass — transaction ends with `ROLLBACK` in both PostgreSQL runs |
+| Full version/evidence/decision/archive lifecycle acceptance | Not run |
+| Two-connection races (create/submit/evidence/decision/archive and scope grant/revoke) | Not run |
 
 ## Remaining blockers
 
-1. **Do not execute on staging or production.** Clean-install, contract, and negative ACL/RLS smoke gates pass in disposable PostgreSQL 17.12, but they do not prove positive authenticated-session access, command transaction semantics, or concurrency safety.
+1. **Do not execute on staging or production.** Clean-install, contract, negative ACL/RLS, positive authenticated-session RLS, cross-workspace isolation, Worker create command, and create replay checks pass in disposable PostgreSQL 17.12. They do not prove the full version/evidence/decision/archive lifecycle or concurrency safety.
 2. The scope proposal still needs a full review against the V3 helper signatures, grant/revoke replay behavior, and concurrent revoke behavior.
-3. Confirm the actual `staging_actor(true)`, `active_mandates`, mandate locking, and role ownership semantics from the current integration schema. The ACL smoke only checks the fail-closed/no-context case; it does not establish positive session-context visibility or successful Worker command execution.
+3. Confirm the actual `staging_actor(true)`, `active_mandates`, mandate locking, and role ownership semantics from the current integration schema. Positive-session tests now exercise the owner context and Worker create command in an isolated synthetic database, but this is not a substitute for reviewing the exact deployed staging schema.
 4. Confirm SECURITY DEFINER owner, search_path, function ACL, table ownership, RLS bypass/force-RLS behavior, and inherited role grants in a disposable database.
 5. Approval records the evidence references and declared permitted/intended operation arrays, but a human reviewer must inspect the captured permission document and attest that it actually authorizes every intended operation. A checksum alone is not a legal permission.
 6. Check request replay semantics for evidence and dataset creation against exact actor identity and full canonical payload; test changed-payload UUID reuse.
@@ -46,6 +47,6 @@ Commits:
 
 ## Required next gate
 
-Clean-install, contract, and negative ACL/RLS smoke gates passed on disposable PostgreSQL 17.12 (run `51934640709`, commit `6488bc06`). Next run positive authenticated-session visibility and actual Worker command execution, rollback/re-install failure, replay and changed-payload UUID reuse, and two-connection race tests including grant-vs-archive and duplicate concurrent revoke. Confirm function owner/ACL and session-context semantics against the exact integration schema. Only then prepare a numbered staging migration for explicit Product Owner approval.
+The latest push run `51935515349` and pull-request run `51935518726` both passed their contract and PostgreSQL 17.12 jobs. The positive-session job confirms own-workspace visibility, cross-workspace isolation, Worker dataset creation, identical replay, and changed-payload rejection; the synthetic transaction rolls back. Next add full version/evidence/decision/archive lifecycle tests and two-connection race tests for command replay and scope grant/revoke/archive interactions. Confirm function owner/ACL and session-context semantics against the exact integration schema. Only then prepare a numbered staging migration for explicit Product Owner approval.
 
 **No migrations were applied. No geometry was imported. No PostGIS extension was installed. Production remains NO-GO.**
