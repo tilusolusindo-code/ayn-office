@@ -12,8 +12,8 @@ it('moves a person to a workspace-level role in one audited step and refuses eve
   const pg=new PGlite()
   const exp=Math.floor(Date.now()/1000)+3600
   const id=(subject:string)=>({subject,email:subject+'@example.invalid',expiresAt:exp})
-  const owner=id('owner'),pa=id('pa'),cookie='1'.repeat(64),paCookie='2'.repeat(64)
-  const ownerHash=await hashToken(cookie),paHash=await hashToken(paCookie)
+  const owner=id('owner'),pa=id('pa'),solo=id('solo'),cookie='1'.repeat(64),paCookie='2'.repeat(64),soloCookie='3'.repeat(64)
+  const ownerHash=await hashToken(cookie),paHash=await hashToken(paCookie),soloHash=await hashToken(soloCookie)
   try {
     for(const migration of ['0001_iam_foundation','0003_iam_lifecycle','0004_pora_events','0005_agenda',
       '0009_staging_iam_agenda_role','0011_staging_delegation_role','0022_staging_request_scope',
@@ -37,6 +37,7 @@ it('moves a person to a workspace-level role in one audited step and refuses eve
         ('xasst','xpa','x',NULL,NULL,'assistant','xroot',1,${exp+500});`)
     expect(await postgresSessions(pg).startSession(owner,ownerHash,exp)).toBe(true)
     expect(await postgresSessions(pg).startSession(pa,paHash,exp)).toBe(true)
+    expect(await postgresSessions(pg).startSession(solo,soloHash,exp)).toBe(true)
     await pg.exec('SET ROLE ayn_staging_iam_agenda')
     const as=(who:typeof owner,token:string,hash:string,mandate:string)=>
       postgresDelegation(scopePostgres(pg,who.subject,token,mandate),who,hash,mandate)
@@ -93,6 +94,20 @@ it('moves a person to a workspace-level role in one audited step and refuses eve
     // Closing a mandate that a role change replaced is never reported as a revocation.
     expect((await pg.query("SELECT count(*)::int AS n FROM ayn_office.access_audit WHERE action='mandate.revoked'")).rows[0])
       .toEqual({n:0})
+
+    // Notification visibility is bound to the verified recipient, not the broad runtime role.
+    await pg.exec('SET ROLE ayn_staging_iam_agenda')
+    const ownerScoped=scopePostgres(pg,'owner',cookie,'root')
+    const soloScoped=scopePostgres(pg,'solo',soloCookie,'new-solo-mandate')
+    expect((await ownerScoped.query("SELECT id FROM ayn_office.access_notifications WHERE recipient_subject='solo'")).rows).toHaveLength(0)
+    expect((await soloScoped.query("SELECT id FROM ayn_office.access_notifications WHERE recipient_subject='solo'")).rows).toHaveLength(1)
+    await ownerScoped.query("UPDATE ayn_office.access_notifications SET read_at=1 WHERE recipient_subject='solo'")
+    expect((await soloScoped.query("SELECT read_at FROM ayn_office.access_notifications WHERE recipient_subject='solo'")).rows[0])
+      .toEqual({read_at:null})
+    await soloScoped.query("UPDATE ayn_office.access_notifications SET read_at=1 WHERE recipient_subject='solo'")
+    expect((await soloScoped.query("SELECT read_at FROM ayn_office.access_notifications WHERE recipient_subject='solo'")).rows[0])
+      .toEqual({read_at:1})
+    await pg.exec('RESET ROLE')
   } finally {await pg.close()}
 },30000)
 
