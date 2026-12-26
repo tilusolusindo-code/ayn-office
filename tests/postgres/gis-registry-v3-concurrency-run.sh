@@ -131,6 +131,123 @@ grep -Fxq 'submitted' "$tmp/submit-a.log"
 grep -Fxq 'replayed' "$tmp/submit-b.log"
 
 
+
+# Race A: approval and ingestion serialize on the same workspace FOR UPDATE
+# lock acquired by gis_require_registry_actor(). We use two independent psql
+# processes plus pg_stat_activity/pg_blocking_pids to prove actual overlap.
+
+cat >"$tmp/approval-first-a.sql" <<'SQL'
+BEGIN;
+SET application_name='gis-race-approval-first-a';
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+SELECT * FROM ayn_office.gis_decide_dataset_version(
+ 'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee51',
+ 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee52','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee69',
+ 'approved_for_uat','race_a_approval_first',
+ current_setting('ayn.gis_approval_race_evidence')::jsonb
+);
+\echo APPROVAL_TX_HELD
+SELECT pg_sleep(2);
+COMMIT;
+SQL
+cat >"$tmp/approval-first-b.sql" <<'SQL'
+BEGIN;
+SET application_name='gis-race-approval-first-b';
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+SELECT ayn_office.gis_store_geometry_payload(
+ 'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee51',
+ 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee52',
+ '{"type":"FeatureCollection","features":[{"type":"Feature","id":"race-a","properties":{},"geometry":{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]]}}]}'::jsonb,
+ '{"features":[{"geometry":{"coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]],"type":"Polygon"},"id":"race-a","properties":{},"type":"Feature"}],"type":"FeatureCollection"}',
+ 1,5,encode(sha256(convert_to('{"features":[{"geometry":{"coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]],"type":"Polygon"},"id":"race-a","properties":{},"type":"Feature"}],"type":"FeatureCollection"}','UTF8')),'hex'),
+ octet_length('{"features":[{"geometry":{"coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]],"type":"Polygon"},"id":"race-a","properties":{},"type":"Feature"}],"type":"FeatureCollection"}'),
+ 'ayn-geojson-polygon-v1'
+);
+COMMIT;
+SQL
+psqlx -f "$tmp/approval-first-a.sql" >"$tmp/approval-first-a.log" &
+a=$!
+for _ in $(seq 1 100); do grep -Fq 'APPROVAL_TX_HELD' "$tmp/approval-first-a.log" && break; sleep 0.05; done
+grep -Fq 'APPROVAL_TX_HELD' "$tmp/approval-first-a.log"
+psqlx -f "$tmp/approval-first-b.sql" >"$tmp/approval-first-b.log" 2>&1 &
+b=$!
+blocked=0
+for _ in $(seq 1 100); do
+  blocked="$(psqlx -c "SELECT count(*) FROM pg_stat_activity b WHERE b.application_name='gis-race-approval-first-b' AND b.wait_event_type='Lock' AND pg_blocking_pids(b.pid) @> ARRAY(SELECT a.pid FROM pg_stat_activity a WHERE a.application_name='gis-race-approval-first-a')")"
+  [ "$blocked" = "1" ] && break
+  sleep 0.05
+done
+test "$blocked" = "1"
+wait "$a"
+if wait "$b"; then echo "FAIL: ingestion unexpectedly succeeded after approval commit"; exit 1; fi
+psqlx -c "SELECT count(*) FROM ayn_office.gis_dataset_geometry_payloads WHERE dataset_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee51' AND version_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee52'" | grep -Fxq '0'
+psqlx -c "SELECT count(*) FROM ayn_office.gis_dataset_decisions WHERE dataset_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee51' AND version_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee52' AND action='approved_for_uat' AND actor_subject='gis-concurrency-owner'" | grep -Fxq '1'
+echo "PASS: Race A approval-first; ingestion blocked on workspace lock and denied after approval commit"
+
+# Ingestion-first: its workspace lock serializes the approval attempt. Once
+# ingestion commits, approval may proceed, but ingestion has not written a decision.
+cat >"$tmp/ingestion-first-a.sql" <<'SQL'
+BEGIN;
+SET application_name='gis-race-ingestion-first-a';
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+SELECT ayn_office.gis_store_geometry_payload(
+ 'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee51',
+ 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee52',
+ '{"type":"FeatureCollection","features":[{"type":"Feature","id":"race-a","properties":{},"geometry":{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]]}}]}'::jsonb,
+ '{"features":[{"geometry":{"coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]],"type":"Polygon"},"id":"race-a","properties":{},"type":"Feature"}],"type":"FeatureCollection"}',
+ 1,5,encode(sha256(convert_to('{"features":[{"geometry":{"coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]],"type":"Polygon"},"id":"race-a","properties":{},"type":"Feature"}],"type":"FeatureCollection"}','UTF8')),'hex'),
+ octet_length('{"features":[{"geometry":{"coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]],"type":"Polygon"},"id":"race-a","properties":{},"type":"Feature"}],"type":"FeatureCollection"}'),
+ 'ayn-geojson-polygon-v1'
+);
+\echo INGESTION_TX_HELD
+SELECT pg_sleep(2);
+COMMIT;
+SQL
+cat >"$tmp/ingestion-first-b.sql" <<'SQL'
+BEGIN;
+SET application_name='gis-race-ingestion-first-b';
+SELECT set_config('ayn.subject','gis-concurrency-owner',true);
+SELECT set_config('ayn.session_token',repeat('a',64),true);
+SELECT set_config('ayn.mandate','gis-concurrency-owner-mandate',true);
+SET LOCAL ROLE ayn_staging_iam_agenda;
+SELECT * FROM ayn_office.gis_decide_dataset_version(
+ 'gis-concurrency-workspace','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee51',
+ 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee52','eeeeeeee-eeee-4eee-8eee-eeeeeeeeee70',
+ 'approved_for_uat','race_a_ingestion_first',
+ current_setting('ayn.gis_approval_race_evidence')::jsonb
+);
+COMMIT;
+SQL
+psqlx -f "$tmp/ingestion-first-a.sql" >"$tmp/ingestion-first-a.log" &
+a=$!
+for _ in $(seq 1 100); do grep -Fq 'INGESTION_TX_HELD' "$tmp/ingestion-first-a.log" && break; sleep 0.05; done
+grep -Fq 'INGESTION_TX_HELD' "$tmp/ingestion-first-a.log"
+psqlx -f "$tmp/ingestion-first-b.sql" >"$tmp/ingestion-first-b.log" 2>&1 &
+b=$!
+blocked=0
+for _ in $(seq 1 100); do
+  blocked="$(psqlx -c "SELECT count(*) FROM pg_stat_activity b WHERE b.application_name='gis-race-ingestion-first-b' AND b.wait_event_type='Lock' AND pg_blocking_pids(b.pid) @> ARRAY(SELECT a.pid FROM pg_stat_activity a WHERE a.application_name='gis-race-ingestion-first-a')")"
+  [ "$blocked" = "1" ] && break
+  sleep 0.05
+done
+test "$blocked" = "1"
+wait "$a"
+wait "$b"
+grep -Fq 'approved_for_uat' "$tmp/ingestion-first-b.log"
+psqlx -c "SELECT count(*) FROM ayn_office.gis_dataset_geometry_payloads WHERE dataset_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee51' AND version_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee52'" | grep -Fxq '1'
+psqlx -c "SELECT count(*) FROM ayn_office.gis_dataset_decisions WHERE dataset_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee51' AND version_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee52' AND action='approved_for_uat' AND actor_subject='gis-concurrency-owner'" | grep -Fxq '1'
+psqlx -c "SELECT count(*) FROM ayn_office.gis_dataset_decisions WHERE dataset_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee51' AND version_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee52' AND action='submitted'" | grep -Fxq '1'
+echo "PASS: Race A ingestion-first; approval waited, then committed against the stored immutable payload"
+
 # Archive must serialize behind a concurrent submission and reject while that
 # submission remains unresolved. Use a second synthetic dataset in this fixture.
 psqlx <<'SQL' >"$tmp/archive-submit-create.log"
