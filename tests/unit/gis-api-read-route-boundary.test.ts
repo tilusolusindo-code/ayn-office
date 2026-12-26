@@ -61,14 +61,14 @@ it('does not expose a registered dataset/geometry read route before the grant-bo
   // Registry read is explicitly design-only until a feature store and exact
   // active-grant authorization boundary are implemented and tested.
   expect(design).toContain('Status: design only; no API endpoint, SQL function, migration, or database object was created.')
-  expect(design).toContain('No geometry/feature table is in the Migration A proposal.')
+  expect(design).toContain('no geometry/feature storage table')
   expect(design).toContain('exact active grant')
   expect(protocol).toContain('No registry-backed production or staging layer read route was found')
 })
 
 it('keeps the offline DKI code audit utility local-only and identifier-preserving', async () => {
   const script = await readSource('scripts/gis/audit-dki-kelurahan-codes.py')
-  expect(script).toContain('No network calls')
+  expect(script).toContain('This script never downloads data')
   expect(script).toContain('encoding="utf-8-sig"')
   expect(script).toContain('Identifiers were read as strings')
   expect(script).toContain('duplicate_idkemendgari')
@@ -113,7 +113,7 @@ it('does not present the mounted catalog aggregate as an official geometry layer
   expect(route).toContain("metric:'catalog_activity_starts'")
   expect(route).not.toContain('FeatureCollection')
   expect(route).not.toContain('geometry:')
-  expect(registeredDesign).toContain('No geometry/feature table is in the Migration A proposal.')
+  expect(registeredDesign).toContain('no geometry/feature storage table')
 })
 
 
@@ -130,7 +130,7 @@ it('keeps campaign area coverage and catalog binding distinct from official geog
   expect(contract).toContain("locationCatalog:z.literal('synthetic')")
   expect(contract).toContain("entries:z.null()")
   expect(semantics).toContain('North/south catalog buckets are never presented as official DKI administrative regions')
-  expect(semantics).toContain('not a verified visit count')
+  expect(semantics).toContain('not verified visits or electoral metrics')
 })
 
 
@@ -187,7 +187,7 @@ it('separates campaign attribution writes from GIS registry and feature-read gra
   expect(contract).toContain('Official GIS feature access')
   expect(contract).toContain('must not use the registry owner/assistant actor guard for campaign assertions')
   expect(readDesign).toContain('exact active selected mandate')
-  expect(readDesign).toContain('active grant for the exact workspace + target mandate + dataset + version')
+  expect(readDesign).toContain('At least one grant event exists for the exact workspace + target mandate + dataset + version')
   expect(lifecycle).toContain('unscoped owner/assistant')
   expect(contract).toContain('A GIS grantee with no campaign authority cannot create or correct campaign attribution')
 })
