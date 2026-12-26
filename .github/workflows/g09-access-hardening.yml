@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - security/g09-access-hardening-review-20261226
+      - integration/g09-staging-ready-20261226
     paths:
       - 'database/postgres/00*.sql'
       - 'database/postgres/005*.sql'
