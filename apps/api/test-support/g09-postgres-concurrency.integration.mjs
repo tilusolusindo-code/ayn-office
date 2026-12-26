@@ -18,7 +18,22 @@ const migrations = [
   '0058_g09_access_hardening.sql', '0059_g09_mandate_transition_locking.sql',
 ]
 
-const pause = (ms) => new Promise((resolvePause) => setTimeout(resolvePause, ms))
+async function waitForLock(observer, label) {
+  const deadline = Date.now() + 5000
+  while (Date.now() < deadline) {
+    const [waiting] = await observer.unsafe(`
+      SELECT count(*)::int AS count
+      FROM pg_stat_activity
+      WHERE datname=current_database()
+        AND pid<>pg_backend_pid()
+        AND wait_event_type='Lock'
+        AND query LIKE '%change_mandate_role%'
+    `)
+    if (Number(waiting.count) > 0) return
+    await new Promise((resolvePause) => setTimeout(resolvePause, 25))
+  }
+  throw new Error(`${label}: second PostgreSQL backend never appeared waiting on a database lock`)
+}
 
 async function main() {
   const first = await admin.reserve()
@@ -78,12 +93,9 @@ async function main() {
       return result
     })
 
-    // The first transaction has executed the function but deliberately retains its
-    // workspace lock. A separate PostgreSQL backend must block until that transaction ends.
-    await pause(250)
-    if (secondSettled) {
-      throw new Error('Second backend did not wait for the workspace lock held by the first transaction')
-    }
+    // Observe PostgreSQL's lock wait directly instead of relying on a timing-only sleep.
+    await waitForLock(first, 'role-change race')
+    if (secondSettled) throw new Error('Second backend completed while the first transaction retained its workspace lock')
 
     await first.unsafe('COMMIT')
     const secondResult = await secondAttempt
@@ -109,10 +121,8 @@ async function main() {
       revokeRaceSettled = true
       return result
     })
-    await pause(250)
-    if (revokeRaceSettled) {
-      throw new Error('Role transition did not wait for the API revoke transaction workspace lock')
-    }
+    await waitForLock(first, 'revoke/role-change race')
+    if (revokeRaceSettled) throw new Error('Role transition completed while the API revoke transaction retained its workspace lock')
     await first.unsafe('COMMIT')
     const revokeRaceResult = await revokeRace
     if (revokeRaceResult[0]?.outcome !== 'not_found') {
