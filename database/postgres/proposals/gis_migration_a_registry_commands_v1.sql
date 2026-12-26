@@ -152,7 +152,10 @@ CREATE FUNCTION gis_create_dataset(
   p_workspace_id text,
   p_dataset_id uuid,
   p_dataset_kind text,
-  p_publisher text,
+  p_producer_name text,
+  p_steward_name text,
+  p_source_portal text,
+  p_source_item_id text,
   p_title text,
   p_source_url text
 ) RETURNS TABLE(result text, dataset_id uuid)
@@ -164,6 +167,10 @@ DECLARE actor record; existing ayn_office.gis_datasets%ROWTYPE;
 BEGIN
   SELECT * INTO actor FROM ayn_office.gis_require_registry_actor(p_workspace_id);
   IF p_dataset_id IS NULL OR p_title IS NULL OR length(btrim(p_title)) NOT BETWEEN 1 AND 180
+     OR p_producer_name IS NULL OR length(btrim(p_producer_name)) NOT BETWEEN 1 AND 180
+     OR p_steward_name IS NULL OR length(btrim(p_steward_name)) NOT BETWEEN 1 AND 180
+     OR p_source_portal IS NULL OR length(btrim(p_source_portal)) NOT BETWEEN 1 AND 180
+     OR p_source_item_id IS NULL OR length(btrim(p_source_item_id)) NOT BETWEEN 1 AND 240
      OR p_source_url IS NULL OR p_source_url !~ '^https://' THEN
     RAISE EXCEPTION 'Invalid GIS dataset metadata' USING ERRCODE='22023';
   END IF;
@@ -176,7 +183,9 @@ BEGIN
   WHERE d.workspace_id=p_workspace_id AND d.dataset_id=p_dataset_id
   FOR UPDATE;
   IF FOUND THEN
-    IF existing.dataset_kind=p_dataset_kind AND existing.publisher=p_publisher
+    IF existing.dataset_kind=p_dataset_kind AND existing.producer_name=p_producer_name
+       AND existing.steward_name=p_steward_name AND existing.source_portal=p_source_portal
+       AND existing.source_item_id=p_source_item_id
        AND existing.title=p_title AND existing.source_url=p_source_url
        AND existing.created_by_mandate_id=actor.mandate_id THEN
       RETURN QUERY SELECT 'replayed'::text,p_dataset_id;
@@ -186,9 +195,11 @@ BEGIN
   END IF;
 
   INSERT INTO ayn_office.gis_datasets(
-    workspace_id,dataset_id,dataset_kind,publisher,jurisdiction_code,title,source_url,created_by_mandate_id
+    workspace_id,dataset_id,dataset_kind,producer_name,steward_name,source_portal,source_item_id,
+    jurisdiction_code,title,source_url,created_by_mandate_id
   ) VALUES (
-    p_workspace_id,p_dataset_id,p_dataset_kind,p_publisher,'ID-JK',btrim(p_title),p_source_url,actor.mandate_id
+    p_workspace_id,p_dataset_id,p_dataset_kind,btrim(p_producer_name),btrim(p_steward_name),
+    btrim(p_source_portal),btrim(p_source_item_id),'ID-JK',btrim(p_title),p_source_url,actor.mandate_id
   );
   RETURN QUERY SELECT 'created'::text,p_dataset_id;
 END;
@@ -202,6 +213,17 @@ CREATE FUNCTION gis_submit_dataset_version(
   p_request_id uuid,
   p_source_release text,
   p_source_published_at date,
+  p_source_artifact_url text,
+  p_source_metadata_url text,
+  p_source_item_id_snapshot text,
+  p_producer_name_snapshot text,
+  p_steward_name_snapshot text,
+  p_retrieved_at timestamptz,
+  p_license_identifier text,
+  p_license_url text,
+  p_reuse_status text,
+  p_permitted_operations text[],
+  p_attribution_text text,
   p_valid_from date,
   p_valid_until date,
   p_crs text,
@@ -225,8 +247,20 @@ DECLARE actor record; ds ayn_office.gis_datasets%ROWTYPE; prior ayn_office.gis_d
   new_decision uuid := gen_random_uuid();
 BEGIN
   SELECT * INTO actor FROM ayn_office.gis_require_registry_actor(p_workspace_id);
-  IF p_request_id IS NULL OR p_version_id IS NULL THEN
-    RAISE EXCEPTION 'Request and version IDs are required' USING ERRCODE='22023';
+  IF p_request_id IS NULL OR p_version_id IS NULL
+     OR p_source_artifact_url IS NULL OR p_source_artifact_url !~ '^https://'
+     OR p_source_metadata_url IS NULL OR p_source_metadata_url !~ '^https://'
+     OR p_source_item_id_snapshot IS NULL OR length(btrim(p_source_item_id_snapshot)) NOT BETWEEN 1 AND 240
+     OR p_producer_name_snapshot IS NULL OR length(btrim(p_producer_name_snapshot)) NOT BETWEEN 1 AND 180
+     OR p_steward_name_snapshot IS NULL OR length(btrim(p_steward_name_snapshot)) NOT BETWEEN 1 AND 180
+     OR p_retrieved_at IS NULL
+     OR p_license_identifier IS NULL OR length(btrim(p_license_identifier)) NOT BETWEEN 1 AND 180
+     OR p_license_url IS NULL OR p_license_url !~ '^https://'
+     OR p_reuse_status NOT IN ('unknown','permission_requested','permitted','restricted','prohibited')
+     OR p_permitted_operations IS NULL
+     OR NOT (p_permitted_operations <@ ARRAY['view_service','query_service','download','store_copy','transform','redistribute','commercial_use']::text[])
+     OR p_attribution_text IS NULL OR length(btrim(p_attribution_text)) NOT BETWEEN 1 AND 1000 THEN
+    RAISE EXCEPTION 'Invalid GIS source provenance or reuse declaration' USING ERRCODE='22023';
   END IF;
 
   PERFORM ayn_office.gis_lock_command_request(p_workspace_id,p_request_id);
@@ -238,6 +272,12 @@ BEGIN
        AND prior.reason_code=coalesce(nullif(btrim(p_reason_code),''),'submitted')
        AND prior.request_payload=jsonb_build_object(
          'source_release',p_source_release,'source_published_at',p_source_published_at,
+         'source_artifact_url',p_source_artifact_url,'source_metadata_url',p_source_metadata_url,
+         'source_item_id_snapshot',p_source_item_id_snapshot,'producer_name_snapshot',p_producer_name_snapshot,
+         'steward_name_snapshot',p_steward_name_snapshot,'retrieved_at',p_retrieved_at,
+         'license_identifier',p_license_identifier,'license_url',p_license_url,
+         'reuse_status',p_reuse_status,'permitted_operations',to_jsonb(p_permitted_operations),
+         'attribution_text',p_attribution_text,
          'valid_from',p_valid_from,'valid_until',p_valid_until,'crs',p_crs,
          'geometry_format',p_geometry_format,'feature_count',p_feature_count,
          'artifact_sha256',p_artifact_sha256,'normalized_sha256',p_normalized_sha256,
@@ -269,12 +309,18 @@ BEGIN
   END IF;
 
   INSERT INTO ayn_office.gis_dataset_versions(
-    workspace_id,dataset_id,version_id,source_release,source_published_at,valid_from,valid_until,
+    workspace_id,dataset_id,version_id,source_release,source_published_at,
+    source_artifact_url,source_metadata_url,source_item_id_snapshot,producer_name_snapshot,
+    steward_name_snapshot,retrieved_at,license_identifier,license_url,reuse_status,
+    permitted_operations,attribution_text,valid_from,valid_until,
     crs,geometry_format,feature_count,artifact_sha256,normalized_sha256,license_evidence_ref,
     attribution_evidence_ref,topology_evidence_ref,feature_code_evidence_ref,election_year,
     electoral_level,created_by_mandate_id
   ) VALUES (
-    p_workspace_id,p_dataset_id,p_version_id,p_source_release,p_source_published_at,p_valid_from,p_valid_until,
+    p_workspace_id,p_dataset_id,p_version_id,p_source_release,p_source_published_at,
+    p_source_artifact_url,p_source_metadata_url,btrim(p_source_item_id_snapshot),btrim(p_producer_name_snapshot),
+    btrim(p_steward_name_snapshot),p_retrieved_at,btrim(p_license_identifier),p_license_url,p_reuse_status,
+    p_permitted_operations,btrim(p_attribution_text),p_valid_from,p_valid_until,
     p_crs,p_geometry_format,p_feature_count,p_artifact_sha256,p_normalized_sha256,p_license_evidence_ref,
     p_attribution_evidence_ref,p_topology_evidence_ref,p_feature_code_evidence_ref,p_election_year,
     p_electoral_level,actor.mandate_id
@@ -361,11 +407,23 @@ BEGIN
   END IF;
 
   IF p_action='approved_for_uat' THEN
-    IF ver.artifact_sha256 IS NULL OR ver.license_evidence_ref IS NULL
-       OR ver.attribution_evidence_ref IS NULL OR ver.topology_evidence_ref IS NULL
-       OR ver.feature_code_evidence_ref IS NULL
-       OR NOT (p_evidence_refs ?& ARRAY['license','attribution','checksum','crs','topology','feature_codes']) THEN
-      RAISE EXCEPTION 'Approval evidence incomplete' USING ERRCODE='22023';
+    IF ver.reuse_status <> 'permitted'
+       OR ver.license_identifier IS NULL OR ver.license_url IS NULL
+       OR ver.attribution_text IS NULL OR ver.source_artifact_url IS NULL
+       OR ver.source_metadata_url IS NULL OR ver.source_item_id_snapshot IS NULL
+       OR ver.artifact_sha256 IS NULL
+       OR NOT (ARRAY['view_service']::text[] <@ ver.permitted_operations)
+       OR NOT (p_evidence_refs ?& ARRAY['license','attribution','checksum','crs','topology','feature_codes'])
+       OR EXISTS (
+         SELECT 1 FROM unnest(ARRAY['license','attribution','checksum','crs','topology','feature_codes']) k(kind)
+         WHERE NOT EXISTS (
+           SELECT 1 FROM ayn_office.gis_dataset_version_evidence e
+           WHERE e.workspace_id=p_workspace_id AND e.dataset_id=p_dataset_id
+             AND e.version_id=p_version_id AND e.evidence_kind=k.kind
+             AND e.evidence_id=p_evidence_refs->>k.kind
+         )
+       ) THEN
+      RAISE EXCEPTION 'Approval permission or version-bound evidence incomplete' USING ERRCODE='22023';
     END IF;
   END IF;
 
@@ -431,14 +489,14 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION gis_lock_command_request(text,uuid), gis_require_registry_actor(text), gis_require_registry_actor_pair(text,text),
-  gis_create_dataset(text,uuid,text,text,text,text),
-  gis_submit_dataset_version(text,uuid,uuid,uuid,text,date,date,date,text,text,integer,text,text,text,text,text,text,integer,text,text),
+  gis_create_dataset(text,uuid,text,text,text,text,text,text,text),
+  gis_submit_dataset_version(text,uuid,uuid,uuid,text,date,text,text,text,text,text,timestamptz,text,text,text,text,text[],text,date,date,date,text,text,integer,text,text,text,text,text,text,integer,text,text),
   gis_decide_dataset_version(text,uuid,uuid,uuid,text,text,jsonb),
   gis_archive_dataset(text,uuid,uuid,text)
 FROM PUBLIC;
 
-GRANT EXECUTE ON FUNCTION gis_create_dataset(text,uuid,text,text,text,text),
-  gis_submit_dataset_version(text,uuid,uuid,uuid,text,date,date,date,text,text,integer,text,text,text,text,text,text,integer,text,text),
+GRANT EXECUTE ON FUNCTION gis_create_dataset(text,uuid,text,text,text,text,text,text,text),
+  gis_submit_dataset_version(text,uuid,uuid,uuid,text,date,text,text,text,text,text,timestamptz,text,text,text,text,text[],text,date,date,date,text,text,integer,text,text,text,text,text,text,integer,text,text),
   gis_decide_dataset_version(text,uuid,uuid,uuid,text,text,jsonb),
   gis_archive_dataset(text,uuid,uuid,text)
 TO ayn_staging_iam_agenda;
