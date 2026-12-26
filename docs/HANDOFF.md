@@ -1502,3 +1502,7 @@ Preview ini tidak menganggap pekerjaan lokal tersebut sudah terintegrasi.
 - Penyebab tes gagal acak: `postgres-mandate-role-change` membaca notifikasi dengan `ORDER BY id` (uuid acak); diperbaiki menjadi `ORDER BY kind` (kesalahan tes, bukan aplikasi). Terjadi 3 dari 3 run penuh sebelum perbaikan.
 - Setelah perbaikan, pada ujung integrasi `9bf4b1b6` + perbaikan tes: unit penuh 159 berkas lulus, 504 tes lulus (6 berkas, 13 tes dilewati); e2e penuh Chromium desktop dan seluler berurutan: 182 lulus, 24 dilewati, 0 gagal (satu run bersih, 8,6 menit); `qa:ui-budget` lulus.
 - NOT TESTED: pemeriksaan 401 dari luar jaringan (menunggu pemilik), e2e terhadap staging. V1-26 tetap parsial. 61,5/85, production NO-GO.
+
+## 2026-12-26 — Tahap 1 (lanjutan) dan Tahap 2
+- Cek dari luar: pemilik membuka alamat staging dari sesi tanpa login; halaman Cloudflare Access ("Log in to AYN Office PostgreSQL Staging") muncul. PASS untuk akses anonim ditahan di tepi Access (bukti foto pemilik, 26 Des 09.55 WIB). Bukan uji 401 dari Worker; Access menolak sebelum Worker. V1-26 tetap parsial (e2e terhadap staging belum).
+- Tahap 2: alat ekspor luar-situs dan verifikasi ekspor ditambahkan (`export-passive-storage.mjs`) dengan tes; paket latihan untuk pemilik dikirim. Menunggu hasil pemilik. 61,5/85, production NO-GO.
