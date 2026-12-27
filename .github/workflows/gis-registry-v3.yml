@@ -85,7 +85,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vitest run tests/unit/gis-registry-v3-contract.test.ts tests/unit/gis-registry-v3-api-revoke.test.ts tests/unit/gis-api-read-route-boundary.test.ts tests/unit/gis-geometry-validation.test.ts
+      - name: Full Vitest regression suite (including GIS contracts and API boundaries)
+        run: pnpm exec vitest run
 
   postgres-17-12-clean-install:
     runs-on: ubuntu-latest
