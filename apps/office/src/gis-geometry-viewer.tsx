@@ -1,7 +1,6 @@
 import {gisGeometryResponse} from '../../../packages/contracts/src/gis-geometry'
 import {useEffect,useMemo,useState} from 'react'
 import type {FormEvent} from 'react'
-import './gis-geometry-viewer.css'
 
 type Position=[number,number]
 export type Geometry={type:string;coordinates?:unknown;geometries?:Geometry[]}
