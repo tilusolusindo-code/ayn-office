@@ -82,13 +82,13 @@ describe.skipIf(!adminUrl)('GIS geometry Worker HTTP integration (real handler, 
     await as(sub.owner,tokens.owner,M.owner,async tx=>{
       const created=await tx.query<{result:string}>(`SELECT result FROM ayn_office.gis_create_dataset($1,$2::uuid,'administrative_boundary',
         'Synthetic producer','Synthetic steward','Synthetic portal',$3,'Synthetic http dataset','https://example.invalid/http')`,[ws,d,label])
-      expect(created.rows[0].result).toBe('created')
+      expect(created.rows[0]!.result).toBe('created')
       const submitted=await tx.query<{result:string}>(`SELECT result FROM ayn_office.gis_submit_dataset_version($1,$2::uuid,$3::uuid,$4::uuid,
         $5,DATE '2026-01-01','https://example.invalid/a.geojson','https://example.invalid/m.json',$6,'Synthetic producer','Synthetic steward','Synthetic portal',
         statement_timestamp(),statement_timestamp(),'Synthetic permission record','https://example.invalid/license','permission_granted',
         ARRAY['view_service']::text[],ARRAY['view_service']::text[],'Synthetic attribution',DATE '2026-01-01',NULL,'EPSG:4326','GeoJSON',1,
         repeat('a',64),NULL,NULL,NULL,'http_submission')`,[ws,d,v,next(),'release-'+label,label])
-      expect(submitted.rows[0].result).toBe('submitted')
+      expect(submitted.rows[0]!.result).toBe('submitted')
       for(const kind of kinds) await tx.query(`SELECT * FROM ayn_office.gis_record_dataset_version_evidence($1,$2::uuid,$3::uuid,$4,$5::uuid,$6,
         $7,$8,'Synthetic evidence')`,[ws,d,v,`${label}-${kind}`,next(),kind,
         kind==='license'?'https://example.invalid/license':kind==='source_metadata'?'https://example.invalid/m.json':'urn:synthetic:'+kind,
@@ -100,7 +100,7 @@ describe.skipIf(!adminUrl)('GIS geometry Worker HTTP integration (real handler, 
     await as(sub.owner,tokens.owner,M.owner,async tx=>{
       const r=await tx.query<{result:string}>('SELECT result FROM ayn_office.gis_decide_dataset_version($1,$2::uuid,$3::uuid,$4::uuid,$5,$6,$7::text::jsonb)',
         [ws,d,v,next(),'approved_for_uat','http_approved',JSON.stringify(refs)])
-      expect(r.rows[0].result).toBe('approved_for_uat')
+      expect(r.rows[0]!.result).toBe('approved_for_uat')
     })
   }
   async function grant(mandate:string,key:keyof typeof D) {
