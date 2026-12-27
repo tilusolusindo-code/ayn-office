@@ -69,7 +69,7 @@ function ringSelfIntersects(ring: Pos[], budget: TopologyBudget): boolean | null
       if (adjacent) continue;
       if (budget.remaining <= 0) return null;
       budget.remaining--;
-      if (segmentsIntersect(ring[i], ring[i + 1], ring[j], ring[j + 1])) return true;
+      if (segmentsIntersect(ring[i]!, ring[i + 1]!, ring[j]!, ring[j + 1]!)) return true;
     }
   }
   return false;
@@ -86,19 +86,19 @@ function ringsIntersect(a: Pos[], b: Pos[], budget: TopologyBudget): boolean | n
 }
 function hasAdjacentDuplicate(ring: Pos[]): boolean {
   for (let i = 0; i < ring.length - 1; i++) {
-    if (ring[i][0] === ring[i + 1][0] && ring[i][1] === ring[i + 1][1]) return true;
+    if (ring[i]![0] === ring[i + 1]![0] && ring[i]![1] === ring[i + 1]![1]) return true;
   }
   return false;
 }
 function area(ring: Pos[]): number {
   let s = 0;
-  for (let i = 0; i < ring.length - 1; i++) s += ring[i][0] * ring[i + 1][1] - ring[i + 1][0] * ring[i][1];
+  for (let i = 0; i < ring.length - 1; i++) s += ring[i]![0] * ring[i + 1]![1] - ring[i + 1]![0] * ring[i]![1];
   return s / 2;
 }
 function pointInRing(p: Pos, ring: Pos[]): boolean {
   let inside = false;
   for (let i = 0, j = ring.length - 2; i < ring.length - 1; j = i++) {
-    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    const [xi, yi] = ring[i]!, [xj, yj] = ring[j]!;
     if ((yi > p[1]) !== (yj > p[1]) && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) inside = !inside;
   }
   return inside;
@@ -143,7 +143,7 @@ export async function validateSyntheticGeometry(input: unknown, crs: string): Pr
           ring.push([pt[0], pt[1]]);
         }
         vertices += ring.length;
-        if (ring[0][0] !== ring[ring.length - 1][0] || ring[0][1] !== ring[ring.length - 1][1]) { bad = true; return add('ring_not_closed', rp); }
+        if (ring[0]![0] !== ring[ring.length - 1]![0] || ring[0]![1] !== ring[ring.length - 1]![1]) { bad = true; return add('ring_not_closed', rp); }
         if (hasAdjacentDuplicate(ring)) { bad = true; return add('ring_duplicate_adjacent_vertex', rp); }
         if (vertices <= GIS_MAX_VERTICES) {
           const selfIntersection = ringSelfIntersects(ring, topologyBudget);
@@ -155,19 +155,19 @@ export async function validateSyntheticGeometry(input: unknown, crs: string): Pr
       });
       if (vertices > GIS_MAX_VERTICES) return add('vertex_limit_exceeded', pp);
       if (!bad && rings.length > 1) {
-        const shell = rings[0];
+        const shell = rings[0]!;
         for (let hi = 1; hi < rings.length; hi++) {
-          const hole = rings[hi];
+          const hole = rings[hi]!;
           const shellIntersection = ringsIntersect(hole, shell, topologyBudget);
           if (shellIntersection === null) { add('topology_work_limit_exceeded', `${pp}.ring[${hi}]`); break; }
           if (!hole.every((p) => pointInRing(p, shell)) || shellIntersection) {
             add('hole_outside_shell', `${pp}.ring[${hi}]`);
           }
           for (let hj = 1; hj < hi; hj++) {
-            const other = rings[hj];
+            const other = rings[hj]!;
             const holeIntersection = ringsIntersect(hole, other, topologyBudget);
             if (holeIntersection === null) { add('topology_work_limit_exceeded', `${pp}.ring[${hi}]`); break; }
-            if (holeIntersection || pointInRing(hole[0], other) || pointInRing(other[0], hole)) {
+            if (holeIntersection || pointInRing(hole[0]!, other) || pointInRing(other[0]!, hole)) {
               add('holes_overlap', `${pp}.ring[${hi}]`);
               break;
             }
