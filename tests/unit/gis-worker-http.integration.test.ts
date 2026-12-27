@@ -7,11 +7,14 @@
 import {afterAll,beforeAll,describe,expect,it} from 'vitest'
 import {createPostgresStaging} from '../../apps/api/src/postgres-staging'
 import {openHyperdrivePostgres} from '../../apps/api/src/postgres/client'
-import type {AccessIdentity} from '../../apps/api/src/access/identity'
+import {createAccessVerifier} from '../../apps/api/src/access/identity'
+import {createLocalJWKSet,exportJWK,generateKeyPair,SignJWT} from 'jose'
 import {canonicalJson,sha256Hex} from '../../apps/api/src/gis/geometry-validation'
 
 const adminUrl=process.env.AYN_GIS_HTTP_ADMIN_URL
 const origin='https://office-preview.example.invalid'
+const issuer='https://ayn-test.cloudflareaccess.com'
+const audience='a'.repeat(64)
 const run=Math.floor(Math.random()*0xffffff).toString(16).padStart(6,'0') // unique per run: history tables are append-only
 const tok=(n:string)=>(n+run.repeat(11)).slice(0,64)
 const tokens={owner:tok('1'),grantee:tok('2'),outsider:tok('3'),revokedSession:tok('4'),unknown:tok('9')}
@@ -34,17 +37,24 @@ describe.skipIf(!adminUrl)('GIS geometry Worker HTTP integration (real handler, 
     if(!adminUrl)return ''
     const u=new URL(adminUrl);u.username='ayn_http_worker';u.password='synthetic-http-worker';return u.toString()
   })()
-  const verify=async(assertion:string|undefined):Promise<AccessIdentity|undefined>=>{
-    const subject=assertion&&subjects[assertion]
-    return subject?{subject,email:`${subject}@example.invalid`,expiresAt:Math.floor(Date.now()/1000)+600}:undefined
+  let privateKey:Awaited<ReturnType<typeof generateKeyPair>>['privateKey']
+  let localJwks:ReturnType<typeof createLocalJWKSet>
+  const verify=createAccessVerifier(()=>localJwks)
+  const worker=createPostgresStaging(verify,binding=>openHyperdrivePostgres(binding))
+  async function jwtFor(who:keyof typeof tokens) {
+    const subject=subjects[who]??`gis-http-unknown-${run}`
+    return new SignJWT({email:`${subject}@example.invalid`}).setProtectedHeader({alg:'RS256',kid:'ayn-test-key'})
+      .setIssuer(issuer).setAudience(audience).setSubject(subject).setIssuedAt().setExpirationTime('5m').sign(privateKey)
   }
-  const worker=createPostgresStaging(verify as never,binding=>openHyperdrivePostgres(binding))
-  const env={APP_MODE:'development',ACCESS_TEAM_DOMAIN:'ayn-test.cloudflareaccess.com',ACCESS_AUDIENCE:'a'.repeat(64),
+  const env={APP_MODE:'development',ACCESS_TEAM_DOMAIN:'ayn-test.cloudflareaccess.com',ACCESS_AUDIENCE:audience,
     ENABLE_POSTGRES_STAGING_V33:'true',ENABLE_POSTGRES_STAGING_GIS_GEOMETRY:'true',AYN_HYPERDRIVE:{connectionString:workerUrl}}
   const path=(w:string,m:string,d:string,v:string)=>`/api/v1/workspaces/${w}/gis/${m}/datasets/${d}/versions/${v}/geometry`
   async function call(who:keyof typeof tokens|'none',url:string,init:RequestInit={},e:Record<string,unknown>=env) {
     const headers=new Headers(init.headers)
-    if(who!=='none'){headers.set('Cookie',`__Host-ayn_session=${tokens[who]}`);if(who in subjects)headers.set('Cf-Access-Jwt-Assertion',who)}
+    if(who!=='none'){
+      headers.set('Cookie',`__Host-ayn_session=${tokens[who]}`)
+      if(!headers.has('Cf-Access-Jwt-Assertion'))headers.set('Cf-Access-Jwt-Assertion',await jwtFor(who))
+    }
     return worker.fetch(new Request(origin+url,{...init,headers}),e as never)
   }
   const get=(who:keyof typeof tokens|'none',w:string,m:string,d:string,v:string,e?:Record<string,unknown>)=>call(who,path(w,m,d,v),{},e)
@@ -105,7 +115,11 @@ describe.skipIf(!adminUrl)('GIS geometry Worker HTTP integration (real handler, 
   let scopeGrantEvent='',archivedGrantEvent=''
 
   beforeAll(async()=>{
-    await admin.query(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='ayn_http_worker') THEN
+    const pair=await generateKeyPair('RS256')
+    privateKey=pair.privateKey
+    const publicJwk=await exportJWK(pair.publicKey)
+    localJwks=createLocalJWKSet({keys:[{...publicJwk,kid:'ayn-test-key',alg:'RS256',use:'sig'}]})
+    await admin.query(`DO $ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='ayn_http_worker') THEN
       CREATE ROLE ayn_http_worker LOGIN PASSWORD 'synthetic-http-worker' IN ROLE ayn_staging_iam_agenda; END IF; END $$`)
     const now='ayn_office.epoch_seconds()'
     await admin.query(`INSERT INTO ayn_office.workspaces(id,name) VALUES ('${ws}','GIS http'),('${otherWs}','GIS http other')`)
@@ -157,6 +171,13 @@ describe.skipIf(!adminUrl)('GIS geometry Worker HTTP integration (real handler, 
     expect(body.provenance.attribution).toBe('Synthetic attribution')
   })
 
+  it('verifies a signed RS256 Access JWT through the configured JWKS and rejects malformed assertions',async()=>{
+    const valid=await get('grantee',ws,M.ok,D.ok,V.ok)
+    expect(valid.status).toBe(200)
+    const invalid=await call('grantee',path(ws,M.ok,D.ok,V.ok),{headers:{'Cf-Access-Jwt-Assertion':'not.a.valid.jwt'}})
+    expect(invalid.status).toBe(401);await noLeak(invalid)
+  })
+
   it('denies missing, unknown and revoked sessions without leaking payload',async()=>{
     expect((await get('none',ws,M.ok,D.ok,V.ok)).status).toBe(401)
     const noAccess=await worker.fetch(new Request(origin+path(ws,M.ok,D.ok,V.ok),{headers:{Cookie:`__Host-ayn_session=${tokens.grantee}`}}),env as never)
@@ -187,7 +208,10 @@ describe.skipIf(!adminUrl)('GIS geometry Worker HTTP integration (real handler, 
 
   it('stops serving immediately after mandate revoke',async()=>{
     expect((await get('grantee',ws,M.revokeMandate,D.revokeMandate,V.revokeMandate)).status).toBe(200)
-    await admin.query(`UPDATE ayn_office.mandates SET revoked_at=ayn_office.epoch_seconds() WHERE id='${M.revokeMandate}'`)
+    const revoked=await call('owner',`/api/v1/access/delegation/${M.owner}/mandates/${M.revokeMandate}`,{
+      method:'DELETE',headers:{Origin:origin},
+    })
+    expect(revoked.status).toBe(204)
     const r=await get('grantee',ws,M.revokeMandate,D.revokeMandate,V.revokeMandate)
     expect(r.status).toBe(404);await noLeak(r)
     // A new grant to the revoked target must fail closed (exact-target chain validation).
