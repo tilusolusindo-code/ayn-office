@@ -1,5 +1,6 @@
 import {gisGeometryResponse} from '../../../packages/contracts/src/gis-geometry'
 import {useEffect,useMemo,useState} from 'react'
+import type {FormEvent} from 'react'
 import './gis-geometry-viewer.css'
 
 type Position=[number,number]
@@ -22,6 +23,10 @@ function positions(value:unknown,out:Position[]=[]):Position[] {
   }
   return out
 }
+function allGeometryPositions(geometry:Geometry):Position[] {
+  if(geometry.type==='GeometryCollection')return (geometry.geometries??[]).flatMap(allGeometryPositions)
+  return positions(geometry.coordinates)
+}
 function geometryPath(geometry:Geometry,project:(p:Position)=>string):string[] {
   const paths:string[]=[]
   const line=(coords:unknown,close=false)=>{
@@ -41,7 +46,7 @@ function geometryPath(geometry:Geometry,project:(p:Position)=>string):string[] {
 }
 
 function GeometryPreview({features}:{features:Feature[]}) {
-  const points=useMemo(()=>features.flatMap(feature=>feature.geometry?positions(feature.geometry.coordinates):[]),[features])
+  const points=useMemo(()=>features.flatMap(feature=>feature.geometry?allGeometryPositions(feature.geometry):[]),[features])
   const bounds=useMemo(()=>{
     if(!points.length)return {west:0,east:1,south:0,north:1}
     const xs=points.map(p=>p[0]),ys=points.map(p=>p[1])
@@ -92,7 +97,7 @@ export default function GisGeometryViewer({workspace,mandate}:{workspace:string;
     })()
     return ()=>{active=false;controller.abort()}
   },[request,attempt,workspace,mandate,dataset,version])
-  function submit(event:React.FormEvent<HTMLFormElement>) {
+  function submit(event:FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if(!uuid.test(dataset)||!uuid.test(version)){setError('Masukkan ID dataset dan versi dalam format UUID.');setResult(undefined);return}
     const base=`/api/v1/workspaces/${encodeURIComponent(workspace)}/gis/${encodeURIComponent(mandate)}/datasets/${encodeURIComponent(dataset)}/versions/${encodeURIComponent(version)}/geometry`
