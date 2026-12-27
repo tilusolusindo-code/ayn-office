@@ -65,7 +65,7 @@ function GeometryPreview({features}:{features:Feature[]}) {
   </div>
 }
 
-export default function GisGeometryViewer({workspace,mandate}:{workspace:string;mandate:string}) {
+function GisGeometryViewerContent({workspace,mandate}:{workspace:string;mandate:string}) {
   const [dataset,setDataset]=useState('')
   const [version,setVersion]=useState('')
   const [request,setRequest]=useState('')
@@ -73,9 +73,6 @@ export default function GisGeometryViewer({workspace,mandate}:{workspace:string;
   const [loading,setLoading]=useState(false)
   const [error,setError]=useState('')
   const [attempt,setAttempt]=useState(0)
-  useEffect(()=>{
-    setRequest('');setResult(undefined);setError('');setLoading(false)
-  },[workspace,mandate])
   useEffect(()=>{
     if(!request)return
     const controller=new AbortController()
@@ -121,4 +118,10 @@ export default function GisGeometryViewer({workspace,mandate}:{workspace:string;
     </div>}
     {!loading&&!error&&!result&&<p className="gis-geometry-state">Belum ada dataset dipilih. Tidak ada data contoh yang ditampilkan.</p>}
   </section>
+}
+
+// State is scoped to one workspace + mandate. Remounting on a context change discards result/error/request
+// synchronously in the same render (no stale first paint) and runs the fetch cleanup that aborts the old request.
+export default function GisGeometryViewer(props:{workspace:string;mandate:string}) {
+  return <GisGeometryViewerContent key={`${props.workspace}\u0000${props.mandate}`} {...props}/>
 }
