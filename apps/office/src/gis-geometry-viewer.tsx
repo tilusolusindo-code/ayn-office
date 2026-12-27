@@ -68,7 +68,7 @@ function GeometryPreview({features}:{features:Feature[]}) {
 function GisGeometryViewerContent({workspace,mandate}:{workspace:string;mandate:string}) {
   const [dataset,setDataset]=useState('')
   const [version,setVersion]=useState('')
-  const [request,setRequest]=useState('')
+  const [request,setRequest]=useState<{url:string;dataset:string;version:string}>()
   const [result,setResult]=useState<ViewResponse>()
   const [loading,setLoading]=useState(false)
   const [error,setError]=useState('')
@@ -80,24 +80,30 @@ function GisGeometryViewerContent({workspace,mandate}:{workspace:string;mandate:
     setLoading(true);setError('');setResult(undefined)
     void (async()=>{
       try {
-        const response=await fetch(request,{method:'GET',credentials:'same-origin',cache:'no-store',signal:controller.signal,
+        const response=await fetch(request.url,{method:'GET',credentials:'same-origin',cache:'no-store',signal:controller.signal,
           headers:{Accept:'application/json'}})
         if(!response.ok)throw Object.assign(new Error(readError(response.status)),{status:response.status})
         const parsed=gisGeometryResponse.parse(await response.json())
-        if(parsed.workspaceId!==workspace||parsed.datasetId!==dataset||parsed.versionId!==version)
+        if(parsed.workspaceId!==workspace||parsed.datasetId!==request.dataset||parsed.versionId!==request.version)
           throw new Error('Respons API tidak cocok dengan workspace, dataset, atau versi yang dipilih.')
         if(active)setResult(parsed)
       } catch(e) {
-        if(active&&!controller.signal.aborted)setError(e instanceof Error?e.message:'Respons geometri tidak valid.')
+        if(active&&!controller.signal.aborted) {
+          const status=e&&typeof e==='object'&&'status' in e&&typeof e.status==='number'?e.status:undefined
+          const identityMismatch=e instanceof Error&&e.message==='Respons API tidak cocok dengan workspace, dataset, atau versi yang dipilih.'
+          setError(status?readError(status):identityMismatch
+            ?'Respons API tidak cocok dengan workspace, dataset, atau versi yang dipilih.'
+            :'Respons geometri tidak valid atau tidak sesuai kontrak.')
+        }
       } finally {if(active)setLoading(false)}
     })()
     return ()=>{active=false;controller.abort()}
-  },[request,attempt,workspace,mandate,dataset,version])
+  },[request,attempt,workspace,mandate])
   function submit(event:FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if(!uuid.test(dataset)||!uuid.test(version)){setError('Masukkan ID dataset dan versi dalam format UUID.');setResult(undefined);return}
     const base=`/api/v1/workspaces/${encodeURIComponent(workspace)}/gis/${encodeURIComponent(mandate)}/datasets/${encodeURIComponent(dataset)}/versions/${encodeURIComponent(version)}/geometry`
-    setRequest(base);setAttempt(n=>n+1)
+    setRequest({url:base,dataset,version});setAttempt(n=>n+1)
   }
   const features=(result?.payload.features??[]) as Feature[]
   return <section className="gis-geometry-viewer" aria-labelledby="gis-geometry-title">

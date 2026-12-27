@@ -273,6 +273,8 @@ describe('GisGeometryViewer React lifecycle (real react-dom + act, controlled fe
     await submit(v.container)
     await respond(0,json(200,{...body({label:'bad'}),integrity:{...body().integrity,verified:false}}))
     expect(v.container.querySelector('[role=alert]')).not.toBeNull()
+    expect(v.container.querySelector('[role=alert]')?.textContent).toContain('Respons geometri tidak valid atau tidak sesuai kontrak.')
+    expect(v.container.querySelector('[role=alert]')?.textContent).not.toMatch(/ZodError|expected|received|invalid_type/)
     expect(shapes(v.container)).toBe(0)
     await click(v.container,'Coba lagi')
     await respond(1,json(200,{...body({label:'extra'}),leak:LEAK}))
@@ -296,10 +298,24 @@ describe('GisGeometryViewer React lifecycle (real react-dom + act, controlled fe
     expect(v.container.innerHTML).toBe(html)                         // still empty; afterEach asserts no React warnings
   })
 
-  // Known defect, deliberately NOT fixed in B.2 (not a workspace/mandate change): `dataset` and `version` are effect
-  // dependencies, so editing an ID field after a load re-fires the old request, hides the map and then fails the
-  // identity check. Verified by probe; tracked here so it is not forgotten.
-  it.todo('editing an ID field after a load does not re-fire the previous request or hide the loaded map')
+  it('editing dataset/version after a load does not re-fire the previous request; submit uses the new identity',async()=>{
+    const v=await mount({workspace:WS_A,mandate:M1})
+    await submit(v.container)
+    await respond(0,json(200,body({label:'loaded'})))
+    expect(text(v.container)).toContain('attr-loaded')
+    await typeInto(v.container,'ID dataset',DS2)
+    await typeInto(v.container,'ID versi',VER2)
+    await settle()
+    expect(calls).toHaveLength(1)
+    expect(text(v.container)).toContain('attr-loaded')
+    expect(shapes(v.container)).toBe(1)
+    await click(v.container,'Tampilkan geometri')
+    expect(calls).toHaveLength(2)
+    expect(call(1).url).toBe(urlFor(WS_A,M1,DS2,VER2))
+    await respond(1,json(200,body({dataset:DS2,version:VER2,label:'new-selection'})))
+    expect(text(v.container)).toContain('attr-new-selection')
+    expect(text(v.container)).not.toContain('attr-loaded')
+  })
 
   it('malformed UUID input is refused locally without any request',async()=>{
     const v=await mount({workspace:WS_A,mandate:M1})
