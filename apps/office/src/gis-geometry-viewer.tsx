@@ -1,0 +1,120 @@
+import {gisGeometryResponse} from '../../../packages/contracts/src/gis-geometry'
+import {useEffect,useMemo,useState} from 'react'
+import './gis-geometry-viewer.css'
+
+type Position=[number,number]
+type Geometry={type:string;coordinates?:unknown;geometries?:Geometry[]}
+type Feature={type:'Feature';geometry:Geometry|null;properties?:unknown}
+type ViewResponse=ReturnType<typeof gisGeometryResponse.parse>
+
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const readError=(status:number)=>status===401?'Sesi berakhir. Masuk kembali untuk membaca geometri.'
+  :status===403?'Mandat tidak diizinkan membaca geometri ini.'
+  :status===404?'Dataset atau versi tidak tersedia pada workspace dan mandat aktif.'
+  :status===413?'Geometri melampaui batas respons.'
+  :'Geometri belum dapat dimuat. Coba lagi.'
+
+function positions(value:unknown,out:Position[]=[]):Position[] {
+  if(Array.isArray(value)) {
+    if(value.length>=2&&typeof value[0]==='number'&&typeof value[1]==='number'
+      &&Number.isFinite(value[0])&&Number.isFinite(value[1])) out.push([value[0],value[1]])
+    else for(const item of value)positions(item,out)
+  }
+  return out
+}
+function geometryPath(geometry:Geometry,project:(p:Position)=>string):string[] {
+  const paths:string[]=[]
+  const line=(coords:unknown,close=false)=>{
+    const pts=positions(coords)
+    if(pts.length)paths.push(pts.map((p,i)=>(i?'L':'M')+project(p)).join(' ')+(close?' Z':''))
+  }
+  switch(geometry.type) {
+    case 'Point': positions(geometry.coordinates).forEach(p=>paths.push('POINT:'+project(p)));break
+    case 'MultiPoint': positions(geometry.coordinates).forEach(p=>paths.push('POINT:'+project(p)));break
+    case 'LineString': line(geometry.coordinates);break
+    case 'MultiLineString': if(Array.isArray(geometry.coordinates))geometry.coordinates.forEach(item=>line(item));break
+    case 'Polygon': if(Array.isArray(geometry.coordinates))geometry.coordinates.forEach(item=>line(item,true));break
+    case 'MultiPolygon': if(Array.isArray(geometry.coordinates))geometry.coordinates.forEach(poly=>Array.isArray(poly)&&poly.forEach(item=>line(item,true)));break
+    case 'GeometryCollection': geometry.geometries?.forEach(item=>paths.push(...geometryPath(item,project)));break
+  }
+  return paths
+}
+
+function GeometryPreview({features}:{features:Feature[]}) {
+  const points=useMemo(()=>features.flatMap(feature=>feature.geometry?positions(feature.geometry.coordinates):[]),[features])
+  const bounds=useMemo(()=>{
+    if(!points.length)return {west:0,east:1,south:0,north:1}
+    const xs=points.map(p=>p[0]),ys=points.map(p=>p[1])
+    const west=Math.min(...xs),east=Math.max(...xs),south=Math.min(...ys),north=Math.max(...ys)
+    const dx=east-west||0.001,dy=north-south||0.001
+    return {west:west-dx*.06,east:east+dx*.06,south:south-dy*.06,north:north+dy*.06}
+  },[points])
+  const project=(p:Position)=>`${(8+(p[0]-bounds.west)/(bounds.east-bounds.west)*84).toFixed(2)} ${(92-(p[1]-bounds.south)/(bounds.north-bounds.south)*84).toFixed(2)}`
+  const shapes=features.flatMap((feature,index)=>feature.geometry?geometryPath(feature.geometry,project).map((d,j)=>({d,key:index+'-'+j})):[])
+  if(!shapes.length)return <p className="gis-geometry-empty">Respons valid, tetapi tidak ada geometri yang dapat divisualisasikan.</p>
+  return <div className="gis-geometry-canvas" role="img" aria-label={`Pratinjau ${features.length} fitur GeoJSON`}>
+    <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
+      <path className="gis-geometry-grid" d="M8 8H92V92H8Z M8 50H92 M50 8V92"/>
+      {shapes.map(({d,key})=>d.startsWith('POINT:')?<circle key={key} cx={d.slice(6).split(' ')[0]} cy={d.slice(6).split(' ')[1]} r="1.65" className="gis-geometry-point"/>:
+        <path key={key} d={d} className="gis-geometry-shape"/> )}
+    </svg>
+  </div>
+}
+
+export default function GisGeometryViewer({workspace,mandate}:{workspace:string;mandate:string}) {
+  const [dataset,setDataset]=useState('')
+  const [version,setVersion]=useState('')
+  const [request,setRequest]=useState('')
+  const [result,setResult]=useState<ViewResponse>()
+  const [loading,setLoading]=useState(false)
+  const [error,setError]=useState('')
+  const [attempt,setAttempt]=useState(0)
+  useEffect(()=>{
+    setRequest('');setResult(undefined);setError('');setLoading(false)
+  },[workspace,mandate])
+  useEffect(()=>{
+    if(!request)return
+    const controller=new AbortController()
+    let active=true
+    setLoading(true);setError('');setResult(undefined)
+    void (async()=>{
+      try {
+        const response=await fetch(request,{method:'GET',credentials:'same-origin',cache:'no-store',signal:controller.signal,
+          headers:{Accept:'application/json'}})
+        if(!response.ok)throw Object.assign(new Error(readError(response.status)),{status:response.status})
+        const parsed=gisGeometryResponse.parse(await response.json())
+        if(parsed.workspaceId!==workspace||parsed.datasetId!==dataset||parsed.versionId!==version)
+          throw new Error('Respons API tidak cocok dengan workspace, dataset, atau versi yang dipilih.')
+        if(active)setResult(parsed)
+      } catch(e) {
+        if(active&&!controller.signal.aborted)setError(e instanceof Error?e.message:'Respons geometri tidak valid.')
+      } finally {if(active)setLoading(false)}
+    })()
+    return ()=>{active=false;controller.abort()}
+  },[request,attempt,workspace,mandate,dataset,version])
+  function submit(event:React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if(!uuid.test(dataset)||!uuid.test(version)){setError('Masukkan ID dataset dan versi dalam format UUID.');setResult(undefined);return}
+    const base=`/api/v1/workspaces/${encodeURIComponent(workspace)}/gis/${encodeURIComponent(mandate)}/datasets/${encodeURIComponent(dataset)}/versions/${encodeURIComponent(version)}/geometry`
+    setRequest(base);setAttempt(n=>n+1)
+  }
+  const features=(result?.payload.features??[]) as Feature[]
+  return <section className="gis-geometry-viewer" aria-labelledby="gis-geometry-title">
+    <div className="gis-geometry-heading"><div><p className="desk-label">GIS Registry V3</p><h3 id="gis-geometry-title">Geometri terdaftar</h3>
+      <p>Memuat GeoJSON melalui mandat aktif. ID dataset dan versi harus berasal dari register yang berwenang.</p></div></div>
+    <form className="gis-geometry-form" onSubmit={submit}>
+      <label>ID dataset<input value={dataset} onChange={e=>setDataset(e.target.value.trim())} autoComplete="off" spellCheck={false} placeholder="UUID dataset" required/></label>
+      <label>ID versi<input value={version} onChange={e=>setVersion(e.target.value.trim())} autoComplete="off" spellCheck={false} placeholder="UUID versi" required/></label>
+      <button type="submit" disabled={loading||!workspace||!mandate}>Tampilkan geometri</button>
+    </form>
+    {loading&&<p className="gis-geometry-state" role="status">Memeriksa otorisasi dan memuat geometri…</p>}
+    {error&&<div className="gis-geometry-state is-error" role="alert"><p>{error}</p><button type="button" onClick={()=>{setAttempt(n=>n+1)}} disabled={!request}>Coba lagi</button></div>}
+    {result&&<div className="gis-geometry-result">
+      <div className="gis-geometry-meta"><strong>{result.provenance.sourceRelease}</strong><span>{result.integrity.featureCount} fitur · {result.integrity.vertexCount} vertex</span>
+        <span>{result.crs} · {result.format}</span><span>Checksum terverifikasi · {result.integrity.sha256.slice(0,12)}…</span></div>
+      <GeometryPreview features={features}/>
+      <p className="gis-geometry-attribution">{result.provenance.attribution}</p>
+    </div>}
+    {!loading&&!error&&!result&&<p className="gis-geometry-state">Belum ada dataset dipilih. Tidak ada data contoh yang ditampilkan.</p>}
+  </section>
+}
