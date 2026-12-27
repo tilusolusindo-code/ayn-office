@@ -4,7 +4,7 @@ import type {FormEvent} from 'react'
 import './gis-geometry-viewer.css'
 
 type Position=[number,number]
-type Geometry={type:string;coordinates?:unknown;geometries?:Geometry[]}
+export type Geometry={type:string;coordinates?:unknown;geometries?:Geometry[]}
 type Feature={type:'Feature';geometry:Geometry|null;properties?:unknown}
 type ViewResponse=ReturnType<typeof gisGeometryResponse.parse>
 
@@ -27,7 +27,7 @@ function allGeometryPositions(geometry:Geometry):Position[] {
   if(geometry.type==='GeometryCollection')return (geometry.geometries??[]).flatMap(allGeometryPositions)
   return positions(geometry.coordinates)
 }
-function geometryPath(geometry:Geometry,project:(p:Position)=>string):string[] {
+export function geometryPath(geometry:Geometry,project:(p:Position)=>string):string[] {
   const paths:string[]=[]
   const line=(coords:unknown,close=false)=>{
     const pts=positions(coords)
