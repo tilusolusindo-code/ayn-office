@@ -48,7 +48,8 @@ it('revokes a delegated mandate through the authenticated PostgreSQL Worker API 
       async assertion=>assertion===owner.subject?owner:undefined,
       (_env,identity,idHash,mandate)=>{
         const scoped=scopePostgres(pg,identity.subject,cookie,mandate)
-        return postgresDelegation(scoped,identity,idHash,mandate)
+        const delegation=postgresDelegation(scoped,identity,idHash,mandate)
+        return {...delegation,revoke:(invitationId:string)=>delegation.revokeInvitation(invitationId)}
       },
     )
     const env={APP_MODE:'development',ACCESS_TEAM_DOMAIN:'fixture.cloudflareaccess.com',ACCESS_AUDIENCE:'a'.repeat(64)}
