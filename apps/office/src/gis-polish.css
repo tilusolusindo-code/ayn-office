@@ -131,3 +131,25 @@
 .gis-screened-release label { margin-block:8px; }
 .gis-screened-release select { inline-size:100%; min-inline-size:0; max-inline-size:100%; }
 .gis-screened-release :is(p,th) { overflow-wrap:anywhere; }
+
+
+.gis-geometry-viewer { display:grid; gap:.8rem; min-inline-size:0; padding:1rem; border:1px solid var(--office-line); border-radius:14px; background:var(--office-surface); }
+.gis-geometry-heading h3 { font-size:1rem; font-weight:700; }
+.gis-geometry-heading p:last-child,.gis-geometry-attribution { color:var(--office-muted); font-size:.82rem; line-height:1.5; overflow-wrap:anywhere; }
+.gis-geometry-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; }
+.gis-geometry-form label { display:grid; gap:.3rem; min-width:0; font-size:.82rem; font-weight:600; }
+.gis-geometry-form input { width:100%; min-width:0; min-height:44px; padding:.55rem; border:1px solid var(--office-control); border-radius:8px; background:var(--office-base); color:var(--office-ink); font:inherit; }
+.gis-geometry-form button { grid-column:1/-1; min-height:44px; padding:.55rem .85rem; border:1px solid var(--office-accent); border-radius:8px; background:var(--office-accent); color:white; font-weight:650; }
+.gis-geometry-form button:disabled { opacity:.55; }
+.gis-geometry-state { color:var(--office-muted); font-size:.85rem; }
+.gis-geometry-state.is-error { padding:.7rem; border:1px solid var(--office-line); border-radius:8px; background:var(--office-soft); color:var(--office-ink); }
+.gis-geometry-state button { margin-block-start:.45rem; min-height:40px; }
+.gis-geometry-meta { display:flex; flex-wrap:wrap; gap:.4rem .8rem; color:var(--office-muted); font-size:.76rem; overflow-wrap:anywhere; }
+.gis-geometry-meta strong { color:var(--office-ink); }
+.gis-geometry-canvas { min-height:210px; max-height:420px; overflow:hidden; border:1px solid var(--office-line); border-radius:10px; background:var(--office-base); }
+.gis-geometry-canvas svg { display:block; width:100%; height:clamp(210px,38svh,420px); }
+.gis-geometry-grid { fill:none; stroke:var(--office-line); stroke-width:.3; }
+.gis-geometry-shape { fill:var(--office-map-fill); fill-opacity:.32; stroke:var(--office-map-line); stroke-width:.65; stroke-linejoin:round; }
+.gis-geometry-point { fill:var(--office-map-marker); stroke:var(--office-surface); stroke-width:.5; }
+.gis-geometry-empty { color:var(--office-muted); padding:1rem; }
+@media(max-width:480px) { .gis-geometry-form { grid-template-columns:minmax(0,1fr); } }
