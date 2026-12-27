@@ -85,6 +85,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: GIS frontend GeoJSON viewer regression
+        run: pnpm exec vitest run tests/unit/gis-geometry-viewer.test.ts tests/unit/gis-layer-data.test.ts tests/unit/gis-api-read-route-boundary.test.ts
       - name: Full Vitest regression suite (including GIS contracts and API boundaries)
         run: pnpm exec vitest run
 
