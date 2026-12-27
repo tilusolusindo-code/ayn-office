@@ -148,26 +148,18 @@ $policies$;
 
 -- Ownership transfer is deliberately limited to the 12 reviewed
 -- SECURITY DEFINER functions. The history-mutation trigger remains invoker.
+GRANT EXECUTE ON FUNCTION ayn_office.gis_lookup_exact_target_chain(text,text)
+  TO ayn_gis_registry_definer;
+
+-- Supabase's `postgres` is not a superuser: ALTER ... OWNER TO needs SET on the new owner, which role creation does not grant
+-- (createrole_self_grant is empty). The membership below is temporary, non-inheriting and revoked right after the transfer.
+GRANT ayn_gis_target_lookup_definer TO CURRENT_USER WITH INHERIT FALSE, SET TRUE;
 GRANT CREATE ON SCHEMA ayn_office TO ayn_gis_target_lookup_definer;
 ALTER FUNCTION ayn_office.gis_lookup_exact_target_chain(text,text)
   OWNER TO ayn_gis_target_lookup_definer;
 REVOKE CREATE ON SCHEMA ayn_office FROM ayn_gis_target_lookup_definer;
-GRANT EXECUTE ON FUNCTION ayn_office.gis_lookup_exact_target_chain(text,text)
-  TO ayn_gis_registry_definer;
+REVOKE ayn_gis_target_lookup_definer FROM CURRENT_USER;
 
-GRANT CREATE ON SCHEMA ayn_office TO ayn_gis_registry_definer;
-ALTER FUNCTION ayn_office.gis_assert_mandate_workspace(text,text,text) OWNER TO ayn_gis_registry_definer;
-ALTER FUNCTION ayn_office.gis_registry_insert_guard() OWNER TO ayn_gis_registry_definer;
-ALTER FUNCTION ayn_office.gis_require_registry_actor(text) OWNER TO ayn_gis_registry_definer;
-ALTER FUNCTION ayn_office.gis_lock_command_request(text,uuid) OWNER TO ayn_gis_registry_definer;
-ALTER FUNCTION ayn_office.gis_create_dataset(text,uuid,text,text,text,text,text,text,text) OWNER TO ayn_gis_registry_definer;
-ALTER FUNCTION ayn_office.gis_submit_dataset_version(text,uuid,uuid,uuid,text,date,text,text,text,text,text,text,timestamptz,timestamptz,text,text,text,text[],text[],text,date,date,text,text,integer,text,text,integer,text,text) OWNER TO ayn_gis_registry_definer;
-ALTER FUNCTION ayn_office.gis_record_dataset_version_evidence(text,uuid,uuid,text,uuid,text,text,text,text) OWNER TO ayn_gis_registry_definer;
-ALTER FUNCTION ayn_office.gis_decide_dataset_version(text,uuid,uuid,uuid,text,text,jsonb) OWNER TO ayn_gis_registry_definer;
-ALTER FUNCTION ayn_office.gis_archive_dataset(text,uuid,uuid,text) OWNER TO ayn_gis_registry_definer;
-ALTER FUNCTION ayn_office.gis_require_registry_actor_pair(text,text) OWNER TO ayn_gis_registry_definer;
-ALTER FUNCTION ayn_office.gis_grant_dataset_scope(text,uuid,uuid,text,uuid,uuid,text) OWNER TO ayn_gis_registry_definer;
-ALTER FUNCTION ayn_office.gis_revoke_dataset_scope(text,uuid,uuid,uuid,text) OWNER TO ayn_gis_registry_definer;
 GRANT EXECUTE ON FUNCTION
   ayn_office.gis_assert_mandate_workspace(text,text,text),
   ayn_office.gis_registry_insert_guard(),
@@ -183,6 +175,21 @@ GRANT EXECUTE ON FUNCTION
   ayn_office.gis_revoke_dataset_scope(text,uuid,uuid,uuid,text)
 TO ayn_gis_registry_definer;
 
-REVOKE CREATE ON SCHEMA ayn_office FROM ayn_gis_registry_definer;
+GRANT ayn_gis_registry_definer TO CURRENT_USER WITH INHERIT FALSE, SET TRUE;
+GRANT CREATE ON SCHEMA ayn_office TO ayn_gis_registry_definer;
+ALTER FUNCTION ayn_office.gis_assert_mandate_workspace(text,text,text) OWNER TO ayn_gis_registry_definer;
+ALTER FUNCTION ayn_office.gis_registry_insert_guard() OWNER TO ayn_gis_registry_definer;
+ALTER FUNCTION ayn_office.gis_require_registry_actor(text) OWNER TO ayn_gis_registry_definer;
+ALTER FUNCTION ayn_office.gis_lock_command_request(text,uuid) OWNER TO ayn_gis_registry_definer;
+ALTER FUNCTION ayn_office.gis_create_dataset(text,uuid,text,text,text,text,text,text,text) OWNER TO ayn_gis_registry_definer;
+ALTER FUNCTION ayn_office.gis_submit_dataset_version(text,uuid,uuid,uuid,text,date,text,text,text,text,text,text,timestamptz,timestamptz,text,text,text,text[],text[],text,date,date,text,text,integer,text,text,integer,text,text) OWNER TO ayn_gis_registry_definer;
+ALTER FUNCTION ayn_office.gis_record_dataset_version_evidence(text,uuid,uuid,text,uuid,text,text,text,text) OWNER TO ayn_gis_registry_definer;
+ALTER FUNCTION ayn_office.gis_decide_dataset_version(text,uuid,uuid,uuid,text,text,jsonb) OWNER TO ayn_gis_registry_definer;
+ALTER FUNCTION ayn_office.gis_archive_dataset(text,uuid,uuid,text) OWNER TO ayn_gis_registry_definer;
+ALTER FUNCTION ayn_office.gis_require_registry_actor_pair(text,text) OWNER TO ayn_gis_registry_definer;
+ALTER FUNCTION ayn_office.gis_grant_dataset_scope(text,uuid,uuid,text,uuid,uuid,text) OWNER TO ayn_gis_registry_definer;
+ALTER FUNCTION ayn_office.gis_revoke_dataset_scope(text,uuid,uuid,uuid,text) OWNER TO ayn_gis_registry_definer;
 
+REVOKE CREATE ON SCHEMA ayn_office FROM ayn_gis_registry_definer;
+REVOKE ayn_gis_registry_definer FROM CURRENT_USER;
 COMMIT;

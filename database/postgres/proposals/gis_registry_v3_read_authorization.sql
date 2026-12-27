@@ -178,11 +178,15 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION gis_can_read_dataset_version(text,text,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION ayn_office.gis_can_read_dataset_version(text,text,uuid,uuid)
+  TO ayn_staging_iam_agenda;
+
+-- Supabase's `postgres` is not a superuser: ALTER ... OWNER TO needs SET on the new owner, which role creation does not grant
+-- (createrole_self_grant is empty). The membership below is temporary, non-inheriting and revoked right after the transfer.
+GRANT ayn_gis_read_definer TO CURRENT_USER WITH INHERIT FALSE, SET TRUE;
 GRANT CREATE ON SCHEMA ayn_office TO ayn_gis_read_definer;
 ALTER FUNCTION ayn_office.gis_can_read_dataset_version(text,text,uuid,uuid)
   OWNER TO ayn_gis_read_definer;
 REVOKE CREATE ON SCHEMA ayn_office FROM ayn_gis_read_definer;
-GRANT EXECUTE ON FUNCTION ayn_office.gis_can_read_dataset_version(text,text,uuid,uuid)
-  TO ayn_staging_iam_agenda;
-
+REVOKE ayn_gis_read_definer FROM CURRENT_USER;
 COMMIT;

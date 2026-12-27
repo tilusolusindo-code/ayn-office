@@ -40,8 +40,9 @@ BEGIN
       SELECT 1 FROM pg_auth_members am
       JOIN pg_roles granted ON granted.oid=am.roleid
       JOIN pg_roles member ON member.oid=am.member
-      WHERE granted.rolname=role_name OR member.rolname=role_name
-    ) THEN RAISE EXCEPTION 'GIS function owner % must have no role memberships',role_name; END IF;
+      WHERE member.rolname=role_name
+       OR (granted.rolname=role_name AND (am.set_option OR am.inherit_option))
+    ) THEN RAISE EXCEPTION 'GIS function owner % must have no usable role memberships (an ADMIN-only creator grant is allowed)',role_name; END IF;
   END LOOP;
   IF pg_get_userbyid((SELECT proowner FROM pg_proc
       WHERE oid='ayn_office.gis_store_geometry_payload(text,uuid,uuid,jsonb,text,integer,integer,text,integer,text)'::regprocedure))

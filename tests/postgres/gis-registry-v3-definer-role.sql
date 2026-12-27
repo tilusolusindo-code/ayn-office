@@ -13,10 +13,10 @@ BEGIN
     SELECT 1 FROM pg_catalog.pg_auth_members am
     JOIN pg_catalog.pg_roles granted ON granted.oid=am.roleid
     JOIN pg_catalog.pg_roles member ON member.oid=am.member
-    WHERE granted.rolname='ayn_gis_registry_definer'
-       OR member.rolname='ayn_gis_registry_definer'
+    WHERE member.rolname='ayn_gis_registry_definer'
+       OR (granted.rolname='ayn_gis_registry_definer' AND (am.set_option OR am.inherit_option))
   ) THEN
-    RAISE EXCEPTION 'GIS definer role must have no role memberships';
+    RAISE EXCEPTION 'GIS definer role must have no usable role memberships (an ADMIN-only creator grant is allowed)';
   END IF;
   FOR r IN
     SELECT p.proname,pg_get_userbyid(p.proowner) AS owner,
@@ -63,10 +63,10 @@ BEGIN
     SELECT 1 FROM pg_catalog.pg_auth_members am
     JOIN pg_catalog.pg_roles granted ON granted.oid=am.roleid
     JOIN pg_catalog.pg_roles member ON member.oid=am.member
-    WHERE granted.rolname='ayn_gis_target_lookup_definer'
-       OR member.rolname='ayn_gis_target_lookup_definer'
+    WHERE member.rolname='ayn_gis_target_lookup_definer'
+       OR (granted.rolname='ayn_gis_target_lookup_definer' AND (am.set_option OR am.inherit_option))
   ) THEN
-    RAISE EXCEPTION 'Exact-target definer role must have no role memberships';
+    RAISE EXCEPTION 'Exact-target definer role must have no usable role memberships (an ADMIN-only creator grant is allowed)';
   END IF;
   IF pg_get_userbyid((SELECT proowner FROM pg_proc WHERE oid='ayn_office.gis_reject_history_mutation()'::regprocedure)) = 'ayn_gis_registry_definer' THEN
     RAISE EXCEPTION 'History mutation trigger must remain invoker-context';

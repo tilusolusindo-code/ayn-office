@@ -25,10 +25,10 @@ BEGIN
     SELECT 1 FROM pg_catalog.pg_auth_members am
     JOIN pg_catalog.pg_roles granted ON granted.oid=am.roleid
     JOIN pg_catalog.pg_roles member ON member.oid=am.member
-    WHERE granted.rolname='ayn_gis_read_definer'
-       OR member.rolname='ayn_gis_read_definer'
+    WHERE member.rolname='ayn_gis_read_definer'
+       OR (granted.rolname='ayn_gis_read_definer' AND (am.set_option OR am.inherit_option))
   ) THEN
-    RAISE EXCEPTION 'GIS read definer must have no role memberships';
+    RAISE EXCEPTION 'GIS read definer must have no usable role memberships (an ADMIN-only creator grant is allowed)';
   END IF;
   IF EXISTS (
     SELECT 1 FROM pg_catalog.pg_class c

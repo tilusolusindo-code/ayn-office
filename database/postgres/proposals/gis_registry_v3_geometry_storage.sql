@@ -93,8 +93,8 @@ CREATE ROLE ayn_gis_ingest_definer
 GRANT USAGE ON SCHEMA ayn_office TO ayn_gis_ingest_definer;
 GRANT EXECUTE ON FUNCTION ayn_office.gis_require_registry_actor(text)
   TO ayn_gis_ingest_definer;
-GRANT EXECUTE ON FUNCTION ayn_office.gis_can_read_dataset_version(text,text,uuid,uuid)
-  TO ayn_gis_read_definer;
+-- gis_can_read_dataset_version is already owned by ayn_gis_read_definer (read-authorization proposal); an owner always holds
+-- EXECUTE, and a non-superuser migration role can no longer GRANT on it after the ownership transfer, so no grant is issued here.
 GRANT SELECT ON ayn_office.gis_datasets, ayn_office.gis_dataset_versions,
   ayn_office.gis_dataset_decisions TO ayn_gis_ingest_definer;
 GRANT SELECT, INSERT ON ayn_office.gis_dataset_geometry_payloads TO ayn_gis_ingest_definer;
@@ -319,14 +319,7 @@ BEGIN
 END;
 $$;
 
--- Transfer only the new functions to their dedicated NOLOGIN owners.
-GRANT CREATE ON SCHEMA ayn_office TO ayn_gis_ingest_definer, ayn_gis_read_definer;
-ALTER FUNCTION ayn_office.gis_store_geometry_payload(text,uuid,uuid,jsonb,text,integer,integer,text,integer,text)
-  OWNER TO ayn_gis_ingest_definer;
-ALTER FUNCTION ayn_office.gis_read_geometry_payload(text,text,uuid,uuid)
-  OWNER TO ayn_gis_read_definer;
-REVOKE CREATE ON SCHEMA ayn_office FROM ayn_gis_ingest_definer, ayn_gis_read_definer;
-
+-- ACLs are finalised while the bootstrap owner still owns both functions; they carry over unchanged on transfer.
 REVOKE ALL ON FUNCTION ayn_office.gis_store_geometry_payload(text,uuid,uuid,jsonb,text,integer,integer,text,integer,text)
   FROM PUBLIC;
 REVOKE ALL ON FUNCTION ayn_office.gis_read_geometry_payload(text,text,uuid,uuid)
@@ -336,4 +329,16 @@ GRANT EXECUTE ON FUNCTION ayn_office.gis_store_geometry_payload(text,uuid,uuid,j
 GRANT EXECUTE ON FUNCTION ayn_office.gis_read_geometry_payload(text,text,uuid,uuid)
   TO ayn_staging_iam_agenda;
 
+-- Transfer only the new functions to their dedicated NOLOGIN owners.
+-- Supabase's `postgres` is not a superuser: ALTER ... OWNER TO needs SET on the new owner, which role creation does not grant
+-- (createrole_self_grant is empty). The membership below is temporary, non-inheriting and revoked right after the transfer.
+GRANT ayn_gis_ingest_definer TO CURRENT_USER WITH INHERIT FALSE, SET TRUE;
+GRANT ayn_gis_read_definer TO CURRENT_USER WITH INHERIT FALSE, SET TRUE;
+GRANT CREATE ON SCHEMA ayn_office TO ayn_gis_ingest_definer, ayn_gis_read_definer;
+ALTER FUNCTION ayn_office.gis_store_geometry_payload(text,uuid,uuid,jsonb,text,integer,integer,text,integer,text)
+  OWNER TO ayn_gis_ingest_definer;
+ALTER FUNCTION ayn_office.gis_read_geometry_payload(text,text,uuid,uuid)
+  OWNER TO ayn_gis_read_definer;
+REVOKE CREATE ON SCHEMA ayn_office FROM ayn_gis_ingest_definer, ayn_gis_read_definer;
+REVOKE ayn_gis_ingest_definer, ayn_gis_read_definer FROM CURRENT_USER;
 COMMIT;
