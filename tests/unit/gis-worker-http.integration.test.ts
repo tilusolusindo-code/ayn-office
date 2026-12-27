@@ -119,8 +119,8 @@ describe.skipIf(!adminUrl)('GIS geometry Worker HTTP integration (real handler, 
     privateKey=pair.privateKey
     const publicJwk=await exportJWK(pair.publicKey)
     localJwks=createLocalJWKSet({keys:[{...publicJwk,kid:'ayn-test-key',alg:'RS256',use:'sig'}]})
-    await admin.query(`DO $ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='ayn_http_worker') THEN
-      CREATE ROLE ayn_http_worker LOGIN PASSWORD 'synthetic-http-worker' IN ROLE ayn_staging_iam_agenda; END IF; END $;`)
+    await admin.query(`DO $gis_role$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='ayn_http_worker') THEN
+      CREATE ROLE ayn_http_worker LOGIN PASSWORD 'synthetic-http-worker' IN ROLE ayn_staging_iam_agenda; END IF; END $gis_role$;`)
     const now='ayn_office.epoch_seconds()'
     await admin.query(`INSERT INTO ayn_office.workspaces(id,name) VALUES ('${ws}','GIS http'),('${otherWs}','GIS http other')`)
     await admin.query(`INSERT INTO ayn_office.identities(subject,email,created_at) VALUES
