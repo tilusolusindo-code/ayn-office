@@ -82,7 +82,9 @@ describe.skipIf(!adminUrl)('GIS geometry Worker HTTP integration (real handler, 
     await as(sub.owner,tokens.owner,M.owner,async tx=>{
       const created=await tx.query<{result:string}>(`SELECT result FROM ayn_office.gis_create_dataset($1,$2::uuid,'administrative_boundary',
         'Synthetic producer','Synthetic steward','Synthetic portal',$3,'Synthetic http dataset','https://example.invalid/http')`,[ws,d,label])
-      expect(created.rows[0]!.result).toBe('created')
+      const createdRow=created.rows[0]
+      if(!createdRow)throw new Error('GIS dataset creation returned no result row')
+      expect(createdRow.result).toBe('created')
       const submitted=await tx.query<{result:string}>(`SELECT result FROM ayn_office.gis_submit_dataset_version($1,$2::uuid,$3::uuid,$4::uuid,
         $5,DATE '2026-01-01','https://example.invalid/a.geojson','https://example.invalid/m.json',$6,'Synthetic producer','Synthetic steward','Synthetic portal',
         statement_timestamp(),statement_timestamp(),'Synthetic permission record','https://example.invalid/license','permission_granted',
@@ -108,7 +110,9 @@ describe.skipIf(!adminUrl)('GIS geometry Worker HTTP integration (real handler, 
     await as(sub.owner,tokens.owner,M.owner,async tx=>{
       const r=await tx.query<{result:string}>('SELECT result FROM ayn_office.gis_grant_dataset_scope($1,$2::uuid,$3::uuid,$4,$5::uuid,$6::uuid,$7)',
         [ws,event,next(),mandate,D[key],V[key],'http_grant'])
-      expect(r.rows[0].result).toBe('granted')
+      const grantRow=r.rows[0]
+      if(!grantRow)throw new Error('GIS scope grant returned no result row')
+      expect(grantRow.result).toBe('granted')
     })
     return event
   }
@@ -225,7 +229,9 @@ describe.skipIf(!adminUrl)('GIS geometry Worker HTTP integration (real handler, 
     await as(sub.owner,tokens.owner,M.owner,async tx=>{
       const r=await tx.query<{result:string}>('SELECT result FROM ayn_office.gis_revoke_dataset_scope($1,$2::uuid,$3::uuid,$4::uuid,$5)',
         [ws,next(),next(),scopeGrantEvent,'http_revoke'])
-      expect(r.rows[0].result).toBe('revoked')
+      const revokeRow=r.rows[0]
+      if(!revokeRow)throw new Error('GIS scope revoke returned no result row')
+      expect(revokeRow.result).toBe('revoked')
     })
     const r=await get('grantee',ws,M.revokeScope,D.revokeScope,V.revokeScope)
     expect(r.status).toBe(404);await noLeak(r)
@@ -236,7 +242,9 @@ describe.skipIf(!adminUrl)('GIS geometry Worker HTTP integration (real handler, 
     expect((await get('grantee',ws,M.archived,D.archived,V.archived)).status).toBe(200)
     await as(sub.owner,tokens.owner,M.owner,async tx=>{
       const r=await tx.query<{result:string}>('SELECT result FROM ayn_office.gis_archive_dataset($1,$2::uuid,$3::uuid,$4)',[ws,D.archived,next(),'http_archive'])
-      expect(r.rows[0].result).toBe('archived')
+      const archiveRow=r.rows[0]
+      if(!archiveRow)throw new Error('GIS dataset archive returned no result row')
+      expect(archiveRow.result).toBe('archived')
     })
     const r=await get('grantee',ws,M.archived,D.archived,V.archived)
     expect(r.status).toBe(404);await noLeak(r)

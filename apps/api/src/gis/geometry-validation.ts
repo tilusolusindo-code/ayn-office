@@ -79,7 +79,9 @@ function ringsIntersect(a: Pos[], b: Pos[], budget: TopologyBudget): boolean | n
     for (let j = 0; j < b.length - 1; j++) {
       if (budget.remaining <= 0) return null;
       budget.remaining--;
-      if (segmentsIntersect(a[i], a[i + 1], b[j], b[j + 1])) return true;
+      const aStart = a[i], aEnd = a[i + 1], bStart = b[j], bEnd = b[j + 1];
+      if (!aStart || !aEnd || !bStart || !bEnd) return null;
+      if (segmentsIntersect(aStart, aEnd, bStart, bEnd)) return true;
     }
   }
   return false;

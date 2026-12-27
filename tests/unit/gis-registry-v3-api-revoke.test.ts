@@ -49,7 +49,15 @@ it('revokes a delegated mandate through the authenticated PostgreSQL Worker API 
       (_env,identity,idHash,mandate)=>{
         const scoped=scopePostgres(pg,identity.subject,cookie,mandate)
         const delegation=postgresDelegation(scoped,identity,idHash,mandate)
-        return {...delegation,revoke:(invitationId:string)=>delegation.revokeInvitation(invitationId)}
+        return {
+          ...delegation,
+          revoke:(invitationId:string)=>delegation.revokeInvitation(invitationId),
+          issueHandover:async (childId,input)=>{
+            const invitation=await delegation.issueHandover(childId,input)
+            if(invitation)return {outcome:'issued',invitation}
+            return {outcome:await delegation.canManageChild(childId)?'conflict':'not_found'}
+          },
+        }
       },
     )
     const env={APP_MODE:'development',ACCESS_TEAM_DOMAIN:'fixture.cloudflareaccess.com',ACCESS_AUDIENCE:'a'.repeat(64)}
