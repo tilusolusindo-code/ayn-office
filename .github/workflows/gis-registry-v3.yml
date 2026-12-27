@@ -21,6 +21,11 @@ on:
       - 'tests/postgres/gis-registry-v3-grantee-metadata-denial.sql'
       - 'tests/unit/gis-api-read-route-boundary.test.ts'
       - 'tests/unit/gis-geometry-validation.test.ts'
+      - 'tests/unit/gis-geometry-viewer.test.ts'
+      - 'tests/unit/gis-layer-data.test.ts'
+      - 'apps/office/src/gis-*.tsx'
+      - 'apps/office/src/gis-*.ts'
+      - 'apps/office/src/gis-*.css'
       - 'tests/unit/gis-worker-http.integration.test.ts'
       - 'apps/api/src/gis/**'
       - 'apps/api/src/gis/geometry-validation.ts'
@@ -89,6 +94,10 @@ jobs:
         run: pnpm exec vitest run tests/unit/gis-geometry-viewer.test.ts tests/unit/gis-layer-data.test.ts tests/unit/gis-api-read-route-boundary.test.ts
       - name: Full Vitest regression suite (including GIS contracts and API boundaries)
         run: pnpm exec vitest run
+      - name: TypeScript typecheck
+        run: pnpm typecheck
+      - name: ESLint
+        run: pnpm lint
 
   postgres-17-12-clean-install:
     runs-on: ubuntu-latest
