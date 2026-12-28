@@ -24,8 +24,8 @@ type RegistryRow={
 }
 const base='/api/v1/workspaces/:workspaceId/gis/:mandateId/registry'
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow'}
-const datasetLimit=200
-const versionLimit=200
+const datasetLimit=50
+const versionLimit=20
 
 /** Owner-only read model. Evidence and grant/scope event rows are never enumerated. */
 export function gisRegistryRoutes(
