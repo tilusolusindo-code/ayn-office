@@ -6,6 +6,7 @@ on:
   pull_request:
     branches:
       - integration/ayn-office-independent-20261220
+      - feat/gis-registry-v3-implementation-20261226
     paths:
       - 'database/postgres/006[0-3]_*.sql'
       - 'database/postgres/rollback/**'
