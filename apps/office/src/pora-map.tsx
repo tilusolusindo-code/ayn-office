@@ -125,7 +125,7 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
     selected={selected} onSelect={focusVenue}/>
   const filters = <div className="agenda-fields">
       {layerControls}
-      <label>Wilayah sintetis<select value={region} onChange={(event) => {const value=event.target.value as Region|'';setRegion(value);onRegionChange?.(value)}}>
+      <label>Wilayah katalog sintetis<select value={region} onChange={(event) => {const value=event.target.value as Region|'';setRegion(value);onRegionChange?.(value)}}>
         <option value="">Semua wilayah</option>
         {regions.map(([id, item]) => <option key={id} value={id}>{item.name}</option>)}
       </select></label>
@@ -155,7 +155,7 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
         </button>
       </li>)}
     </ul> : <NativeState kind="empty" title="Tidak ada lokasi pada filter ini" description="Pilih wilayah atau status lain." />
-    return <section className="mandate-panel gis-map gis-native-map" aria-label="Peta administratif sintetis">
+    return <section className="mandate-panel gis-map gis-native-map" aria-label="Basemap Jakarta; lapisan tematik belum aktif">
       <div className="gis-map-viewport" role="region" aria-label="Peta Jakarta" data-map-state={mode}>
         <div ref={container} className={'gis-canvas'+(mode==='ready'?'':' gis-gl-pending')} />
         {mode!=='ready' && <div className="gis-map-legacy-fallback">{native ? <p role="status">{mode==='loading'?'Memuat basemap Jakarta…':'Basemap Jakarta belum dapat dimuat. Periksa koneksi lalu muat ulang.'}</p> : schematic}</div>}
@@ -165,7 +165,7 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
         </div>
       </div>
       <button className="gis-location-tray" type="button" aria-haspopup="dialog" onClick={()=>setDrawer('locations')}>
-        <OfficeIcon name="pin"/><span><strong>Daftar lokasi · {visibleVenues.length}</strong><small>{region?poraRegions[region].name:'Semua wilayah sintetis'}</small></span><OfficeIcon name="arrow"/>
+        <OfficeIcon name="pin"/><span><strong>Lokasi katalog · {visibleVenues.length}</strong><small>{region?poraRegions[region].name:'Data sintetis; bukan batas Jakarta'}</small></span><OfficeIcon name="arrow"/>
       </button>
       {layerStatus}
       <NativeSheet key={drawer} open={Boolean(drawer)} onClose={() => setDrawer(undefined)} eyebrow="Peta wilayah"
