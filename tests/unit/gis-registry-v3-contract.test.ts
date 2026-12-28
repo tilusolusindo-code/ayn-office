@@ -1,5 +1,6 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import { expect, it } from 'vitest'
+import { readGisV3Migration, readGisV3Part } from '../support/gis-v3-sql'
 
 const root = new URL('../../', import.meta.url)
 const read = (path: string) => readFile(new URL(path, root), 'utf8')
@@ -12,27 +13,45 @@ function body(sql: string, name: string) {
   return sql.slice(start, end + 4)
 }
 
-it('keeps V3 schema, command and scope files separate proposal-only transactions', async () => {
-  const files = await Promise.all([
-    read('database/postgres/proposals/gis_registry_v3_schema.sql'),
-    read('database/postgres/proposals/gis_registry_v3_commands.sql'),
-    read('database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql'),
-  ])
-  for (const sql of files) {
-    expect((sql.match(/\bBEGIN;/g) ?? []).length).toBe(1)
-    expect((sql.match(/\bCOMMIT;/g) ?? []).length).toBe(1)
-    expect((sql.match(/\bROLLBACK;/g) ?? []).length).toBe(0)
-    expect(sql).toContain('PROPOSAL ONLY')
+it('ships V3 as four numbered single-transaction migrations with no leftover proposal copies', async () => {
+  const numbered = ['0060_gis_registry_v3_registry.sql','0061_gis_registry_v3_read_authorization.sql',
+    '0062_gis_registry_v3_geometry_storage.sql','0063_gis_registry_v3_security_owners.sql']
+  for (const file of numbered) {
+    const sql = await readGisV3Migration(file)
+    expect((sql.match(/^BEGIN;/gm) ?? []).length, file).toBe(1)
+    expect((sql.match(/^COMMIT;/gm) ?? []).length, file).toBe(1)
+    expect((sql.match(/\bROLLBACK;/g) ?? []).length, file).toBe(0)
+    expect(sql, file).not.toContain('PROPOSAL ONLY')
+    expect(sql, file).not.toMatch(/\bNOSUPERUSER\b[\s\S]{0,80}\bBYPASSRLS\b(?<!NOBYPASSRLS)/)
+    expect(sql, file).not.toMatch(/(?<!NO)SUPERUSER|(?<!NO)BYPASSRLS/)
   }
-  expect(files[0]).toContain('CREATE TABLE gis_dataset_version_evidence')
-  expect(files[1]).toContain('CREATE FUNCTION gis_record_dataset_version_evidence')
-  expect(files[2]).toContain('gis_registry_v3_schema.sql')
-  expect(files[2]).toContain('gis_registry_v3_commands.sql')
+  const [schema, commands, scope] = await Promise.all([readGisV3Part('schema'), readGisV3Part('commands'), readGisV3Part('scope_commands')])
+  expect(schema).toContain('CREATE TABLE gis_dataset_version_evidence')
+  expect(commands).toContain('CREATE FUNCTION gis_record_dataset_version_evidence')
+  expect(scope).toContain('CREATE FUNCTION gis_grant_dataset_scope')
+  const migration0060 = await readGisV3Migration(numbered[0]!)
+  expect(migration0060.indexOf('SECTION schema ')).toBeLessThan(migration0060.indexOf('SECTION commands '))
+  expect(migration0060.indexOf('SECTION commands ')).toBeLessThan(migration0060.indexOf('SECTION scope_commands '))
+  // 0060 creates every registry function invoker-owned; ownership moves to NOLOGIN definers only in 0061-0063.
+  expect(migration0060).not.toContain('OWNER TO')
+  for (const file of numbered.slice(1)) expect(await readGisV3Migration(file), file).toContain('OWNER TO')
+  const proposals = await readdir(new URL('database/postgres/proposals/', root))
+  for (const moved of ['gis_registry_v3_schema.sql','gis_registry_v3_commands.sql','gis_registry_v3_read_authorization.sql',
+    'gis_registry_v3_geometry_storage.sql','gis_registry_v3_security_owners.sql','gis_registry_v3_rollback_pre_data.sql']) {
+    expect(proposals, moved + ' must not exist both as proposal and numbered migration').not.toContain(moved)
+  }
+})
+
+it('keeps the 0060 scope section identical to the legacy Migration A scope fixture it is shared with', async () => {
+  const legacy = await read('database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql')
+  const strip = (sql: string) => sql.split('\n').filter(line => !line.startsWith('--') && !/^(BEGIN|COMMIT);$/.test(line)).join('\n').trim()
+  const section = (await readGisV3Part('scope_commands')).split('\n').filter(line => !line.startsWith('-- >>>')).join('\n')
+  expect(strip(section)).toBe(strip(legacy))
 })
 
 it('binds approval to exactly eight version-scoped evidence categories', async () => {
-  const schema = await read('database/postgres/proposals/gis_registry_v3_schema.sql')
-  const commands = await read('database/postgres/proposals/gis_registry_v3_commands.sql')
+  const schema = await readGisV3Part('schema')
+  const commands = await readGisV3Part('commands')
   const table = schema.slice(schema.indexOf('CREATE TABLE gis_dataset_decisions'), schema.indexOf('CREATE UNIQUE INDEX gis_dataset_decision_sequence_uq'))
   expect(table).toContain("'license','permission','attribution','checksum','crs','topology','feature_codes','source_metadata'")
   expect(table).toContain("evidence_refs - ARRAY")
@@ -46,7 +65,7 @@ it('binds approval to exactly eight version-scoped evidence categories', async (
 })
 
 it('serializes each request and rejects replay with changed canonical payload', async () => {
-  const commands = await read('database/postgres/proposals/gis_registry_v3_commands.sql')
+  const commands = await readGisV3Part('commands')
   for (const name of ['gis_submit_dataset_version','gis_record_dataset_version_evidence','gis_decide_dataset_version','gis_archive_dataset']) {
     const fn = body(commands, name)
     const lock = fn.indexOf('gis_lock_command_request(p_workspace_id,p_request_id)')
@@ -58,8 +77,8 @@ it('serializes each request and rejects replay with changed canonical payload', 
 })
 
 it('serializes target-chain inspection and scope mutations on the workspace lock', async () => {
-  const commands = await read('database/postgres/proposals/gis_registry_v3_commands.sql')
-  const scope = await read('database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql')
+  const commands = await readGisV3Part('commands')
+  const scope = await readGisV3Part('scope_commands')
   const actor = body(commands, 'gis_require_registry_actor')
   const helper = body(commands, 'gis_require_registry_actor_pair')
   const lookup = body(commands, 'gis_lookup_exact_target_chain')
@@ -83,14 +102,14 @@ it('serializes target-chain inspection and scope mutations on the workspace lock
 
 
 it('revalidates scope-event targets through the dedicated exact-target boundary', async () => {
-  const schema = await read('database/postgres/proposals/gis_registry_v3_schema.sql')
+  const schema = await readGisV3Part('schema')
   const guard = body(schema, 'gis_registry_insert_guard')
   expect(guard).toContain('gis_lookup_exact_target_chain')
   expect(guard).not.toContain('gis_assert_mandate_workspace(NEW.workspace_id,NEW.target_mandate_id)')
 })
 
 it('prevents archiving a dataset while any submitted version is awaiting a decision', async () => {
-  const commands = await read('database/postgres/proposals/gis_registry_v3_commands.sql')
+  const commands = await readGisV3Part('commands')
   const archive = body(commands, 'gis_archive_dataset')
   expect(archive).toContain('Cannot archive dataset with a pending version decision')
   expect(archive).toContain("submitted.action='submitted'")
@@ -100,8 +119,8 @@ it('prevents archiving a dataset while any submitted version is awaiting a decis
 })
 
 it('prevents overlapping pending submissions and direct application writes', async () => {
-  const commands = await read('database/postgres/proposals/gis_registry_v3_commands.sql')
-  const schema = await read('database/postgres/proposals/gis_registry_v3_schema.sql')
+  const commands = await readGisV3Part('commands')
+  const schema = await readGisV3Part('schema')
   const submit = body(commands, 'gis_submit_dataset_version')
   expect(submit).toContain('A dataset version is still awaiting a decision')
   expect(submit).toContain("terminal.decision_no=2")
@@ -114,9 +133,9 @@ it('prevents overlapping pending submissions and direct application writes', asy
 
 it('keeps a complete SECURITY DEFINER inventory with pinned search_path', async () => {
   const files = await Promise.all([
-    read('database/postgres/proposals/gis_registry_v3_schema.sql'),
-    read('database/postgres/proposals/gis_registry_v3_commands.sql'),
-    read('database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql'),
+    readGisV3Part('schema'),
+    readGisV3Part('commands'),
+    readGisV3Part('scope_commands'),
   ])
   const expected = [
     'gis_assert_mandate_workspace',

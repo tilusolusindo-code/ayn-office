@@ -7,7 +7,8 @@ on:
     branches:
       - integration/ayn-office-independent-20261220
     paths:
-      - 'database/postgres/proposals/gis_registry_v3_*.sql'
+      - 'database/postgres/006[0-3]_*.sql'
+      - 'database/postgres/rollback/**'
       - 'database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql'
       - 'database/postgres/0*.sql'
       - 'tests/postgres/gis-registry-v3-nonsuperuser-*'
@@ -41,8 +42,8 @@ on:
       - 'packages/contracts/src/index.ts'
       - 'tests/unit/gis-geometry-api-boundary.test.ts'
       - 'tests/postgres/gis-registry-v3-read-authorization.sql'
-      - 'database/postgres/proposals/gis_registry_v3_read_authorization.sql'
-      - 'database/postgres/proposals/gis_registry_v3_geometry_storage.sql'
+      - 'database/postgres/0061_gis_registry_v3_read_authorization.sql'
+      - 'database/postgres/0062_gis_registry_v3_geometry_storage.sql'
       - 'tests/postgres/gis-registry-v3-geometry-storage.sql'
       - 'tests/postgres/gis-registry-v3-cross-subject-scope.sql'
       - '.github/workflows/gis-registry-v3.yml'
@@ -56,7 +57,8 @@ on:
     branches:
       - feat/gis-registry-v3-implementation-20261226
     paths:
-      - 'database/postgres/proposals/gis_registry_v3_*.sql'
+      - 'database/postgres/006[0-3]_*.sql'
+      - 'database/postgres/rollback/**'
       - 'database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql'
       - 'database/postgres/0*.sql'
       - 'tests/postgres/gis-registry-v3-nonsuperuser-*'
@@ -78,8 +80,8 @@ on:
       - 'apps/api/src/gis/**'
       - 'apps/api/src/gis/geometry-validation.ts'
       - 'tests/postgres/gis-registry-v3-read-authorization.sql'
-      - 'database/postgres/proposals/gis_registry_v3_read_authorization.sql'
-      - 'database/postgres/proposals/gis_registry_v3_geometry_storage.sql'
+      - 'database/postgres/0061_gis_registry_v3_read_authorization.sql'
+      - 'database/postgres/0062_gis_registry_v3_geometry_storage.sql'
       - 'tests/postgres/gis-registry-v3-geometry-storage.sql'
       - '.github/workflows/gis-registry-v3.yml'
       - 'tests/e2e/**'
@@ -148,7 +150,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y postgresql-client
-      - name: Apply only synthetic IAM prerequisites and V3 proposal files
+      - name: Apply only synthetic IAM prerequisites and numbered V3 migrations 0060-0063
         shell: bash
         run: |
           set -euo pipefail
@@ -160,12 +162,10 @@ jobs:
             database/postgres/0009_staging_iam_agenda_role.sql \
             database/postgres/0011_staging_delegation_role.sql \
             database/postgres/0022_staging_request_scope.sql \
-            database/postgres/proposals/gis_registry_v3_schema.sql \
-            database/postgres/proposals/gis_registry_v3_commands.sql \
-            database/postgres/proposals/gis_migration_a_registry_scope_commands_v1.sql \
-            database/postgres/proposals/gis_registry_v3_read_authorization.sql \
-            database/postgres/proposals/gis_registry_v3_geometry_storage.sql \
-            database/postgres/proposals/gis_registry_v3_security_owners.sql
+            database/postgres/0060_gis_registry_v3_registry.sql \
+            database/postgres/0061_gis_registry_v3_read_authorization.sql \
+            database/postgres/0062_gis_registry_v3_geometry_storage.sql \
+            database/postgres/0063_gis_registry_v3_security_owners.sql
           do
             echo "Applying isolated fixture: $file"
             psql -v ON_ERROR_STOP=1 -f "$file"

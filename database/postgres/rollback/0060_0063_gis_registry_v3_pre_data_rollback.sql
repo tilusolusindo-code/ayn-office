@@ -1,4 +1,4 @@
--- PROPOSAL ONLY — GIS Registry V3 rollback for the PRE-DATA window. Not a numbered migration.
+-- GIS Registry V3 rollback of migrations 0060-0063 for the PRE-DATA window (not applied by any migration runner).
 -- Restores the exact pre-V3 catalog (tables, functions, policies, ACLs, roles) as proven by
 -- tests/postgres/gis-registry-v3-catalog-snapshot.sql. It REFUSES to run once any V3 table holds a row:
 -- V3 history tables are append-only by design, so after data exists the only safe recovery is forward

@@ -23,12 +23,10 @@ it('revokes a delegated mandate through the authenticated PostgreSQL Worker API 
       '0055_mandate_lifecycle_audit_definer','0058_g09_access_hardening','0059_g09_mandate_transition_locking']) {
       await pg.exec(await baseline(migration+'.sql'))
     }
-    await pg.exec(await baseline('proposals/gis_registry_v3_schema.sql'))
-    await pg.exec(await baseline('proposals/gis_registry_v3_commands.sql'))
-    await pg.exec(await baseline('proposals/gis_migration_a_registry_scope_commands_v1.sql'))
-    await pg.exec(await baseline('proposals/gis_registry_v3_read_authorization.sql'))
-    await pg.exec(await baseline('proposals/gis_registry_v3_geometry_storage.sql'))
-    await pg.exec(await baseline('proposals/gis_registry_v3_security_owners.sql'))
+    await pg.exec(await baseline('0060_gis_registry_v3_registry.sql'))
+    await pg.exec(await baseline('0061_gis_registry_v3_read_authorization.sql'))
+    await pg.exec(await baseline('0062_gis_registry_v3_geometry_storage.sql'))
+    await pg.exec(await baseline('0063_gis_registry_v3_security_owners.sql'))
     await pg.exec(await readFile(new URL('../postgres/gis-registry-v3-definer-role.sql',import.meta.url),'utf8'))
 
     await pg.exec(`

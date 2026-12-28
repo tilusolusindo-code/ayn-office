@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, it } from 'vitest'
+import { readGisV3Part } from '../support/gis-v3-sql'
 
 const root = new URL('../../', import.meta.url)
 const readSource = (path: string) => readFile(new URL(path, root), 'utf8')
@@ -54,7 +55,7 @@ it('mounts registered geometry only behind development, V3.3, and explicit geome
   const staging = await readSource('apps/api/src/postgres-staging.ts')
   const route = await readSource('apps/api/src/gis/geometry-routes.ts')
   const repository = await readSource('apps/api/src/gis/postgres-gis-geometry.ts')
-  const storage = await readSource('database/postgres/proposals/gis_registry_v3_geometry_storage.sql')
+  const storage = await readGisV3Part('geometry_storage')
   expect(staging).toContain("if (profile==='development') {")
   expect(staging).toContain("enableV33(env)&&env.ENABLE_POSTGRES_STAGING_GIS_GEOMETRY==='true'")
   expect(route).toContain("c.env.APP_MODE!=='development'||!enabled(c.env)")
@@ -234,7 +235,7 @@ it('keeps registry metadata RLS separate from dataset feature grants', async () 
 
 it('requires exact mandate-bound authorization and a separate PostgreSQL read-boundary gate', async () => {
   const design = await readSource('docs/GIS_REGISTERED_DATASET_READ_DESIGN.md')
-  const schema = await readSource('database/postgres/proposals/gis_registry_v3_schema.sql')
+  const schema = await readGisV3Part('schema')
   expect(design).toContain('dedicated NOLOGIN/NOBYPASSRLS read-definer')
   expect(design).toContain('exact active selected mandate')
   expect(design).toContain('Two workspaces share the same dataset/version UUID')
@@ -248,7 +249,7 @@ it('requires exact mandate-bound authorization and a separate PostgreSQL read-bo
 
 
 it('restricts GIS Registry V3 metadata enumeration to workspace owners', async () => {
-  const schema = await readSource('database/postgres/proposals/gis_registry_v3_schema.sql')
+  const schema = await readGisV3Part('schema')
   const policyTables = [
     ['gis_dataset_read','gis_datasets'],
     ['gis_dataset_version_read','gis_dataset_versions'],
@@ -269,7 +270,7 @@ it('restricts GIS Registry V3 metadata enumeration to workspace owners', async (
 
 
 it('requires the exact selected-mandate PostgreSQL GIS read authorization prototype', async () => {
-  const readSql = await readSource('database/postgres/proposals/gis_registry_v3_read_authorization.sql')
+  const readSql = await readGisV3Part('read_authorization')
   const roleSql = await readSource('tests/postgres/gis-registry-v3-definer-role.sql')
   const testSql = await readSource('tests/postgres/gis-registry-v3-read-authorization.sql')
   expect(readSql).toContain('CREATE FUNCTION gis_can_read_dataset_version')

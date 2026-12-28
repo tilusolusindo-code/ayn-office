@@ -1,5 +1,6 @@
+-- GIS Registry V3 migration 0061 — exact selected-mandate read authorization.
+-- Depends on: 0060.
 -- GIS Registry V3 exact selected-mandate read authorization prototype.
--- Disposable PostgreSQL 17.12 acceptance only; not a numbered migration.
 -- No geometry is read or served by this function.
 BEGIN;
 SET LOCAL search_path=ayn_office,pg_catalog;

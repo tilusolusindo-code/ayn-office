@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # GIS Registry V3 — full migration sequence executed by a NON-SUPERUSER role on a disposable PostgreSQL.
 # Mirrors the privileges of Supabase's `postgres` (CREATEROLE, no SUPERUSER; role creation grants only ADMIN, no SET).
-# Stages: baseline 0001-0059 -> snapshot -> six proposals -> regression/ownership/privilege checks -> mutation control ->
+# Stages: baseline 0001-0059 -> snapshot -> migrations 0060-0063 -> regression/ownership/privilege checks -> mutation control ->
 # fail-closed re-run -> existing V3 SQL suites + races -> rollback refusal with data -> clean rollback round trip.
 # Never touches any staging or production database. Requires a harness superuser only to create fixtures and inspect the catalog.
 set -euo pipefail
@@ -11,8 +11,13 @@ cd "$(dirname "$0")/../.."
 : "${EXECUTOR:=ayn_migrator}"; : "${EXECUTOR_PASSWORD:=migrator-ci-only}"
 export PGHOST PGPORT PGUSER PGPASSWORD
 DBA=ayn_gis_nonsuper_a; DBB=ayn_gis_nonsuper_b
-PROPOSALS=(gis_registry_v3_schema gis_registry_v3_commands gis_migration_a_registry_scope_commands_v1
-  gis_registry_v3_read_authorization gis_registry_v3_geometry_storage gis_registry_v3_security_owners)
+# Numbered migrations only: 0001-0059 are the baseline, 0060-0063 are GIS Registry V3. Each file runs exactly once per database.
+mapfile -t ALL_MIGRATIONS < <(ls database/postgres/0[0-9][0-9][0-9]_*.sql | sort)
+BASELINE=(); V3=()
+for m in "${ALL_MIGRATIONS[@]}"; do n=$((10#$(basename "$m" | cut -c1-4))); if [ "$n" -le 59 ]; then BASELINE+=("$m"); else V3+=("$m"); fi; done
+[ "${#V3[@]}" -eq 4 ] || { echo "FAIL: expected exactly four V3 migrations (0060-0063), found ${#V3[@]}"; exit 1; }
+for i in 0 1 2 3; do case "$(basename "${V3[$i]}")" in 006$i\_*) ;; *) echo "FAIL: V3 migration order is not 0060..0063"; exit 1;; esac; done
+ROLLBACK=database/postgres/rollback/0060_0063_gis_registry_v3_pre_data_rollback.sql
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 harness() { psql -X -q -A -t -v ON_ERROR_STOP=1 "$@"; }
 as_exec() { PGUSER="$EXECUTOR" PGPASSWORD="$EXECUTOR_PASSWORD" psql -X -q -A -t -v ON_ERROR_STOP=1 "$@"; }
@@ -30,9 +35,9 @@ reset_roles() {
 fresh_db() { # $1 = database name
   harness -d postgres -c "DROP DATABASE IF EXISTS $1" -c "CREATE DATABASE $1 OWNER $EXECUTOR"
   harness -d "$1" -v executor="$EXECUTOR" -f tests/postgres/supabase-platform-stubs.sql
-  for f in database/postgres/0*.sql; do as_exec -d "$1" -f "$f" >/dev/null || fail "baseline migration $f failed for non-superuser executor"; done
+  for f in "${BASELINE[@]}"; do as_exec -d "$1" -f "$f" >/dev/null || fail "baseline migration $f failed for non-superuser executor"; done
 }
-apply_proposals() { for p in "${PROPOSALS[@]}"; do as_exec -d "$1" -f "database/postgres/proposals/$p.sql" >/dev/null || fail "$p failed for non-superuser executor"; done; }
+apply_v3() { for f in "${V3[@]}"; do as_exec -d "$1" -f "$f" >/dev/null || fail "$f failed for non-superuser executor"; done; }
 
 # Executor: CREATEROLE and CREATEDB like Supabase's postgres, but neither SUPERUSER nor BYPASSRLS.
 harness -d postgres -c "DROP DATABASE IF EXISTS $DBA" -c "DROP DATABASE IF EXISTS $DBB"
@@ -48,8 +53,8 @@ n_pol="$(harness -d $DBA -c "SELECT count(*) FROM pg_policies WHERE schemaname='
 echo "baseline: tables=$n_tables rls=$n_rls policies=$n_pol"
 [ "$n_tables/$n_rls/$n_pol" = "86/85/136" ] || fail "baseline shape differs from the verified staging snapshot (86/85/136)"
 snapshot $DBA "$tmp/pre.txt"
-apply_proposals $DBA
-pass "six V3 proposals applied in order by non-superuser $EXECUTOR on top of 0059"
+apply_v3 $DBA
+pass "migrations 0060-0063 applied in order by non-superuser $EXECUTOR on top of 0059"
 snapshot $DBA "$tmp/post.txt"
 python3 tests/postgres/gis-registry-v3-catalog-regression.py "$tmp/pre.txt" "$tmp/post.txt"
 
@@ -64,12 +69,12 @@ harness -d $DBA -c "REVOKE SET OPTION FOR ayn_gis_read_definer FROM $EXECUTOR"
 harness -d $DBA -v executor="$EXECUTOR" -f tests/postgres/gis-registry-v3-nonsuperuser-privileges.sql >/dev/null
 pass "mutation control: lingering SET membership is detected, and the clean state passes again"
 
-# Fail-closed re-run: proposals are single-shot, so a second run must abort and leave the catalog untouched.
-for p in "${PROPOSALS[@]}"; do
-  if as_exec -d $DBA -f "database/postgres/proposals/$p.sql" >/dev/null 2>&1; then fail "re-running $p unexpectedly succeeded"; fi
+# Fail-closed re-run: numbered migrations are single-shot, so a second run must abort and leave the catalog untouched.
+for f in "${V3[@]}"; do
+  if as_exec -d $DBA -f "$f" >/dev/null 2>&1; then fail "re-running $f unexpectedly succeeded"; fi
 done
 snapshot $DBA "$tmp/rerun.txt"; diff -q "$tmp/post.txt" "$tmp/rerun.txt" >/dev/null || fail "failed re-run changed the catalog"
-pass "re-running every proposal fails closed and leaves the catalog byte-identical"
+pass "re-running every V3 migration fails closed and leaves the catalog byte-identical"
 
 # ---------------------------------------------------------------- B. existing V3 suites on the non-superuser-built database
 export PGDATABASE=$DBA
@@ -83,7 +88,7 @@ pass "privileges unchanged after the full acceptance workload"
 
 # ---------------------------------------------------------------- C. rollback
 snapshot $DBA "$tmp/with-data.txt"
-if as_exec -d $DBA -f database/postgres/proposals/gis_registry_v3_rollback_pre_data.sql >"$tmp/refused.log" 2>&1; then
+if as_exec -d $DBA -f $ROLLBACK >"$tmp/refused.log" 2>&1; then
   fail "rollback ran although V3 tables hold data"
 fi
 grep -q "rollback refused" "$tmp/refused.log" || fail "rollback refusal did not name the guard"
@@ -93,11 +98,11 @@ pass "rollback refuses once V3 holds data (append-only history) and changes noth
 unset PGDATABASE
 # Roles are cluster-wide: release database A (and its role privileges) before building database B from scratch.
 harness -d postgres -c "DROP DATABASE $DBA"; reset_roles
-fresh_db "$DBB"; snapshot $DBB "$tmp/b-pre.txt"; apply_proposals $DBB
-as_exec -d $DBB -f database/postgres/proposals/gis_registry_v3_rollback_pre_data.sql >/dev/null || fail "pre-data rollback failed"
+fresh_db "$DBB"; snapshot $DBB "$tmp/b-pre.txt"; apply_v3 $DBB
+as_exec -d $DBB -f $ROLLBACK >/dev/null || fail "pre-data rollback failed"
 snapshot $DBB "$tmp/b-rolled.txt"; diff "$tmp/b-pre.txt" "$tmp/b-rolled.txt" >/dev/null || fail "rollback did not restore the exact pre-V3 catalog"
 pass "pre-data rollback restores the exact pre-V3 catalog (tables, functions, policies, ACLs, roles, memberships)"
-apply_proposals $DBB
+apply_v3 $DBB
 harness -d $DBB -v executor="$EXECUTOR" -f tests/postgres/gis-registry-v3-nonsuperuser-privileges.sql >/dev/null
 pass "round trip: V3 re-applies cleanly after rollback and passes the privilege suite"
 

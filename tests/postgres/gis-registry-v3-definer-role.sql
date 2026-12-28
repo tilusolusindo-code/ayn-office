@@ -1,5 +1,5 @@
 -- Disposable PostgreSQL 17.12 CI assertions for the proposal's definer roles.
--- The role and RLS DDL lives in database/postgres/proposals/gis_registry_v3_security_owners.sql.
+-- The role and RLS DDL lives in database/postgres/0063_gis_registry_v3_security_owners.sql.
 BEGIN;
 DO $assert$
 DECLARE r record; n integer := 0;

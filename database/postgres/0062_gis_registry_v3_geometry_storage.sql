@@ -1,5 +1,5 @@
--- PROPOSAL ONLY — immutable registered GIS geometry payload storage.
--- Depends on gis_registry_v3_schema.sql. Not a numbered migration.
+-- GIS Registry V3 migration 0062 — immutable registered geometry payload storage.
+-- Depends on: 0060, 0061.
 -- No PostGIS extension, external data import, staging/production mutation, or API release.
 BEGIN;
 SET LOCAL search_path = ayn_office, pg_catalog;
@@ -93,7 +93,7 @@ CREATE ROLE ayn_gis_ingest_definer
 GRANT USAGE ON SCHEMA ayn_office TO ayn_gis_ingest_definer;
 GRANT EXECUTE ON FUNCTION ayn_office.gis_require_registry_actor(text)
   TO ayn_gis_ingest_definer;
--- gis_can_read_dataset_version is already owned by ayn_gis_read_definer (read-authorization proposal); an owner always holds
+-- gis_can_read_dataset_version is already owned by ayn_gis_read_definer (migration 0061); an owner always holds
 -- EXECUTE, and a non-superuser migration role can no longer GRANT on it after the ownership transfer, so no grant is issued here.
 GRANT SELECT ON ayn_office.gis_datasets, ayn_office.gis_dataset_versions,
   ayn_office.gis_dataset_decisions TO ayn_gis_ingest_definer;

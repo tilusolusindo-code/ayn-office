@@ -1,6 +1,6 @@
--- PROPOSAL ONLY — GIS Registry V3 least-privilege function owners and RLS.
--- Apply after schema, command, scope, read-authorization and geometry proposal files.
--- No staging or production execution without explicit Product Owner approval.
+-- GIS Registry V3 migration 0063 — least-privilege function owners and RLS (must be last).
+-- Depends on: 0060, 0061, 0062.
+
 BEGIN;
 
 CREATE ROLE ayn_gis_registry_definer
