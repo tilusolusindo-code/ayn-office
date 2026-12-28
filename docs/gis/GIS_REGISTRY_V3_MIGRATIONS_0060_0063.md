@@ -34,3 +34,13 @@ Rollback hanya aman sebelum ada data V3 (riwayat bersifat append-only). Skrip ro
 ## Akseptasi
 
 `tests/postgres/gis-registry-v3-nonsuperuser-run.sh` dijalankan oleh role non-superuser yang mewakili Supabase: baseline 0001–0059 (86 tabel, 85 RLS, 136 policy), 0060–0063 berurutan, regresi katalog (627 fakta lama tidak berubah, 92 tambahan khusus GIS), suite privilege, kontrol mutasi, pengulangan gagal-tertutup, suite idempotensi dan race, penolakan rollback saat ada data, rollback pra-data, dan penerapan ulang.
+
+## Status staging (28 Desember 2026)
+
+Skor 61,5/85 dan production NO-GO. Hanya staging (`ayn-office`, PostgreSQL 17.12) yang disentuh.
+
+- Backup/restore: dump lokal 27 Des (PG 17.12, SHA256 konsisten, restore exit 0, 86 tabel / 85 RLS / 136 policy / 47 migrasi). Kondisi staging sebelum migrasi cocok persis dengan angka itu.
+- Role `ayn_app_staging`: `VALID UNTIL` diperpanjang ke 4 Januari 2027 23:59 WIB. Password dan role lain tidak diubah.
+- Migrasi diterapkan berurutan sebagai `ayn_0060` sampai `ayn_0063` oleh role non-superuser `postgres` Supabase. Hasil: 93 tabel / 92 RLS / 177 policy, 7 tabel V3 (payload dan audit FORCE RLS), 16 fungsi SECURITY DEFINER dengan pemilik 12/1/2/1, tanpa keanggotaan role yang masih bisa dipakai, tanpa PostGIS, 0 baris data V3.
+- Fingerprint katalog (isi fungsi, konfigurasi, ACL, policy, ACL tabel) identik dengan referensi lokal PG 17.12 hasil emulasi non-superuser.
+- Worker staging aktif (`5ab854de`) belum memuat kode geometri dan flag `ENABLE_POSTGRES_STAGING_GIS_GEOMETRY` belum diset. Worker belum dideploy ulang.
