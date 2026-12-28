@@ -18,6 +18,27 @@ type Event = { id: string; name: string; sourceLabel?:string; locationId?: PoraL
 const statusLabels = { planned: 'Direncanakan', active: 'Berjalan', completed: 'Selesai', cancelled: 'Dibatalkan' } satisfies Record<PoraStatus, string>
 type SourceData = Exclude<GeoJSONSourceSpecification['data'], string>
 
+function geometryBounds(geometry: unknown): [[number, number], [number, number]] | null {
+  let west = Infinity, south = Infinity, east = -Infinity, north = -Infinity
+  const visit = (value: unknown) => {
+    if (!Array.isArray(value)) return
+    if (value.length >= 2 && typeof value[0] === 'number' && typeof value[1] === 'number'
+      && Number.isFinite(value[0]) && Number.isFinite(value[1])) {
+      const [longitude, latitude] = value as [number, number]
+      if (longitude < -180 || longitude > 180 || latitude < -90 || latitude > 90) return
+      west = Math.min(west, longitude); south = Math.min(south, latitude)
+      east = Math.max(east, longitude); north = Math.max(north, latitude)
+      return
+    }
+    value.forEach(visit)
+  }
+  if (geometry && typeof geometry === 'object' && 'coordinates' in geometry) visit((geometry as { coordinates?: unknown }).coordinates)
+  if (![west, south, east, north].every(Number.isFinite)) return null
+  if (west === east) { west -= 0.001; east += 0.001 }
+  if (south === north) { south -= 0.001; north += 0.001 }
+  return [[west, south], [east, north]]
+}
+
 type JakartaRtProperties={fid?:number;wilayah?:string;kecamatan?:string;kelurahan?:string;no_rt?:string;no_rw?:string;id_rt_ar?:string;id_rw_ar?:string;id_kel_ar?:string;id_kec_ar?:string;id_kab_ar?:string}
 type JakartaRtCollection={type:'FeatureCollection';features:Feature<Polygon|MultiPolygon,JakartaRtProperties>[]}
 const jakartaRtQuery='https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hosted/Batas_Administrasi_RT/FeatureServer/0/query'
@@ -244,7 +265,7 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
         current.addSource('jakarta-rt',{type:'geojson',data:collection})
         current.addLayer({id:'jakarta-rt-fill',type:'fill',source:'jakarta-rt',paint:{'fill-color':'#4c8a70','fill-opacity':0.13}})
         current.addLayer({id:'jakarta-rt-line',type:'line',source:'jakarta-rt',paint:{'line-color':'#39715a','line-opacity':0.65,'line-width':['interpolate',['linear'],['zoom'],9,0.12,13,0.55,16,1]}})
-        current.on('click','jakarta-rt-fill',event=>{const hits=current.queryRenderedFeatures(event.point,{layers:['jakarta-rt-fill','jakarta-kelurahan-fill','jakarta-kecamatan-fill']});const priority=['jakarta-rt-fill','jakarta-kelurahan-fill','jakarta-kecamatan-fill'].find(id=>hits.some(hit=>hit.layer.id===id));if(priority!=='jakarta-rt-fill')return;const properties=event.features?.[0]?.properties as JakartaRtProperties|undefined;if(properties){setSelectedRt(properties);setSelectedKelurahan(undefined);setSelectedKecamatan(undefined)}})
+        current.on('click','jakarta-rt-fill',event=>{const hits=current.queryRenderedFeatures(event.point,{layers:['jakarta-rt-fill','jakarta-kelurahan-fill','jakarta-kecamatan-fill']});const priority=['jakarta-rt-fill','jakarta-kelurahan-fill','jakarta-kecamatan-fill'].find(id=>hits.some(hit=>hit.layer.id===id));if(priority!=='jakarta-rt-fill')return;const properties=event.features?.[0]?.properties as JakartaRtProperties|undefined;if(properties){setSelectedRt(properties);setSelectedKelurahan(undefined);setSelectedKecamatan(undefined);const bounds=geometryBounds(event.features?.[0]?.geometry);if(bounds)current.fitBounds(bounds,{padding:72,maxZoom:16,duration:350})}})
         current.on('mouseenter','jakarta-rt-fill',()=>{current.getCanvas().style.cursor='pointer'})
         current.on('mouseleave','jakarta-rt-fill',()=>{current.getCanvas().style.cursor=''})
         setRtState('ready')
@@ -276,7 +297,7 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
       current.addSource('jakarta-kelurahan',{type:'geojson',data:collection})
       current.addLayer({id:'jakarta-kelurahan-fill',type:'fill',source:'jakarta-kelurahan',paint:{'fill-color':'#6378b8','fill-opacity':0.10}})
       current.addLayer({id:'jakarta-kelurahan-line',type:'line',source:'jakarta-kelurahan',paint:{'line-color':'#536ba8','line-opacity':0.9,'line-width':['interpolate',['linear'],['zoom'],8,0.7,12,1.2,15,1.8]}})
-      current.on('click','jakarta-kelurahan-fill',event=>{const hits=current.queryRenderedFeatures(event.point,{layers:['jakarta-rt-fill','jakarta-kelurahan-fill','jakarta-kecamatan-fill']});const priority=['jakarta-rt-fill','jakarta-kelurahan-fill','jakarta-kecamatan-fill'].find(id=>hits.some(hit=>hit.layer.id===id));if(priority!=='jakarta-kelurahan-fill')return;const properties=event.features?.[0]?.properties as JakartaKelurahanProperties|undefined;if(properties){setSelectedKelurahan(properties);setSelectedRt(undefined);setSelectedKecamatan(undefined)}})
+      current.on('click','jakarta-kelurahan-fill',event=>{const hits=current.queryRenderedFeatures(event.point,{layers:['jakarta-rt-fill','jakarta-kelurahan-fill','jakarta-kecamatan-fill']});const priority=['jakarta-rt-fill','jakarta-kelurahan-fill','jakarta-kecamatan-fill'].find(id=>hits.some(hit=>hit.layer.id===id));if(priority!=='jakarta-kelurahan-fill')return;const properties=event.features?.[0]?.properties as JakartaKelurahanProperties|undefined;if(properties){setSelectedKelurahan(properties);setSelectedRt(undefined);setSelectedKecamatan(undefined);const bounds=geometryBounds(event.features?.[0]?.geometry);if(bounds)current.fitBounds(bounds,{padding:72,maxZoom:14,duration:350})}})
       current.on('mouseenter','jakarta-kelurahan-fill',()=>{current.getCanvas().style.cursor='pointer'})
       current.on('mouseleave','jakarta-kelurahan-fill',()=>{current.getCanvas().style.cursor=''})
       setKelurahanCount(collection.features.length)
@@ -308,7 +329,7 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
       current.addSource('jakarta-kecamatan',{type:'geojson',data:collection})
       current.addLayer({id:'jakarta-kecamatan-fill',type:'fill',source:'jakarta-kecamatan',paint:{'fill-color':'#d18a45','fill-opacity':0.035}})
       current.addLayer({id:'jakarta-kecamatan-line',type:'line',source:'jakarta-kecamatan',paint:{'line-color':'#c17a32','line-opacity':0.95,'line-width':['interpolate',['linear'],['zoom'],7,1.2,11,2,14,2.6]}})
-      current.on('click','jakarta-kecamatan-fill',event=>{const hits=current.queryRenderedFeatures(event.point,{layers:['jakarta-rt-fill','jakarta-kelurahan-fill','jakarta-kecamatan-fill']});const priority=['jakarta-rt-fill','jakarta-kelurahan-fill','jakarta-kecamatan-fill'].find(id=>hits.some(hit=>hit.layer.id===id));if(priority!=='jakarta-kecamatan-fill')return;const properties=event.features?.[0]?.properties as JakartaKecamatanProperties|undefined;if(properties){setSelectedKecamatan(properties);setSelectedRt(undefined);setSelectedKelurahan(undefined)}})
+      current.on('click','jakarta-kecamatan-fill',event=>{const hits=current.queryRenderedFeatures(event.point,{layers:['jakarta-rt-fill','jakarta-kelurahan-fill','jakarta-kecamatan-fill']});const priority=['jakarta-rt-fill','jakarta-kelurahan-fill','jakarta-kecamatan-fill'].find(id=>hits.some(hit=>hit.layer.id===id));if(priority!=='jakarta-kecamatan-fill')return;const properties=event.features?.[0]?.properties as JakartaKecamatanProperties|undefined;if(properties){setSelectedKecamatan(properties);setSelectedRt(undefined);setSelectedKelurahan(undefined);const bounds=geometryBounds(event.features?.[0]?.geometry);if(bounds)current.fitBounds(bounds,{padding:72,maxZoom:12,duration:350})}})
       current.on('mouseenter','jakarta-kecamatan-fill',()=>{current.getCanvas().style.cursor='pointer'})
       current.on('mouseleave','jakarta-kecamatan-fill',()=>{current.getCanvas().style.cursor=''})
       setKecamatanCount(collection.features.length)
@@ -377,8 +398,8 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
       {layerStatus}
       {(rtState==='ready'||kelurahanState==='ready'||kecamatanState==='ready')&&<div className="gis-layer-legend" aria-label="Legenda layer administrasi"><strong>Layer administrasi aktif</strong><div>{kecamatanState==='ready'&&<span><i className="gis-legend-swatch gis-legend-kecamatan"/>Kecamatan · {kecamatanCount.toLocaleString('id-ID')}</span>}{kelurahanState==='ready'&&<span><i className="gis-legend-swatch gis-legend-kelurahan"/>Kelurahan · {kelurahanCount.toLocaleString('id-ID')}</span>}{rtState==='ready'&&<span><i className="gis-legend-swatch gis-legend-rt"/>RT/RW · {rtProgress.total.toLocaleString('id-ID')}</span>}</div></div>}
       {showJakartaRt&&<p className="gis-map-status" role={rtState==='error'?'alert':'status'}>{rtState==='loading'?'Memuat geometri RT Jakarta '+(rtProgress.total?rtProgress.done.toLocaleString('id-ID')+' / '+rtProgress.total.toLocaleString('id-ID'):'') :rtState==='ready'?'Pratinjau poligon RT dari layanan DPMPTSP Jakarta. Edisi dan kelengkapan belum diverifikasi; klik poligon untuk detail. Data belum disahkan sebagai batas operasional AYN.':rtState==='error'?'Layer RT gagal dimuat: '+rtError:'Menyiapkan layer RT…'}</p>}
-      {showJakartaKelurahan&&<p className="gis-map-status" role={kelurahanState==='error'?'alert':'status'}>{kelurahanState==='loading'?'Memuat poligon kelurahan Jakarta…':kelurahanState==='ready'?'Layer kelurahan Jakarta aktif · '+kelurahanCount.toLocaleString('id-ID')+' poligon dimuat · klik poligon untuk detail.':kelurahanState==='error'?'Layer kelurahan gagal dimuat: '+kelurahanError:'Menyiapkan layer kelurahan…'}</p>}
-      {showJakartaKecamatan&&<p className="gis-map-status" role={kecamatanState==='error'?'alert':'status'}>{kecamatanState==='loading'?'Memuat poligon kecamatan Jakarta…':kecamatanState==='ready'?'Layer kecamatan Jakarta aktif · '+kecamatanCount.toLocaleString('id-ID')+' poligon dimuat · klik poligon untuk detail.':kecamatanState==='error'?'Layer kecamatan gagal dimuat: '+kecamatanError:'Menyiapkan layer kecamatan…'}</p>}
+      {showJakartaKelurahan&&<p className="gis-map-status" role={kelurahanState==='error'?'alert':'status'}>{kelurahanState==='loading'?'Memuat poligon kelurahan Jakarta…':kelurahanState==='ready'?'Layer kandidat DPMPTSP · '+kelurahanCount.toLocaleString('id-ID')+' poligon · EPSG:32748→4326 · edisi/hak penggunaan belum terkonfirmasi. Klik untuk fokus wilayah.':kelurahanState==='error'?'Layer kelurahan gagal dimuat: '+kelurahanError:'Menyiapkan layer kelurahan…'}</p>}
+      {showJakartaKecamatan&&<p className="gis-map-status" role={kecamatanState==='error'?'alert':'status'}>{kecamatanState==='loading'?'Memuat poligon kecamatan Jakarta…':kecamatanState==='ready'?'Layer kandidat DPMPTSP · '+kecamatanCount.toLocaleString('id-ID')+' poligon · EPSG:32748→4326 · metadata edit 12 Sep 2024; bukan pengesahan batas terbaru. Klik untuk fokus wilayah.':kecamatanState==='error'?'Layer kecamatan gagal dimuat: '+kecamatanError:'Menyiapkan layer kecamatan…'}</p>}
       {selectedKecamatan&&<div className="gis-location-detail"><strong>{selectedKecamatan.wadmkc??'Kecamatan'}</strong><p>{selectedKecamatan.wadmkk??'DKI Jakarta'}</p><small>Kode kecamatan {selectedKecamatan.kdcpum??'—'} · Kota {selectedKecamatan.kdpkab??'—'}</small><button type="button" onClick={()=>setSelectedKecamatan(undefined)}>Tutup detail kecamatan</button></div>}
       {selectedKelurahan&&<div className="gis-location-detail"><strong>{selectedKelurahan.wadmkd??'Kelurahan'}</strong><p>{[selectedKelurahan.wadmkc,selectedKelurahan.wadmkk].filter(Boolean).join(' · ')}</p><small>Kode PUM {selectedKelurahan.kdepum??'—'} · Kecamatan {selectedKelurahan.kdcpum??'—'} · Kota {selectedKelurahan.kdpkab??'—'}</small><button type="button" onClick={()=>setSelectedKelurahan(undefined)}>Tutup detail kelurahan</button></div>}
       {selectedRt&&<div className="gis-location-detail"><strong>RT {selectedRt.no_rt??'—'} / RW {selectedRt.no_rw??'—'}</strong><p>{[selectedRt.kelurahan,selectedRt.kecamatan,selectedRt.wilayah].filter(Boolean).join(' · ')}</p><small>ID RT {selectedRt.id_rt_ar??'—'} · ID RW {selectedRt.id_rw_ar??'—'}</small><button type="button" onClick={()=>setSelectedRt(undefined)}>Tutup detail RT</button></div>}
