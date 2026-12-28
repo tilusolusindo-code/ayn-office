@@ -2,6 +2,7 @@
 import { poraLocations, poraRegions, poraStatus } from '@ayn/contracts'
 import type { PoraLocationId, PoraStatus } from '@ayn/contracts'
 import type { GeoJSONSource, GeoJSONSourceSpecification, Map } from 'maplibre-gl'
+import type { Feature, MultiPolygon, Polygon } from 'geojson'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-csp-worker.js?url'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { NativeSheet, NativeState } from './native-ui'
@@ -16,15 +17,15 @@ const statusLabels = { planned: 'Direncanakan', active: 'Berjalan', completed: '
 type SourceData = Exclude<GeoJSONSourceSpecification['data'], string>
 
 type JakartaRtProperties={fid?:number;wilayah?:string;kecamatan?:string;kelurahan?:string;no_rt?:string;no_rw?:string;id_rt_ar?:string;id_rw_ar?:string;id_kel_ar?:string;id_kec_ar?:string;id_kab_ar?:string}
-type JakartaRtCollection={type:'FeatureCollection';features:GeoJSON.Feature<GeoJSON.Polygon|GeoJSON.MultiPolygon,JakartaRtProperties>[]}
+type JakartaRtCollection={type:'FeatureCollection';features:Feature<Polygon|MultiPolygon,JakartaRtProperties>[]}
 const jakartaRtQuery='https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hosted/Batas_Administrasi_RT/FeatureServer/0/query'
 
 type JakartaKelurahanProperties={wadmkd?:string;wadmkc?:string;wadmkk?:string;kdepum?:string;kdcpum?:string;kdpkab?:string}
-type JakartaKelurahanCollection={type:'FeatureCollection';features:GeoJSON.Feature<GeoJSON.Polygon|GeoJSON.MultiPolygon,JakartaKelurahanProperties>[]}
+type JakartaKelurahanCollection={type:'FeatureCollection';features:Feature<Polygon|MultiPolygon,JakartaKelurahanProperties>[]}
 const jakartaKelurahanQuery='https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hosted/Batas_Administrasi_Kelurahan_DKI_Jakarta/FeatureServer/85/query'
 
 type JakartaKecamatanProperties={wadmkc?:string;wadmkk?:string;kdcpum?:string;kdpkab?:string}
-type JakartaKecamatanCollection={type:'FeatureCollection';features:GeoJSON.Feature<GeoJSON.Polygon|GeoJSON.MultiPolygon,JakartaKecamatanProperties>[]}
+type JakartaKecamatanCollection={type:'FeatureCollection';features:Feature<Polygon|MultiPolygon,JakartaKecamatanProperties>[]}
 const jakartaKecamatanQuery='https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hosted/Batas_Administrasi_Kecamatan_Jakarta/FeatureServer/0/query'
 async function fetchJakartaKecamatan(signal:AbortSignal):Promise<JakartaKecamatanCollection>{
   const countResponse=await fetch(jakartaKecamatanQuery+'?'+new URLSearchParams({where:'1=1',returnCountOnly:'true',f:'json'}),{signal,headers:{Accept:'application/json'},cache:'no-store'})
