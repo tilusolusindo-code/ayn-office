@@ -20,11 +20,13 @@ export function postgresStagingConfig(withOfficeAssets = false) {
   const browserPush = process.env.AYN_STAGING_WEB_PUSH === 'true'
   const v33 = process.env.AYN_STAGING_V33 === 'true'
   const gisGeometry = process.env.AYN_STAGING_GIS_GEOMETRY === 'true'
+  const gisGeometryIngest = process.env.AYN_STAGING_GIS_GEOMETRY_INGEST === 'true'
   const passiveGateway = process.env.AYN_STAGING_PASSIVE_GATEWAY === 'true'
   const gisObservations = process.env.AYN_STAGING_GIS_OBSERVATIONS === 'true'
   const campaignLocationBinding = process.env.AYN_STAGING_CAMPAIGN_LOCATION_BINDING === 'true'
   if ((gisObservations||campaignLocationBinding)&&!v33) throw new Error('Operator GIS/Campaign writes require the explicit V3.3 staging profile')
   if (gisGeometry&&!v33) throw new Error('GIS Geometry requires the explicit V3.3 staging profile')
+  if (gisGeometryIngest&&(!gisGeometry||!v33)) throw new Error('GIS Geometry ingest requires the explicit GIS Geometry and V3.3 staging profiles')
   const google = process.env.AYN_STAGING_GOOGLE_CALENDAR === 'true'
   const googleCalendarId = process.env.AYN_STAGING_GOOGLE_CALENDAR_ID
   if (google && !validGoogleCalendarPin(googleCalendarId)) {
@@ -66,6 +68,7 @@ export function postgresStagingConfig(withOfficeAssets = false) {
         } : {}),
         ...(v33 ? {ENABLE_POSTGRES_STAGING_V33:bindings.text('true')} : {}),
         ...(gisGeometry ? {ENABLE_POSTGRES_STAGING_GIS_GEOMETRY:bindings.text('true')} : {}),
+        ...(gisGeometryIngest ? {ENABLE_POSTGRES_STAGING_GIS_GEOMETRY_INGEST:bindings.text('true')} : {}),
         ...(passiveGateway ? {ENABLE_PASSIVE_ARCHIVE_GATEWAY:bindings.text('true')} : {}),
         ...(gisObservations ? {ENABLE_POSTGRES_STAGING_GIS_OBSERVATIONS:bindings.text('true')} : {}),
         ...(campaignLocationBinding ? {ENABLE_POSTGRES_STAGING_CAMPAIGN_LOCATION_BINDING:bindings.text('true')} : {}),
