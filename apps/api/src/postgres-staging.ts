@@ -166,8 +166,10 @@ export function createPostgresStaging(
     app.route('/',campaignRuntimeRoutes(requestIdentity,(env,_identity,_hash,mandate)=>
       postgresCampaignRegister(scopedDatabase(env,mandate)),enableV33))
     app.route('/',catalogGisRoutes(requestIdentity,database,enableV33))
-    app.route('/',gisGeometryRoutes(requestIdentity,database,env=>
-      enableV33(env)&&env.ENABLE_POSTGRES_STAGING_GIS_GEOMETRY==='true'))
+    app.route('/',gisGeometryRoutes(requestIdentity,database,
+      env=>enableV33(env)&&env.ENABLE_POSTGRES_STAGING_GIS_GEOMETRY==='true',
+      env=>enableV33(env)&&env.ENABLE_POSTGRES_STAGING_GIS_GEOMETRY==='true'
+        &&env.ENABLE_POSTGRES_STAGING_GIS_GEOMETRY_INGEST==='true'))
     app.route('/',gisRegistryRoutes(requestIdentity,database,env=>
       enableV33(env)&&env.ENABLE_POSTGRES_STAGING_GIS_GEOMETRY==='true'))
     if(localFeatures.gisFixtureReads===true)app.route('/',versionedGisFixtureRoutes(
