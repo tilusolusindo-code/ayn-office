@@ -51,8 +51,8 @@ export type ElectoralAggregate = {
 }
 
 export type ElectoralAnalysisResult =
-  | { status: 'ready'; level: Exclude<ElectoralAdminLevel, 'rt'>; rows: ElectoralAggregate[]; excludedUnverifiedTps: number }
-  | { status: 'not_estimable'; level: 'rt'; reason: string; sourceTpsCount: number }
+  | { status: 'ready'; level: Exclude<ElectoralAdminLevel, 'rt'>; rows: ElectoralAggregate[]; excludedUnverifiedTps: number; electionYear: number; electionType: string }
+  | { status: 'not_estimable'; level: 'rt'; reason: string; sourceTpsCount: number; electionYear: number; electionType: string }
 
 function addVotes(target: Record<string, number>, values: Readonly<Record<string, number>> = {}) {
   for (const [key, value] of Object.entries(values)) {
@@ -75,19 +75,23 @@ function levelKey(row: ElectoralTpsObservation, level: Exclude<ElectoralAdminLev
 export function aggregateElectoralResults(
   observations: readonly ElectoralTpsObservation[],
   level: ElectoralAdminLevel,
+  edition: { electionYear: number; electionType: string },
 ): ElectoralAnalysisResult {
   if (level === 'rt') {
     return {
       status: 'not_estimable',
       level: 'rt',
       reason: 'Rekap resmi suara tidak tersedia sebagai hasil RT. Tampilkan data TPS dan relasi spasial secara terpisah; jangan mengalokasikan suara ke RT.',
-      sourceTpsCount: observations.length,
+      sourceTpsCount: observations.filter(row => row.electionYear === edition.electionYear && row.electionType === edition.electionType).length,
+      electionYear: edition.electionYear,
+      electionType: edition.electionType,
     }
   }
 
   const grouped = new Map<string, ElectoralAggregate>()
   let excludedUnverifiedTps = 0
   for (const row of observations) {
+    if (row.electionYear !== edition.electionYear || row.electionType !== edition.electionType) continue
     if (row.boundaryMatch !== 'verified') {
       excludedUnverifiedTps++
       continue
@@ -105,7 +109,7 @@ export function aggregateElectoralResults(
     aggregate.sourceTpsIds.push(row.tpsId)
     grouped.set(key, aggregate)
   }
-  return { status: 'ready', level, rows: [...grouped.values()].sort((a, b) => a.key.localeCompare(b.key)), excludedUnverifiedTps }
+  return { status: 'ready', level, rows: [...grouped.values()].sort((a, b) => a.key.localeCompare(b.key)), excludedUnverifiedTps, ...edition }
 }
 
 /** Compare only matching election type and year; never mix historical Dapil editions. */
@@ -121,4 +125,30 @@ export function selectDapilEdition(
     item.dapilType === dapilType &&
     item.electionType === electionType,
   )
+}
+
+/** Aggregate TPS results into one verified Dapil edition without mixing elections. */
+export function aggregateElectoralResultsByDapil(
+  observations: readonly ElectoralTpsObservation[],
+  definitions: readonly ElectoralDapilDefinition[],
+  edition: { electionYear: number; electionType: string; dapilType: ElectoralDapilType },
+) {
+  const allowed = new Set(selectDapilEdition(definitions, edition.electionYear, edition.dapilType, edition.electionType).map(item => item.id))
+  const grouped = new Map<string, ElectoralAggregate>()
+  let excluded = 0
+  for (const row of observations) {
+    if (row.electionYear !== edition.electionYear || row.electionType !== edition.electionType) continue
+    if (row.boundaryMatch !== 'verified' || !row.dapilId || !allowed.has(row.dapilId) || !Number.isInteger(row.validVotes) || row.validVotes < 0) {
+      excluded++
+      continue
+    }
+    const aggregate = grouped.get(row.dapilId) ?? { key: row.dapilId, tpsCount: 0, validVotes: 0, candidateVotes: {}, partyVotes: {}, sourceTpsIds: [] }
+    aggregate.tpsCount++
+    aggregate.validVotes += row.validVotes
+    addVotes(aggregate.candidateVotes, row.candidateVotes)
+    addVotes(aggregate.partyVotes, row.partyVotes)
+    aggregate.sourceTpsIds.push(row.tpsId)
+    grouped.set(row.dapilId, aggregate)
+  }
+  return { status: 'ready' as const, rows: [...grouped.values()].sort((a, b) => a.key.localeCompare(b.key)), excludedTps: excluded, ...edition }
 }
