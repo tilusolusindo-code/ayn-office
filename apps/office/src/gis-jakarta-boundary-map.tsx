@@ -1,18 +1,18 @@
 /// <reference types="vite/client" />
-import type {Feature,FeatureCollection,Polygon,MultiPolygon} from 'geojson'
+import type { Feature, FeatureCollection, MultiPolygon, Polygon } from 'geojson'
 import type {GeoJSONSource,Map as MapLibreMap} from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-csp-worker.js?url'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import './gis-jakarta-boundary.css'
 
-type BoundaryProperties={objectid?:number;fid?:number;wadmkd?:string;wadmkc?:string;wadmkk?:string;kdepum?:string;kdcpum?:string;kdpkab?:string}
+type BoundaryProperties={fid?:number;wadmkd?:string;wadmkc?:string;wadmkk?:string;kdepum?:string;kdcpum?:string;kdpkab?:string}
 type BoundaryFeature=Feature<Polygon|MultiPolygon,BoundaryProperties>
 type BoundaryCollection=FeatureCollection<Polygon|MultiPolygon,BoundaryProperties>
-const sourceUrl='https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hosted/Batas_Administrasi_Kelurahan_DKI_Jakarta/FeatureServer/85/query?where=1%3D1&outFields=objectid,wadmkd,wadmkc,wadmkk,kdepum,kdcpum,kdpkab&returnGeometry=true&outSR=4326&f=geojson&resultRecordCount=2000'
+const sourceUrl='https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hosted/Batas_Administrasi_Kelurahan_DKI_Jakarta/FeatureServer/85/query?where=1%3D1&outFields=fid,wadmkd,wadmkc,wadmkk,kdepum,kdcpum,kdpkab&returnGeometry=true&outSR=4326&f=geojson&resultRecordCount=2000'
 
 export default function GisJakartaBoundaryMap() {
   const container=useRef<HTMLDivElement>(null)
-  const map=useRef<MapLibreMap>()
+  const map=useRef<MapLibreMap|null>(null)
   const [data,setData]=useState<BoundaryCollection>()
   const [state,setState]=useState<'loading'|'ready'|'error'>('loading')
   const [error,setError]=useState('')
