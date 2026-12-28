@@ -315,11 +315,11 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
     selected={selected} onSelect={focusVenue}/>
   const filters = <div className="agenda-fields">
       {layerControls}
-      <label>Wilayah katalog sintetis<select value={region} onChange={(event) => {const value=event.target.value as Region|'';setRegion(value);onRegionChange?.(value)}}>
+      {!native&&<label>Wilayah katalog sintetis<select value={region} onChange={(event) => {const value=event.target.value as Region|'';setRegion(value);onRegionChange?.(value)}}>
         <option value="">Semua wilayah</option>
         {regions.map(([id, item]) => <option key={id} value={id}>{item.name}</option>)}
-      </select></label>
-      {!agenda && <label>Status kegiatan<select value={status} onChange={(event) => {
+      </select></label>}
+      {!native&&!agenda && <label>Status kegiatan<select value={status} onChange={(event) => {
         const value = poraStatus.safeParse(event.target.value)
         setStatus(value.success ? value.data : '')
       }}>
@@ -327,8 +327,8 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
         {poraStatus.options.map((value) => <option key={value} value={value}>{statusLabels[value]}</option>)}
       </select></label>}
       <div className="agenda-actions">
-        <button type="button" aria-pressed={showRegions} onClick={() => setShowRegions(!showRegions)}>Batas wilayah katalog (sintetis)</button>
-        <button type="button" aria-pressed={showVenues} onClick={() => setShowVenues(!showVenues)}>Titik kegiatan katalog (sintetis)</button>
+        {!native&&<button type="button" aria-pressed={showRegions} onClick={() => setShowRegions(!showRegions)}>Batas wilayah katalog (sintetis)</button>}
+        {!native&&<button type="button" aria-pressed={showVenues} onClick={() => setShowVenues(!showVenues)}>Titik kegiatan katalog (sintetis)</button>}
         <button type="button" aria-pressed={showJakartaRt} onClick={()=>{setShowJakartaRt(v=>!v);setSelectedRt(undefined)}}>Batas RT Jakarta</button>
         <button type="button" aria-pressed={showJakartaKelurahan} onClick={()=>{setShowJakartaKelurahan(v=>!v);setSelectedKelurahan(undefined)}}>Batas kelurahan Jakarta</button>
         <button type="button" aria-pressed={showJakartaKecamatan} onClick={()=>{setShowJakartaKecamatan(v=>!v);setSelectedKecamatan(undefined)}}>Batas kecamatan Jakarta</button>
