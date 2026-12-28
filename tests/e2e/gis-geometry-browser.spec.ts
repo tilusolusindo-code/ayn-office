@@ -92,12 +92,14 @@ async function everVisible(page:Page,needle:string,action:()=>Promise<unknown>) 
   // may mutate its native select popup while opening it, before React receives the new value.
   // Such browser UI mutations are not a stale GIS render and must not count as one.
   await page.evaluate(n=>{
-    const root=document.querySelector('.gis-workspace')
-    if(!root)throw new Error('GIS workspace root not found')
+    // The production panel has a .gis-workspace wrapper; the isolated viewer host does not.
+    // Fall back to its stable mount node so the same stale-render assertion covers both hosts.
+    const root=document.querySelector('.gis-workspace')??document.querySelector('#root')
+    if(!root)throw new Error('GIS observation root not found')
     const w=window as unknown as {__seen:boolean;__mo:MutationObserver}
     w.__seen=false
     w.__mo=new MutationObserver(()=>{if(root.innerHTML.includes(n))w.__seen=true})
-    w.__mo.observe(root,{childList:true})
+    w.__mo.observe(root,{childList:true,subtree:true})
   },needle)
   await action()
   await page.waitForTimeout(150)   // let React flush; the observer is the assertion, not this delay
