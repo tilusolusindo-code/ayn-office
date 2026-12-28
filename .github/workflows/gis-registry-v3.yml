@@ -57,6 +57,7 @@ on:
   push:
     branches:
       - feat/gis-registry-v3-implementation-20261226
+      - feat/gis-national-electoral-analysis-20261228
     paths:
       - 'database/postgres/006[0-3]_*.sql'
       - 'database/postgres/rollback/**'
