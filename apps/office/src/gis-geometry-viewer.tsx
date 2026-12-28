@@ -65,10 +65,16 @@ function GeometryPreview({features}:{features:Feature[]}) {
   </div>
 }
 
-function GisGeometryViewerContent({workspace,mandate}:{workspace:string;mandate:string}) {
-  const [dataset,setDataset]=useState('')
-  const [version,setVersion]=useState('')
-  const [request,setRequest]=useState<{url:string;dataset:string;version:string}>()
+function GisGeometryViewerContent({workspace,mandate,initialDatasetId,initialVersionId,registrySelection=false}:{
+  workspace:string;mandate:string;initialDatasetId?:string;initialVersionId?:string;registrySelection?:boolean
+}) {
+  const [dataset,setDataset]=useState(initialDatasetId??'')
+  const [version,setVersion]=useState(initialVersionId??'')
+  const geometryUrl=(datasetId:string,versionId:string)=>
+    `/api/v1/workspaces/${encodeURIComponent(workspace)}/gis/${encodeURIComponent(mandate)}/datasets/${encodeURIComponent(datasetId)}/versions/${encodeURIComponent(versionId)}/geometry`
+  const [request,setRequest]=useState<{url:string;dataset:string;version:string}>(()=>
+    initialDatasetId&&initialVersionId?{url:geometryUrl(initialDatasetId,initialVersionId),dataset:initialDatasetId,version:initialVersionId}:undefined
+  )
   const [result,setResult]=useState<ViewResponse>()
   const [loading,setLoading]=useState(false)
   const [error,setError]=useState('')
@@ -102,18 +108,23 @@ function GisGeometryViewerContent({workspace,mandate}:{workspace:string;mandate:
   function submit(event:FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if(!uuid.test(dataset)||!uuid.test(version)){setError('Masukkan ID dataset dan versi dalam format UUID.');setResult(undefined);return}
-    const base=`/api/v1/workspaces/${encodeURIComponent(workspace)}/gis/${encodeURIComponent(mandate)}/datasets/${encodeURIComponent(dataset)}/versions/${encodeURIComponent(version)}/geometry`
-    setRequest({url:base,dataset,version});setAttempt(n=>n+1)
+    const url=geometryUrl(dataset,version)
+    setRequest({url,dataset,version});setAttempt(n=>n+1)
   }
   const features=(result?.payload.features??[]) as Feature[]
   return <section className="gis-geometry-viewer" aria-labelledby="gis-geometry-title">
     <div className="gis-geometry-heading"><div><p className="desk-label">GIS Registry V3</p><h3 id="gis-geometry-title">Geometri terdaftar</h3>
       <p>Memuat GeoJSON melalui mandat aktif. ID dataset dan versi harus berasal dari register yang berwenang.</p></div></div>
-    <form className="gis-geometry-form" onSubmit={submit}>
-      <label>ID dataset<input value={dataset} onChange={e=>setDataset(e.target.value.trim())} autoComplete="off" spellCheck={false} placeholder="UUID dataset" required/></label>
-      <label>ID versi<input value={version} onChange={e=>setVersion(e.target.value.trim())} autoComplete="off" spellCheck={false} placeholder="UUID versi" required/></label>
-      <button type="submit" disabled={loading||!workspace||!mandate}>Tampilkan geometri</button>
-    </form>
+    {registrySelection
+      ? <div className="gis-geometry-form">
+          <p>Dataset dan versi dipilih melalui Registry. Pembacaan memeriksa izin mandat aktif.</p>
+          <button type="button" onClick={()=>{if(initialDatasetId&&initialVersionId){setDataset(initialDatasetId);setVersion(initialVersionId);setRequest({url:geometryUrl(initialDatasetId,initialVersionId),dataset:initialDatasetId,version:initialVersionId});setAttempt(n=>n+1)}}} disabled={loading||!initialDatasetId||!initialVersionId}>Muat ulang geometri</button>
+        </div>
+      : <form className="gis-geometry-form" onSubmit={submit}>
+          <label>ID dataset<input value={dataset} onChange={e=>setDataset(e.target.value.trim())} autoComplete="off" spellCheck={false} placeholder="UUID dataset" required/></label>
+          <label>ID versi<input value={version} onChange={e=>setVersion(e.target.value.trim())} autoComplete="off" spellCheck={false} placeholder="UUID versi" required/></label>
+          <button type="submit" disabled={loading||!workspace||!mandate}>Tampilkan geometri</button>
+        </form>}
     {loading&&<p className="gis-geometry-state" role="status">Memeriksa otorisasi dan memuat geometri…</p>}
     {error&&<div className="gis-geometry-state is-error" role="alert"><p>{error}</p><button type="button" onClick={()=>{setAttempt(n=>n+1)}} disabled={!request}>Coba lagi</button></div>}
     {result&&<div className="gis-geometry-result">
@@ -128,6 +139,8 @@ function GisGeometryViewerContent({workspace,mandate}:{workspace:string;mandate:
 
 // State is scoped to one workspace + mandate. Remounting on a context change discards result/error/request
 // synchronously in the same render (no stale first paint) and runs the fetch cleanup that aborts the old request.
-export default function GisGeometryViewer(props:{workspace:string;mandate:string}) {
-  return <GisGeometryViewerContent key={`${props.workspace}\u0000${props.mandate}`} {...props}/>
+export default function GisGeometryViewer(props:{
+  workspace:string;mandate:string;initialDatasetId?:string;initialVersionId?:string;registrySelection?:boolean
+}) {
+  return <GisGeometryViewerContent key={`${props.workspace}\u0000${props.mandate}\u0000${props.initialDatasetId??''}\u0000${props.initialVersionId??''}`} {...props}/>
 }
