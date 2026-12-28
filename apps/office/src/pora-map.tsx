@@ -5,6 +5,7 @@ import type { GeoJSONSource, GeoJSONSourceSpecification, Map } from 'maplibre-gl
 type Polygon = { type: 'Polygon'; coordinates: number[][][] }
 type MultiPolygon = { type: 'MultiPolygon'; coordinates: number[][][][] }
 type Feature<G, P> = { type: 'Feature'; geometry: G | null; properties: P | null; id?: string | number; bbox?: number[] }
+type FeatureCollection<G, P> = { type: 'FeatureCollection'; features: Feature<G, P>[] }
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-csp-worker.js?url'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { NativeSheet, NativeState } from './native-ui'
@@ -50,6 +51,29 @@ const jakartaKelurahanQuery='https://gis-dpmptsp.jakarta.go.id/arcgis/rest/servi
 type JakartaKecamatanProperties={wadmkc?:string;wadmkk?:string;kdcpum?:string;kdpkab?:string}
 type JakartaKecamatanCollection={type:'FeatureCollection';features:Feature<Polygon|MultiPolygon,JakartaKecamatanProperties>[]}
 const jakartaKecamatanQuery='https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hosted/Batas_Administrasi_Kecamatan_Jakarta/FeatureServer/0/query'
+async function fetchJakartaPolygonLayer<T extends JakartaKecamatanProperties|JakartaKelurahanProperties>(
+  query:string,
+  outFields:string,
+  expected:number,
+  orderByFields:string,
+  signal:AbortSignal,
+  layerLabel:string,
+):Promise<JakartaKecamatanCollection|JakartaKelurahanCollection> {
+  const pageSize=2000
+  const features:Feature<Polygon|MultiPolygon,T>[]=[]
+  for(let offset=0;offset<expected;offset+=pageSize){
+    const params=new URLSearchParams({where:'1=1',outFields,returnGeometry:'true',outSR:'4326',geometryPrecision:'5',f:'geojson',resultOffset:String(offset),resultRecordCount:String(Math.min(pageSize,expected-offset)),orderByFields})
+    const response=await fetch(query+'?'+params,{signal,headers:{Accept:'application/geo+json, application/json'},cache:'no-store'})
+    if(!response.ok)throw new Error('Batas '+layerLabel+' Jakarta gagal dimuat (HTTP '+response.status+')')
+    const payload=await response.json() as {type?:string;features?:Feature<Polygon|MultiPolygon,T>[];error?:{message?:string}}
+    if(payload.error)throw new Error(payload.error.message??'Layanan batas '+layerLabel+' menolak permintaan')
+    if(payload.type!=='FeatureCollection'||!Array.isArray(payload.features)||!payload.features.length)throw new Error('Halaman '+layerLabel+' kosong pada offset '+offset)
+    if(payload.features.length>pageSize)throw new Error('Layanan '+layerLabel+' melampaui batas halaman; layer ditolak')
+    features.push(...payload.features)
+  }
+  if(features.length!==expected)throw new Error('Data '+layerLabel+' belum lengkap: '+features.length+' dari '+expected+' fitur')
+  return {type:'FeatureCollection',features} as JakartaKecamatanCollection|JakartaKelurahanCollection
+}
 async function fetchJakartaKecamatan(signal:AbortSignal):Promise<JakartaKecamatanCollection>{
   const countResponse=await fetch(jakartaKecamatanQuery+'?'+new URLSearchParams({where:'1=1',returnCountOnly:'true',f:'json'}),{signal,headers:{Accept:'application/json'},cache:'no-store'})
   if(!countResponse.ok)throw new Error('Hitung fitur kecamatan gagal (HTTP '+countResponse.status+')')
@@ -57,13 +81,7 @@ async function fetchJakartaKecamatan(signal:AbortSignal):Promise<JakartaKecamata
   if(countPayload.error)throw new Error(countPayload.error.message??'Hitung fitur kecamatan ditolak')
   const expected=countPayload.count??0
   if(!expected)throw new Error('Sumber tidak mengembalikan jumlah kecamatan')
-  const params=new URLSearchParams({where:'1=1',outFields:'wadmkc,wadmkk,kdcpum,kdpkab',returnGeometry:'true',outSR:'4326',geometryPrecision:'5',f:'geojson',resultOffset:'0',resultRecordCount:String(expected),orderByFields:'fid ASC'})
-  const response=await fetch(jakartaKecamatanQuery+'?'+params,{signal,headers:{Accept:'application/geo+json, application/json'},cache:'no-store'})
-  if(!response.ok)throw new Error('Batas kecamatan Jakarta gagal dimuat (HTTP '+response.status+')')
-  const payload=await response.json() as JakartaKecamatanCollection|{error?:{message?:string}}
-  if('error' in payload&&payload.error)throw new Error(payload.error.message??'Layanan batas kecamatan menolak permintaan')
-  if(!('features' in payload)||!Array.isArray(payload.features)||!payload.features.length)throw new Error('GeoJSON kecamatan kosong atau tidak valid')
-  if(payload.features.length!==expected)throw new Error('Data kecamatan belum lengkap: '+payload.features.length+' dari '+expected+' fitur')
+  const payload=await fetchJakartaPolygonLayer<JakartaKecamatanProperties>(jakartaKecamatanQuery,'wadmkc,wadmkk,kdcpum,kdpkab',expected,'fid ASC',signal,'kecamatan') as JakartaKecamatanCollection
   if(payload.features.some(feature=>!feature.properties?.wadmkc||!feature.properties?.kdcpum||!feature.properties?.kdpkab||!feature.geometry||!['Polygon','MultiPolygon'].includes(feature.geometry.type)))throw new Error('Ada fitur kecamatan tanpa kode wilayah, nama, atau geometri poligon')
   const keys=payload.features.map(feature=>String(feature.properties?.kdpkab)+'/'+String(feature.properties?.kdcpum))
   if(new Set(keys).size!==expected)throw new Error('Kode kecamatan kosong atau duplikat; layer ditolak.')
@@ -76,13 +94,7 @@ async function fetchJakartaKelurahan(signal:AbortSignal):Promise<JakartaKeluraha
   if(countPayload.error)throw new Error(countPayload.error.message??'Hitung fitur kelurahan ditolak')
   const expected=countPayload.count??0
   if(!expected)throw new Error('Sumber tidak mengembalikan jumlah kelurahan')
-  const params=new URLSearchParams({where:'1=1',outFields:'wadmkd,wadmkc,wadmkk,kdepum,kdcpum,kdpkab',returnGeometry:'true',outSR:'4326',geometryPrecision:'5',f:'geojson',resultOffset:'0',resultRecordCount:String(expected),orderByFields:'fid ASC'})
-  const response=await fetch(jakartaKelurahanQuery+'?'+params,{signal,headers:{Accept:'application/geo+json, application/json'},cache:'no-store'})
-  if(!response.ok)throw new Error('Batas kelurahan Jakarta gagal dimuat (HTTP '+response.status+')')
-  const payload=await response.json() as JakartaKelurahanCollection|{error?:{message?:string}}
-  if('error' in payload&&payload.error)throw new Error(payload.error.message??'Layanan batas kelurahan menolak permintaan')
-  if(!('features' in payload)||!Array.isArray(payload.features)||!payload.features.length)throw new Error('GeoJSON kelurahan kosong atau tidak valid')
-  if(payload.features.length!==expected)throw new Error('Data kelurahan belum lengkap: '+payload.features.length+' dari '+expected+' fitur')
+  const payload=await fetchJakartaPolygonLayer<JakartaKelurahanProperties>(jakartaKelurahanQuery,'wadmkd,wadmkc,wadmkk,kdepum,kdcpum,kdpkab',expected,'fid ASC',signal,'kelurahan') as JakartaKelurahanCollection
   if(payload.features.some(feature=>!feature.properties?.wadmkd||!feature.properties?.kdepum||!feature.properties?.kdcpum||!feature.properties?.kdpkab||!feature.geometry||!['Polygon','MultiPolygon'].includes(feature.geometry.type)))throw new Error('Ada fitur kelurahan tanpa kode wilayah, nama, atau geometri poligon')
   const keys=payload.features.map(feature=>String(feature.properties?.kdepum))
   if(new Set(keys).size!==expected)throw new Error('Kode kelurahan kosong atau duplikat; layer ditolak.')
