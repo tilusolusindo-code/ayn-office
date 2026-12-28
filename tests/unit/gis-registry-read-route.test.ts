@@ -26,6 +26,17 @@ describe('GIS Registry owner read boundary',()=>{
     expect(route).toContain('scopePostgres(database(c.env),access.identity.subject,token,mandate.data)')
   })
 
+  it('keeps GIS payload ingestion behind a distinct opt-in gate',async()=>{
+    const route=await read('apps/api/src/gis/geometry-routes.ts')
+    const mount=await read('apps/api/src/postgres-staging.ts')
+    const config=await read('apps/postgres-staging/worker-config.ts')
+    expect(route).toContain("ingestEnabled:(env:WorkerBindings)=>boolean=()=>false")
+    expect(route).toContain("actor(c,'ingest')")
+    expect(mount).toContain("ENABLE_POSTGRES_STAGING_GIS_GEOMETRY_INGEST==='true'")
+    expect(config).toContain("AYN_STAGING_GIS_GEOMETRY_INGEST === 'true'")
+    expect(config).toContain('gisGeometryIngest&&(!gisGeometry||!v33)')
+  })
+
   it('accepts only the registry response contract and exact workspace identity',()=>{
     const valid=gisRegistryResponse.safeParse({
       workspaceId:'workspace-a',truncated:false,datasets:[{
