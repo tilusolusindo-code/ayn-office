@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { gisFoundationLayerKeys, gisFoundationLayers, gisFoundationLayerState } from '../../apps/office/src/gis-map-foundation'
 
-describe('Jakarta GIS map foundation', () => {
-  it('keeps the seven required layers distinct', () => {
+describe('national GIS map foundation', () => {
+  it('keeps the seven national and operational layers distinct', () => {
     expect(gisFoundationLayerKeys).toEqual(['administrative','population','dapil','tps','pora','agenda','canvassing'])
     expect(new Set(gisFoundationLayerKeys).size).toBe(7)
   })
