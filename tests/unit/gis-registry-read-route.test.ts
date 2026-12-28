@@ -48,4 +48,27 @@ describe('GIS Registry owner read boundary',()=>{
       workspaceId:'workspace-a',truncated:false,datasets:[],scopeEvents:[]
     }).success).toBe(false)
   })
+
+  it('mounts the owner selector only for an unscoped owner mandate',async()=>{
+    const panel=await read('apps/office/src/gis-panel.tsx')
+    const browser=await read('apps/office/src/gis-registry-browser.tsx')
+    expect(panel).toContain("selected&&selected.role==='owner'&&!selected.eventId&&!selected.divisionId")
+    expect(panel).toContain('<GisRegistryBrowser')
+    expect(browser).toContain('/registry')
+    expect(browser).toContain("credentials:'same-origin'")
+    expect(browser).toContain("cache:'no-store'")
+    expect(browser).toContain('parsed.workspaceId!==workspace')
+    expect(browser).toContain('selectedVersion?.canReadGeometry')
+    expect(browser).toContain('selectedDataset?.archived')
+  })
+
+  it('does not load geometry until the selected version reports exact read permission',async()=>{
+    const browser=await read('apps/office/src/gis-registry-browser.tsx')
+    const viewer=await read('apps/office/src/gis-geometry-viewer.tsx')
+    expect(browser).toContain('const canShowGeometry=Boolean(selectedDataset&&!selectedDataset.archived&&selectedVersion?.canReadGeometry)')
+    expect(browser).toContain('{canShowGeometry&&selectedDataset&&selectedVersion&&')
+    expect(viewer).toContain("initialDatasetId&&initialVersionId?{url:geometryUrl(initialDatasetId,initialVersionId)")
+    expect(viewer).toContain('registrySelection')
+  })
+
 })
