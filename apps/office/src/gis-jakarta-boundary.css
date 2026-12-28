@@ -1,0 +1,27 @@
+.gis-jakarta-boundary{display:grid;gap:.85rem;min-width:0;margin-block:1rem;padding:1rem;border:1px solid var(--office-line);border-radius:16px;background:var(--office-surface)}
+.gis-jakarta-boundary>header{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem}
+.gis-jakarta-boundary h3{margin:.2rem 0;color:var(--office-ink);font-size:1.08rem;font-weight:750}
+.gis-jakarta-boundary header p:not(.desk-label){margin:.3rem 0 0;color:var(--office-muted);font-size:.83rem;line-height:1.5}
+.gis-jakarta-state{flex:none;padding:.3rem .55rem;border:1px solid var(--office-line);border-radius:999px;color:var(--office-muted);font-size:.7rem;font-weight:700}
+.gis-jakarta-state.is-ready{border-color:var(--office-accent);color:var(--office-ink)}
+.gis-jakarta-state.is-error{border-color:#b66;color:#a33}
+.gis-jakarta-tools{display:flex;align-items:end;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.gis-jakarta-tools label{display:grid;gap:.3rem;min-width:min(100%,16rem);color:var(--office-muted);font-size:.77rem;font-weight:650}
+.gis-jakarta-tools select{min-height:44px;padding:.5rem .65rem;border:1px solid var(--office-control);border-radius:9px;background:var(--office-base);color:var(--office-ink);font:inherit}
+.gis-jakarta-count{display:grid;gap:.1rem;color:var(--office-muted);font-size:.72rem}
+.gis-jakarta-count strong{color:var(--office-ink);font-size:1.15rem;font-variant-numeric:tabular-nums}
+.gis-jakarta-map{height:clamp(330px,58svh,620px);min-height:330px;overflow:hidden;border:1px solid var(--office-line);border-radius:12px;background:#e9eeeb}
+.gis-jakarta-map .maplibregl-canvas{outline:0}
+.gis-jakarta-message{margin:0;color:var(--office-muted);font-size:.82rem}
+.gis-jakarta-message.is-error{padding:.7rem;border:1px solid var(--office-line);border-radius:8px}
+.gis-jakarta-detail{display:grid;gap:.55rem;padding:.8rem;border:1px solid var(--office-line);border-radius:10px;background:var(--office-base)}
+.gis-jakarta-detail>div:first-child{display:grid;gap:.15rem}
+.gis-jakarta-detail strong{color:var(--office-ink);font-size:.95rem}
+.gis-jakarta-detail span,.gis-jakarta-attribution{color:var(--office-muted);font-size:.76rem;line-height:1.5}
+.gis-jakarta-detail dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;margin:0}
+.gis-jakarta-detail dl div{display:grid;gap:.15rem;min-width:0}
+.gis-jakarta-detail dt{color:var(--office-muted);font-size:.68rem}
+.gis-jakarta-detail dd{margin:0;color:var(--office-ink);font-size:.78rem;overflow-wrap:anywhere}
+.gis-jakarta-detail button{min-height:40px;width:fit-content;padding:.4rem .7rem;border:1px solid var(--office-line);border-radius:8px;background:var(--office-surface);color:var(--office-ink)}
+.gis-jakarta-attribution{margin:0;overflow-wrap:anywhere}
+@media(max-width:520px){.gis-jakarta-boundary>header{display:grid}.gis-jakarta-detail dl{grid-template-columns:1fr 1fr}.gis-jakarta-map{height:58svh;min-height:330px}}
