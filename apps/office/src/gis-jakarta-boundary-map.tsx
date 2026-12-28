@@ -8,7 +8,7 @@ import './gis-jakarta-boundary.css'
 type BoundaryProperties={objectid?:number;fid?:number;wadmkd?:string;wadmkc?:string;wadmkk?:string;kdepum?:string;kdcpum?:string;kdpkab?:string}
 type BoundaryFeature=Feature<Polygon|MultiPolygon,BoundaryProperties>
 type BoundaryCollection=FeatureCollection<Polygon|MultiPolygon,BoundaryProperties>
-const sourceUrl='https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hosted/Batas_Admin_Kelurahan_max/FeatureServer/0/query?where=1%3D1&outFields=objectid,wadmkd,wadmkc,wadmkk,kdepum,kdcpum,kdpkab&returnGeometry=true&outSR=4326&f=geojson&resultRecordCount=2000'
+const sourceUrl='https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hosted/Batas_Administrasi_Kelurahan_DKI_Jakarta/FeatureServer/85/query?where=1%3D1&outFields=objectid,wadmkd,wadmkc,wadmkk,kdepum,kdcpum,kdpkab&returnGeometry=true&outSR=4326&f=geojson&resultRecordCount=2000'
 
 export default function GisJakartaBoundaryMap() {
   const container=useRef<HTMLDivElement>(null)
