@@ -17,7 +17,7 @@ type SourceData = Exclude<GeoJSONSourceSpecification['data'], string>
 
 const regions = Object.entries(poraRegions) as [Region, (typeof poraRegions)[Region]][]
 const venues = Object.entries(poraLocations) as [PoraLocationId, (typeof poraLocations)[PoraLocationId]][]
-const syntheticBounds: [[number, number], [number, number]] = [[107.49, -6.985], [107.59, -6.866]]
+const jakartaBounds: [[number, number], [number, number]] = [[106.35, -6.42], [107.15, -5.20]]
 
 export default function PoraMap({ events, mini = false, agenda = false, native = false, layerControls, linkedOnly=false, layerStatus, onRegionChange }: { events: Event[]; mini?: boolean; agenda?: boolean; native?: boolean; layerControls?:ReactNode; linkedOnly?:boolean; layerStatus?:ReactNode; onRegionChange?:(region:Region|'')=>void }) {
   const container = useRef<HTMLDivElement>(null)
@@ -53,32 +53,24 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
       if(disposed||failed||!container.current) return
       setWorkerUrl(workerUrl)
       map = new GlMap({
-        container: container.current, bounds: syntheticBounds, fitBoundsOptions: { padding: 20 },
-        attributionControl: false, scrollZoom:false,
+        container: container.current, bounds: jakartaBounds, fitBoundsOptions: { padding: 20 },
+        attributionControl: { compact: true }, scrollZoom:true,
+
         style: {
           version: 8,
-          sources: { regions: { type: 'geojson', data: empty }, venues: { type: 'geojson', data: empty } },
+          sources: {
+            osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap contributors' },
+            regions: { type: 'geojson', data: empty }, venues: { type: 'geojson', data: empty },
+          },
           layers: [
             { id: 'background', type: 'background', paint: { 'background-color': color('--office-base') } },
-            { id: 'region-area', type: 'fill', source: 'regions', paint: { 'fill-color': color('--office-map-fill'), 'fill-opacity': 0.3 } },
-            { id: 'region-border', type: 'line', source: 'regions', paint: { 'line-color': color('--office-map-line'), 'line-width': 2 } },
-            { id: 'venue-dot', type: 'circle', source: 'venues',
-              paint: { 'circle-color': color('--office-map-marker'), 'circle-radius': 7, 'circle-stroke-color': color('--office-surface'), 'circle-stroke-width': 2 } },
+            { id: 'osm-basemap', type: 'raster', source: 'osm', paint: { 'raster-opacity': 1 } },
           ],
         },
       })
       mapRef.current = map
       map.addControl(new NavigationControl({ showCompass: false }))
       map.once('load', () => { window.clearTimeout(timer); if(!failed) setMode('ready') })
-      map.on('click','venue-dot',event=>{
-        const id=event.features?.[0]?.properties.id
-        if (typeof id==='string'&&Object.hasOwn(poraLocations,id)) {
-          setSelected(id as PoraLocationId)
-          if(native) setDrawer('detail')
-        }
-      })
-      map.on('mouseenter','venue-dot',()=>{ if (map) map.getCanvas().style.cursor='pointer' })
-      map.on('mouseleave','venue-dot',()=>{ if (map) map.getCanvas().style.cursor='' })
       map.on('error', fail)
       map.on('webglcontextlost', fail)
     } catch {
@@ -88,10 +80,6 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
     const colors=()=>{
       if (!map?.isStyleLoaded()) return
       map.setPaintProperty('background','background-color',color('--office-base'))
-      map.setPaintProperty('region-area','fill-color',color('--office-map-fill'))
-      map.setPaintProperty('region-border','line-color',color('--office-map-line'))
-      map.setPaintProperty('venue-dot','circle-color',color('--office-map-marker'))
-      map.setPaintProperty('venue-dot','circle-stroke-color',color('--office-surface'))
     }
     window.addEventListener('ayn-theme-change',colors)
     return () => {
@@ -122,7 +110,7 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
     }
     map.getSource<GeoJSONSource>('regions')?.setData(boundaryData)
     map.getSource<GeoJSONSource>('venues')?.setData(venueData)
-    map.fitBounds(region ? poraRegions[region].bounds : syntheticBounds, { padding: 24, duration: 0 })
+    map.fitBounds(jakartaBounds, { padding: 24, duration: 0 })
   }, [mode, region, showRegions, showVenues, visibleVenues])
 
   const focused=visibleVenues.find(([id])=>id===selected)
@@ -168,7 +156,7 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
       </li>)}
     </ul> : <NativeState kind="empty" title="Tidak ada lokasi pada filter ini" description="Pilih wilayah atau status lain." />
     return <section className="mandate-panel gis-map gis-native-map" aria-label="Peta administratif sintetis">
-      <div className="gis-map-viewport" role="region" aria-label="Peta wilayah dan lokasi sintetis" data-map-state="schematic">
+      <div className="gis-map-viewport" role="region" aria-label="Peta Jakarta" data-map-state="schematic">
         {schematic}
         <div className="gis-map-actions" aria-label="Alat peta">
           <button type="button" aria-label={region||status?'Filter peta aktif':'Filter peta'} aria-haspopup="dialog" onClick={() => setDrawer('filters')}><OfficeIcon name="menu"/></button>
@@ -196,9 +184,9 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
     </section>
   }
 
-  return <section className="mandate-panel gis-map" aria-label={agenda ? 'Peta agenda sintetis' : mini ? 'Peta lokasi event' : 'Peta administratif sintetis'}>
-    <h4 className="font-semibold">{agenda ? 'Peta agenda (sintetis)' : mini ? 'Lokasi event (sintetis)' : 'Peta administratif (sintetis)'}</h4>
-    {!mini && <p>Peta mencakup {agenda ? 'agenda terjadwal' : 'kegiatan PORA'} yang sudah dimuat dan memiliki lokasi katalog. Ini bukan peta navigasi.</p>}
+  return <section className="mandate-panel gis-map" aria-label={agenda ? 'Peta agenda dengan basemap Jakarta' : mini ? 'Peta lokasi event' : 'Peta Jakarta'}>
+    <h4 className="font-semibold">{agenda ? 'Peta agenda · basemap Jakarta' : mini ? 'Lokasi event · basemap Jakarta' : 'Peta Jakarta'}</h4>
+    {!mini && <p>Basemap Jakarta untuk staging. Batas administrasi, RT/RW, TPS, dan Dapil belum diaktifkan sebelum data sumber lolos validasi.</p>}
     {!mini && filters}
     <div className="gis-legacy-viewport" role="region" aria-label="Peta wilayah dan lokasi sintetis" data-map-state={mode}>
       <div ref={container} className={'gis-canvas'+(mode==='ready'?'':' gis-gl-pending')} />
