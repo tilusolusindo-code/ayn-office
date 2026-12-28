@@ -15,6 +15,40 @@ type Event = { id: string; name: string; sourceLabel?:string; locationId?: PoraL
 const statusLabels = { planned: 'Direncanakan', active: 'Berjalan', completed: 'Selesai', cancelled: 'Dibatalkan' } satisfies Record<PoraStatus, string>
 type SourceData = Exclude<GeoJSONSourceSpecification['data'], string>
 
+type JakartaRtProperties={fid?:number;wilayah?:string;kecamatan?:string;kelurahan?:string;no_rt?:string;no_rw?:string;id_rt_ar?:string;id_rw_ar?:string;id_kel_ar?:string;id_kec_ar?:string;id_kab_ar?:string}
+type JakartaRtCollection={type:'FeatureCollection';features:GeoJSON.Feature<GeoJSON.Polygon|GeoJSON.MultiPolygon,JakartaRtProperties>[]}
+const jakartaRtQuery='https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hosted/Batas_Administrasi_RT/FeatureServer/0/query'
+async function fetchJakartaRt(signal:AbortSignal,onProgress:(done:number,total:number)=>void):Promise<JakartaRtCollection>{
+  const idsUrl=jakartaRtQuery+'?'+new URLSearchParams({where:'1=1',returnIdsOnly:'true',f:'json'})
+  const idsResponse=await fetch(idsUrl,{signal,headers:{Accept:'application/json'},cache:'no-store'})
+  if(!idsResponse.ok)throw new Error('Indeks geometri RT Jakarta gagal dimuat (HTTP '+idsResponse.status+')')
+  const idsPayload=await idsResponse.json() as {objectIds?:number[];error?:{message?:string}}
+  if(idsPayload.error)throw new Error(idsPayload.error.message??'Indeks RT ditolak sumber')
+  const ids=[...(idsPayload.objectIds??[])].sort((a,b)=>a-b)
+  if(!ids.length)throw new Error('Sumber RT tidak mengembalikan fitur')
+  const chunks:number[][]=[]
+  for(let i=0;i<ids.length;i+=200)chunks.push(ids.slice(i,i+200))
+  const features:JakartaRtCollection['features']=[]
+  let cursor=0,done=0
+  const worker=async()=>{
+    while(cursor<chunks.length){
+      const index=cursor++
+      const params=new URLSearchParams({objectIds:chunks[index]!.join(','),outFields:'fid,wilayah,kecamatan,kelurahan,no_rt,no_rw,id_rt_ar,id_rw_ar,id_kel_ar,id_kec_ar,id_kab_ar',returnGeometry:'true',outSR:'4326',geometryPrecision:'5',f:'geojson'})
+      const response=await fetch(jakartaRtQuery+'?'+params,{signal,headers:{Accept:'application/geo+json, application/json'},cache:'no-store'})
+      if(!response.ok)throw new Error('Batch geometri RT gagal (HTTP '+response.status+')')
+      const payload=await response.json() as JakartaRtCollection|{error?:{message?:string}}
+      if('error' in payload&&payload.error)throw new Error(payload.error.message??'GeoJSON RT ditolak')
+      if(!('features' in payload)||!Array.isArray(payload.features))throw new Error('Respons GeoJSON RT tidak valid')
+      features.push(...payload.features)
+      done+=chunks[index]!.length
+      onProgress(Math.min(done,ids.length),ids.length)
+    }
+  }
+  await Promise.all(Array.from({length:Math.min(4,chunks.length)},worker))
+  if(features.length!==ids.length)throw new Error('Geometri RT belum lengkap: '+features.length+' dari '+ids.length)
+  return {type:'FeatureCollection',features}
+}
+
 const regions = Object.entries(poraRegions) as [Region, (typeof poraRegions)[Region]][]
 const venues = Object.entries(poraLocations) as [PoraLocationId, (typeof poraLocations)[PoraLocationId]][]
 const jakartaBounds: [[number, number], [number, number]] = [[106.35, -6.42], [107.15, -5.20]]
@@ -26,6 +60,11 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
   const [region, setRegion] = useState<Region | ''>(() => mini && events[0]?.locationId ? poraLocations[events[0].locationId].region : '')
   const [showRegions, setShowRegions] = useState(true)
   const [showVenues, setShowVenues] = useState(true)
+  const [showJakartaRt,setShowJakartaRt]=useState(false)
+  const [rtState,setRtState]=useState<'idle'|'loading'|'ready'|'error'>('idle')
+  const [rtProgress,setRtProgress]=useState({done:0,total:0})
+  const [rtError,setRtError]=useState('')
+  const [selectedRt,setSelectedRt]=useState<JakartaRtProperties>()
   const [selected,setSelected]=useState<PoraLocationId>()
   const [mapRevision,setMapRevision]=useState(0)
   const [drawer,setDrawer]=useState<'filters'|'locations'|'detail'>()
@@ -113,6 +152,39 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
     map.fitBounds(jakartaBounds, { padding: 24, duration: 0 })
   }, [mode, region, showRegions, showVenues, visibleVenues])
 
+
+  // Jakarta RT polygons are a lazy thematic layer on this same MapLibre instance.
+  useEffect(()=>{
+    const current=mapRef.current
+    if(!current||mode!=='ready')return
+    if(!showJakartaRt){
+      if(current.getLayer('jakarta-rt-fill'))current.setLayoutProperty('jakarta-rt-fill','visibility','none')
+      if(current.getLayer('jakarta-rt-line'))current.setLayoutProperty('jakarta-rt-line','visibility','none')
+      return
+    }
+    if(current.getSource('jakarta-rt')) {
+      if(current.getLayer('jakarta-rt-fill'))current.setLayoutProperty('jakarta-rt-fill','visibility','visible')
+      if(current.getLayer('jakarta-rt-line'))current.setLayoutProperty('jakarta-rt-line','visibility','visible')
+      return
+    }
+    let disposed=false
+    const controller=new AbortController()
+    setRtState('loading');setRtError('');setRtProgress({done:0,total:0})
+    void fetchJakartaRt(controller.signal,(done,total)=>{if(!disposed)setRtProgress({done,total})})
+      .then(collection=>{
+        if(disposed||!mapRef.current)return
+        current.addSource('jakarta-rt',{type:'geojson',data:collection})
+        current.addLayer({id:'jakarta-rt-fill',type:'fill',source:'jakarta-rt',paint:{'fill-color':'#4c8a70','fill-opacity':0.13}})
+        current.addLayer({id:'jakarta-rt-line',type:'line',source:'jakarta-rt',paint:{'line-color':'#39715a','line-opacity':0.65,'line-width':['interpolate',['linear'],['zoom'],9,0.12,13,0.55,16,1]}})
+        current.on('click','jakarta-rt-fill',event=>{const properties=event.features?.[0]?.properties as JakartaRtProperties|undefined;if(properties)setSelectedRt(properties)})
+        current.on('mouseenter','jakarta-rt-fill',()=>{current.getCanvas().style.cursor='pointer'})
+        current.on('mouseleave','jakarta-rt-fill',()=>{current.getCanvas().style.cursor=''})
+        setRtState('ready')
+      })
+      .catch(reason=>{if(!disposed&&!controller.signal.aborted){setRtError(reason instanceof Error?reason.message:'Gagal memuat layer RT Jakarta');setRtState('error')}})
+    return()=>{disposed=true;controller.abort()}
+  },[mode,showJakartaRt])
+
   const focused=visibleVenues.find(([id])=>id===selected)
   function focusVenue(id:PoraLocationId) {
     setSelected(id)
@@ -139,8 +211,9 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
       <div className="agenda-actions">
         <button type="button" aria-pressed={showRegions} onClick={() => setShowRegions(!showRegions)}>Batas wilayah</button>
         <button type="button" aria-pressed={showVenues} onClick={() => setShowVenues(!showVenues)}>Titik lokasi</button>
+        <button type="button" aria-pressed={showJakartaRt} onClick={()=>{setShowJakartaRt(v=>!v);setSelectedRt(undefined)}}>Batas RT Jakarta</button>
         {native&&(region||status||!showRegions||!showVenues)&&<button type="button" onClick={()=>{
-          setRegion('');onRegionChange?.('');setStatus('');setSelected(undefined);setShowRegions(true);setShowVenues(true);setMapRevision(n=>n+1)
+          setRegion('');onRegionChange?.('');setStatus('');setSelected(undefined);setSelectedRt(undefined);setShowRegions(true);setShowVenues(true);setShowJakartaRt(false);setMapRevision(n=>n+1)
         }}>Hapus pilihan wilayah dan lapisan</button>}
       </div>
     </div>
@@ -168,6 +241,8 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
         <OfficeIcon name="pin"/><span><strong>Lokasi katalog · {visibleVenues.length}</strong><small>{region?poraRegions[region].name:'Data sintetis; bukan batas Jakarta'}</small></span><OfficeIcon name="arrow"/>
       </button>
       {layerStatus}
+      {showJakartaRt&&<p className="gis-map-status" role={rtState==='error'?'alert':'status'}>{rtState==='loading'?'Memuat geometri RT Jakarta '+(rtProgress.total?rtProgress.done.toLocaleString('id-ID')+' / '+rtProgress.total.toLocaleString('id-ID'):'') :rtState==='ready'?'Layer poligon RT Jakarta aktif · klik poligon untuk detail.':rtState==='error'?'Layer RT gagal dimuat: '+rtError:'Menyiapkan layer RT…'}</p>}
+      {selectedRt&&<div className="gis-location-detail"><strong>RT {selectedRt.no_rt??'—'} / RW {selectedRt.no_rw??'—'}</strong><p>{[selectedRt.kelurahan,selectedRt.kecamatan,selectedRt.wilayah].filter(Boolean).join(' · ')}</p><small>ID RT {selectedRt.id_rt_ar??'—'} · ID RW {selectedRt.id_rw_ar??'—'}</small><button type="button" onClick={()=>setSelectedRt(undefined)}>Tutup detail RT</button></div>}
       <NativeSheet key={drawer} open={Boolean(drawer)} onClose={() => setDrawer(undefined)} eyebrow="Peta wilayah"
         title={drawer==='filters'?'Filter peta':drawer==='detail'?(focused?.[1].name ?? 'Detail lokasi'):'Daftar lokasi'}
         description={drawer==='detail'&&focused ? poraRegions[focused[1].region].name : undefined}>
