@@ -172,3 +172,12 @@
 .gis-electoral-readiness small { overflow-wrap:anywhere; }
 @media(max-width:760px) { .gis-electoral-controls { grid-template-columns:repeat(2,minmax(0,1fr)); } .gis-electoral-header { display:grid; } }
 @media(max-width:420px) { .gis-electoral-controls { grid-template-columns:minmax(0,1fr); } }
+
+
+.gis-layer-legend { display:grid; gap:.45rem; padding:.7rem .85rem; border:1px solid var(--office-line); border-radius:10px; background:var(--office-surface); color:var(--office-ink); font-size:.78rem; }
+.gis-layer-legend>div { display:flex; flex-wrap:wrap; gap:.5rem 1rem; }
+.gis-layer-legend span { display:inline-flex; align-items:center; gap:.4rem; color:var(--office-muted); }
+.gis-legend-swatch { display:inline-block; inline-size:12px; block-size:12px; border:2px solid; border-radius:3px; }
+.gis-legend-kecamatan { border-color:#c17a32; background:#d18a45; }
+.gis-legend-kelurahan { border-color:#536ba8; background:#6378b8; }
+.gis-legend-rt { border-color:#39715a; background:#4c8a70; }
