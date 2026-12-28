@@ -44,11 +44,11 @@ export const gisSourceCatalog: readonly GisSourceRecord[] = [
     publisher: 'Pemprov DKI Jakarta · DPMPTSP GIS',
     coverage: 'DKI Jakarta',
     granularity: 'RT, RW, kelurahan, kecamatan, kota/kabupaten',
-    dataPeriod: 'Edisi layanan belum dinyatakan; metadata diperiksa 28 Desember 2026',
+    dataPeriod: 'Tanggal edit layanan 20 Desember 2026; edisi data belum dinyatakan (metadata diperiksa 28 Desember 2026)',
     format: 'ArcGIS FeatureServer · GeoJSON / JSON / PBF · EPSG:3857',
     url: 'https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hosted/Batas_Administrasi_RT/FeatureServer/0',
     status: 'rights_review',
-    notes: 'Layer 0 bernama Batas Administrasi RT view, geometri polygon, extent DKI, EPSG:3857, maxRecordCount 2.000, mendukung GeoJSON dan pagination. Metadata menunjukkan isDataArchived=true dan terakhir diedit 23 Oktober 2024. Field terkonfirmasi: wilayah, kecamatan, kelurahan, no_rt, no_rw, no_kel, no_kec, no_kab, id_rt_ar, id_rw_ar, id_kel_ar, id_kec_ar, id_kab_ar, luas_area. Cakupan aktual, topologi, perubahan sejak arsip, dan hak penggunaan belum tervalidasi.',
+    notes: 'Layer 0 bernama Batas Administrasi RT view, geometri polygon, extent DKI, EPSG:3857, maxRecordCount 2.000, mendukung GeoJSON dan pagination. Metadata layanan yang diperiksa 28 Desember 2026 menyatakan isDataArchived=true dan editingInfo.lastEditDate=20 Desember 2026; timestamp edit layanan bukan bukti edisi atau kemutakhiran data. Ini berbeda dari catatan tanggal 23 Oktober 2024 yang tersimpan pada pemeriksaan sebelumnya, sehingga asal perubahan metadata perlu dikonfirmasi. Field terkonfirmasi: wilayah, kecamatan, kelurahan, no_rt, no_rw, no_kel, no_kec, no_kab, id_rt_ar, id_rw_ar, id_kel_ar, id_kec_ar, id_kab_ar, luas_area. Cakupan aktual, topologi, edisi data, perubahan sejak arsip, atribusi, dan hak penggunaan belum tervalidasi; status tetap rights_review.',
   },
   {
     id: 'jakarta-district-boundaries-dpmptsp',
