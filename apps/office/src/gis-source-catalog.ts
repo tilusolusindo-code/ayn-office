@@ -96,7 +96,7 @@ export const gisSourceCatalog: readonly GisSourceRecord[] = [
     format: 'CSV / XLSX / JSON portal',
     url: 'https://satudata.jakarta.go.id/dataset/data-penduduk',
     status: 'published_not_ingested',
-    notes: 'Dataset dinyatakan terbuka dan berisi 61.268 baris. Agregat demografi, bukan data pemilih dan bukan geometri batas RT. Perlu unduh, audit skema, deduplikasi, dan rekonsiliasi kode wilayah.',
+    notes: 'Dataset terbuka Satu Data Jakarta, 61.268 baris, periode 2025, diperbarui 26 Juni 2026. Field: periode_data, wilayah, kecamatan, kelurahan, rw, rt, jenis_kelamin, jumlah_kepala_keluarga, jumlah_penduduk. Data per jenis kelamin; agregasi total wajib menjumlahkan kategori secara terkontrol dan menghindari double count. Ini data penduduk, bukan DPT/pemilih dan bukan geometri. Perlu impor, audit duplikasi, normalisasi RT/RW, serta rekonsiliasi kode wilayah.',
   },
   {
     id: 'kpu-dapil-2024',
@@ -107,8 +107,8 @@ export const gisSourceCatalog: readonly GisSourceRecord[] = [
     dataPeriod: 'Pemilu 2024',
     format: 'XLSX (tautan unduh pada portal)',
     url: 'https://opendata.kpu.go.id/ds/190',
-    status: 'metadata_only',
-    notes: 'Metadata dataset tersedia pada portal KPU. File harus diunduh dan diperiksa struktur, kode wilayah, edisi, serta relasi geometri sebelum dipakai sebagai overlay.',
+    status: 'published_not_ingested',
+    notes: 'Portal KPU menyediakan XLSX "Data Wilayah Penyusunan Daerah Pemilihan Pemilu 2024" untuk DPR RI, DPRD Provinsi, dan DPRD Kabupaten/Kota. Portal menyatakan data dapat digunakan dengan tidak mengubah isi dan wajib mencantumkan sumber. File XLSX sudah teridentifikasi, tetapi unduhan/ekstraksi dan validasi relasi wilayah belum selesai; belum ada poligon Dapil siap peta.',
   },
 ]
 
