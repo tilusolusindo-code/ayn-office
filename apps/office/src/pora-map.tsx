@@ -2,7 +2,9 @@
 import { poraLocations, poraRegions, poraStatus } from '@ayn/contracts'
 import type { PoraLocationId, PoraStatus } from '@ayn/contracts'
 import type { GeoJSONSource, GeoJSONSourceSpecification, Map } from 'maplibre-gl'
-import type { Feature, MultiPolygon, Polygon } from 'geojson'
+type Polygon = { type: 'Polygon'; coordinates: number[][][] }
+type MultiPolygon = { type: 'MultiPolygon'; coordinates: number[][][][] }
+type Feature<G, P> = { type: 'Feature'; geometry: G | null; properties: P | null; id?: string | number; bbox?: number[] }
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-csp-worker.js?url'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { NativeSheet, NativeState } from './native-ui'
