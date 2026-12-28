@@ -1508,3 +1508,11 @@ Preview ini tidak menganggap pekerjaan lokal tersebut sudah terintegrasi.
 - Tahap 2: alat ekspor luar-situs dan verifikasi ekspor ditambahkan (`export-passive-storage.mjs`) dengan tes; paket latihan untuk pemilik dikirim. Menunggu hasil pemilik. 61,5/85, production NO-GO.
 - 2026-12-26 10.45: latihan operator di Windows tidak mengeluarkan output: pemeriksaan "dijalankan langsung" memakai `file://${argv[1]}` yang gagal untuk jalur `C:\...`. Diperbaiki dengan `pathToFileURL` pada `reconcile-passive-storage.mjs` dan `export-passive-storage.mjs`; tes Node 33/33 dan eslint lulus di Linux. Verifikasi di Windows menunggu pemilik menjalankan ulang. Tes unit tidak menangkap bug ini karena hanya jalan di Linux.
 - 2026-12-26 10.50: skrip berjalan di Windows. Percobaan pertama: `reconcile` gagal "Storage list failed", `export` melaporkan 2 `missing` padahal objek ada (dilihat via SQL). Penyebab dugaan: kunci tidak berlaku untuk proyek ini (kunci dari proyek lain atau yang salah); alat menyamakan HTTP 400 dengan "hilang". Alat diperbaiki agar menampilkan kode HTTP dan hanya menganggap hilang bila 404 atau isi 400 menyebut not found/NoSuchKey.
+
+## Peta Jakarta di staging: CSP khusus staging (29 Des 2026)
+
+- Peta Jakarta (OSM + layer ArcGIS DPMPTSP kelurahan/kecamatan/RT) memerlukan `img-src` dan `connect-src`; `apps/office/public/_headers` sengaja tetap 9 direktif (dikunci `tools/release/verify-production-artifact.mjs`).
+- Build staging yang ingin menampilkan peta menambah `AYN_STAGING_GIS_EXTERNAL_MAP=true` (hanya berlaku bersama `AYN_OFFICE_TARGET=postgres-staging`). Plugin `ayn-staging-map-csp` di `apps/office/vite.config.ts` lalu menulis ulang `_headers` hasil build dengan dua host persis: `tile.openstreetmap.org` dan `gis-dpmptsp.jakarta.go.id`. Tanpa flag, `_headers` identik dengan sumber.
+- Bundle Worker (`index.js`) tidak berubah oleh langkah ini; hash build placeholder `8f8436cd...` sama dengan 2e84d7b.
+- Layer ArcGIS adalah tampilan referensi live, BUKAN dataset resmi terimpor: tanpa checksum/hak pakai (`metadata_only`/`rights_review`). CORS dan ketersediaan layanan harus diverifikasi di browser pada staging.
+- Upload versi tetap manual (`wrangler versions upload` dari laptop pemilik); jangan hubungkan Git otomatis ke `main`.
