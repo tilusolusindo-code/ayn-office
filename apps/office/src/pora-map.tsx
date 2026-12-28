@@ -22,6 +22,20 @@ const jakartaRtQuery='https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hos
 type JakartaKelurahanProperties={wadmkd?:string;wadmkc?:string;wadmkk?:string;kdepum?:string;kdcpum?:string;kdpkab?:string}
 type JakartaKelurahanCollection={type:'FeatureCollection';features:GeoJSON.Feature<GeoJSON.Polygon|GeoJSON.MultiPolygon,JakartaKelurahanProperties>[]}
 const jakartaKelurahanQuery='https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hosted/Batas_Admin_Kelurahan_max/FeatureServer/0/query'
+
+type JakartaKecamatanProperties={wadmkc?:string;wadmkk?:string;kdcpum?:string;kdpkab?:string}
+type JakartaKecamatanCollection={type:'FeatureCollection';features:GeoJSON.Feature<GeoJSON.Polygon|GeoJSON.MultiPolygon,JakartaKecamatanProperties>[]}
+const jakartaKecamatanQuery='https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hosted/Batas_Administrasi_Kecamatan_Jakarta/FeatureServer/0/query'
+async function fetchJakartaKecamatan(signal:AbortSignal):Promise<JakartaKecamatanCollection>{
+  const params=new URLSearchParams({where:'1=1',outFields:'wadmkc,wadmkk,kdcpum,kdpkab',returnGeometry:'true',outSR:'4326',geometryPrecision:'5',f:'geojson'})
+  const response=await fetch(jakartaKecamatanQuery+'?'+params,{signal,headers:{Accept:'application/geo+json, application/json'},cache:'no-store'})
+  if(!response.ok)throw new Error('Batas kecamatan Jakarta gagal dimuat (HTTP '+response.status+')')
+  const payload=await response.json() as JakartaKecamatanCollection|{error?:{message?:string}}
+  if('error' in payload&&payload.error)throw new Error(payload.error.message??'Layanan batas kecamatan menolak permintaan')
+  if(!('features' in payload)||!Array.isArray(payload.features)||!payload.features.length)throw new Error('GeoJSON kecamatan kosong atau tidak valid')
+  if(payload.features.some(feature=>!feature.properties?.wadmkc||!feature.geometry))throw new Error('Ada fitur kecamatan tanpa nama atau geometri')
+  return payload
+}
 async function fetchJakartaKelurahan(signal:AbortSignal):Promise<JakartaKelurahanCollection>{
   const params=new URLSearchParams({where:'1=1',outFields:'wadmkd,wadmkc,wadmkk,kdepum,kdcpum,kdpkab',returnGeometry:'true',outSR:'4326',geometryPrecision:'5',f:'geojson'})
   const response=await fetch(jakartaKelurahanQuery+'?'+params,{signal,headers:{Accept:'application/geo+json, application/json'},cache:'no-store'})
@@ -78,6 +92,10 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
   const [showVenues, setShowVenues] = useState(true)
   const [showJakartaRt,setShowJakartaRt]=useState(false)
   const [showJakartaKelurahan,setShowJakartaKelurahan]=useState(false)
+  const [showJakartaKecamatan,setShowJakartaKecamatan]=useState(false)
+  const [kecamatanState,setKecamatanState]=useState<'idle'|'loading'|'ready'|'error'>('idle')
+  const [kecamatanError,setKecamatanError]=useState('')
+  const [selectedKecamatan,setSelectedKecamatan]=useState<JakartaKecamatanProperties>()
   const [kelurahanState,setKelurahanState]=useState<'idle'|'loading'|'ready'|'error'>('idle')
   const [kelurahanError,setKelurahanError]=useState('')
   const [selectedKelurahan,setSelectedKelurahan]=useState<JakartaKelurahanProperties>()
@@ -236,6 +254,37 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
     return()=>{disposed=true;controller.abort()}
   },[mode,showJakartaKelurahan])
 
+
+  // Kecamatan administrative boundaries are a separate layer on the same map.
+  useEffect(()=>{
+    const current=mapRef.current
+    if(!current||mode!=='ready')return
+    if(!showJakartaKecamatan){
+      if(current.getLayer('jakarta-kecamatan-fill'))current.setLayoutProperty('jakarta-kecamatan-fill','visibility','none')
+      if(current.getLayer('jakarta-kecamatan-line'))current.setLayoutProperty('jakarta-kecamatan-line','visibility','none')
+      return
+    }
+    if(current.getSource('jakarta-kecamatan')){
+      if(current.getLayer('jakarta-kecamatan-fill'))current.setLayoutProperty('jakarta-kecamatan-fill','visibility','visible')
+      if(current.getLayer('jakarta-kecamatan-line'))current.setLayoutProperty('jakarta-kecamatan-line','visibility','visible')
+      return
+    }
+    let disposed=false
+    const controller=new AbortController()
+    setKecamatanState('loading');setKecamatanError('')
+    void fetchJakartaKecamatan(controller.signal).then(collection=>{
+      if(disposed||!mapRef.current)return
+      current.addSource('jakarta-kecamatan',{type:'geojson',data:collection})
+      current.addLayer({id:'jakarta-kecamatan-fill',type:'fill',source:'jakarta-kecamatan',paint:{'fill-color':'#d18a45','fill-opacity':0.035}})
+      current.addLayer({id:'jakarta-kecamatan-line',type:'line',source:'jakarta-kecamatan',paint:{'line-color':'#c17a32','line-opacity':0.95,'line-width':['interpolate',['linear'],['zoom'],7,1.2,11,2,14,2.6]}})
+      current.on('click','jakarta-kecamatan-fill',event=>{const properties=event.features?.[0]?.properties as JakartaKecamatanProperties|undefined;if(properties)setSelectedKecamatan(properties)})
+      current.on('mouseenter','jakarta-kecamatan-fill',()=>{current.getCanvas().style.cursor='pointer'})
+      current.on('mouseleave','jakarta-kecamatan-fill',()=>{current.getCanvas().style.cursor=''})
+      setKecamatanState('ready')
+    }).catch(reason=>{if(!disposed&&!controller.signal.aborted){setKecamatanError(reason instanceof Error?reason.message:'Gagal memuat batas kecamatan');setKecamatanState('error')}})
+    return()=>{disposed=true;controller.abort()}
+  },[mode,showJakartaKecamatan])
+
   const focused=visibleVenues.find(([id])=>id===selected)
   function focusVenue(id:PoraLocationId) {
     setSelected(id)
@@ -264,8 +313,9 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
         <button type="button" aria-pressed={showVenues} onClick={() => setShowVenues(!showVenues)}>Titik lokasi</button>
         <button type="button" aria-pressed={showJakartaRt} onClick={()=>{setShowJakartaRt(v=>!v);setSelectedRt(undefined)}}>Batas RT Jakarta</button>
         <button type="button" aria-pressed={showJakartaKelurahan} onClick={()=>{setShowJakartaKelurahan(v=>!v);setSelectedKelurahan(undefined)}}>Batas kelurahan Jakarta</button>
-        {native&&(region||status||!showRegions||!showVenues||showJakartaRt||showJakartaKelurahan)&&<button type="button" onClick={()=>{
-          setRegion('');onRegionChange?.('');setStatus('');setSelected(undefined);setSelectedRt(undefined);setShowRegions(true);setShowVenues(true);setShowJakartaRt(false);setShowJakartaKelurahan(false);setMapRevision(n=>n+1)
+        <button type="button" aria-pressed={showJakartaKecamatan} onClick={()=>{setShowJakartaKecamatan(v=>!v);setSelectedKecamatan(undefined)}}>Batas kecamatan Jakarta</button>
+        {native&&(region||status||!showRegions||!showVenues||showJakartaRt||showJakartaKelurahan||showJakartaKecamatan)&&<button type="button" onClick={()=>{
+          setRegion('');onRegionChange?.('');setStatus('');setSelected(undefined);setSelectedRt(undefined);setShowRegions(true);setShowVenues(true);setShowJakartaRt(false);setShowJakartaKelurahan(false);setShowJakartaKecamatan(false);setMapRevision(n=>n+1)
         }}>Hapus pilihan wilayah dan lapisan</button>}
       </div>
     </div>
@@ -295,6 +345,8 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
       {layerStatus}
       {showJakartaRt&&<p className="gis-map-status" role={rtState==='error'?'alert':'status'}>{rtState==='loading'?'Memuat geometri RT Jakarta '+(rtProgress.total?rtProgress.done.toLocaleString('id-ID')+' / '+rtProgress.total.toLocaleString('id-ID'):'') :rtState==='ready'?'Pratinjau poligon RT dari layanan DPMPTSP Jakarta (arsip; metadata terakhir diubah 23 Okt 2024). Klik poligon untuk detail; validasi hak penggunaan dan cakupan masih diperlukan.':rtState==='error'?'Layer RT gagal dimuat: '+rtError:'Menyiapkan layer RT…'}</p>}
       {showJakartaKelurahan&&<p className="gis-map-status" role={kelurahanState==='error'?'alert':'status'}>{kelurahanState==='loading'?'Memuat poligon kelurahan Jakarta…':kelurahanState==='ready'?'Layer kelurahan Jakarta aktif · klik poligon untuk detail.':kelurahanState==='error'?'Layer kelurahan gagal dimuat: '+kelurahanError:'Menyiapkan layer kelurahan…'}</p>}
+      {showJakartaKecamatan&&<p className="gis-map-status" role={kecamatanState==='error'?'alert':'status'}>{kecamatanState==='loading'?'Memuat poligon kecamatan Jakarta…':kecamatanState==='ready'?'Layer kecamatan Jakarta aktif · klik poligon untuk detail.':kecamatanState==='error'?'Layer kecamatan gagal dimuat: '+kecamatanError:'Menyiapkan layer kecamatan…'}</p>}
+      {selectedKecamatan&&<div className="gis-location-detail"><strong>{selectedKecamatan.wadmkc??'Kecamatan'}</strong><p>{selectedKecamatan.wadmkk??'DKI Jakarta'}</p><small>Kode kecamatan {selectedKecamatan.kdcpum??'—'} · Kota {selectedKecamatan.kdpkab??'—'}</small><button type="button" onClick={()=>setSelectedKecamatan(undefined)}>Tutup detail kecamatan</button></div>}
       {selectedKelurahan&&<div className="gis-location-detail"><strong>{selectedKelurahan.wadmkd??'Kelurahan'}</strong><p>{[selectedKelurahan.wadmkc,selectedKelurahan.wadmkk].filter(Boolean).join(' · ')}</p><small>Kode PUM {selectedKelurahan.kdepum??'—'} · Kecamatan {selectedKelurahan.kdcpum??'—'} · Kota {selectedKelurahan.kdpkab??'—'}</small><button type="button" onClick={()=>setSelectedKelurahan(undefined)}>Tutup detail kelurahan</button></div>}
       {selectedRt&&<div className="gis-location-detail"><strong>RT {selectedRt.no_rt??'—'} / RW {selectedRt.no_rw??'—'}</strong><p>{[selectedRt.kelurahan,selectedRt.kecamatan,selectedRt.wilayah].filter(Boolean).join(' · ')}</p><small>ID RT {selectedRt.id_rt_ar??'—'} · ID RW {selectedRt.id_rw_ar??'—'}</small><button type="button" onClick={()=>setSelectedRt(undefined)}>Tutup detail RT</button></div>}
       <NativeSheet key={drawer} open={Boolean(drawer)} onClose={() => setDrawer(undefined)} eyebrow="Peta wilayah"
