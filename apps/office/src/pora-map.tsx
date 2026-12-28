@@ -21,7 +21,7 @@ const jakartaRtQuery='https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hos
 
 type JakartaKelurahanProperties={wadmkd?:string;wadmkc?:string;wadmkk?:string;kdepum?:string;kdcpum?:string;kdpkab?:string}
 type JakartaKelurahanCollection={type:'FeatureCollection';features:GeoJSON.Feature<GeoJSON.Polygon|GeoJSON.MultiPolygon,JakartaKelurahanProperties>[]}
-const jakartaKelurahanQuery='https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hosted/Batas_Admin_Kelurahan_max/FeatureServer/0/query'
+const jakartaKelurahanQuery='https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hosted/Batas_Administrasi_Kelurahan_DKI_Jakarta/FeatureServer/85/query'
 
 type JakartaKecamatanProperties={wadmkc?:string;wadmkk?:string;kdcpum?:string;kdpkab?:string}
 type JakartaKecamatanCollection={type:'FeatureCollection';features:GeoJSON.Feature<GeoJSON.Polygon|GeoJSON.MultiPolygon,JakartaKecamatanProperties>[]}
