@@ -158,7 +158,7 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
     return <section className="mandate-panel gis-map gis-native-map" aria-label="Peta administratif sintetis">
       <div className="gis-map-viewport" role="region" aria-label="Peta Jakarta" data-map-state={mode}>
         <div ref={container} className={'gis-canvas'+(mode==='ready'?'':' gis-gl-pending')} />
-        {mode!=='ready' && <div className="gis-map-legacy-fallback">{schematic}</div>}
+        {mode!=='ready' && <div className="gis-map-legacy-fallback">{native ? <p role="status">{mode==='loading'?'Memuat basemap Jakarta…':'Basemap Jakarta belum dapat dimuat. Periksa koneksi lalu muat ulang.'}</p> : schematic}</div>}
         <div className="gis-map-actions" aria-label="Alat peta">
           <button type="button" aria-label={region||status?'Filter peta aktif':'Filter peta'} aria-haspopup="dialog" onClick={() => setDrawer('filters')}><OfficeIcon name="menu"/></button>
           <button type="button" aria-label="Pusatkan peta" onClick={()=>{setRegion('');setSelected(undefined);setMapRevision(n=>n+1);const map=mapRef.current;if(map)map.fitBounds(jakartaBounds,{padding:24,duration:250})}}>⌖</button>
