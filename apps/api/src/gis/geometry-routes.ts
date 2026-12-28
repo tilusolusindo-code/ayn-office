@@ -38,13 +38,15 @@ async function boundedJSON(request:Request) {
 /** Registry-backed geometry API. Development-only and release-off by default. */
 export function gisGeometryRoutes(
   verify:AccessVerifier,database:(env:WorkerBindings)=>Db,enabled:(env:WorkerBindings)=>boolean=()=>false,
+  ingestEnabled:(env:WorkerBindings)=>boolean=()=>false,
 ) {
   const app=new Hono<AccessEnv>()
   const {session}=accessIdentityAuth(verify)
   app.notFound(c=>c.json({error:{code:'not_found'}},404,headers))
   app.onError((_error,c)=>c.json({error:{code:'unavailable'}},503,headers))
-  async function actor(c:Context<AccessEnv>) {
-    if(c.env.APP_MODE!=='development'||!enabled(c.env))return c.json({error:{code:'not_found'}},404,headers)
+  async function actor(c:Context<AccessEnv>,operation:'read'|'ingest'='read') {
+    const operationEnabled=operation==='ingest'?ingestEnabled(c.env):enabled(c.env)
+    if(c.env.APP_MODE!=='development'||!operationEnabled)return c.json({error:{code:'not_found'}},404,headers)
     const token=sessionId(c);const access=token&&await session(c)
     if(!token||!access)return c.json({error:{code:'unauthorized'}},401,headers)
     const workspace=workspaceId.safeParse(c.req.param('workspaceId'))
@@ -67,7 +69,7 @@ export function gisGeometryRoutes(
   }
 
   app.post(base,async c=>{
-    const a=await actor(c);if(a instanceof Response)return a
+    const a=await actor(c,'ingest');if(a instanceof Response)return a
     if(!sameOrigin(c))return c.json({error:{code:'forbidden'}},403,headers)
     if(new URL(c.req.url).searchParams.size||c.req.header('Content-Type')?.split(';')[0]?.trim().toLowerCase()!=='application/json')
       return c.json({error:{code:'invalid_request'}},400,headers)
