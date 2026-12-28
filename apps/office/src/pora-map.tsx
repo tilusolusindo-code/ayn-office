@@ -332,8 +332,8 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
         <button type="button" aria-pressed={showJakartaRt} onClick={()=>{setShowJakartaRt(v=>!v);setSelectedRt(undefined)}}>Batas RT Jakarta</button>
         <button type="button" aria-pressed={showJakartaKelurahan} onClick={()=>{setShowJakartaKelurahan(v=>!v);setSelectedKelurahan(undefined)}}>Batas kelurahan Jakarta</button>
         <button type="button" aria-pressed={showJakartaKecamatan} onClick={()=>{setShowJakartaKecamatan(v=>!v);setSelectedKecamatan(undefined)}}>Batas kecamatan Jakarta</button>
-        {native&&(region||status||!showRegions||!showVenues||showJakartaRt||showJakartaKelurahan||showJakartaKecamatan)&&<button type="button" onClick={()=>{
-          setRegion('');onRegionChange?.('');setStatus('');setSelected(undefined);setSelectedRt(undefined);setShowRegions(!native);setShowVenues(!native);setShowJakartaRt(false);setShowJakartaKelurahan(false);setShowJakartaKecamatan(false);setMapRevision(n=>n+1)
+        {native&&(showJakartaRt||showJakartaKelurahan||showJakartaKecamatan)&&<button type="button" onClick={()=>{
+          setSelectedRt(undefined);setSelectedKelurahan(undefined);setSelectedKecamatan(undefined);setShowJakartaRt(false);setShowJakartaKelurahan(false);setShowJakartaKecamatan(false)
         }}>Hapus pilihan wilayah dan lapisan</button>}
       </div>
     </div>
