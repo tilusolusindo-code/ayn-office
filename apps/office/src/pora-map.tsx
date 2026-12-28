@@ -90,6 +90,10 @@ async function fetchJakartaRt(signal:AbortSignal,onProgress:(done:number,total:n
   }
   await Promise.all(Array.from({length:Math.min(4,chunks.length)},worker))
   if(features.length!==ids.length)throw new Error('Geometri RT belum lengkap: '+features.length+' dari '+ids.length)
+  const featureIds=features.map(feature=>feature.properties?.fid)
+  if(featureIds.some(id=>typeof id!=='number')||new Set(featureIds).size!==ids.length)throw new Error('Identitas fitur RT kosong atau duplikat; layer ditolak agar tidak menampilkan geometri ganda.')
+  const invalid=features.find(feature=>!feature.geometry||!['Polygon','MultiPolygon'].includes(feature.geometry.type)||!feature.properties?.no_rt||!feature.properties?.no_rw||!feature.properties?.kelurahan||!feature.properties?.kecamatan)
+  if(invalid)throw new Error('Ada poligon RT tanpa geometri atau atribut hierarki RT/RW/kelurahan/kecamatan; layer ditolak.')
   return {type:'FeatureCollection',features}
 }
 
