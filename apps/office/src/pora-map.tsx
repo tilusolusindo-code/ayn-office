@@ -33,7 +33,7 @@ async function fetchJakartaKecamatan(signal:AbortSignal):Promise<JakartaKecamata
   if(countPayload.error)throw new Error(countPayload.error.message??'Hitung fitur kecamatan ditolak')
   const expected=countPayload.count??0
   if(!expected)throw new Error('Sumber tidak mengembalikan jumlah kecamatan')
-  const params=new URLSearchParams({where:'1=1',outFields:'wadmkc,wadmkk,kdcpum,kdpkab',returnGeometry:'true',outSR:'4326',geometryPrecision:'5',f:'geojson'})
+  const params=new URLSearchParams({where:'1=1',outFields:'wadmkc,wadmkk,kdcpum,kdpkab',returnGeometry:'true',outSR:'4326',geometryPrecision:'5',f:'geojson',resultOffset:'0',resultRecordCount:String(expected),orderByFields:'fid ASC'})
   const response=await fetch(jakartaKecamatanQuery+'?'+params,{signal,headers:{Accept:'application/geo+json, application/json'},cache:'no-store'})
   if(!response.ok)throw new Error('Batas kecamatan Jakarta gagal dimuat (HTTP '+response.status+')')
   const payload=await response.json() as JakartaKecamatanCollection|{error?:{message?:string}}
@@ -50,7 +50,7 @@ async function fetchJakartaKelurahan(signal:AbortSignal):Promise<JakartaKeluraha
   if(countPayload.error)throw new Error(countPayload.error.message??'Hitung fitur kelurahan ditolak')
   const expected=countPayload.count??0
   if(!expected)throw new Error('Sumber tidak mengembalikan jumlah kelurahan')
-  const params=new URLSearchParams({where:'1=1',outFields:'wadmkd,wadmkc,wadmkk,kdepum,kdcpum,kdpkab',returnGeometry:'true',outSR:'4326',geometryPrecision:'5',f:'geojson'})
+  const params=new URLSearchParams({where:'1=1',outFields:'wadmkd,wadmkc,wadmkk,kdepum,kdcpum,kdpkab',returnGeometry:'true',outSR:'4326',geometryPrecision:'5',f:'geojson',resultOffset:'0',resultRecordCount:String(expected),orderByFields:'fid ASC'})
   const response=await fetch(jakartaKelurahanQuery+'?'+params,{signal,headers:{Accept:'application/geo+json, application/json'},cache:'no-store'})
   if(!response.ok)throw new Error('Batas kelurahan Jakarta gagal dimuat (HTTP '+response.status+')')
   const payload=await response.json() as JakartaKelurahanCollection|{error?:{message?:string}}
