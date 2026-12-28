@@ -22,9 +22,9 @@ export const gisSourceCatalog: readonly GisSourceRecord[] = [
     granularity: 'Desa / kelurahan; atribut kode provinsi, kabupaten/kota, kecamatan, desa/kelurahan',
     dataPeriod: 'Semester 1 Tahun 2025 · metadata BIG',
     format: 'ArcGIS Feature Layer / GeoJSON query',
-    url: 'https://geoservices.big.go.id/gis/rest/services/DAPIG/Prioritas_Sekolah_Terintegrasi/MapServer/8',
+    url: 'https://geoservices.big.go.id/rbi/rest/services/BATASWILAYAH/BATAS_DESAKEL_AR/MapServer/0',
     status: 'metadata_only',
-    notes: 'Polygon nasional tersedia pada layanan BIG edisi Semester 1 2025. Metadata menyebut area tidak terdefinisi, desa tanpa representasi spasial/kode, batas indikatif yang mungkin saling klaim, dan geometri yang belum selaras. Audit kelengkapan, topologi, status batas, dan atribusi sebelum registry. Tidak menyediakan poligon RW/RT.',
+    notes: 'Feature layer polygon nasional, EPSG:4326, mendukung GeoJSON; atribut kode BPS/PUM untuk provinsi, kabupaten/kota, kecamatan, desa/kelurahan tersedia. Copyright Text pada layer kosong dan metadata memuat kode serta status batas. Audit cakupan, status batas, geometri, atribusi, dan izin penggunaan sebelum registry. Tidak menyediakan poligon RW/RT.',
   },
   {
     id: 'jakarta-population-rt-2025',
