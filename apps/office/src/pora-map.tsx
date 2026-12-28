@@ -44,7 +44,7 @@ async function fetchJakartaKecamatan(signal:AbortSignal):Promise<JakartaKecamata
   if(!('features' in payload)||!Array.isArray(payload.features)||!payload.features.length)throw new Error('GeoJSON kecamatan kosong atau tidak valid')
   if(payload.features.length!==expected)throw new Error('Data kecamatan belum lengkap: '+payload.features.length+' dari '+expected+' fitur')
   if(payload.features.some(feature=>!feature.properties?.wadmkc||!feature.properties?.kdcpum||!feature.properties?.kdpkab||!feature.geometry||!['Polygon','MultiPolygon'].includes(feature.geometry.type)))throw new Error('Ada fitur kecamatan tanpa kode wilayah, nama, atau geometri poligon')
-  const keys=payload.features.map(feature=>String(feature.properties.kdpkab)+'/'+String(feature.properties.kdcpum))
+  const keys=payload.features.map(feature=>String(feature.properties?.kdpkab)+'/'+String(feature.properties?.kdcpum))
   if(new Set(keys).size!==expected)throw new Error('Kode kecamatan kosong atau duplikat; layer ditolak.')
   return payload
 }
@@ -63,7 +63,7 @@ async function fetchJakartaKelurahan(signal:AbortSignal):Promise<JakartaKeluraha
   if(!('features' in payload)||!Array.isArray(payload.features)||!payload.features.length)throw new Error('GeoJSON kelurahan kosong atau tidak valid')
   if(payload.features.length!==expected)throw new Error('Data kelurahan belum lengkap: '+payload.features.length+' dari '+expected+' fitur')
   if(payload.features.some(feature=>!feature.properties?.wadmkd||!feature.properties?.kdepum||!feature.properties?.kdcpum||!feature.properties?.kdpkab||!feature.geometry||!['Polygon','MultiPolygon'].includes(feature.geometry.type)))throw new Error('Ada fitur kelurahan tanpa kode wilayah, nama, atau geometri poligon')
-  const keys=payload.features.map(feature=>String(feature.properties.kdepum))
+  const keys=payload.features.map(feature=>String(feature.properties?.kdepum))
   if(new Set(keys).size!==expected)throw new Error('Kode kelurahan kosong atau duplikat; layer ditolak.')
   return payload
 }
