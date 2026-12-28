@@ -19,13 +19,14 @@ type JakartaRtProperties={fid?:number;wilayah?:string;kecamatan?:string;keluraha
 type JakartaRtCollection={type:'FeatureCollection';features:GeoJSON.Feature<GeoJSON.Polygon|GeoJSON.MultiPolygon,JakartaRtProperties>[]}
 const jakartaRtQuery='https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hosted/Batas_Administrasi_RT/FeatureServer/0/query'
 async function fetchJakartaRt(signal:AbortSignal,onProgress:(done:number,total:number)=>void):Promise<JakartaRtCollection>{
-  const idsUrl=jakartaRtQuery+'?'+new URLSearchParams({where:'1=1',returnIdsOnly:'true',f:'json'})
+  const idsUrl=jakartaRtQuery+'?'+new URLSearchParams({where:'1=1',returnIdsOnly:'true',returnGeometry:'false',f:'json'})
   const idsResponse=await fetch(idsUrl,{signal,headers:{Accept:'application/json'},cache:'no-store'})
   if(!idsResponse.ok)throw new Error('Indeks geometri RT Jakarta gagal dimuat (HTTP '+idsResponse.status+')')
   const idsPayload=await idsResponse.json() as {objectIds?:number[];error?:{message?:string}}
   if(idsPayload.error)throw new Error(idsPayload.error.message??'Indeks RT ditolak sumber')
   const ids=[...(idsPayload.objectIds??[])].sort((a,b)=>a-b)
   if(!ids.length)throw new Error('Sumber RT tidak mengembalikan fitur')
+  if(ids.length>50000)throw new Error('Layer RT berisi '+ids.length.toLocaleString('id-ID')+' fitur; melebihi batas aman pratinjau browser. Perlu tile/vector service atau cache server sebelum ditampilkan.')
   const chunks:number[][]=[]
   for(let i=0;i<ids.length;i+=200)chunks.push(ids.slice(i,i+200))
   const features:JakartaRtCollection['features']=[]
@@ -39,6 +40,7 @@ async function fetchJakartaRt(signal:AbortSignal,onProgress:(done:number,total:n
       const payload=await response.json() as JakartaRtCollection|{error?:{message?:string}}
       if('error' in payload&&payload.error)throw new Error(payload.error.message??'GeoJSON RT ditolak')
       if(!('features' in payload)||!Array.isArray(payload.features))throw new Error('Respons GeoJSON RT tidak valid')
+      if(payload.features.length!==chunks[index]!.length)throw new Error('Batch '+(index+1)+' tidak lengkap: '+payload.features.length+' dari '+chunks[index]!.length+' fitur')
       features.push(...payload.features)
       done+=chunks[index]!.length
       onProgress(Math.min(done,ids.length),ids.length)
@@ -212,7 +214,7 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
         <button type="button" aria-pressed={showRegions} onClick={() => setShowRegions(!showRegions)}>Batas wilayah</button>
         <button type="button" aria-pressed={showVenues} onClick={() => setShowVenues(!showVenues)}>Titik lokasi</button>
         <button type="button" aria-pressed={showJakartaRt} onClick={()=>{setShowJakartaRt(v=>!v);setSelectedRt(undefined)}}>Batas RT Jakarta</button>
-        {native&&(region||status||!showRegions||!showVenues)&&<button type="button" onClick={()=>{
+        {native&&(region||status||!showRegions||!showVenues||showJakartaRt)&&<button type="button" onClick={()=>{
           setRegion('');onRegionChange?.('');setStatus('');setSelected(undefined);setSelectedRt(undefined);setShowRegions(true);setShowVenues(true);setShowJakartaRt(false);setMapRevision(n=>n+1)
         }}>Hapus pilihan wilayah dan lapisan</button>}
       </div>
