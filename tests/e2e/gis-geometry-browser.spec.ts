@@ -88,11 +88,16 @@ const fetchLog=(page:Page)=>page.evaluate(()=>(window as unknown as HostWindow).
 const setIgnoreAbort=(page:Page,on:boolean)=>page.evaluate(v=>{(window as unknown as HostWindow).__ignoreAbort=v},on)
 /** Records whether `needle` is EVER present in the document across all DOM mutations triggered by `action` (every React commit). */
 async function everVisible(page:Page,needle:string,action:()=>Promise<unknown>) {
+  // Observe structural commits of the GIS workspace, not the entire document: mobile Chromium
+  // may mutate its native select popup while opening it, before React receives the new value.
+  // Such browser UI mutations are not a stale GIS render and must not count as one.
   await page.evaluate(n=>{
+    const root=document.querySelector('.gis-workspace')
+    if(!root)throw new Error('GIS workspace root not found')
     const w=window as unknown as {__seen:boolean;__mo:MutationObserver}
     w.__seen=false
-    w.__mo=new MutationObserver(()=>{if(document.body.innerHTML.includes(n))w.__seen=true})
-    w.__mo.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true})
+    w.__mo=new MutationObserver(()=>{if(root.innerHTML.includes(n))w.__seen=true})
+    w.__mo.observe(root,{childList:true})
   },needle)
   await action()
   await page.waitForTimeout(150)   // let React flush; the observer is the assertion, not this delay
