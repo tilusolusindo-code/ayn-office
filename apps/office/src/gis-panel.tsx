@@ -29,8 +29,6 @@ export default function GisPanel({ mandates }: { mandates: AccessMandate[] }) {
   // Never expand a scoped mandate by using a separate wider mandate in the same workspace.
   const agendaAllowed=Boolean(selected&&!selected.eventId&&!selected.divisionId&&['owner','assistant'].includes(selected.role))
   return <div className="gis-workspace gis-desk">
-    <GisElectoralWorkspace />
-    {selected&&<GisGeometryViewer key={`geometry:${selected.id}`} workspace={selected.workspaceId} mandate={selected.id}/>}
     {options.length > 1 && <label className="gis-scope">Mandat peta
       <select value={selected?.id ?? ''} onChange={event => setSelection(event.target.value)}>
         {options.map(m => <option key={m.id} value={m.id}>{mandateLabel(m)}</option>)}
@@ -38,6 +36,8 @@ export default function GisPanel({ mandates }: { mandates: AccessMandate[] }) {
     </label>}
     {selected ? <GisEvents key={selected.id} mandate={selected.id} workspace={selected.workspaceId} agendaAllowed={agendaAllowed}/> :
       <p className="gis-state">Tidak ada mandat yang dapat membuka peta wilayah.</p>}
+    <GisElectoralWorkspace />
+    {selected&&<GisGeometryViewer key={`geometry:${selected.id}`} workspace={selected.workspaceId} mandate={selected.id}/>}
   </div>
 }
 

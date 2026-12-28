@@ -117,7 +117,7 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
   const [showVenues, setShowVenues] = useState(() => !native)
   const [showJakartaRt,setShowJakartaRt]=useState(false)
   const [showJakartaKelurahan,setShowJakartaKelurahan]=useState(false)
-  const [showJakartaKecamatan,setShowJakartaKecamatan]=useState(false)
+  const [showJakartaKecamatan,setShowJakartaKecamatan]=useState(true)
   const [kecamatanState,setKecamatanState]=useState<'idle'|'loading'|'ready'|'error'>('idle')
   const [kecamatanError,setKecamatanError]=useState('')
   const [kecamatanCount,setKecamatanCount]=useState(0)
@@ -145,7 +145,7 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
     let failed = false
     let disposed = false
     const fail=()=>{failed=true;if(!disposed)setMode('fallback')}
-    const timer=window.setTimeout(fail,3500)
+    const timer=window.setTimeout(fail,15000)
     const theme=()=>getComputedStyle(document.documentElement)
     const color=(name:string)=>theme().getPropertyValue(name).trim()
     const empty: SourceData = { type: 'FeatureCollection', features: [] }
@@ -175,7 +175,7 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
       mapRef.current = map
       map.addControl(new NavigationControl({ showCompass: false }))
       map.once('load', () => { window.clearTimeout(timer); if(!failed) setMode('ready') })
-      map.on('error', fail)
+      // Raster tile/network errors must not tear down the entire map; the basemap can still render partial tiles.
       map.on('webglcontextlost', fail)
     } catch {
       fail()
