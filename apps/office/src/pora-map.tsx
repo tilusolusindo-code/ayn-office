@@ -152,7 +152,7 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
   const [showVenues, setShowVenues] = useState(() => !native)
   const [showJakartaRt,setShowJakartaRt]=useState(false)
   const [showJakartaKelurahan,setShowJakartaKelurahan]=useState(false)
-  const [showJakartaKecamatan,setShowJakartaKecamatan]=useState(true)
+  const [showJakartaKecamatan,setShowJakartaKecamatan]=useState(false)
   const [kecamatanState,setKecamatanState]=useState<'idle'|'loading'|'ready'|'error'>('idle')
   const [kecamatanError,setKecamatanError]=useState('')
   const [kecamatanCount,setKecamatanCount]=useState(0)
@@ -375,13 +375,14 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
       <div className="agenda-actions">
         {!native&&<button type="button" aria-pressed={showRegions} onClick={() => setShowRegions(!showRegions)}>Batas wilayah katalog (sintetis)</button>}
         {!native&&<button type="button" aria-pressed={showVenues} onClick={() => setShowVenues(!showVenues)}>Titik kegiatan katalog (sintetis)</button>}
-        <button type="button" aria-pressed={showJakartaRt} onClick={()=>{setShowJakartaRt(v=>!v);setSelectedRt(undefined)}}>Batas RT Jakarta</button>
-        <button type="button" aria-pressed={showJakartaKelurahan} onClick={()=>{setShowJakartaKelurahan(v=>!v);setSelectedKelurahan(undefined)}}>Batas kelurahan Jakarta</button>
-        <button type="button" aria-pressed={showJakartaKecamatan} onClick={()=>{setShowJakartaKecamatan(v=>!v);setSelectedKecamatan(undefined)}}>Batas kecamatan Jakarta</button>
+        <button type="button" disabled aria-describedby="gis-rt-rights-review">Batas RT Jakarta · ditahan</button>
+        <button type="button" aria-pressed={showJakartaKelurahan} onClick={()=>{setShowJakartaKelurahan(v=>!v);setSelectedKelurahan(undefined)}}>Pratinjau kandidat kelurahan</button>
+        <button type="button" aria-pressed={showJakartaKecamatan} onClick={()=>{setShowJakartaKecamatan(v=>!v);setSelectedKecamatan(undefined)}}>Pratinjau kandidat kecamatan</button>
         {native&&(showJakartaRt||showJakartaKelurahan||showJakartaKecamatan)&&<button type="button" onClick={()=>{
           setSelectedRt(undefined);setSelectedKelurahan(undefined);setSelectedKecamatan(undefined);setShowJakartaRt(false);setShowJakartaKelurahan(false);setShowJakartaKecamatan(false)
         }}>Hapus pilihan wilayah dan lapisan</button>}
       </div>
+      <p id="gis-rt-rights-review" className="gis-map-status">Layer RT ditahan: metadata sumber menyatakan data arsip (23 Oktober 2024), sedangkan edisi, cakupan, topologi, dan hak penggunaannya belum tervalidasi.</p>
     </div>
 
   if (native) {
