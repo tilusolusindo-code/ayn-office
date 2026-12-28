@@ -12,10 +12,15 @@ describe('Jakarta GIS source metadata', () => {
     expect(source?.notes).toContain('bukan bukti edisi atau kemutakhiran data')
   })
 
-  it('keeps candidate administrative boundaries distinct from approved operational data', () => {
+  it('records non-archived status without treating missing attribution text as reuse permission', () => {
     const kelurahan = gisSourceCatalog.find(item => item.id === 'jakarta-admin-boundaries-kelurahan')
     const kecamatan = gisSourceCatalog.find(item => item.id === 'jakarta-district-boundaries-dpmptsp')
     expect(kelurahan?.status).toBe('metadata_only')
+    expect(kelurahan?.dataPeriod).toContain('isDataArchived=false')
+    expect(kelurahan?.notes).toContain('copyrightText dan description pada layer kosong')
+    expect(kelurahan?.notes).toContain('bukan bukti izin penggunaan')
     expect(kecamatan?.status).toBe('metadata_only')
+    expect(kecamatan?.dataPeriod).toContain('isDataArchived=false')
+    expect(kecamatan?.notes).toContain('copyrightText dan description pada layer kosong')
   })
 })
