@@ -22,7 +22,7 @@ const jakartaBounds: [[number, number], [number, number]] = [[106.35, -6.42], [1
 export default function PoraMap({ events, mini = false, agenda = false, native = false, layerControls, linkedOnly=false, layerStatus, onRegionChange }: { events: Event[]; mini?: boolean; agenda?: boolean; native?: boolean; layerControls?:ReactNode; linkedOnly?:boolean; layerStatus?:ReactNode; onRegionChange?:(region:Region|'')=>void }) {
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<Map>(null)
-  const [mode, setMode] = useState<'loading' | 'ready' | 'fallback'>(native?'fallback':'loading')
+  const [mode, setMode] = useState<'loading' | 'ready' | 'fallback'>('loading')
   const [region, setRegion] = useState<Region | ''>(() => mini && events[0]?.locationId ? poraLocations[events[0].locationId].region : '')
   const [showRegions, setShowRegions] = useState(true)
   const [showVenues, setShowVenues] = useState(true)
@@ -36,7 +36,7 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
     (!onlyLinked || visibleEvents.some((event) => event.locationId === id))), [onlyLinked, region, visibleEvents])
 
   useEffect(() => {
-    if (native || !container.current) return
+    if (!container.current) return
     let map: Map | undefined
     let failed = false
     let disposed = false
@@ -156,11 +156,12 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
       </li>)}
     </ul> : <NativeState kind="empty" title="Tidak ada lokasi pada filter ini" description="Pilih wilayah atau status lain." />
     return <section className="mandate-panel gis-map gis-native-map" aria-label="Peta administratif sintetis">
-      <div className="gis-map-viewport" role="region" aria-label="Peta Jakarta" data-map-state="schematic">
-        {schematic}
+      <div className="gis-map-viewport" role="region" aria-label="Peta Jakarta" data-map-state={mode}>
+        <div ref={container} className={'gis-canvas'+(mode==='ready'?'':' gis-gl-pending')} />
+        {mode!=='ready' && <div className="gis-map-legacy-fallback">{schematic}</div>}
         <div className="gis-map-actions" aria-label="Alat peta">
           <button type="button" aria-label={region||status?'Filter peta aktif':'Filter peta'} aria-haspopup="dialog" onClick={() => setDrawer('filters')}><OfficeIcon name="menu"/></button>
-          <button type="button" aria-label="Pusatkan peta" onClick={()=>{setRegion('');setSelected(undefined);setMapRevision(n=>n+1)}}>⌖</button>
+          <button type="button" aria-label="Pusatkan peta" onClick={()=>{setRegion('');setSelected(undefined);setMapRevision(n=>n+1);const map=mapRef.current;if(map)map.fitBounds(jakartaBounds,{padding:24,duration:250})}}>⌖</button>
         </div>
       </div>
       <button className="gis-location-tray" type="button" aria-haspopup="dialog" onClick={()=>setDrawer('locations')}>
