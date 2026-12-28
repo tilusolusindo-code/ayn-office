@@ -60,6 +60,9 @@ describe('GIS Registry owner read boundary',()=>{
     expect(browser).toContain('parsed.workspaceId!==workspace')
     expect(browser).toContain('selectedVersion?.canReadGeometry')
     expect(browser).toContain('selectedDataset?.archived')
+    expect(browser).toContain('const showManualFallback=Boolean(error||(data&&!hasReadableVersion))')
+    expect(browser).toContain('server tetap memeriksa izin')
+    expect(browser).toContain('<GisGeometryViewer key={`manual:')
   })
 
   it('does not load geometry until the selected version reports exact read permission',async()=>{
