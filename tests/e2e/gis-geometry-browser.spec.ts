@@ -65,6 +65,9 @@ async function openApp(page:Page,extra:{id:string;workspace:string}[]=[]) {
     await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())})
   })
   await api.install()
+  // The real panel now mounts MapLibre. Serve basemap tiles locally so the run stays hermetic (no network beyond 127.0.0.1).
+  const tile=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==','base64')
+  await page.route('https://tile.openstreetmap.org/**',route=>route.fulfill({status:200,contentType:'image/png',body:tile}))
   await page.addInitScript({content:fetchProbeScript})
   await page.goto('/#gis-title')
   await page.getByRole('button',{name:'Masuk',exact:true}).click()
@@ -86,6 +89,8 @@ const shapeBoxes=(page:Page)=>viewer(page).locator('.gis-geometry-canvas').evalu
 const fetchLog=(page:Page)=>page.evaluate(()=>(window as unknown as HostWindow).__fetchLog
   .filter(r=>/\/geometry$/.test(r.url)).map(r=>({url:r.url,aborted:Boolean(r.signal?.aborted)})))
 const setIgnoreAbort=(page:Page,on:boolean)=>page.evaluate(v=>{(window as unknown as HostWindow).__ignoreAbort=v},on)
+/** A deterministic unrelated DOM commit inside the workspace, standing in for a late MapLibre update before the switch. */
+const unrelatedMutation=(page:Page)=>page.evaluate(()=>{const el=document.createElement('i');document.querySelector('.gis-workspace')!.append(el);el.remove()})
 /** Records whether `needle` is EVER present in the document across all DOM mutations triggered by `action` (every React commit). */
 async function everVisible(page:Page,needle:string,action:()=>Promise<unknown>) {
   // Observe structural commits of the GIS workspace, not the entire document: mobile Chromium
@@ -98,7 +103,10 @@ async function everVisible(page:Page,needle:string,action:()=>Promise<unknown>) 
     if(!root)throw new Error('GIS observation root not found')
     const w=window as unknown as {__seen:boolean;__mo:MutationObserver}
     w.__seen=false
-    w.__mo=new MutationObserver(()=>{if(root.innerHTML.includes(n))w.__seen=true})
+    // In the real app the old content is legitimately on screen until the mandate select changes, while MapLibre keeps
+    // mutating the same workspace. Count only commits made once the selection differs. The isolated host has no select.
+    const select=root.querySelector<HTMLSelectElement>('.gis-scope select'),initial=select?.value
+    w.__mo=new MutationObserver(()=>{if((!select||select.value!==initial)&&root.innerHTML.includes(n))w.__seen=true})
     w.__mo.observe(root,{childList:true,subtree:true})
   },needle)
   await action()
@@ -209,7 +217,7 @@ test('E workspace change (real app): old map and in-flight request are gone, new
   expect(api.at(0).path).toBe(geometryUrl(ws(current),current))
   await api.respond(0,200,geometryBody({workspace:ws(current),label:'wsOld'}))
   await expect(viewer(page).getByText(/release-wsOld/)).toBeVisible()
-  const stale=await everVisible(page,'release-wsOld',()=>select.selectOption(other))
+  const stale=await everVisible(page,'release-wsOld',async()=>{await unrelatedMutation(page);await select.selectOption(other)})
   expect(stale).toBe(false)                                         // never present in ANY commit after the switch
   await expect(page.getByRole('region',{name:'Geometri terdaftar'})).toHaveCount(1)   // the old viewer is really gone
   await expect(viewer(page).getByText('Belum ada dataset dipilih')).toBeVisible()
@@ -241,7 +249,7 @@ test('F mandate change (real app, same workspace): previous mandate data and req
   expect(api.at(0).path).toBe(geometryUrl(WS_A,current))
   await api.respond(0,200,geometryBody({label:'m1'}))
   await expect(viewer(page).getByText(/release-m1/)).toBeVisible()
-  const stale=await everVisible(page,'release-m1',()=>select.selectOption(other))
+  const stale=await everVisible(page,'release-m1',async()=>{await unrelatedMutation(page);await select.selectOption(other)})
   expect(stale).toBe(false)
   await expect(page.getByRole('region',{name:'Geometri terdaftar'})).toHaveCount(1)   // regression: duplicate React keys used to leave the old viewer mounted
   await expect(viewer(page).getByText('Belum ada dataset dipilih')).toBeVisible()
