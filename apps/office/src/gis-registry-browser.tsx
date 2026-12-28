@@ -59,6 +59,8 @@ export default function GisRegistryBrowser({workspace,mandate}:{workspace:string
   const selectedDataset=useMemo(()=>data?.datasets.find(item=>item.datasetId===datasetId),[data,datasetId])
   const selectedVersion=useMemo(()=>selectedDataset?.versions.find(item=>item.versionId===versionId),[selectedDataset,versionId])
   const canShowGeometry=Boolean(selectedDataset&&!selectedDataset.archived&&selectedVersion?.canReadGeometry)
+  const hasReadableVersion=Boolean(data?.datasets.some(item=>!item.archived&&item.versions.some(version=>version.canReadGeometry)))
+  const showManualFallback=Boolean(error||(data&&!hasReadableVersion))
   const decision=selectedVersion?.latestDecision
   const statusText=selectedDataset?.archived?'Diarsipkan':decision
     ?decisionLabels[decision]:'Belum ada keputusan versi'
@@ -114,5 +116,9 @@ export default function GisRegistryBrowser({workspace,mandate}:{workspace:string
           workspace={workspace} mandate={mandate} initialDatasetId={selectedDataset.datasetId}
           initialVersionId={selectedVersion.versionId} registrySelection/>}
     </>}
+    {showManualFallback&&<div className="gis-geometry-manual-fallback">
+      <p className="gis-geometry-state">Registry kosong atau belum memiliki versi yang dapat dibaca. Lookup manual tersedia sebagai fallback; server tetap memeriksa izin untuk dataset dan versi yang persis sama.</p>
+      <GisGeometryViewer key={`manual:${workspace}:${mandate}`} workspace={workspace} mandate={mandate}/>
+    </div>}
   </section>
 }
