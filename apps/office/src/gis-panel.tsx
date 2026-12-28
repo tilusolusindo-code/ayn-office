@@ -14,6 +14,7 @@ import PoraMap from './pora-map'
 import GisBoundaryReplay from './gis-boundary-replay'
 import GisScreenedAggregates from './gis-screened-aggregates'
 import GisReplayHistory from './gis-replay-history'
+import GisElectoralWorkspace from './gis-electoral-workspace'
 import {versionedGisPath} from '../../../packages/contracts/src/versioned-gis-fixture'
 import './gis-polish.css'
 
@@ -28,6 +29,7 @@ export default function GisPanel({ mandates }: { mandates: AccessMandate[] }) {
   // Never expand a scoped mandate by using a separate wider mandate in the same workspace.
   const agendaAllowed=Boolean(selected&&!selected.eventId&&!selected.divisionId&&['owner','assistant'].includes(selected.role))
   return <div className="gis-workspace gis-desk">
+    <GisElectoralWorkspace />
     {selected&&<GisGeometryViewer key={`geometry:${selected.id}`} workspace={selected.workspaceId} mandate={selected.id}/>}
     {options.length > 1 && <label className="gis-scope">Mandat peta
       <select value={selected?.id ?? ''} onChange={event => setSelection(event.target.value)}>
