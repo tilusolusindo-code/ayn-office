@@ -47,7 +47,7 @@ describe.skipIf(!adminUrl)('GIS geometry Worker HTTP integration (real handler, 
       .setIssuer(issuer).setAudience(audience).setSubject(subject).setIssuedAt().setExpirationTime('5m').sign(privateKey)
   }
   const env={APP_MODE:'development',ACCESS_TEAM_DOMAIN:'ayn-test.cloudflareaccess.com',ACCESS_AUDIENCE:audience,
-    ENABLE_POSTGRES_STAGING_V33:'true',ENABLE_POSTGRES_STAGING_GIS_GEOMETRY:'true',AYN_HYPERDRIVE:{connectionString:workerUrl}}
+    ENABLE_POSTGRES_STAGING_V33:'true',ENABLE_POSTGRES_STAGING_GIS_GEOMETRY:'true',ENABLE_POSTGRES_STAGING_GIS_GEOMETRY_INGEST:'true',AYN_HYPERDRIVE:{connectionString:workerUrl}}
   const path=(w:string,m:string,d:string,v:string)=>`/api/v1/workspaces/${w}/gis/${m}/datasets/${d}/versions/${v}/geometry`
   async function call(who:keyof typeof tokens|'none',url:string,init:RequestInit={},e:Record<string,unknown>=env) {
     const headers=new Headers(init.headers)
@@ -173,6 +173,24 @@ describe.skipIf(!adminUrl)('GIS geometry Worker HTTP integration (real handler, 
     expect(body.integrity.verified).toBe(true)
     expect(body.integrity.sha256).toBe(await sha256Hex(canonicalJson(square('ok'))))
     expect(body.provenance.attribution).toBe('Synthetic attribution')
+  })
+
+  it('keeps geometry reads enabled while denying ingestion without the separate ingest flag',async()=>{
+    const readOnly={...env,ENABLE_POSTGRES_STAGING_GIS_GEOMETRY_INGEST:'false'}
+    expect((await get('grantee',ws,M.ok,D.ok,V.ok,readOnly)).status).toBe(200)
+    const payload=square('ingest-disabled')
+    const denied=await call('owner',path(ws,M.owner,D.ok,V.ok),{
+      method:'POST',body:JSON.stringify(payload),
+      headers:{'Content-Type':'application/json',Origin:origin},
+    },readOnly)
+    expect(denied.status).toBe(404);await noLeak(denied)
+
+    const {ENABLE_POSTGRES_STAGING_GIS_GEOMETRY_INGEST:_ingest,...withoutIngest}=env;void _ingest
+    const deniedByDefault=await call('owner',path(ws,M.owner,D.ok,V.ok),{
+      method:'POST',body:JSON.stringify(payload),
+      headers:{'Content-Type':'application/json',Origin:origin},
+    },withoutIngest)
+    expect(deniedByDefault.status).toBe(404);await noLeak(deniedByDefault)
   })
 
   it('verifies a signed RS256 Access JWT through the configured JWKS and rejects malformed assertions',async()=>{
