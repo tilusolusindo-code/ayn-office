@@ -72,7 +72,7 @@ function GisGeometryViewerContent({workspace,mandate,initialDatasetId,initialVer
   const [version,setVersion]=useState(initialVersionId??'')
   const geometryUrl=(datasetId:string,versionId:string)=>
     `/api/v1/workspaces/${encodeURIComponent(workspace)}/gis/${encodeURIComponent(mandate)}/datasets/${encodeURIComponent(datasetId)}/versions/${encodeURIComponent(versionId)}/geometry`
-  const [request,setRequest]=useState<{url:string;dataset:string;version:string}>(()=>
+  const [request,setRequest]=useState<{url:string;dataset:string;version:string}|undefined>(()=>
     initialDatasetId&&initialVersionId?{url:geometryUrl(initialDatasetId,initialVersionId),dataset:initialDatasetId,version:initialVersionId}:undefined
   )
   const [result,setResult]=useState<ViewResponse>()

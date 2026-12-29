@@ -14,7 +14,7 @@ import {DS,VER,geometryBody} from '../e2e/support/gis-geometry-api'
 ;(globalThis as {IS_REACT_ACT_ENVIRONMENT?:boolean}).IS_REACT_ACT_ENVIRONMENT=true
 
 const mandate=(id:string,workspaceId:string):AccessMandate=>({id,workspaceId,workspaceName:'Ruang '+workspaceId,eventId:null,eventName:null,
-  divisionId:null,divisionName:null,role:'owner',expiresAt:'2030-01-01T00:00:00.000Z'})
+  divisionId:null,divisionName:null,role:'assistant',expiresAt:'2030-01-01T00:00:00.000Z'})
 
 let geometry:{url:string;resolve:(r:Response)=>void}[]=[]
 let errorSpy:MockInstance<typeof console.error>
