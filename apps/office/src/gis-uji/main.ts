@@ -571,7 +571,7 @@ function showDetail(p: DistrictProps) {
 async function init() {
   const L = await loadLeaflet();
   const map = L.map("map").setView([-6.21, 106.84], 11);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OpenStreetMap" }).addTo(map);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OpenStreetMap", referrerPolicy: "strict-origin-when-cross-origin" }).addTo(map);
 
   const markerLayer = L.layerGroup().addTo(map);
   const kelLayer = L.layerGroup().addTo(map);

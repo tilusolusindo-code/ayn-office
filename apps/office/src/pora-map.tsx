@@ -192,6 +192,8 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
       if(disposed||failed||!container.current) return
       setWorkerUrl(workerUrl)
       map = new GlMap({
+        // OSM refuses tile requests without a Referer; send the origin only, for tiles only (the site default is no-referrer).
+        transformRequest: url => url.startsWith('https://tile.openstreetmap.org/') ? { url, referrerPolicy: 'strict-origin-when-cross-origin' } : { url },
         container: container.current, bounds: jakartaBounds, fitBoundsOptions: { padding: 20 },
         attributionControl: { compact: true }, scrollZoom:true,
 
