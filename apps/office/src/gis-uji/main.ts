@@ -7,7 +7,7 @@ import {
 } from "../gis-canvassing";
 
 type MapView = "kampanye" | "quickcount";
-type LayerMode = "keseluruhan" | "kegiatan" | "saksi" | "logistik" | "canvasing" | "qc_suara" | "qc_tps";
+type LayerMode = "keseluruhan" | "kegiatan" | "saksi" | "logistik" | "canvasing" | "qc_suara" | "qc_tps" | "dapil";
 type CanvasingStatus = "belum" | "staf" | "siap_pimpinan" | "dikunjungi";
 
 interface RwPoint {
@@ -348,7 +348,13 @@ const scoreParts = (p: DistrictProps) => [
 const totalScore = (p: DistrictProps) => Math.round(scoreParts(p).reduce((sum, x) => sum + (x.pct * x.weight) / 100, 0));
 const statusOf = (score: number): "kuat" | "rawan" | "kosong" => score >= 75 ? "kuat" : score >= 50 ? "rawan" : "kosong";
 
+// Categorical palette (no good/bad meaning). Dapil numbers come from an unsourced sample file.
+const DAPIL_COLORS = ["#4e79a7", "#f28e2b", "#59a14f", "#b07aa1", "#9c755f", "#76b7b2", "#edc948", "#e15759", "#8cd17d", "#bab0ac"];
+const DAPIL_NOTE = "Dapil (contoh): pewarnaan per nomor, belum terverifikasi KPU, bukan batas resmi.";
+const dapilColor = (n: number) => DAPIL_COLORS[(Math.max(1, n) - 1) % DAPIL_COLORS.length]!;
+
 function getColorByLayer(p: DistrictProps, layer: LayerMode): string {
+  if (layer === "dapil") return dapilColor(p.dapil);
   if (layer === "keseluruhan") return tone(p.skorKeseluruhan);
   if (layer === "canvasing") return tone(p.canvasingPct);
   if (layer === "kegiatan") return tone(ratio(p.agendaSelesai, p.agendaTarget));
@@ -362,6 +368,7 @@ function getColorByLayer(p: DistrictProps, layer: LayerMode): string {
 }
 
 function getMetricText(p: DistrictProps, layer: LayerMode): string {
+  if (layer === "dapil") return `Dapil ${p.dapil} (contoh)`;
   if (layer === "keseluruhan") return `${p.skorKeseluruhan}% kesiapan`;
   if (layer === "canvasing") return `${p.canvasingPct}% RW`;
   if (layer === "kegiatan") return `${p.agendaSelesai}/${p.agendaTarget} agenda`;
@@ -380,17 +387,25 @@ function renderLayerTabs() {
       <button class="layer-btn ${currentLayer === "kegiatan" ? "active" : ""}" data-layer="kegiatan">Progres Kantor</button>
       <button class="layer-btn ${currentLayer === "saksi" ? "active" : ""}" data-layer="saksi">Kesiapan Saksi</button>
       <button class="layer-btn full-width ${currentLayer === "logistik" ? "active" : ""}" data-layer="logistik">APK & Aspirasi</button>
+      <button class="layer-btn ${currentLayer === "dapil" ? "active" : ""}" data-layer="dapil">Dapil (contoh)</button>
     `;
   } else {
     container.innerHTML = `
       <button class="layer-btn ${currentLayer === "qc_suara" ? "active" : ""}" data-layer="qc_suara">Perolehan Suara</button>
       <button class="layer-btn ${currentLayer === "qc_tps" ? "active" : ""}" data-layer="qc_tps">TPS Masuk</button>
+      <button class="layer-btn ${currentLayer === "dapil" ? "active" : ""}" data-layer="dapil">Dapil (contoh)</button>
     `;
   }
 }
 
 function renderLegend(layer: LayerMode) {
   const el = getEl("map-legend");
+  if (layer === "dapil") {
+    const nums: number[] = Array.from(new Set<number>(dapil.features.map((f: any) => Number(f.properties.dapil)))).sort((a, b) => a - b);
+    el.innerHTML = nums.map((n) => `<span class="legend-item"><i class="dot" style="background:${dapilColor(n)}"></i> Dapil ${n}</span>`).join("")
+      + `<span class="legend-item muted">${DAPIL_NOTE}</span>`;
+    return;
+  }
   const names = layer === "qc_suara" ? ["Unggul (>+3%)", "Ketat (±3%)", "Tertinggal"]
     : ["Hijau ≥75%", "Kuning 50–74%", "Merah <50%"];
   el.innerHTML = [HIJAU, KUNING, MERAH].map((c, i) =>

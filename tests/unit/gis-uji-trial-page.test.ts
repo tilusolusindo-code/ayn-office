@@ -40,4 +40,9 @@ describe('QC-0 trial page (gis-uji)', () => {
     expect(dapil.features.length).toBe(42)
     for (const f of dapil.features) expect(Object.keys(f.properties).sort()).toEqual(['dapil', 'name'])
   })
+  it('offers a Dapil colouring layer in both modes, labelled as unverified sample', () => {
+    expect((main.match(/data-layer="dapil"/g) ?? []).length).toBe(2)
+    expect(main).toContain('belum terverifikasi KPU')
+    expect(main).toContain('bukan batas resmi')
+  })
 })
