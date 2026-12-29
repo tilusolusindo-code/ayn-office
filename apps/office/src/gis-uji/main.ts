@@ -329,6 +329,16 @@ function pointPopup(pt: FieldPoint) {
   return box;
 }
 
+// The staging CSP blocks style="" in markup, so markup carries data-s and it is applied through CSSOM.
+function applyStyles() {
+  document.querySelectorAll<HTMLElement>("[data-s]").forEach((el) => {
+    el.style.cssText = el.dataset.s ?? "";
+    el.removeAttribute("data-s");
+  });
+}
+new MutationObserver(applyStyles).observe(document.body, { childList: true, subtree: true });
+applyStyles();
+
 // Leaflet is bundled from npm (no third-party script host; CSP script-src stays 'self').
 async function loadLeaflet(): Promise<any> {
   const mod: any = await import("leaflet");
@@ -402,14 +412,14 @@ function renderLegend(layer: LayerMode) {
   const el = getEl("map-legend");
   if (layer === "dapil") {
     const nums: number[] = Array.from(new Set<number>(dapil.features.map((f: any) => Number(f.properties.dapil)))).sort((a, b) => a - b);
-    el.innerHTML = nums.map((n) => `<span class="legend-item"><i class="dot" style="background:${dapilColor(n)}"></i> Dapil ${n}</span>`).join("")
+    el.innerHTML = nums.map((n) => `<span class="legend-item"><i class="dot" data-s="background:${dapilColor(n)}"></i> Dapil ${n}</span>`).join("")
       + `<span class="legend-item muted">${DAPIL_NOTE}</span>`;
     return;
   }
   const names = layer === "qc_suara" ? ["Unggul (>+3%)", "Ketat (±3%)", "Tertinggal"]
     : ["Hijau ≥75%", "Kuning 50–74%", "Merah <50%"];
   el.innerHTML = [HIJAU, KUNING, MERAH].map((c, i) =>
-    `<span class="legend-item"><i class="dot" style="background:${c}"></i> ${names[i]!.replace(/</g, "&lt;")}</span>`).join("")
+    `<span class="legend-item"><i class="dot" data-s="background:${c}"></i> ${names[i]!.replace(/</g, "&lt;")}</span>`).join("")
     + (layer === "canvasing" ? `<span class="legend-item muted">${CANVASSING_DISCLAIMER}</span>` : "");
 }
 
@@ -478,37 +488,37 @@ function showDetail(p: DistrictProps) {
       const rwHtml = kel.rwList.map((r, i) => {
         const nx = allowedNext(r.status);
         return `
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:5px 8px; border-bottom:1px solid #f3f4f6; font-size:11px;">
-          <div><i class="dot" style="background:${CANVASING_COLOR[r.status]}; margin-right:6px;"></i><strong>${esc(r.rw)}</strong> <span style="color:#6b7280; font-size:10px;">(${r.kkTerdata} KK)</span>
-            <div style="font-size:10px; font-weight:600; color:${CANVASING_COLOR[r.status]};">${canvassingLabel[r.status]}</div></div>
-          <div style="display:flex; gap:4px;">
-            ${nx.back ? `<button type="button" class="btn-secondary" data-rw="${i}" data-to="${nx.back}" title="Mundur: ${canvassingLabel[nx.back]}" style="padding:2px 6px; font-size:10px;">◀</button>` : ""}
-            ${nx.forward ? `<button type="button" class="btn-primary" data-rw="${i}" data-to="${nx.forward}" title="Maju: ${canvassingLabel[nx.forward]}" style="padding:2px 6px; font-size:10px;">▶ ${canvassingLabel[nx.forward]}</button>` : ""}
+        <div data-s="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:5px 8px; border-bottom:1px solid #f3f4f6; font-size:11px;">
+          <div><i class="dot" data-s="background:${CANVASING_COLOR[r.status]}; margin-right:6px;"></i><strong>${esc(r.rw)}</strong> <span data-s="color:#6b7280; font-size:10px;">(${r.kkTerdata} KK)</span>
+            <div data-s="font-size:10px; font-weight:600; color:${CANVASING_COLOR[r.status]};">${canvassingLabel[r.status]}</div></div>
+          <div data-s="display:flex; gap:4px;">
+            ${nx.back ? `<button type="button" class="btn-secondary" data-rw="${i}" data-to="${nx.back}" title="Mundur: ${canvassingLabel[nx.back]}" data-s="padding:2px 6px; font-size:10px;">◀</button>` : ""}
+            ${nx.forward ? `<button type="button" class="btn-primary" data-rw="${i}" data-to="${nx.forward}" title="Maju: ${canvassingLabel[nx.forward]}" data-s="padding:2px 6px; font-size:10px;">▶ ${canvassingLabel[nx.forward]}</button>` : ""}
           </div>
         </div>`;
       }).join("");
       const history = cvStore.log.filter((e) => e.areaCode === kel.kode).slice(-5).reverse().map((e) =>
-        `<div style="font-size:10px; color:#4b5563; padding:2px 8px;">${esc(new Date(e.at).toLocaleString("id-ID"))} · ${esc(e.unit)}: ${canvassingLabel[e.from]} → ${canvassingLabel[e.to]}${e.note ? " · " + esc(e.note) : ""}</div>`).join("");
+        `<div data-s="font-size:10px; color:#4b5563; padding:2px 8px;">${esc(new Date(e.at).toLocaleString("id-ID"))} · ${esc(e.unit)}: ${canvassingLabel[e.from]} → ${canvassingLabel[e.to]}${e.note ? " · " + esc(e.note) : ""}</div>`).join("");
 
       const tpsList = buildTpsList(kel);
       const tpsHtml = tpsList.map((t) => `
-        <div style="padding:5px 8px; border-bottom:1px solid #f3f4f6; font-size:11px; display:flex; justify-content:space-between; align-items:center;">
-          <div><strong>TPS ${t.no}</strong> <span style="font-size:10px; color:#6b7280;">· ${t.saksi}</span></div>
-          <div>${mapView === "kampanye" ? `<span style="font-size:10px; color:${t.terisi ? "#15803d" : "#dc2626"}; font-weight:700;">${t.terisi ? "Siap" : "Kosong"}</span>` : `<strong style="color:#15803d;">${t.suaraKita}</strong> vs ${t.suaraPesaing}`}</div>
+        <div data-s="padding:5px 8px; border-bottom:1px solid #f3f4f6; font-size:11px; display:flex; justify-content:space-between; align-items:center;">
+          <div><strong>TPS ${t.no}</strong> <span data-s="font-size:10px; color:#6b7280;">· ${t.saksi}</span></div>
+          <div>${mapView === "kampanye" ? `<span data-s="font-size:10px; color:${t.terisi ? "#15803d" : "#dc2626"}; font-weight:700;">${t.terisi ? "Siap" : "Kosong"}</span>` : `<strong data-s="color:#15803d;">${t.suaraKita}</strong> vs ${t.suaraPesaing}`}</div>
         </div>
       `).join("");
 
       getEl("detail-content").innerHTML = `
-        <button id="btn-back-kel" style="background:none; border:none; color:#b91c1c; font-size:11px; font-weight:700; cursor:pointer; padding:0; margin-bottom:6px;">← Kembali ke ${p.nama}</button>
+        <button id="btn-back-kel" data-s="background:none; border:none; color:#b91c1c; font-size:11px; font-weight:700; cursor:pointer; padding:0; margin-bottom:6px;">← Kembali ke ${p.nama}</button>
         <div class="detail-title">Kel. ${kel.nama}</div>
         <div class="muted">Kode: <strong>${kel.kode}</strong> · DPT ${kel.dpt.toLocaleString("id-ID")}</div>
-        <div style="margin-top:8px;">
-          <div style="font-size:11px; font-weight:700; color:#374151; margin-bottom:4px;">Progres Canvasing RW (lihat titik di peta)</div>
-          <div style="border:1px solid #e5e7eb; border-radius:6px; background:#fff; margin-bottom:4px;">${rwHtml}</div>
-          <div style="font-size:10px; color:#6b7280; margin-bottom:4px;">${CANVASSING_DISCLAIMER} Data contoh; tersimpan di perangkat ini saja.</div>
-          ${history ? `<div style="font-size:11px; font-weight:700; color:#374151; margin:4px 0 2px;">Riwayat perubahan (perangkat ini)</div><div style="border:1px solid #e5e7eb; border-radius:6px; background:#fff; margin-bottom:8px;">${history}</div>` : ""}
-          <div style="font-size:11px; font-weight:700; color:#374151; margin-bottom:4px;">Daftar TPS (Sampel)</div>
-          <div style="max-height:110px; overflow-y:auto; border:1px solid #e5e7eb; border-radius:6px; background:#fff;">${tpsHtml}</div>
+        <div data-s="margin-top:8px;">
+          <div data-s="font-size:11px; font-weight:700; color:#374151; margin-bottom:4px;">Progres Canvasing RW (lihat titik di peta)</div>
+          <div data-s="border:1px solid #e5e7eb; border-radius:6px; background:#fff; margin-bottom:4px;">${rwHtml}</div>
+          <div data-s="font-size:10px; color:#6b7280; margin-bottom:4px;">${CANVASSING_DISCLAIMER} Data contoh; tersimpan di perangkat ini saja.</div>
+          ${history ? `<div data-s="font-size:11px; font-weight:700; color:#374151; margin:4px 0 2px;">Riwayat perubahan (perangkat ini)</div><div data-s="border:1px solid #e5e7eb; border-radius:6px; background:#fff; margin-bottom:8px;">${history}</div>` : ""}
+          <div data-s="font-size:11px; font-weight:700; color:#374151; margin-bottom:4px;">Daftar TPS (Sampel)</div>
+          <div data-s="max-height:110px; overflow-y:auto; border:1px solid #e5e7eb; border-radius:6px; background:#fff;">${tpsHtml}</div>
         </div>
       `;
       getEl("btn-back-kel").addEventListener("click", () => { selectedKelKode = null; showDetail(p); });
@@ -524,12 +534,12 @@ function showDetail(p: DistrictProps) {
   }
 
   const kelHtml = p.kelurahan.map((k) => `
-    <div class="kel-row" data-kode="${k.kode}" style="display:flex; justify-content:space-between; align-items:center; padding:6px 8px; border-bottom:1px solid #f3f4f6; font-size:11px; cursor:pointer;">
+    <div class="kel-row" data-kode="${k.kode}" data-s="display:flex; justify-content:space-between; align-items:center; padding:6px 8px; border-bottom:1px solid #f3f4f6; font-size:11px; cursor:pointer;">
       <div>
-        <strong>${k.nama}</strong> <span style="font-size:10px; color:#b91c1c;">› RW & TPS</span>
-        <div style="font-size:10px; color:#6b7280;">Kode: ${k.kode} · DPT ${k.dpt.toLocaleString("id-ID")}</div>
+        <strong>${k.nama}</strong> <span data-s="font-size:10px; color:#b91c1c;">› RW & TPS</span>
+        <div data-s="font-size:10px; color:#6b7280;">Kode: ${k.kode} · DPT ${k.dpt.toLocaleString("id-ID")}</div>
       </div>
-      <div style="text-align:right; font-weight:600; color:${mapView === "kampanye" ? (k.progres >= 70 ? "#0f766e" : "#b45309") : "#15803d"};">
+      <div data-s="text-align:right; font-weight:600; color:${mapView === "kampanye" ? (k.progres >= 70 ? "#0f766e" : "#b45309") : "#15803d"};">
         ${mapView === "kampanye" ? `${k.progres}%` : `${k.qcSuaraPct}%`}
       </div>
     </div>
@@ -546,10 +556,10 @@ function showDetail(p: DistrictProps) {
     </div>
     <div class="score-parts">${scoreParts(p).map((x) => `
       <div><span>${x.label} · <b>${Math.round(x.pct)}%</b></span><span class="muted">${Math.round((x.pct * x.weight) / 100)} dari ${x.weight} poin</span>
-      <i style="width:${x.pct}%; background:${tone(x.pct)}"></i></div>`).join("")}</div>
-    <div style="margin-top:10px;">
-      <div style="font-size:11px; font-weight:700; color:#374151; margin-bottom:4px;">Klik Kelurahan untuk lihat titik RW & TPS</div>
-      <div style="max-height:135px; overflow-y:auto; border:1px solid #e5e7eb; border-radius:6px; background:#fff;">${kelHtml}</div>
+      <i data-s="width:${x.pct}%; background:${tone(x.pct)}"></i></div>`).join("")}</div>
+    <div data-s="margin-top:10px;">
+      <div data-s="font-size:11px; font-weight:700; color:#374151; margin-bottom:4px;">Klik Kelurahan untuk lihat titik RW & TPS</div>
+      <div data-s="max-height:135px; overflow-y:auto; border:1px solid #e5e7eb; border-radius:6px; background:#fff;">${kelHtml}</div>
     </div>
   `;
   getEl("detail-content").querySelectorAll(".kel-row").forEach((el) => {
@@ -646,7 +656,7 @@ async function init() {
       return `
         <div class="district-item ${p.id === selectedId ? "active" : ""}" data-id="${p.id}">
           <div class="district-top">
-            <span><i class="dot" style="background:${getColorByLayer(p, currentLayer)}; margin-right:6px;"></i>${p.nama}</span>
+            <span><i class="dot" data-s="background:${getColorByLayer(p, currentLayer)}; margin-right:6px;"></i>${p.nama}</span>
             <span>${getMetricText(p, currentLayer)}</span>
           </div>
           <div class="district-meta"><span>${p.kodeWilayah} · Dapil ${p.dapil}</span><span>${p.canvasingPct}% RW</span></div>
