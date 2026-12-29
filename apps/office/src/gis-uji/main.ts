@@ -1,9 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- local trial page with untyped Leaflet from a script tag */
 import "leaflet/dist/leaflet.css";
 import dapilRaw from "./dapil.json";
+import {
+  CANVASSING_DISCLAIMER, CanvassingRuleError, allowedNext, canvassingLabel, summarize, transition,
+  type CanvassingEvent, type CanvassingStatus as CvStatus, type CanvassingUnit,
+} from "../gis-canvassing";
 
 type MapView = "kampanye" | "quickcount";
-type LayerMode = "keseluruhan" | "elektoral" | "kegiatan" | "saksi" | "logistik" | "canvasing" | "qc_suara" | "qc_tps";
+type LayerMode = "keseluruhan" | "kegiatan" | "saksi" | "logistik" | "canvasing" | "qc_suara" | "qc_tps";
 type CanvasingStatus = "belum" | "staf" | "siap_pimpinan" | "dikunjungi";
 
 interface RwPoint {
@@ -152,11 +156,9 @@ const enrichedFeatures = (rawData.features || []).map((f: any, idx: number) => {
   const apkCount = 6 + (h % 24);
   const aspirasiCount = 2 + (h % 15);
 
-  const pctElektoral = (realisasiSuara / Math.max(1, targetSuara)) * 100;
   const pctKantor = (agendaSelesai / Math.max(1, agendaTarget)) * 100;
   const pctSaksi = (saksiTerisi / Math.max(1, saksiTotal)) * 100;
   const pctApk = Math.min(100, (apkCount / 22) * 100);
-  const skorKeseluruhan = Math.round(pctElektoral * 0.30 + pctKantor * 0.25 + pctSaksi * 0.25 + pctApk * 0.20);
 
   const tpsMasuk = Math.min(saksiTotal, Math.round(saksiTotal * (0.55 + (h % 45) / 100)));
   const suaraSah = Math.round((tpsMasuk / Math.max(1, saksiTotal)) * dpt * 0.72);
@@ -202,6 +204,8 @@ const enrichedFeatures = (rawData.features || []).map((f: any, idx: number) => {
   });
 
   const canvasingPct = Math.round((doneRw / Math.max(1, totalRw)) * 100);
+  // Operational readiness only. Electoral measures are never mixed into this index.
+  const skorKeseluruhan = Math.round(pctKantor * 0.30 + pctSaksi * 0.25 + canvasingPct * 0.25 + pctApk * 0.20);
   const status: "kuat" | "rawan" | "kosong" = skorKeseluruhan >= 75 ? "kuat" : skorKeseluruhan >= 50 ? "rawan" : "kosong";
 
   return {
@@ -242,6 +246,71 @@ try {
   }
 } catch { /* unreadable trial data is ignored */ }
 
+// ---- Canvassing work management (trial: this device only, aggregate units, no personal data) ----
+const CANVASING_KEY = "ayn-gis-canvasing-kelola";
+interface CanvassingStore { overrides: Record<string, { status: CvStatus; households: number }>; log: CanvassingEvent[] }
+const cvStore: CanvassingStore = { overrides: {}, log: [] };
+const toUnit = (areaCode: string, r: RwPoint): CanvassingUnit => ({ areaCode, unit: r.rw, status: r.status, households: r.kkTerdata });
+const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const CV_ERRORS: Record<string, string> = {
+  same_status: "Status sudah sama.", skips_step: "Status hanya boleh maju atau mundur satu langkah.",
+  note_required_for_rollback: "Mundur status wajib disertai catatan.", note_too_long: "Catatan maksimal 120 karakter.",
+  households_invalid: "Jumlah KK harus bilangan bulat 0 sampai 100.000.", households_required: "Isi jumlah KK terdata (minimal 1).",
+  households_must_be_zero: "Jumlah KK harus 0.", invalid_timestamp: "Waktu tidak valid.",
+};
+function recomputeDistrict(p: DistrictProps) {
+  p.canvasingPct = summarize(p.kelurahan.flatMap((k) => k.rwList.map((r) => toUnit(k.kode, r)))).startedPct;
+  p.skorKeseluruhan = totalScore(p);
+  p.status = statusOf(p.skorKeseluruhan);
+}
+function saveCanvassing() {
+  try { localStorage.setItem(CANVASING_KEY, JSON.stringify(cvStore)); } catch { /* kept in memory only */ }
+}
+try {
+  const raw = JSON.parse(localStorage.getItem(CANVASING_KEY) ?? "null") as CanvassingStore | null;
+  if (raw && typeof raw === "object") {
+    cvStore.log = Array.isArray(raw.log) ? raw.log.slice(-200) : [];
+    for (const [key, ov] of Object.entries(raw.overrides ?? {})) {
+      const [kode, rw] = key.split("|");
+      for (const f of dapil.features) {
+        const kel = (f.properties as DistrictProps).kelurahan.find((k) => k.kode === kode);
+        const r = kel?.rwList.find((x) => x.rw === rw);
+        if (r && ["belum", "staf", "siap_pimpinan", "dikunjungi"].includes(ov.status)) {
+          r.status = ov.status as CanvasingStatus; r.kkTerdata = Number.isInteger(ov.households) ? ov.households : 0;
+          cvStore.overrides[key] = ov; recomputeDistrict(f.properties as DistrictProps);
+        }
+      }
+    }
+  }
+} catch { /* unreadable trial data is ignored */ }
+
+function changeRw(p: DistrictProps, kel: KelurahanItem, r: RwPoint, to: CvStatus) {
+  let households: number | undefined;
+  if (r.status === "belum") {
+    const answer = window.prompt("Jumlah KK terdata di " + r.rw + " (angka agregat saja; jangan isi nama atau kontak warga)", "");
+    if (answer === null) return;
+    households = Number(answer);
+  }
+  let note: string | undefined;
+  if (to === "belum" || canvassingLabelIndex(to) < canvassingLabelIndex(r.status)) {
+    const answer = window.prompt("Catatan alasan mundur status (wajib, maks 120 karakter; tanpa data pribadi)", "");
+    if (answer === null) return;
+    note = answer;
+  }
+  try {
+    const out = transition(toUnit(kel.kode, r), { to, at: new Date().toISOString(), ...(note ? { note } : {}), ...(households !== undefined ? { households } : {}) });
+    r.status = out.unit.status; r.kkTerdata = out.unit.households;
+    cvStore.overrides[kel.kode + "|" + r.rw] = { status: r.status, households: r.kkTerdata };
+    cvStore.log = [...cvStore.log, out.event].slice(-200);
+    recomputeDistrict(p); saveCanvassing();
+    window.dispatchEvent(new CustomEvent("gis-uji-refresh"));
+    showDetail(p);
+  } catch (e) {
+    window.alert(e instanceof CanvassingRuleError ? (CV_ERRORS[e.code] ?? e.code) : "Perubahan ditolak.");
+  }
+}
+const canvassingLabelIndex = (s: CvStatus) => ["belum", "staf", "siap_pimpinan", "dikunjungi"].indexOf(s);
+
 function pointPopup(pt: FieldPoint) {
   const box = document.createElement("div");
   const title = document.createElement("b");
@@ -269,11 +338,11 @@ async function loadLeaflet(): Promise<any> {
 const MERAH = "#dc2626", KUNING = "#eab308", HIJAU = "#16a34a";
 const tone = (pct: number) => pct >= 75 ? HIJAU : pct >= 50 ? KUNING : MERAH;
 const ratio = (have: number, goal: number) => Math.min(100, (have / Math.max(1, goal)) * 100);
-// Weights match the formula behind skorKeseluruhan.
+// Weights match the formula behind skorKeseluruhan (operational readiness; no electoral input).
 const scoreParts = (p: DistrictProps) => [
-  { label: "Capaian elektoral", pct: ratio(p.realisasiSuara, p.targetSuara), weight: 30 },
-  { label: "Agenda kantor", pct: ratio(p.agendaSelesai, p.agendaTarget), weight: 25 },
+  { label: "Agenda kantor", pct: ratio(p.agendaSelesai, p.agendaTarget), weight: 30 },
   { label: "Saksi TPS", pct: ratio(p.saksiTerisi, p.saksiTotal), weight: 25 },
+  { label: "Canvasing RW", pct: p.canvasingPct, weight: 25 },
   { label: "APK", pct: ratio(p.apkCount, 22), weight: 20 },
 ];
 const totalScore = (p: DistrictProps) => Math.round(scoreParts(p).reduce((sum, x) => sum + (x.pct * x.weight) / 100, 0));
@@ -282,7 +351,6 @@ const statusOf = (score: number): "kuat" | "rawan" | "kosong" => score >= 75 ? "
 function getColorByLayer(p: DistrictProps, layer: LayerMode): string {
   if (layer === "keseluruhan") return tone(p.skorKeseluruhan);
   if (layer === "canvasing") return tone(p.canvasingPct);
-  if (layer === "elektoral") return tone(ratio(p.realisasiSuara, p.targetSuara));
   if (layer === "kegiatan") return tone(ratio(p.agendaSelesai, p.agendaTarget));
   if (layer === "saksi") return tone(ratio(p.saksiTerisi, p.saksiTotal));
   if (layer === "logistik") return tone(ratio(p.apkCount, 22));
@@ -294,9 +362,8 @@ function getColorByLayer(p: DistrictProps, layer: LayerMode): string {
 }
 
 function getMetricText(p: DistrictProps, layer: LayerMode): string {
-  if (layer === "keseluruhan") return `${p.skorKeseluruhan}% total`;
+  if (layer === "keseluruhan") return `${p.skorKeseluruhan}% kesiapan`;
   if (layer === "canvasing") return `${p.canvasingPct}% RW`;
-  if (layer === "elektoral") return `${Math.round((p.realisasiSuara / Math.max(1, p.targetSuara)) * 100)}% target`;
   if (layer === "kegiatan") return `${p.agendaSelesai}/${p.agendaTarget} agenda`;
   if (layer === "saksi") return `${p.saksiTerisi}/${p.saksiTotal} saksi`;
   if (layer === "logistik") return `${p.apkCount} APK · ${p.aspirasiCount} isu`;
@@ -308,9 +375,8 @@ function renderLayerTabs() {
   const container = getEl("layer-tabs");
   if (mapView === "kampanye") {
     container.innerHTML = `
-      <button class="layer-btn full-width ${currentLayer === "keseluruhan" ? "active" : ""}" data-layer="keseluruhan">★ Progres Keseluruhan</button>
+      <button class="layer-btn full-width ${currentLayer === "keseluruhan" ? "active" : ""}" data-layer="keseluruhan">★ Indeks Kesiapan Operasional</button>
       <button class="layer-btn ${currentLayer === "canvasing" ? "active" : ""}" data-layer="canvasing">Canvasing RW/RT</button>
-      <button class="layer-btn ${currentLayer === "elektoral" ? "active" : ""}" data-layer="elektoral">Capaian Elektoral</button>
       <button class="layer-btn ${currentLayer === "kegiatan" ? "active" : ""}" data-layer="kegiatan">Progres Kantor</button>
       <button class="layer-btn ${currentLayer === "saksi" ? "active" : ""}" data-layer="saksi">Kesiapan Saksi</button>
       <button class="layer-btn full-width ${currentLayer === "logistik" ? "active" : ""}" data-layer="logistik">APK & Aspirasi</button>
@@ -328,7 +394,8 @@ function renderLegend(layer: LayerMode) {
   const names = layer === "qc_suara" ? ["Unggul (>+3%)", "Ketat (±3%)", "Tertinggal"]
     : ["Hijau ≥75%", "Kuning 50–74%", "Merah <50%"];
   el.innerHTML = [HIJAU, KUNING, MERAH].map((c, i) =>
-    `<span class="legend-item"><i class="dot" style="background:${c}"></i> ${names[i]!.replace(/</g, "&lt;")}</span>`).join("");
+    `<span class="legend-item"><i class="dot" style="background:${c}"></i> ${names[i]!.replace(/</g, "&lt;")}</span>`).join("")
+    + (layer === "canvasing" ? `<span class="legend-item muted">${CANVASSING_DISCLAIMER}</span>` : "");
 }
 
 function updateKPI() {
@@ -338,14 +405,14 @@ function updateKPI() {
 
   if (mapView === "kampanye") {
     const totalDpt = feats.reduce((s: number, f: any) => s + f.properties.dpt, 0);
-    const totalTarget = feats.reduce((s: number, f: any) => s + f.properties.targetSuara, 0);
+    const cv = summarize(feats.flatMap((f: any) => f.properties.kelurahan.flatMap((k: any) => k.rwList.map((r: RwPoint) => toUnit(k.kode, r)))));
     const avgSkor = Math.round(feats.reduce((s: number, f: any) => s + f.properties.skorKeseluruhan, 0) / Math.max(1, feats.length));
     const totalSaksi = feats.reduce((s: number, f: any) => s + f.properties.saksiTerisi, 0);
     const totalSaksiMax = feats.reduce((s: number, f: any) => s + f.properties.saksiTotal, 0);
     grid.innerHTML = `
       <div class="kpi-item"><span class="kpi-label">Total DPT</span><strong>${totalDpt.toLocaleString("id-ID")}</strong></div>
-      <div class="kpi-item"><span class="kpi-label">Progres Total</span><strong class="text-green">${avgSkor}%</strong></div>
-      <div class="kpi-item"><span class="kpi-label">Target Suara</span><strong>${totalTarget.toLocaleString("id-ID")}</strong></div>
+      <div class="kpi-item"><span class="kpi-label">Kesiapan Operasional</span><strong class="text-green">${avgSkor}%</strong></div>
+      <div class="kpi-item"><span class="kpi-label">Canvasing digarap</span><strong>${cv.startedPct}%</strong></div>
       <div class="kpi-item"><span class="kpi-label">Saksi Terisi</span><strong>${Math.round((totalSaksi / Math.max(1, totalSaksiMax)) * 100)}%</strong></div>
     `;
   } else {
@@ -393,12 +460,20 @@ function showDetail(p: DistrictProps) {
   if (selectedKelKode) {
     const kel = p.kelurahan.find((k) => k.kode === selectedKelKode);
     if (kel) {
-      const rwHtml = kel.rwList.map((r) => `
-        <div style="display:flex; justify-content:space-between; align-items:center; padding:5px 8px; border-bottom:1px solid #f3f4f6; font-size:11px;">
-          <div><i class="dot" style="background:${CANVASING_COLOR[r.status]}; margin-right:6px;"></i><strong>${r.rw}</strong> <span style="color:#6b7280; font-size:10px;">(${r.kkTerdata} KK)</span></div>
-          <span style="font-size:10px; font-weight:600; color:${CANVASING_COLOR[r.status]};">${CANVASING_LABEL[r.status]}</span>
-        </div>
-      `).join("");
+      const rwHtml = kel.rwList.map((r, i) => {
+        const nx = allowedNext(r.status);
+        return `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:5px 8px; border-bottom:1px solid #f3f4f6; font-size:11px;">
+          <div><i class="dot" style="background:${CANVASING_COLOR[r.status]}; margin-right:6px;"></i><strong>${esc(r.rw)}</strong> <span style="color:#6b7280; font-size:10px;">(${r.kkTerdata} KK)</span>
+            <div style="font-size:10px; font-weight:600; color:${CANVASING_COLOR[r.status]};">${canvassingLabel[r.status]}</div></div>
+          <div style="display:flex; gap:4px;">
+            ${nx.back ? `<button type="button" class="btn-secondary" data-rw="${i}" data-to="${nx.back}" title="Mundur: ${canvassingLabel[nx.back]}" style="padding:2px 6px; font-size:10px;">◀</button>` : ""}
+            ${nx.forward ? `<button type="button" class="btn-primary" data-rw="${i}" data-to="${nx.forward}" title="Maju: ${canvassingLabel[nx.forward]}" style="padding:2px 6px; font-size:10px;">▶ ${canvassingLabel[nx.forward]}</button>` : ""}
+          </div>
+        </div>`;
+      }).join("");
+      const history = cvStore.log.filter((e) => e.areaCode === kel.kode).slice(-5).reverse().map((e) =>
+        `<div style="font-size:10px; color:#4b5563; padding:2px 8px;">${esc(new Date(e.at).toLocaleString("id-ID"))} · ${esc(e.unit)}: ${canvassingLabel[e.from]} → ${canvassingLabel[e.to]}${e.note ? " · " + esc(e.note) : ""}</div>`).join("");
 
       const tpsList = buildTpsList(kel);
       const tpsHtml = tpsList.map((t) => `
@@ -414,12 +489,20 @@ function showDetail(p: DistrictProps) {
         <div class="muted">Kode: <strong>${kel.kode}</strong> · DPT ${kel.dpt.toLocaleString("id-ID")}</div>
         <div style="margin-top:8px;">
           <div style="font-size:11px; font-weight:700; color:#374151; margin-bottom:4px;">Progres Canvasing RW (lihat titik di peta)</div>
-          <div style="border:1px solid #e5e7eb; border-radius:6px; background:#fff; margin-bottom:8px;">${rwHtml}</div>
+          <div style="border:1px solid #e5e7eb; border-radius:6px; background:#fff; margin-bottom:4px;">${rwHtml}</div>
+          <div style="font-size:10px; color:#6b7280; margin-bottom:4px;">${CANVASSING_DISCLAIMER} Data contoh; tersimpan di perangkat ini saja.</div>
+          ${history ? `<div style="font-size:11px; font-weight:700; color:#374151; margin:4px 0 2px;">Riwayat perubahan (perangkat ini)</div><div style="border:1px solid #e5e7eb; border-radius:6px; background:#fff; margin-bottom:8px;">${history}</div>` : ""}
           <div style="font-size:11px; font-weight:700; color:#374151; margin-bottom:4px;">Daftar TPS (Sampel)</div>
           <div style="max-height:110px; overflow-y:auto; border:1px solid #e5e7eb; border-radius:6px; background:#fff;">${tpsHtml}</div>
         </div>
       `;
       getEl("btn-back-kel").addEventListener("click", () => { selectedKelKode = null; showDetail(p); });
+      getEl("detail-content").querySelectorAll<HTMLButtonElement>("button[data-rw]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const r = kel.rwList[Number(b.dataset.rw)];
+          if (r) changeRw(p, kel, r, b.dataset.to as CvStatus);
+        });
+      });
       card.classList.remove("hidden");
       return;
     }
@@ -441,7 +524,7 @@ function showDetail(p: DistrictProps) {
     <div class="detail-title">${p.nama}</div>
     <div class="muted">Kode: <strong>${p.kodeWilayah}</strong> · Dapil ${p.dapil} · Korcam: ${p.korcam}</div>
     <div class="detail-grid">
-      <div class="detail-box">Progres Total<strong>${p.skorKeseluruhan}%</strong></div>
+      <div class="detail-box">Kesiapan Operasional<strong>${p.skorKeseluruhan}%</strong></div>
       <div class="detail-box">Canvasing RW<strong>${p.canvasingPct}%</strong></div>
       <div class="detail-box">Saksi TPS<strong>${p.saksiTerisi}/${p.saksiTotal}</strong></div>
       <div class="detail-box">APK / Aspirasi<strong>${p.apkCount} / ${p.aspirasiCount}</strong></div>
@@ -580,7 +663,7 @@ async function init() {
       btn.classList.add("active");
       mapView = btn.getAttribute("data-map") as MapView;
       currentLayer = mapView === "kampanye" ? "keseluruhan" : "qc_suara";
-      getEl("mode-badge").textContent = mapView === "kampanye" ? "Peta 1 · Pra-Pemilihan" : "Peta 2 · Hari H Quick Count";
+      getEl("mode-badge").textContent = mapView === "kampanye" ? "Peta 1 · Pra-Pemilihan" : "Peta 2 · Quick Count (SIMULASI)";
       getEl("btn-add-point").style.display = mapView === "kampanye" ? "inline-block" : "none";
       renderLayerTabs(); bindLayerEvents(); renderLegend(currentLayer); updateKPI();
       if (selectedId) {
@@ -633,6 +716,8 @@ async function init() {
     getEl<HTMLInputElement>("input-judul").value = "";
     toggleModal(false); updateKPI(); showDetail(feat.properties); renderMap(); renderList();
   });
+
+  window.addEventListener("gis-uji-refresh", () => { updateKPI(); renderMap(); renderList(); });
 
   renderLayerTabs(); bindLayerEvents(); renderLegend(currentLayer); updateKPI(); renderMap(); renderList();
   if (geoLayer) map.fitBounds(geoLayer.getBounds(), { padding: [20, 20] });

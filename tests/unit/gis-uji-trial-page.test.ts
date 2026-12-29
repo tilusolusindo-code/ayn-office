@@ -21,6 +21,17 @@ describe('QC-0 trial page (gis-uji)', () => {
     expect(html).toContain('SIMULASI')
     expect(html).toContain('bukan hasil resmi KPU')
   })
+  it('keeps electoral measures out of the campaign-period index', () => {
+    expect(main).not.toContain('Capaian Elektoral')
+    expect(main).not.toMatch(/pctElektoral/)
+    expect(main).toContain('Operational readiness only')
+  })
+  it('manages canvassing through the shared rules module and shows the disclaimer', () => {
+    expect(main).toContain('from "../gis-canvassing"')
+    expect(main).toContain('transition(')
+    expect(main).toContain('CANVASSING_DISCLAIMER')
+    expect(main).toContain('esc(e.note)')
+  })
   it('does not talk to any server', () => {
     expect(main).not.toMatch(/\bfetch\(/)
     expect(main).not.toMatch(/XMLHttpRequest|sendBeacon|WebSocket/)

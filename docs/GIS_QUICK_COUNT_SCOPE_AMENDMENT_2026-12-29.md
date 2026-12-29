@@ -64,6 +64,9 @@ Data pemilih individu, jejak canvasing per orang, data pribadi di kolom keluhan,
 
 ## 7. Halaman contoh QC-0
 
+Manajemen kerja canvasing (aturan, analisis, gerbang CV-0..CV-5) ada di `GIS_CANVASSING_MANAGEMENT_DESIGN_2026-12-29.md`.
+
+
 `apps/office/gis-uji.html` berasal dari paket `ayn-gis-kampanye_1.zip` buatan pemilik. Perubahan dari paket asli:
 
 - Leaflet 1.9.4 dibundel lewat npm; tidak ada skrip atau CSS dari `unpkg.com` (CSP `script-src 'self'` tidak dilonggarkan).
@@ -71,6 +74,7 @@ Data pemilih individu, jejak canvasing per orang, data pribadi di kolom keluhan,
 - Leaflet adalah pengecualian **hanya untuk halaman contoh**. `GIS_MAP_STACK_DECISION.md` menetapkan MapLibre; implementasi QC-1 dan seterusnya memakai MapLibre.
 - `dapil.json` tidak punya sumber, tahun, atau lisensi; pemetaannya ke Dapil KPU belum diverifikasi. Ia hanya contoh dan tidak masuk registry V3.
 - Semua angka (DPT, suara, saksi) dihasilkan kode dan berlabel "DATA CONTOH".
+- Indeks "kesiapan operasional" kini memakai agenda, saksi, canvasing, dan APK saja; komponen suara elektoral dikeluarkan, dan tab "Capaian Elektoral" dihapus dari mode kampanye agar ukuran tidak tercampur.
 - Titik lapangan disimpan di `localStorage` perangkat; jangan memasukkan nama atau nomor telepon warga.
 
 Pencabutan: rollback ke versi Worker sebelumnya atau revert commit halaman. Tidak ada perubahan database, registry, secret, atau produksi.
