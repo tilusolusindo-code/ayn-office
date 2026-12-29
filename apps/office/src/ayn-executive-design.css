@@ -271,9 +271,9 @@
 .native-workspace .workspace-content :is(.agenda-panel,.slice-page) > .desk-page-header {
   margin-block-end:18px;
 }
-.native-workspace .workspace-content :is(.agenda-panel,.slice-page) .agenda-toolbar,
 .native-workspace .workspace-content :is(.agenda-panel,.slice-page) .slice-actions,
-.native-workspace .workspace-content :is(.agenda-panel,.slice-page) .native-ops-toolbar {
+.native-workspace .workspace-content :is(.agenda-panel,.slice-page) .native-ops-toolbar,
+.native-workspace .workspace-content .calendar-native .calendar-identity {
   gap:9px;
   padding-block:10px;
   border-bottom:1px solid var(--desk-line);
@@ -281,6 +281,9 @@
 .native-workspace .workspace-content :is(.agenda-panel,.slice-page) .agenda-editor,
 .native-workspace .workspace-content :is(.agenda-panel,.slice-page) .agenda-briefing,
 .native-workspace .workspace-content :is(.agenda-panel,.slice-page) .agenda-item,
+.native-workspace .workspace-content :is(.agenda-panel,.slice-page) .queue-notice,
+.native-workspace .workspace-content :is(.agenda-panel,.slice-page) .queue-record,
+.native-workspace .workspace-content :is(.agenda-panel,.slice-page) .approval-detail,
 .native-workspace .workspace-content :is(.agenda-panel,.slice-page) .ops-approval,
 .native-workspace .workspace-content :is(.agenda-panel,.slice-page) .ops-report,
 .native-workspace .workspace-content :is(.agenda-panel,.slice-page) .ops-recon {
@@ -294,18 +297,9 @@
   letter-spacing:-.025em;
   font-weight:720;
 }
-.native-workspace .workspace-content :is(.executive-focus,.executive-schedule,.executive-section,.executive-analytics-chart,.executive-analytics-kpis) {
+.native-workspace .workspace-content :is(.executive-focus,.executive-schedule,.executive-section,.calendar-native,.agenda-briefing) {
   border-color:var(--desk-line);
   border-radius:14px;
-}
-.native-workspace .workspace-content .executive-analytics-kpis {
-  gap:10px;
-}
-.native-workspace .workspace-content .executive-analytics-kpis > * {
-  border:1px solid var(--desk-line);
-  border-radius:12px;
-  background:var(--desk-surface);
-  padding:12px;
 }
 .native-workspace .workspace-content :is(.premium-settings,.premium-settings-group,.premium-inbox-list,.desk-settings-hub) {
   min-width:0;
