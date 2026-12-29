@@ -6,7 +6,7 @@ Base: `integration/ayn-office-independent-20261220`
 
 ## Objective
 
-Make the GIS capabilities already defined by G01–G09 available for controlled Jakarta staging UAT without changing the AYN blueprint. Quick Count is explicitly out of scope.
+Make the GIS capabilities already defined by G01–G09 available for controlled Jakarta staging UAT without changing the AYN blueprint. Quick Count was out of scope here; per PO decision 29 Dec 2026 it is now governed by `GIS_QUICK_COUNT_SCOPE_AMENDMENT_2026-12-29.md` (gated QC-0..QC-5, synthetic data only in staging).
 
 ## Verified starting point
 

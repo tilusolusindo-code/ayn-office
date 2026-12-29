@@ -1,4 +1,6 @@
 import './desk-operations.css'
+import GisGeometryViewer from './gis-geometry-viewer'
+import GisRegistryBrowser from './gis-registry-browser'
 import { agendaPage,agendaPath,poraEventsPage,poraPath,poraRegions } from '@ayn/contracts'
 import { useId,useState } from 'react'
 import {catalogGisPath,catalogGisResponse} from '../../../packages/contracts/src/catalog-gis'
@@ -13,6 +15,7 @@ import PoraMap from './pora-map'
 import GisBoundaryReplay from './gis-boundary-replay'
 import GisScreenedAggregates from './gis-screened-aggregates'
 import GisReplayHistory from './gis-replay-history'
+import GisElectoralWorkspace from './gis-electoral-workspace'
 import {versionedGisPath} from '../../../packages/contracts/src/versioned-gis-fixture'
 import './gis-polish.css'
 
@@ -34,6 +37,10 @@ export default function GisPanel({ mandates }: { mandates: AccessMandate[] }) {
     </label>}
     {selected ? <GisEvents key={selected.id} mandate={selected.id} workspace={selected.workspaceId} agendaAllowed={agendaAllowed}/> :
       <p className="gis-state">Tidak ada mandat yang dapat membuka peta wilayah.</p>}
+    <GisElectoralWorkspace />
+    {selected&&selected.role==='owner'&&!selected.eventId&&!selected.divisionId
+      ? <GisRegistryBrowser key={`registry:${selected.id}`} workspace={selected.workspaceId} mandate={selected.id}/>
+      : selected&&<GisGeometryViewer key={`geometry:${selected.id}`} workspace={selected.workspaceId} mandate={selected.id}/ >}
   </div>
 }
 

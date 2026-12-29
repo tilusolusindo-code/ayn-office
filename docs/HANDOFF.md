@@ -1,3 +1,14 @@
+## 2026-12-28 — GIS Jakarta staging: registry, sumber data, dan gerbang Preview
+
+- **Kode branch / PR:** PR #75 tetap Draft, base `integration/ayn-office-independent-20261220`, branch `feat/gis-national-electoral-analysis-20261228`. Basemap OSM MapLibre, perbaikan CSP, source gate RT, kandidat kelurahan/kecamatan opt-in, dan tes metadata sumber ada di branch ini. RT tidak dapat diaktifkan dari UI; layer kecamatan/kelurahan tidak tampil otomatis.
+- **CI terakhir yang diperiksa:** run `52319849244` untuk commit `1aed5ab49b79a40b71122a959524abcef489b930`. Chromium desktop/mobile, PostgreSQL clean-install dan non-superuser sudah sukses; job contract/full Vitest masih berjalan saat catatan dibuat. Jangan menyebut run ini 4/4 sampai status selesai.
+- **Koreksi status migrasi Supabase:** pemeriksaan read-only pada project AYN Office `nscbitmsewmixfcojaka` menemukan ledger `ayn_0060_gis_registry_v3_registry` sampai `ayn_0063_gis_registry_v3_security_owners` sudah tercatat. Tujuh tabel Registry (`gis_datasets`, `gis_dataset_versions`, `gis_dataset_version_evidence`, `gis_dataset_decisions`, `gis_mandate_dataset_scope_events`, `gis_dataset_geometry_payloads`, `gis_geometry_access_audit`) sudah ada, RLS aktif, dan masing-masing masih 0 baris. Jadi migrasi Registry V3 sudah masuk staging; geometri/dataset resmi belum diimpor.
+- **Storage:** project `ayn-office-private-storage` (`pasjuepbrdpyoyzxjhtv`) sehat, memiliki bucket `ayn-office-private` privat dan 0 objek. Project app `ayn-office` (`nscbitmsewmixfcojaka`) juga memiliki bucket privat yang sama dengan 4 objek. Konfigurasi Worker saat ini masih memakai `SUPABASE_PROJECT_REF=nscbitmsewmixfcojaka`; project Storage baru belum dipakai oleh Worker. Jangan mengganti project/secret sampai objek, metadata, izin, dan rollback cutover direkonsiliasi.
+- **Status sumber Jakarta:** metadata kecamatan dan kelurahan menyebut `isDataArchived=false`, tetapi tanggal edit terakhir masing-masing 12 Sep 2024 dan 1 Nov 2024; field deskripsi/copyright kosong sehingga hak penggunaan belum terbukti. Status keduanya tetap `metadata_only`. Metadata RT menyebut `isDataArchived=true`; timestamp edit layanan 20 Des 2026 bukan bukti edisi data. Status RT tetap `rights_review`.
+- **Cloudflare Builds:** konfigurasi Worker terhubung ke GitHub tetapi auto-build nonaktif, Preview belum dibuat, dan production branch saat ini menunjuk branch fitur GIS. Konfigurasinya masih memakai root `/`, `pnpm run build`, serta perintah Wrangler, sedangkan repo ini menggunakan `cloudflare.config.ts`, package `cf`, target build `AYN_OFFICE_TARGET=postgres-staging`, dan variabel `AYN_STAGING_*`. Jangan membuat Preview sebelum perintah/target build diperbaiki, Access melindungi hostname Preview, dan sumber data backend diisolasi atau dibatasi read-only.
+- **Belum selesai:** live browser test di Worker staging; konfigurasi Preview yang benar dan terlindungi; read-model/list endpoint serta selector dataset/versi (viewer masih meminta UUID manual); impor dan validasi artefak geometri; bukti izin/atribusi; UAT Android/iPhone sesudah kandidat benar-benar terpasang.
+- **Batas perubahan:** tidak ada deployment Worker staging dari branch ini, tidak ada perubahan production, tidak ada migrasi setelah 0063, dan tidak ada pemindahan Storage.
+
 # Development Handoff
 
 ## Bukti foto pemilik: UX password dan Tugas kosong · 24 Desember 2026, 10.19–10.21 WIB
@@ -1508,3 +1519,20 @@ Preview ini tidak menganggap pekerjaan lokal tersebut sudah terintegrasi.
 - Tahap 2: alat ekspor luar-situs dan verifikasi ekspor ditambahkan (`export-passive-storage.mjs`) dengan tes; paket latihan untuk pemilik dikirim. Menunggu hasil pemilik. 61,5/85, production NO-GO.
 - 2026-12-26 10.45: latihan operator di Windows tidak mengeluarkan output: pemeriksaan "dijalankan langsung" memakai `file://${argv[1]}` yang gagal untuk jalur `C:\...`. Diperbaiki dengan `pathToFileURL` pada `reconcile-passive-storage.mjs` dan `export-passive-storage.mjs`; tes Node 33/33 dan eslint lulus di Linux. Verifikasi di Windows menunggu pemilik menjalankan ulang. Tes unit tidak menangkap bug ini karena hanya jalan di Linux.
 - 2026-12-26 10.50: skrip berjalan di Windows. Percobaan pertama: `reconcile` gagal "Storage list failed", `export` melaporkan 2 `missing` padahal objek ada (dilihat via SQL). Penyebab dugaan: kunci tidak berlaku untuk proyek ini (kunci dari proyek lain atau yang salah); alat menyamakan HTTP 400 dengan "hilang". Alat diperbaiki agar menampilkan kode HTTP dan hanya menganggap hilang bila 404 atau isi 400 menyebut not found/NoSuchKey.
+
+## 2026-12-29 — QC-0: amandemen Quick Count, halaman contoh, manajemen canvasing (CV-0)
+
+- **Branch:** `feat/gis-quick-count-trial-20261229`, dasar `3ddf16e` (head PR #75 + perbaikan tes). PR #73 ditutup pemilik pada 28 Des 21.15 WIB; PR #75 adalah jalur aktif. Belum ada PR untuk branch ini.
+- **Keputusan PO (29 Des 06.29 WIB):** GIS melayani masa kampanye dan Quick Count. Lingkup, gerbang QC-0..QC-5, embargo server-side, dan aturan waktu hukum: `docs/GIS_QUICK_COUNT_SCOPE_AMENDMENT_2026-12-29.md`. Teks putusan MK dan Pasal 449 belum dibaca dari sumber primer.
+- **Canvasing:** `docs/GIS_CANVASSING_MANAGEMENT_DESIGN_2026-12-29.md` dan aturan murni `apps/office/src/gis-canvassing.ts` (11 tes). Unit agregat per RW, tanpa data pribadi. Tidak ada migrasi, rute, atau flag.
+- **Halaman contoh:** `apps/office/gis-uji/index.html`, dibangun mandiri dengan `vite.gis-uji.config.ts` (`pnpm exec vite build -c vite.gis-uji.config.ts` dari `apps/office`, keluaran `dist/gis-uji`). Salin isi `dist/gis-uji` ke folder aset paket upload agar tayang di `/gis-uji/index.html`; tanpa menyalin, halaman tidak ada. Leaflet dibundel dari npm; tidak ada skrip luar. Data sintetis; `dapil.json` tanpa sumber.
+- **Perbaikan:** indeks "kesiapan operasional" tidak lagi mencampur suara elektoral; tab "Capaian Elektoral" dihapus dari mode kampanye.
+- **Bukti:** typecheck, lint, vitest penuh, dan uji Chromium manual (ubah status RW, tolak lompatan, mundur wajib catatan, bertahan setelah muat ulang).
+- **Belum:** deploy kandidat PR #75 ke staging; paket upload baru; persetujuan PO untuk CV-1/CV-2; verifikasi primer hukum Quick Count sebelum QC-5.
+
+## 2026-12-29 — CV-1/CV-2 usulan canvasing (belum diterapkan)
+
+- Kontrak Zod `packages/contracts/src/gis-canvassing.ts` + tes kontrak.
+- Usulan SQL `database/postgres/proposals/campaign_canvassing_v1_PROPOSAL.sql` dan rollback (tidak bernomor, tidak ada runner yang memuat).
+- Bukti: `tests/postgres/campaign-canvassing-proposal-run.sh` pada PostgreSQL 17.12 sementara, eksekutor non-superuser, 32 pemeriksaan lulus; rollback menolak saat ada event.
+- Tidak ada yang diterapkan ke Supabase/Cloudflare/produksi. Skor 61,5/85 dan production NO-GO tidak berubah.

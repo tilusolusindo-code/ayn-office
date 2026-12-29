@@ -225,7 +225,7 @@ it('rolls back replacement, audit and marker when mandate revoke raises an error
     )).rejects.toThrow('synthetic revoke failure')
     await pg.exec('RESET ROLE')
     expect((await pg.query("SELECT count(*)::int AS n FROM ayn_office.mandates WHERE id='replacement'")).rows[0]).toEqual({n:0})
-    expect((await pg.query("SELECT revoked_at FROM ayn_office.mandates WHERE id='solo'")).rows[0]?.revoked_at).toBeNull()
+    expect((await pg.query<{revoked_at:number|null}>("SELECT revoked_at FROM ayn_office.mandates WHERE id='solo'")).rows[0]?.revoked_at).toBeNull()
     expect((await pg.query("SELECT count(*)::int AS n FROM ayn_office.access_audit WHERE action='mandate.role_changed'")).rows[0]).toEqual({n:0})
     expect((await pg.query("SELECT count(*)::int AS n FROM ayn_office.mandate_role_change_context")).rows[0]).toEqual({n:0})
   } finally { await pg.close() }

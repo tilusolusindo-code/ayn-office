@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AYN Office — Peta Kampanye & Quick Count</title>
+  <link rel="stylesheet" href="/src/gis-uji/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <header class="sidebar-header">
+        <div>
+          <span class="badge" id="mode-badge">Peta 1 · Pra-Pemilihan</span>
+          <h1>AYN Office GIS</h1>
+        </div>
+        <button id="btn-add-point" class="btn-primary">+ Input Titik</button>
+      </header>
+
+      <!-- Switcher 2 Peta -->
+      <div class="map-switcher">
+        <button class="switch-btn active" data-map="kampanye">1. Masa Kampanye</button>
+        <button class="switch-btn" data-map="quickcount">2. Quick Count</button>
+      </div>
+
+      <!-- KPI Dinamis (Collapsible) -->
+      <section class="panel-card">
+        <div class="collapse-header" data-target="body-kpi">
+          <span class="section-title" data-s="margin:0;">Ringkasan KPI</span>
+          <span class="collapse-icon">▾</span>
+        </div>
+        <div id="body-kpi" class="collapse-body">
+          <div class="kpi-grid" id="kpi-grid" data-s="margin-top:8px;"></div>
+        </div>
+      </section>
+
+      <!-- Mode Layer Dinamis (Collapsible) -->
+      <section class="panel-card">
+        <div class="collapse-header" data-target="body-layer">
+          <span class="section-title" data-s="margin:0;">Mode Tampilan Peta</span>
+          <span class="collapse-icon">▾</span>
+        </div>
+        <div id="body-layer" class="collapse-body" data-s="margin-top:8px;">
+          <div class="layer-tabs" id="layer-tabs"></div>
+          <div class="legend" id="map-legend"></div>
+        </div>
+      </section>
+
+      <!-- Filter (Collapsible) -->
+      <section class="panel-card">
+        <div class="collapse-header" data-target="body-filter">
+          <span class="section-title" data-s="margin:0;">Filter Wilayah</span>
+          <span class="collapse-icon">▾</span>
+        </div>
+        <div id="body-filter" class="collapse-body" data-s="margin-top:8px;">
+          <div class="filter-row">
+            <input type="text" id="search-input" placeholder="Cari kecamatan / kode..." />
+            <select id="dapil-filter"><option value="all">Semua Dapil</option></select>
+            <select id="status-filter">
+              <option value="all">Semua Status</option>
+              <option value="kuat">Kuat / Unggul</option>
+              <option value="rawan">Rawan / Ketat</option>
+              <option value="kosong">Kosong / Tertinggal</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- Daftar Wilayah -->
+      <section class="panel-card list-container">
+        <div class="list-header">
+          <span class="section-title">Daftar Kecamatan</span>
+          <span id="list-count" class="muted">0 wilayah</span>
+        </div>
+        <div class="district-list" id="district-list"></div>
+      </section>
+    </aside>
+
+    <main class="map-area">
+      <div id="map"></div>
+      <div class="demo-note">DATA CONTOH · SIMULASI · angka dan nama bukan data asli · quick count di sini estimasi simulasi, bukan hasil resmi KPU</div>
+      <div id="detail-card" class="detail-card hidden">
+        <button id="btn-close-detail" class="close-btn">&times;</button>
+        <div id="detail-content"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal Input Cepat -->
+  <div id="modal-input" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Input Cepat Titik Lapangan</h2>
+        <button id="btn-close-modal" class="close-btn">&times;</button>
+      </div>
+      <form id="form-point">
+        <label>Kecamatan <select id="input-kecamatan" required></select></label>
+        <label>
+          Jenis Laporan
+          <select id="input-jenis" required>
+            <option value="kegiatan">Kegiatan Kantor / Agenda</option>
+            <option value="apk">Pemasangan APK (Baliho/Spanduk)</option>
+            <option value="aspirasi">Aspirasi / Keluhan Warga</option>
+          </select>
+        </label>
+        <label>Keterangan <input type="text" id="input-judul" placeholder="Contoh: Rapat warga RW 05" required /></label>
+        <div class="modal-actions">
+          <button type="button" id="btn-cancel-modal" class="btn-secondary">Batal</button>
+          <button type="submit" class="btn-primary">Simpan ke Peta</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="/src/gis-uji/main.ts"></script>
+</body>
+</html>
