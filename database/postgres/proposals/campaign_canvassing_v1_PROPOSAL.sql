@@ -1,7 +1,7 @@
 -- PROPOSAL ONLY (CV-2). NOT numbered, NOT applied to any database, NOT picked up by any runner.
 -- Canvassing work management: aggregate activity per area unit, append-only events.
 -- Requires 0038 (campaign register). No person, address, contact, voter or support data.
--- Pending PO decisions: role matrix, four-eyes rule, dedicated NOLOGIN owner role (see design doc §6).
+-- Pending PO decisions: recording role matrix, four-eyes rule, dedicated NOLOGIN owner role (see design doc §6).
 -- Rollback: database/postgres/proposals/campaign_canvassing_v1_ROLLBACK_PROPOSAL.sql
 BEGIN;
 SET LOCAL search_path=ayn_office,pg_catalog;
@@ -129,8 +129,9 @@ BEGIN
     IF new_households<1 THEN RETURN QUERY SELECT 'invalid_request'::text,NULL::integer; RETURN; END IF;
   END IF;
 
-  -- PROPOSED role rules (PO to decide): visit confirmation is owner only; leadership steps need a second person.
-  IF next_status='dikunjungi' AND forward AND actor_role<>'owner' THEN
+  -- PO 2026-12-29: visit confirmation by a leader or accompanying staff (mapped to owner/assistant until per-person
+  -- designation exists); leadership steps need a second person.
+  IF next_status='dikunjungi' AND forward AND actor_role NOT IN ('owner','assistant') THEN
     RETURN QUERY SELECT 'forbidden'::text,NULL::integer; RETURN;
   END IF;
   IF forward AND next_status IN ('siap_pimpinan','dikunjungi') AND latest.actor_subject IS NOT NULL

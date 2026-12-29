@@ -47,7 +47,7 @@ SELECT t.go('skip step belum->siap','l1','31.71.01','RW 04',3,'siap_pimpinan',10
 SELECT t.go('households 0 leaving belum','l1','31.71.01','RW 05',4,'staf',0,NULL,0,'invalid_request:-');
 SELECT t.go('four-eyes: same subject cannot advance','l1','31.71.01','RW 03',5,'siap_pimpinan',NULL,NULL,1,'forbidden:-');
 SELECT t.go('other actor advances to siap','own','31.71.01','RW 03',6,'siap_pimpinan',NULL,NULL,1,'recorded:2');
-SELECT t.go('assistant cannot mark dikunjungi','ast','31.71.01','RW 03',7,'dikunjungi',NULL,NULL,2,'forbidden:-');
+SELECT t.go('event lead cannot mark dikunjungi','l1','31.71.01','RW 03',7,'dikunjungi',NULL,NULL,2,'forbidden:-');
 SELECT t.go('owner who made last step cannot mark dikunjungi (four-eyes)','own','31.71.01','RW 03',8,'dikunjungi',NULL,NULL,2,'forbidden:-');
 SELECT t.go('rollback needs note','own','31.71.01','RW 03',9,'staf',NULL,NULL,2,'invalid_request:-');
 SELECT t.go('rollback with note','own','31.71.01','RW 03',10,'staf',NULL,'salah input',2,'recorded:3');
@@ -60,12 +60,15 @@ SELECT t.go('unknown campaign workspace','own','31.71.02','RW 01',16,'staf',5,NU
 SELECT t.go('owner creates second unit','own','31.71.02','RW 01',17,'staf',12,NULL,0,'recorded:1');
 SELECT t.go('assistant advances other subject','ast','31.71.02','RW 01',18,'siap_pimpinan',NULL,NULL,1,'recorded:2');
 SELECT t.go('owner marks dikunjungi (different subject)','own','31.71.02','RW 01',19,'dikunjungi',NULL,NULL,2,'recorded:3');
+SELECT t.go('third unit: assistant records','ast','31.71.02','RW 02',20,'staf',8,NULL,0,'recorded:1');
+SELECT t.go('third unit: owner reviews','own','31.71.02','RW 02',21,'siap_pimpinan',NULL,NULL,1,'recorded:2');
+SELECT t.go('assistant marks dikunjungi (different subject)','ast','31.71.02','RW 02',22,'dikunjungi',NULL,NULL,2,'recorded:3');
 \o
 -- read side
 DO $$ DECLARE n int; BEGIN
   PERFORM set_config('ayn.subject','lead1',false); PERFORM set_config('ayn.session_token',repeat('3',64),false); PERFORM set_config('ayn.mandate','m-l1',false);
-  SELECT count(*) INTO n FROM ayn_office.campaign_canvassing_events; INSERT INTO t.out(label,got,want) VALUES('lead sees own campaign events',n::text,'6');
-  SELECT count(*) INTO n FROM ayn_office.campaign_canvassing_current; INSERT INTO t.out(label,got,want) VALUES('current view has 2 units',n::text,'2');
+  SELECT count(*) INTO n FROM ayn_office.campaign_canvassing_events; INSERT INTO t.out(label,got,want) VALUES('lead sees own campaign events',n::text,'9');
+  SELECT count(*) INTO n FROM ayn_office.campaign_canvassing_current; INSERT INTO t.out(label,got,want) VALUES('current view has 3 units',n::text,'3');
   PERFORM set_config('ayn.subject','lead2',false); PERFORM set_config('ayn.session_token',repeat('4',64),false); PERFORM set_config('ayn.mandate','m-l2',false);
   SELECT count(*) INTO n FROM ayn_office.campaign_canvassing_events; INSERT INTO t.out(label,got,want) VALUES('other event lead sees 0',n::text,'0');
   PERFORM set_config('ayn.subject','own2',false); PERFORM set_config('ayn.session_token',repeat('5',64),false); PERFORM set_config('ayn.mandate','m-own2',false);
