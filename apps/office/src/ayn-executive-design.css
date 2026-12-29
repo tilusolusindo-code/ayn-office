@@ -264,3 +264,108 @@
   .native-workspace .executive-bottom a,
   .native-workspace .workspace-content .office-module { transition:none; }
 }
+
+
+/* Nine-area finishing pass: module-specific hierarchy, not palette-only changes. */
+.native-workspace .workspace-content :is(.agenda-panel,.slice-page) > .agenda-heading,
+.native-workspace .workspace-content :is(.agenda-panel,.slice-page) > .desk-page-header {
+  margin-block-end:18px;
+}
+.native-workspace .workspace-content :is(.agenda-panel,.slice-page) .agenda-toolbar,
+.native-workspace .workspace-content :is(.agenda-panel,.slice-page) .slice-actions,
+.native-workspace .workspace-content :is(.agenda-panel,.slice-page) .native-ops-toolbar {
+  gap:9px;
+  padding-block:10px;
+  border-bottom:1px solid var(--desk-line);
+}
+.native-workspace .workspace-content :is(.agenda-panel,.slice-page) .agenda-editor,
+.native-workspace .workspace-content :is(.agenda-panel,.slice-page) .agenda-briefing,
+.native-workspace .workspace-content :is(.agenda-panel,.slice-page) .agenda-item,
+.native-workspace .workspace-content :is(.agenda-panel,.slice-page) .ops-approval,
+.native-workspace .workspace-content :is(.agenda-panel,.slice-page) .ops-report,
+.native-workspace .workspace-content :is(.agenda-panel,.slice-page) .ops-recon {
+  border-color:var(--desk-line);
+  border-radius:12px;
+}
+.native-workspace .workspace-content :is(.pora-stream,.ops-committee,.ops-recon,.ops-report,.native-ops) {
+  min-width:0;
+}
+.native-workspace .workspace-content :is(.pora-stream,.ops-committee,.ops-recon,.ops-report) :is(h2,h3) {
+  letter-spacing:-.025em;
+  font-weight:720;
+}
+.native-workspace .workspace-content :is(.executive-focus,.executive-schedule,.executive-section,.executive-analytics-chart,.executive-analytics-kpis) {
+  border-color:var(--desk-line);
+  border-radius:14px;
+}
+.native-workspace .workspace-content .executive-analytics-kpis {
+  gap:10px;
+}
+.native-workspace .workspace-content .executive-analytics-kpis > * {
+  border:1px solid var(--desk-line);
+  border-radius:12px;
+  background:var(--desk-surface);
+  padding:12px;
+}
+.native-workspace .workspace-content :is(.premium-settings,.premium-settings-group,.premium-inbox-list,.desk-settings-hub) {
+  min-width:0;
+}
+.native-workspace .workspace-content :is(.premium-setting-record,.premium-setting-row,.desk-settings-record,.desk-inbox-row) {
+  border-color:var(--desk-line);
+  border-radius:11px;
+}
+.native-workspace .workspace-content .files-page {
+  border-radius:var(--desk-radius);
+}
+.native-workspace .workspace-content .files-rows {
+  border-color:var(--desk-line);
+}
+.native-workspace .workspace-content .files-page button.files-row {
+  border-radius:9px;
+  padding-inline:8px;
+}
+.native-workspace .workspace-content .files-page button.files-row:hover {
+  background:var(--desk-subtle);
+}
+.native-workspace .workspace-content :is(.desk-document-layout,.files-reader,.files-list-pane) {
+  border-color:var(--desk-line);
+  border-radius:12px;
+}
+.native-workspace .workspace-content :is(.mandate-panel,.mandate-list,.mandate-view,.ops-worklist,.desk-worklist) {
+  border-color:var(--desk-line);
+}
+.native-workspace .workspace-content :is(.workspace-detail,.workspace-sheet) {
+  color:var(--desk-ink);
+  box-shadow:0 16px 48px -34px #0009;
+}
+.native-workspace .workspace-content :is(.task-inbox,.slice-timeline,.executive-focus,.executive-schedule) {
+  background:var(--desk-surface);
+  border:1px solid var(--desk-line);
+}
+.native-workspace .workspace-content :is(.task-group,.task-record,.timeline-record) {
+  min-width:0;
+}
+.native-workspace .workspace-content :is(.desk-admin-toolbar,.desk-admin-actions,.desk-admin-mandates) {
+  gap:10px;
+}
+.native-workspace .workspace-content :is(.desk-admin-row,.mandate-row) {
+  background:var(--desk-surface);
+}
+.native-workspace .workspace-content .gis-native-map .gis-location-tray {
+  border-color:var(--desk-line);
+  border-radius:0 0 14px 14px;
+}
+.native-workspace .workspace-content .gis-native-map .gis-map-viewport {
+  border-radius:14px 14px 0 0;
+}
+@media(max-width:739px) {
+  .native-workspace .workspace-content :is(.executive-analytics-kpis,.executive-focus > div) {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .native-workspace .workspace-content .files-page button.files-row {
+    grid-template-columns:32px minmax(0,1fr) auto;
+  }
+  .native-workspace .workspace-content .files-page button.files-row > .files-glyph:last-child {
+    display:none;
+  }
+}
