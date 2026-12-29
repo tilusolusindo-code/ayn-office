@@ -454,3 +454,21 @@ body, html {
 .score-parts i { grid-column: 1 / -1; height: 8px; border-radius: 4px; }
 .detail-card { max-height: calc(100% - 24px); overflow-y: auto; }
 .demo-note { position: absolute; z-index: 1000; top: 10px; left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; font-weight: 700; font-size: 12px; white-space: nowrap; }
+
+/* Phones: map on top, panels below, page scrolls. */
+@media (max-width: 700px) {
+  body, html { height: auto; overflow: auto; }
+  .app-shell { flex-direction: column; height: auto; }
+  .map-area { order: -1; flex: none; width: 100%; height: 60vh; }
+  .sidebar { width: 100%; max-width: none; height: auto; }
+  .demo-note { font-size: 10px; width: max-content; max-width: 80%; white-space: normal; }
+}
+
+/* Phone: map on top, panel scrolls below it. */
+@media (max-width: 700px) {
+  body, html { overflow: auto; height: auto; }
+  .app-shell { display: flex; flex-direction: column; height: auto; }
+  .map-area { order: -1; position: relative; flex: none; width: 100%; height: 60vh; }
+  .sidebar { width: 100%; max-width: none; height: auto; overflow: visible; }
+  .demo-note { font-size: 10px; max-width: 80%; white-space: normal; }
+}
