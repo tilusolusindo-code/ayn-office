@@ -1529,3 +1529,10 @@ Preview ini tidak menganggap pekerjaan lokal tersebut sudah terintegrasi.
 - **Perbaikan:** indeks "kesiapan operasional" tidak lagi mencampur suara elektoral; tab "Capaian Elektoral" dihapus dari mode kampanye.
 - **Bukti:** typecheck, lint, vitest penuh, dan uji Chromium manual (ubah status RW, tolak lompatan, mundur wajib catatan, bertahan setelah muat ulang).
 - **Belum:** deploy kandidat PR #75 ke staging; paket upload baru; persetujuan PO untuk CV-1/CV-2; verifikasi primer hukum Quick Count sebelum QC-5.
+
+## 2026-12-29 — CV-1/CV-2 usulan canvasing (belum diterapkan)
+
+- Kontrak Zod `packages/contracts/src/gis-canvassing.ts` + tes kontrak.
+- Usulan SQL `database/postgres/proposals/campaign_canvassing_v1_PROPOSAL.sql` dan rollback (tidak bernomor, tidak ada runner yang memuat).
+- Bukti: `tests/postgres/campaign-canvassing-proposal-run.sh` pada PostgreSQL 17.12 sementara, eksekutor non-superuser, 32 pemeriksaan lulus; rollback menolak saat ada event.
+- Tidak ada yang diterapkan ke Supabase/Cloudflare/produksi. Skor 61,5/85 dan production NO-GO tidak berubah.

@@ -65,3 +65,4 @@ export * from './campaign-runtime-catalog-binding'
 export * from './gis-geometry'
 
 export * from './gis-registry'
+export * from './gis-canvassing'

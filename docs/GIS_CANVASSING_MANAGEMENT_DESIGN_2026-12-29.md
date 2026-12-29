@@ -15,7 +15,7 @@ Batas yang dipertahankan dari blueprint:
 
 ## 2. Hubungan dengan yang sudah ada
 
-- **Campaign Register V3.2** (`V3_2_CAMPAIGN_REGISTER_CONTRACT.md`): kegiatan dan kunjungan, status `planned/completed/cancelled`, read-only sintetis (C01). Canvasing diusulkan sebagai **jenis entri baru** `canvassing_round` pada register yang sama, bukan sistem paralel. Penulisan menunggu C02 (otorisasi transisi, idempotensi).
+- **Campaign Register V3.2** (`V3_2_CAMPAIGN_REGISTER_CONTRACT.md`): kegiatan dan kunjungan, status `planned/completed/cancelled`, read-only sintetis (C01). Canvasing diusulkan sebagai **tabel tambahan yang merujuk `campaign_registers`** (bukan jenis entri baru dan bukan sistem paralel); register tidak diubah. Penulisan menunggu C02 (otorisasi transisi, idempotensi).
 - **Agenda/Tugas**: putaran canvasing boleh menautkan Agenda atau Tugas hanya bila izin baca terbukti pada mandat yang sama (aturan register yang berlaku).
 - **GIS**: layer `canvassing` pada `gis-map-foundation.ts` berstatus `awaiting_source`. Ia aktif hanya bila catatan canvasing server tersedia; batas wilayah tetap dari dataset terverifikasi, bukan dari catatan canvasing.
 
@@ -50,23 +50,27 @@ Alur analisis yang disetujui secara prinsip:
 
 Otorisasi selalu di server (sesi, mandat efektif, kedaluwarsa, pencabutan). Menyembunyikan tombol di UI bukan otorisasi. Mandat divisi tetap tertutup sampai kebijakan C02 ada.
 
-## 6. Usulan kontrak (belum dibuat)
+## 6. Kontrak (CV-1, usulan, belum dipakai rute mana pun)
 
-- `GET /api/v1/campaigns/:mandateId/:campaignId/canvassing?from&toExclusive&areaCode` → ringkasan dan unit (sintetis di staging).
-- `POST .../canvassing/units/:unitId/transitions` → `{to, households?, note?, idempotencyKey}`; menolak lompatan langkah, mundur tanpa catatan, dan lintas workspace/mandat.
-- Skema Zod di `packages/contracts`, dengan tes kontrak yang sama dengan aturan murni.
+`packages/contracts/src/gis-canvassing.ts` (Zod, strict): status, kode area (`^[0-9]{2}(\.[0-9]{2}){0,3}$`, bukan alamat), unit, permintaan transisi (`to`, `households` 0..100.000, `note` ≤120, `expectedVersion`, `idempotencyKey`), hasil (`recorded/replayed/conflict/not_found/invalid_request/forbidden`) dan ringkasan dengan disclaimer. Tes `gis-canvassing-contract.test.ts` menjaga daftar status dan disclaimer sama dengan modul aturan.
 
-## 7. Usulan data (belum diterapkan)
+## 7. Usulan data (CV-2, belum diterapkan ke database mana pun)
 
-Tabel `campaign_canvassing_units` (workspace, campaign, area_code, unit, status, households, version) dan `campaign_canvassing_events` (append-only, FORCE RLS seperti tabel audit V3). Tanpa kolom nama/alamat/kontak. Migrasi bernomor setelah 0063, diuji non-superuser dan dengan rollback sebelum data. **Perlu persetujuan PO sebelum dibuat atau diterapkan.**
+`database/postgres/proposals/campaign_canvassing_v1_PROPOSAL.sql` (tidak bernomor, tidak dijalankan runner mana pun) dan rollback-nya. Satu tabel **append-only** `campaign_canvassing_events` (versi per unit, `request_id` unik, tanpa nama/alamat/kontak), view `campaign_canvassing_current` (security_invoker), ENABLE + FORCE RLS, `actor_subject` tidak bisa dibaca peran aplikasi, tanpa INSERT/UPDATE/DELETE langsung, trigger menolak UPDATE/DELETE/TRUNCATE. Penulisan hanya lewat `staging_change_canvassing` (SECURITY DEFINER, versi `expected`, idempoten).
+
+Aturan peran yang diusulkan (**keputusan PO**): maju satu langkah; mundur wajib catatan; ke `siap_pimpinan` dan `dikunjungi` wajib orang berbeda dari pelaku langkah sebelumnya (empat mata); `dikunjungi` hanya `owner`. Tindak lanjut: pemilik NOLOGIN khusus seperti V3 (sekarang kebijakan INSERT/SELECT untuk `CURRENT_USER` agar FORCE RLS tidak memblokir fungsi).
+
+Bukti di PostgreSQL 17.12 sementara (bukan staging): `tests/postgres/campaign-canvassing-proposal-run.sh` — baseline 0001–0063 oleh eksekutor non-superuser, usulan diterapkan, 32 pemeriksaan lulus (lima identitas/mandat dua workspace; replay, konflik, lompat status, empat mata, isolasi event/workspace, INSERT/UPDATE langsung ditolak, trigger menahan pemilik), rollback menolak saat ada event. Pelajaran dari uji: FORCE RLS memblokir fungsi pemilik tanpa kebijakan eksplisit (diperbaiki).
+
+**Perlu persetujuan PO sebelum dinomori atau diterapkan.**
 
 ## 8. Gerbang
 
 | Gerbang | Isi | Status |
 |---|---|---|
 | CV-0 | Aturan murni, tes, halaman contoh (penyimpanan di perangkat) | Selesai di branch ini |
-| CV-1 | Kontrak Zod dan tes kontrak | Menunggu persetujuan |
-| CV-2 | Migrasi dan RLS | Persetujuan PO |
+| CV-1 | Kontrak Zod dan tes kontrak | Selesai (usulan) di branch ini |
+| CV-2 | Migrasi dan RLS | Usulan terbukti di DB sementara; penerapan menunggu persetujuan PO |
 | CV-3 | Rute baca/tulis, uji dua identitas, isolasi mandat | Setelah CV-2 |
 | CV-4 | UAT sintetis di staging | Setelah CV-3 |
 | CV-5 | Data nyata | Tinjauan privasi dan persetujuan PO tertulis |
