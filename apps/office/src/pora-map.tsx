@@ -168,6 +168,22 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
   const [selected,setSelected]=useState<PoraLocationId>()
   const [mapRevision,setMapRevision]=useState(0)
   const [drawer,setDrawer]=useState<'filters'|'locations'|'detail'>()
+  const [full,setFull]=useState(false)
+  const sectionRef=useRef<HTMLElement>(null)
+  useEffect(()=>{
+    const section=sectionRef.current
+    if(!full||!section)return
+    // The top layer escapes ancestors that would otherwise clip a fixed element, and keeps the same map instance.
+    section.setAttribute('popover','manual');section.showPopover?.()
+    const close=(event:KeyboardEvent)=>{if(event.key==='Escape')setFull(false)}
+    window.addEventListener('keydown',close)
+    return()=>{window.removeEventListener('keydown',close);section.removeAttribute('popover')}
+  },[full])
+  function toggleFull(){
+    // Opening full screen shows the kecamatan preview, so the map is not an empty basemap.
+    if(!full)setShowJakartaKecamatan(true)
+    setFull(!full)
+  }
   const [status, setStatus] = useState<PoraStatus | ''>('')
   const visibleEvents = useMemo(() => !agenda&&status ? events.filter((event) => event.status === status) : events, [events, status,agenda])
   const onlyLinked = mini || agenda || linkedOnly || Boolean(status)
@@ -340,8 +356,8 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
     void fetchJakartaKecamatan(controller.signal).then(collection=>{
       if(disposed||!mapRef.current)return
       current.addSource('jakarta-kecamatan',{type:'geojson',data:collection})
-      current.addLayer({id:'jakarta-kecamatan-fill',type:'fill',source:'jakarta-kecamatan',paint:{'fill-color':'#d18a45','fill-opacity':0.035}})
-      current.addLayer({id:'jakarta-kecamatan-line',type:'line',source:'jakarta-kecamatan',paint:{'line-color':'#c17a32','line-opacity':0.95,'line-width':['interpolate',['linear'],['zoom'],7,1.2,11,2,14,2.6]}})
+      current.addLayer({id:'jakarta-kecamatan-fill',type:'fill',source:'jakarta-kecamatan',paint:{'fill-color':['match',['get','kdpkab'],'01','#2a9d8f','71','#e9a23b','72','#4f7cac','73','#8a6fb3','74','#5aa469','75','#d1665a','#7b8794'],'fill-opacity':0.4}})
+      current.addLayer({id:'jakarta-kecamatan-line',type:'line',source:'jakarta-kecamatan',paint:{'line-color':'#ffffff','line-opacity':0.95,'line-width':['interpolate',['linear'],['zoom'],7,1.2,11,2,14,2.6]}})
       current.on('click','jakarta-kecamatan-fill',event=>{const hits=current.queryRenderedFeatures(event.point,{layers:['jakarta-rt-fill','jakarta-kelurahan-fill','jakarta-kecamatan-fill']});const priority=['jakarta-rt-fill','jakarta-kelurahan-fill','jakarta-kecamatan-fill'].find(id=>hits.some(hit=>hit.layer.id===id));if(priority!=='jakarta-kecamatan-fill')return;const properties=event.features?.[0]?.properties as JakartaKecamatanProperties|undefined;if(properties){setSelectedKecamatan(properties);setSelectedRt(undefined);setSelectedKelurahan(undefined);const bounds=geometryBounds(event.features?.[0]?.geometry);if(bounds)current.fitBounds(bounds,{padding:72,maxZoom:12,duration:350})}})
       current.on('mouseenter','jakarta-kecamatan-fill',()=>{current.getCanvas().style.cursor='pointer'})
       current.on('mouseleave','jakarta-kecamatan-fill',()=>{current.getCanvas().style.cursor=''})
@@ -397,12 +413,14 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
         </button>
       </li>)}
     </ul> : <NativeState kind="empty" title="Tidak ada lokasi pada filter ini" description="Pilih wilayah atau status lain." />
-    return <section className="mandate-panel gis-map gis-native-map" aria-label="Basemap Jakarta dengan layer tematik">
+    return <section ref={sectionRef} className={'mandate-panel gis-map gis-native-map'+(full?' gis-map-full':'')} aria-label="Basemap Jakarta dengan layer tematik">
+      {full&&<aside className="gis-full-panel" aria-label="Panel peta"><button type="button" onClick={toggleFull}>Keluar layar penuh</button>{filters}</aside>}
       <div className="gis-map-viewport" role="region" aria-label="Peta Jakarta" data-map-state={mode}>
         <div ref={container} className={'gis-canvas'+(mode==='ready'?'':' gis-gl-pending')} />
         {mode!=='ready' && <div className="gis-map-legacy-fallback">{native ? <p role="status">{mode==='loading'?'Memuat basemap Jakarta…':'Basemap Jakarta belum dapat dimuat. Periksa koneksi lalu muat ulang.'}</p> : schematic}</div>}
         <div className="gis-map-actions" aria-label="Alat peta">
           <button type="button" aria-label={region||status||showJakartaRt||showJakartaKelurahan||showJakartaKecamatan?'Filter peta aktif':'Filter peta'} aria-haspopup="dialog" onClick={() => setDrawer('filters')}><OfficeIcon name="menu"/></button>
+          <button type="button" aria-label={full?'Keluar layar penuh':'Layar penuh'} aria-pressed={full} onClick={toggleFull}>⛶</button>
           <button type="button" aria-label="Pusatkan peta" onClick={()=>{setRegion('');setSelected(undefined);setMapRevision(n=>n+1);const map=mapRef.current;if(map)map.fitBounds(jakartaBounds,{padding:24,duration:250})}}>⌖</button>
         </div>
       </div>
@@ -434,9 +452,10 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
     </section>
   }
 
-  return <section className="mandate-panel gis-map" aria-label={agenda ? 'Peta agenda dengan basemap Jakarta' : mini ? 'Peta lokasi event' : 'Peta Jakarta'}>
+  return <section ref={sectionRef} className={'mandate-panel gis-map'+(full?' gis-map-full':'')} aria-label={agenda ? 'Peta agenda dengan basemap Jakarta' : mini ? 'Peta lokasi event' : 'Peta Jakarta'}>
     <h4 className="font-semibold">{agenda ? 'Peta agenda · basemap Jakarta' : mini ? 'Lokasi event · basemap Jakarta' : 'Peta Jakarta'}</h4>
     {!mini && <p>Basemap Jakarta untuk staging. Batas administrasi, RT/RW, TPS, dan Dapil belum diaktifkan sebelum data sumber lolos validasi.</p>}
+    {!mini && <button type="button" aria-pressed={full} onClick={toggleFull}>{full?'Keluar layar penuh':'Layar penuh'}</button>}
     {!mini && filters}
     <div className="gis-legacy-viewport" role="region" aria-label="Peta wilayah dan lokasi sintetis" data-map-state={mode}>
       <div ref={container} className={'gis-canvas'+(mode==='ready'?'':' gis-gl-pending')} />
