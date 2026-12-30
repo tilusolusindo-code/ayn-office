@@ -1536,3 +1536,12 @@ Preview ini tidak menganggap pekerjaan lokal tersebut sudah terintegrasi.
 - Usulan SQL `database/postgres/proposals/campaign_canvassing_v1_PROPOSAL.sql` dan rollback (tidak bernomor, tidak ada runner yang memuat).
 - Bukti: `tests/postgres/campaign-canvassing-proposal-run.sh` pada PostgreSQL 17.12 sementara, eksekutor non-superuser, 32 pemeriksaan lulus; rollback menolak saat ada event.
 - Tidak ada yang diterapkan ke Supabase/Cloudflare/produksi. Skor 61,5/85 dan production NO-GO tidak berubah.
+
+## 2026-12-30 — Status staging dan UI/UX (catatan kerja, tanpa perubahan kode)
+
+- **Staging (Worker `ayn-office-postgres-staging`), diperbarui 30 Des 17.40 WIB:** versi aktif #64 `fc18fb98` ("gis fullscreen", dipasang pemilik 07.04 UTC). Sebelumnya #63 `5bb664d0` (bundle baru dari PR #75 `0558f54`, diunggah 06.16 UTC dan dipromosikan lewat dashboard 06.17 UTC oleh pemilik, sebelum pemeriksaan saya). Binding 14 dan identik (hash) pada #58, #62, #63, #64; nilai Access/Hyperdrive tidak berubah.
+- **Koreksi:** temuan sebelumnya ("modul Worker identik pada #59–#62") **keliru**. Endpoint isi skrip (`content/v2?version=`) mengabaikan parameter versi dan selalu mengembalikan skrip aktif, jadi tidak dapat membandingkan versi. Pembanding yang sah: `etag` skrip pada detail versi (`/versions/{id}` -> `resources.script.etag`). Hasil: #58 = #59 (`1041bf53`), lalu #60 = #61 = #62 = #63 = #64 (`30b77f34`). Skrip aktif saat ini berhash sama dengan build lokal PR #75 (`82A714C8…`, 1.334.934 byte). Belum diketahui apakah #60–#62 memang sudah berisi rute Registry; yang pasti #63/#64 berisi build PR #75 yang diverifikasi.
+- #64 ("gis fullscreen") berisi perubahan front-end dari pemilik yang belum saya lihat di repo; perlu di-commit ke branch agar dapat ditinjau.
+- **UI/UX:** PR #77 (tema merah marun, charcoal) ditinjau: 506 tes lulus, build bawaan berhasil, kontras teks redup tema terang 4,46 diperbaiki ke 5,18 (PR #78, merged ke branch #77). Typecheck dan lint memiliki galat lama di branch dasar G09 (tidak terkait). Belum ada QA visual di browser. Mockup rancangan ada di kanvas desain (arah B gelap dan arah A terang).
+- **Dataset batas wilayah:** belum ada sumber dan izin pakai; lihat `GIS_BOUNDARY_PACKAGE_INTAKE_2026-12-30.md` (tiga celah untuk keputusan PO). Peta Jakarta tetap tampilan rujukan, bukan resmi.
+- Tidak ada yang diterapkan ke Supabase atau produksi. Skor 61,5/85, production NO-GO.
