@@ -1,0 +1,45 @@
+# Rencana kerja menuju aplikasi final (V1 sampai V3) — 30 Des 2026
+
+Dokumen hidup. Diperbarui setiap tahap selesai (lihat "Catatan pembaruan" di bawah). Pelacak ringkas ada di GitHub Issues dengan judul sama. Skor resmi tetap yang ada di `V1_V3_ACCEPTANCE_MATRIX.md`; dokumen ini tidak menaikkan skor.
+
+**Status awal (30 Des 2026, 18.45 WIB):** skor 61,5/85 (50 selesai, 23 parsial, 12 terblokir), production NO-GO. Staging aktif: Worker versi #65 `f5d4dda6` (kandidat UI PR #81 `1b85dc6`: PR #75 + #80 + #77). Biaya Rp0.
+
+## Definisi "final"
+1. **Final V1:** rilis privat siap GO (gerbang Tahap 6 ditandatangani pemilik).
+2. **Final V2:** kriteria V2 selesai, kecuali yang bergantung pada keputusan AI (V2-11, V2-13).
+3. **Final V3:** kriteria V3 selesai, kecuali yang bergantung pada keputusan poligon resmi (V3-12, G09) dan AI (V3-15, V3-16).
+4. Butir bergantung keputusan baru masuk rencana setelah keputusan tertulis (Fase 10).
+
+## Aturan kerja (berlaku di semua fase)
+- Rp0. Data sintetis. Default-deny. Tidak menyentuh production atau `main` tanpa persetujuan eksplisit.
+- Setiap migrasi baru ke staging, impor data resmi, pengaktifan fitur, dan promosi versi staging perlu persetujuan pemilik per batch.
+- Claude bekerja di cabang sendiri dengan PR Draft. Pemilik memasang versi ke staging dan mengaktifkannya.
+- Tiap fase punya **bukti keluar**. Fase berikutnya tidak dimulai sebelum bukti fase sebelumnya tercatat di dokumen ini.
+- Laporan akhir tiap fase menyebut skor dan status production apa adanya.
+
+## Fase
+
+| # | Fase | Siapa | Bukti keluar | Kriteria terkait | Status |
+|---|---|---|---|---|---|
+| 0 | Landasan: kandidat UI di staging, repo sinkron | Claude + pemilik | Versi aktif tercatat; perubahan "gis fullscreen" (#64) terwakili di repo (digantikan PR #80); keputusan PR #77 | – | Sedang berjalan |
+| 1 | Kebersihan bukti | Claude; pemilik: uji jendela privat | Unit 3x bersih (selesai pada PR #81: 598 lulus); e2e penuh dan `qa:ui-budget` pada ujung integrasi; bukti 401 dari luar | V1-26 | Sebagian |
+| 2 | Lampiran siap operasi | Claude; pemilik: uji `.txt` > 64 KiB | Latihan operator, ekspor berkala, butir "Belum ada" retensi tertutup | V1-29 | Belum |
+| 3 | Restore independen | Claude; pemilik: secret key proyek restore (via terminal) | Laporan restore database dan objek terpisah | V1-28, V3-05 | Belum |
+| 4 | Google Calendar | Pemilik: akun Google terisolasi; Claude | UAT sinkron, Meet, konflik, dedup, pencabutan; cron tetap mati sampai lulus | V1-05, V1-06 | Belum |
+| 5 | Web Push | Pemilik: dua perangkat; Claude | Satu simulasi terkontrol maks 60 menit; deep link, kedaluwarsa, pencabutan | V1-22 | Belum |
+| 6 | GIS Dapil runtime | Claude (sintetis) | Rute siklus hidup registry + UI staging; mandat per Dapil; tes lintas workspace | G01, G02, G07, G08, C03 | Belum |
+| 7 | Laporan tahunan dan analitik otomatis | Claude; pemilik: setujui migrasi dan cron | Cron 03.00 dan 06.00 WIB di staging; ekspor PDF/XLSX diuji di HP; manifest | A02, A06–A11 | Belum |
+| 8 | Organisasi, aksi lintas modul, sekretariat, dokumen | Claude | Alur diuji lintas peran; OCR dan pencarian semantik sesuai batas Rp0 | V3-07, V3-08, V3-13, V2-09, V2-10 | Belum |
+| 9 | UAT lintas peran dan pemulihan | Claude + pemilik | Laporan UAT per peran (HP dan desktop); latihan pemulihan data | V2-14, V3-04, V3-17 | Belum |
+| 10 | Keputusan terbuka | Pemilik | Keputusan tertulis: sumber dan izin poligon; AI dalam lingkup atau ditunda | V3-12, G09, V2-11, V2-13, V3-15, V3-16 | Menunggu keputusan |
+| 11 | Gerbang rilis privat | Claude: rollback kode+data, daftar periksa kunci, tinjauan keamanan; pemilik: target, biaya Rp0, sign-off | Keputusan GO/NO-GO tertulis | V1-30, V3-14 | Belum |
+
+## Hal yang perlu keputusan atau tindakan pemilik (ringkas)
+- Fase 0: konfirmasi aturan canvasing (`dikunjungi` oleh pemilik dan asisten); PR #77 digabung atau tidak; matikan pemicu "Workers Builds" yang gagal.
+- Fase 1: buka staging di jendela privat tanpa login, catat hasilnya.
+- Fase 3, 4, 5: secret key proyek restore, akun Google terisolasi, dua perangkat Web Push.
+- Fase 10: sumber dan izin tertulis poligon; keputusan AI.
+- Fase 11: target production dan sign-off tertulis.
+
+## Catatan pembaruan
+- 2026-12-30: dokumen dibuat. Fase 0: kandidat UI PR #81 aktif di staging (#65). Fase 1: unit 3x bersih pada PR #81.
