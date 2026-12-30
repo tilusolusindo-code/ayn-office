@@ -6,6 +6,8 @@ import {
   gisArchiveDatasetRequest,gisArchiveDatasetResponse,
   gisCreateDatasetRequest,gisCreateDatasetResponse,
   gisDecideVersionRequest,gisDecideVersionResponse,
+  gisGrantScopeRequest,gisGrantScopeResponse,
+  gisRevokeScopeRequest,gisRevokeScopeResponse,
   gisRecordEvidenceRequest,gisRecordEvidenceResponse,
   gisSubmitVersionRequest,gisSubmitVersionResponse,
 } from '../../../../packages/contracts/src/gis-registry'
@@ -203,6 +205,48 @@ export function gisRegistryCommandRoutes(
       if(out==='forbidden')return c.json({error:{code:'forbidden'}},403,headers)
       const payload=gisDecideVersionResponse.parse({result:out?.result,decisionId:out?.decision_id})
       return c.json(payload,payload.result==='replayed'?200:201,headers)
+    } catch(error){return failure(c,error)}
+  })
+
+  app.post(base+'/:datasetId/versions/:versionId/scope',async c=>{
+    const a=await prepare(c);if(a instanceof Response)return a
+    const dataset=c.req.param('datasetId')??'',version=c.req.param('versionId')??''
+    if(!uuid.test(dataset)||!uuid.test(version))return c.json({error:{code:'not_found'}},404,headers)
+    const body=gisGrantScopeRequest.safeParse(a.input)
+    if(!body.success)return c.json({error:{code:'invalid_request'}},400,headers)
+    const g=body.data
+    try {
+      const out=await runOwnerCommand(c,a,async tx=>{
+        const {rows}=await tx.query<{result:string;event_id:string}>(
+          `SELECT result,event_id::text FROM ayn_office.gis_grant_dataset_scope($1,$2,$3,$4,$5,$6,$7)`,
+          [a.workspaceId,g.eventId,g.requestId,g.targetMandateId,dataset,version,g.reasonCode])
+        return rows[0]
+      })
+      if(out==='not_found')return c.json({error:{code:'not_found'}},404,headers)
+      if(out==='forbidden')return c.json({error:{code:'forbidden'}},403,headers)
+      const payload=gisGrantScopeResponse.parse({result:out?.result,eventId:out?.event_id})
+      return c.json(payload,payload.result==='granted'?201:200,headers)
+    } catch(error){return failure(c,error)}
+  })
+
+  app.post(base+'/:datasetId/versions/:versionId/scope/:grantEventId/revoke',async c=>{
+    const a=await prepare(c);if(a instanceof Response)return a
+    const dataset=c.req.param('datasetId')??'',version=c.req.param('versionId')??'',grant=c.req.param('grantEventId')??''
+    if(!uuid.test(dataset)||!uuid.test(version)||!uuid.test(grant))return c.json({error:{code:'not_found'}},404,headers)
+    const body=gisRevokeScopeRequest.safeParse(a.input)
+    if(!body.success)return c.json({error:{code:'invalid_request'}},400,headers)
+    const r=body.data
+    try {
+      const out=await runOwnerCommand(c,a,async tx=>{
+        const {rows}=await tx.query<{result:string;event_id:string}>(
+          `SELECT result,event_id::text FROM ayn_office.gis_revoke_dataset_scope($1,$2,$3,$4,$5)`,
+          [a.workspaceId,r.eventId,r.requestId,grant,r.reasonCode])
+        return rows[0]
+      })
+      if(out==='not_found')return c.json({error:{code:'not_found'}},404,headers)
+      if(out==='forbidden')return c.json({error:{code:'forbidden'}},403,headers)
+      const payload=gisRevokeScopeResponse.parse({result:out?.result,eventId:out?.event_id})
+      return c.json(payload,payload.result==='revoked'?201:200,headers)
     } catch(error){return failure(c,error)}
   })
 

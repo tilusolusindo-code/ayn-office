@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {delegationId} from './delegation'
 
 export const gisRegistryDecisionStatus=z.enum([
   'submitted',
@@ -171,4 +172,19 @@ export const gisDecideVersionRequest=z.strictObject({
 })
 export const gisDecideVersionResponse=z.strictObject({
   result:z.enum(['returned','approved_for_uat','rejected','replayed']),decisionId:z.string().uuid(),
+})
+
+/** Slice 4: all-features scope for one mandate and one approved version. Feature allowlists are intentionally not accepted. */
+export const gisGrantScopeRequest=z.strictObject({
+  eventId:z.string().uuid(),requestId:z.string().uuid(),
+  targetMandateId:delegationId,reasonCode:registryText(80),
+})
+export const gisGrantScopeResponse=z.strictObject({
+  result:z.enum(['granted','replayed']),eventId:z.string().uuid(),
+})
+export const gisRevokeScopeRequest=z.strictObject({
+  eventId:z.string().uuid(),requestId:z.string().uuid(),reasonCode:registryText(80),
+})
+export const gisRevokeScopeResponse=z.strictObject({
+  result:z.enum(['revoked','replayed']),eventId:z.string().uuid(),
 })

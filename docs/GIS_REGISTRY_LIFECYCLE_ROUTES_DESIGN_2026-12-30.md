@@ -1,6 +1,6 @@
 # Rancangan rute siklus hidup Registry GIS (Fase 6, 30 Des 2026)
 
-Status: irisan 1 (buat dan arsipkan dataset) irisan 2 (ajukan versi, catat bukti), dan irisan 3 (keputusan versi) sudah ada kode dan tes (31 Des 2026); irisan 4 dan 5 masih rancangan. Skor 61,5/85, production NO-GO. Hanya data sintetis. Tidak menerapkan apa pun ke staging atau production.
+Status: irisan 1 (buat dan arsipkan dataset) irisan 2 (ajukan versi, catat bukti), dan irisan 3 (keputusan versi), dan irisan 4 (cakupan per mandat) sudah ada kode dan tes (31 Des 2026); irisan 5 (panel UI) masih rancangan. Skor 61,5/85, production NO-GO. Hanya data sintetis. Tidak menerapkan apa pun ke staging atau production.
 
 ## Tujuan
 Hari ini registry hanya dapat **dibaca** lewat HTTP (`GET .../registry`). Semua perintah siklus hidup sudah ada sebagai fungsi SQL (migrasi 0060) tetapi belum punya rute. Tujuan Fase 6 adalah membuka perintah itu lewat HTTP untuk **pemilik** saja, dengan pengaman yang sama ketatnya, agar G01 dan G02 punya UI/runtime di staging.
@@ -30,13 +30,13 @@ Dasar: `/api/v1/workspaces/:workspaceId/gis/:mandateId/registry`
 - `POST /datasets` (buat), `POST /datasets/:datasetId/archive`
 - `POST /datasets/:datasetId/versions` (ajukan), `POST /datasets/:datasetId/versions/:versionId/evidence`
 - `POST /datasets/:datasetId/versions/:versionId/decision`
-- `POST /datasets/:datasetId/versions/:versionId/scope` dan `DELETE .../scope/:grantEventId` (dipisah ke irisan terakhir)
+- `POST /datasets/:datasetId/versions/:versionId/scope` (beri) dan `POST .../scope/:grantEventId/revoke` (cabut; memakai POST karena membawa badan, dan tidak ada rute DELETE)
 
 ## Irisan kerja (satu PR Draft per irisan)
 1. **Buat dan arsipkan dataset** (SELESAI, PR #83: `apps/api/src/gis/registry-command-routes.ts`, gerbang `AYN_STAGING_GIS_REGISTRY_WRITE` yang tidak aktif secara bawaan, 3 tes baru; unit 601 lulus) + kontrak + tes (pemilik saja, idempotensi, lintas workspace ditolak, peran lain ditolak).
 2. **Ajukan versi dan catat bukti** (SELESAI, PR #83: `POST .../datasets/:id/versions` dan `.../versions/:id/evidence`; unit 603 lulus).
 3. **Keputusan versi** (kembalikan, setujui untuk UAT, tolak) (SELESAI, PR #83: `POST .../versions/:id/decision`; unit 605 lulus).
-4. **Beri dan cabut cakupan per mandat** (G01 mandat per Dapil).
+4. **Beri dan cabut cakupan per mandat** (G01 mandat per Dapil) (SELESAI, PR #83; unit 607 lulus).
 5. **UI panel Registry** (form dan tabel) di Peta wilayah, hanya pemilik.
 
 ## Bukti keluar tiap irisan
@@ -62,3 +62,8 @@ Mengaktifkan gerbang tulis di staging; mengimpor poligon BIG; menerapkan migrasi
 - `approved_for_uat` hanya lolos bila status pakai `permission_granted` atau `open_license_verified`, operasi yang dimaksud termasuk dalam yang diizinkan, ada 8 rujukan bukti (satu per jenis), checksum bukti sama dengan artefak, URL bukti lisensi dan metadata sama dengan yang diajukan, dan bukti izin punya checksum. Diuji: tanpa bukti lengkap atau dengan status `permission_required` ditolak 400.
 - Versi yang sudah diputuskan menolak keputusan kedua dan bukti baru (409). Pengulangan permintaan sama 200 (replayed); isi berbeda dengan `requestId` sama 409.
 - Akibat untuk data BIG Batas Kecamatan 2026: karena halaman sumber tidak menyatakan lisensi, versi itu tidak akan lolos persetujuan sebelum pemilik mencatat dasar pakai dan bukti izin.
+
+## Catatan irisan 4 (31 Des 2026)
+- Hanya cakupan `all_features` untuk satu mandat dan satu versi yang sudah `approved_for_uat`; daftar fitur ditolak oleh kontrak (field asing).
+- Diuji end-to-end: sebelum pemberian mandat asisten tidak dapat membaca versi (`gis_can_read_dataset_version` false), sesudah pemberian true, sesudah pencabutan false. Pemberian pada versi yang baru diajukan ditolak 409; mandat asisten sebagai pemanggil 403; target tidak dikenal ditolak; ulang sama 200; isi berbeda 409; cabut dua kali 409.
+- Riwayat pemberian dan pencabutan tetap append-only (satu baris `granted`, satu `revoked`); tanggapan tidak menyebut daftar mandat lain.
