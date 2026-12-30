@@ -98,7 +98,7 @@ it('creates and archives datasets over HTTP for the owner only, idempotently and
     expect((await post(base('cmd-root'),dataset,hdr(owner,ownerCookie,{'Content-Type':'text/plain'}))).status).toBe(400)
     expect((await post(base('cmd-root'),{...dataset,extra:1},ownerHeaders)).status).toBe(400)
     expect((await post(base('cmd-root'),{...dataset,sourceUrl:'http://x.test'},ownerHeaders)).status).toBe(400)
-    expect((await post(base('cmd-root'),{...dataset,title:'x'.repeat(9000)},ownerHeaders)).status).toBe(413)
+    expect((await post(base('cmd-root'),{...dataset,title:'x'.repeat(17000)},ownerHeaders)).status).toBe(413)
     // An assistant mandate is refused even though the SQL function would admit it.
     expect((await post(base('cmd-child'),dataset,hdr(assistant,assistantCookie))).status).toBe(403)
     expect(await counts()).toEqual({d:0,a:0})

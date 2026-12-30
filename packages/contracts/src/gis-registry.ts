@@ -92,3 +92,55 @@ export const gisArchiveDatasetRequest=z.strictObject({
 export const gisArchiveDatasetResponse=z.strictObject({
   result:z.enum(['archived','replayed']),decisionId:z.string().uuid(),
 })
+
+const registryDate=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value=>!Number.isNaN(Date.parse(value+'T00:00:00Z')),'invalid date')
+const registryHash=z.string().regex(/^[0-9a-f]{64}$/)
+const uniqueOperations=(items:string[])=>new Set(items).size===items.length
+
+/** Slice 2: a version submission is provenance only. It never carries geometry or marks anything official. */
+export const gisSubmitVersionRequest=z.strictObject({
+  requestId:z.string().uuid(),
+  versionId:z.string().uuid(),
+  sourceRelease:registryText(120),
+  sourcePublishedAt:registryDate.nullable(),
+  sourceArtifactUrl:registryHttpsUrl,
+  sourceMetadataUrl:registryHttpsUrl,
+  sourceItemIdSnapshot:registryText(240),
+  producerNameSnapshot:registryText(180),
+  stewardNameSnapshot:registryText(180),
+  sourcePortalSnapshot:registryText(180),
+  retrievedAt:z.string().datetime({offset:true}),
+  metadataCheckedAt:z.string().datetime({offset:true}),
+  licenseIdentifier:registryText(180),
+  licenseUrl:registryHttpsUrl,
+  reuseStatus:gisRegistryReuseStatus,
+  permittedOperations:z.array(gisRegistryOperation).max(7).refine(uniqueOperations,'duplicate operation'),
+  intendedOperations:z.array(gisRegistryOperation).min(1).max(7).refine(uniqueOperations,'duplicate operation'),
+  attributionText:registryText(1000),
+  validFrom:registryDate,
+  validUntil:registryDate.nullable(),
+  crs:registryText(80),
+  geometryFormat:z.enum(['GeoJSON','GPKG','Shapefile','other_reviewed']),
+  featureCount:z.number().int().nonnegative().max(1_000_000).nullable(),
+  artifactSha256:registryHash,
+  normalizedSha256:registryHash.nullable(),
+  electionYear:z.number().int().min(1950).max(2100).nullable(),
+  electoralLevel:z.enum(['DPRD_PROVINSI','DPRD_KAB_KOTA','DPR_RI']).nullable(),
+  reasonCode:registryText(80),
+}).refine(v=>(v.electionYear===null)===(v.electoralLevel===null),{message:'election year and level go together',path:['electionYear']})
+  .refine(v=>v.validUntil===null||v.validUntil>v.validFrom,{message:'validUntil must follow validFrom',path:['validUntil']})
+export const gisSubmitVersionResponse=z.strictObject({
+  result:z.enum(['submitted','replayed']),decisionId:z.string().uuid(),
+})
+
+export const gisRecordEvidenceRequest=z.strictObject({
+  requestId:z.string().uuid(),
+  evidenceId:registryText(180),
+  evidenceKind:z.enum(['license','permission','attribution','checksum','crs','topology','feature_codes','source_metadata']),
+  evidenceUri:z.string().max(2000).refine(value=>/^https:\/\/\S+$/.test(value)||/^urn:\S+$/.test(value),'https or urn required'),
+  evidenceSha256:registryHash.nullable(),
+  notes:z.string().max(1000).nullable(),
+})
+export const gisRecordEvidenceResponse=z.strictObject({
+  result:z.enum(['recorded','replayed']),evidenceId:z.string().min(1).max(180),
+})

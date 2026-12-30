@@ -5,6 +5,8 @@ import {delegationId} from '../../../../packages/contracts/src/delegation'
 import {
   gisArchiveDatasetRequest,gisArchiveDatasetResponse,
   gisCreateDatasetRequest,gisCreateDatasetResponse,
+  gisRecordEvidenceRequest,gisRecordEvidenceResponse,
+  gisSubmitVersionRequest,gisSubmitVersionResponse,
 } from '../../../../packages/contracts/src/gis-registry'
 import {accessIdentityAuth,sameOrigin,sessionId} from '../access/auth'
 import type {AccessEnv,AccessVerifier} from '../access/auth'
@@ -15,7 +17,9 @@ import {scopePostgres} from '../postgres/request-scope'
 type Db=QueryClient & TransactionClient
 const base='/api/v1/workspaces/:workspaceId/gis/:mandateId/registry/datasets'
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow'}
-const maxBytes=8*1024
+const maxBytes=16*1024
+/** Enum-restricted values only (lowercase letters and underscores), so no quoting is required. */
+const pgTextArray=(items:readonly string[])=>'{'+items.join(',')+'}'
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 async function boundedJSON(request:Request) {
@@ -128,6 +132,55 @@ export function gisRegistryCommandRoutes(
       if(out==='not_found')return c.json({error:{code:'not_found'}},404,headers)
       if(out==='forbidden')return c.json({error:{code:'forbidden'}},403,headers)
       return c.json(gisArchiveDatasetResponse.parse({result:out?.result,decisionId:out?.decision_id}),200,headers)
+    } catch(error){return failure(c,error)}
+  })
+
+  app.post(base+'/:datasetId/versions',async c=>{
+    const a=await prepare(c);if(a instanceof Response)return a
+    const dataset=c.req.param('datasetId')??''
+    if(!uuid.test(dataset))return c.json({error:{code:'not_found'}},404,headers)
+    const body=gisSubmitVersionRequest.safeParse(a.input)
+    if(!body.success)return c.json({error:{code:'invalid_request'}},400,headers)
+    const v=body.data
+    try {
+      const out=await runOwnerCommand(c,a,async tx=>{
+        const {rows}=await tx.query<{result:string;decision_id:string}>(
+          `SELECT result,decision_id::text FROM ayn_office.gis_submit_dataset_version(
+            $1,$2,$3,$4,$5,$6::date,$7,$8,$9,$10,$11,$12,$13::timestamptz,$14::timestamptz,$15,$16,$17,
+            $18::text[],$19::text[],$20,$21::date,$22::date,$23,$24,$25::integer,$26,$27,$28::integer,$29,$30)`,
+          [a.workspaceId,dataset,v.versionId,v.requestId,v.sourceRelease,v.sourcePublishedAt,
+            v.sourceArtifactUrl,v.sourceMetadataUrl,v.sourceItemIdSnapshot,v.producerNameSnapshot,
+            v.stewardNameSnapshot,v.sourcePortalSnapshot,v.retrievedAt,v.metadataCheckedAt,
+            v.licenseIdentifier,v.licenseUrl,v.reuseStatus,pgTextArray(v.permittedOperations),pgTextArray(v.intendedOperations),
+            v.attributionText,v.validFrom,v.validUntil,v.crs,v.geometryFormat,v.featureCount,
+            v.artifactSha256,v.normalizedSha256,v.electionYear,v.electoralLevel,v.reasonCode])
+        return rows[0]
+      })
+      if(out==='not_found')return c.json({error:{code:'not_found'}},404,headers)
+      if(out==='forbidden')return c.json({error:{code:'forbidden'}},403,headers)
+      const payload=gisSubmitVersionResponse.parse({result:out?.result,decisionId:out?.decision_id})
+      return c.json(payload,payload.result==='submitted'?201:200,headers)
+    } catch(error){return failure(c,error)}
+  })
+
+  app.post(base+'/:datasetId/versions/:versionId/evidence',async c=>{
+    const a=await prepare(c);if(a instanceof Response)return a
+    const dataset=c.req.param('datasetId')??'',version=c.req.param('versionId')??''
+    if(!uuid.test(dataset)||!uuid.test(version))return c.json({error:{code:'not_found'}},404,headers)
+    const body=gisRecordEvidenceRequest.safeParse(a.input)
+    if(!body.success)return c.json({error:{code:'invalid_request'}},400,headers)
+    const e=body.data
+    try {
+      const out=await runOwnerCommand(c,a,async tx=>{
+        const {rows}=await tx.query<{result:string;evidence_id:string}>(
+          `SELECT result,evidence_id FROM ayn_office.gis_record_dataset_version_evidence($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+          [a.workspaceId,dataset,version,e.evidenceId,e.requestId,e.evidenceKind,e.evidenceUri,e.evidenceSha256,e.notes])
+        return rows[0]
+      })
+      if(out==='not_found')return c.json({error:{code:'not_found'}},404,headers)
+      if(out==='forbidden')return c.json({error:{code:'forbidden'}},403,headers)
+      const payload=gisRecordEvidenceResponse.parse({result:out?.result,evidenceId:out?.evidence_id})
+      return c.json(payload,payload.result==='recorded'?201:200,headers)
     } catch(error){return failure(c,error)}
   })
 
