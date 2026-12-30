@@ -31,15 +31,23 @@ Dokumen hidup. Diperbarui setiap tahap selesai (lihat "Catatan pembaruan" di baw
 | 7 | Laporan tahunan dan analitik otomatis | Claude; pemilik: setujui migrasi dan cron | Cron 03.00 dan 06.00 WIB di staging; ekspor PDF/XLSX diuji di HP; manifest | A02, A06–A11 | Belum |
 | 8 | Organisasi, aksi lintas modul, sekretariat, dokumen | Claude | Alur diuji lintas peran; OCR dan pencarian semantik sesuai batas Rp0 | V3-07, V3-08, V3-13, V2-09, V2-10 | Belum |
 | 9 | UAT lintas peran dan pemulihan | Claude + pemilik | Laporan UAT per peran (HP dan desktop); latihan pemulihan data | V2-14, V3-04, V3-17 | Belum |
-| 10 | Keputusan terbuka | Pemilik | Keputusan tertulis: sumber dan izin poligon; AI dalam lingkup atau ditunda | V3-12, G09, V2-11, V2-13, V3-15, V3-16 | Menunggu keputusan |
+| 10 | Poligon resmi dan AI | Pemilik memutuskan (30 Des, lisan); Claude menyiapkan | Poligon: BIG Batas Kecamatan 2026 lolos pemeriksa offline dan izin dicatat. AI: Workers AI read-only dengan batas harian dan jejak audit, diuji sintetis | V3-12, G09, V2-11, V2-13, V3-15, V3-16 | Keputusan diterima; syarat di bagian bawah |
 | 11 | Gerbang rilis privat | Claude: rollback kode+data, daftar periksa kunci, tinjauan keamanan; pemilik: target, biaya Rp0, sign-off | Keputusan GO/NO-GO tertulis | V1-30, V3-14 | Belum |
 
+## Keputusan pemilik, 30 Des 2026 18.46 WIB
+1. **Poligon wilayah:** "ambil dari yang paling baru". Kandidat terbaru yang ditemukan: **BIG, Batas Kecamatan AR 2026** (database Juni 2026, terbit di data.go.id 21 Agu 2026, cakupan nasional). Catatan: halaman hanya berlabel akses "Terbuka" **tanpa kolom lisensi**, menyebut ketidaksesuaian batas di DKI Jakarta, dan statusnya "masih dalam proses pemenuhan Prinsip SDI". Tingkat kelurahan terbaru belum ditemukan. Syarat sebelum impor: pemilik mencatat tertulis bahwa label "Terbuka" BIG diterima sebagai dasar pakai, atribusi dicantumkan, file diunduh pemilik, lalu lolos `tools/gis/verify-boundary-package.mjs`. Hasil verifikasi tetap `review_required`; impor ke staging perlu persetujuan terpisah.
+2. **AI:** Cloudflare Workers AI. Terverifikasi dari dokumentasi Cloudflare: 10.000 Neurons per hari gratis, berlaku di Workers Free; saat melebihi batas pada paket Free, permintaan **gagal dengan galat** (tidak ditagih), sehingga Rp0 terjaga. Cloudflare menyatakan Customer Content tidak dipakai melatih model dan tidak disimpan setelah permintaan selesai (kecuali fitur penyimpanan seperti AI Gateway, R2, KV). Syarat desain: AI hanya membaca dan menyarankan; tidak mengambil tindakan; keluaran dapat ditolak dan masuk jejak audit; tidak mengirim data personal; tanpa AI Gateway berlog; batas harian diterapkan di aplikasi. Tidak diaktifkan sebelum desain disetujui.
+3. **Canvasing:** `dikunjungi` boleh dilakukan **pemilik dan asisten** (dikonfirmasi pemilik). Peta di manajemen canvasing hanya untuk canvasing: menandai dan alur kerja; tanpa layer elektoral.
+4. **PR #77 (tema):** tetap dipakai; penyempurnaan UI/UX dilakukan setelah fungsi selesai.
+5. **Pemicu "Workers Builds":** pemilik menonaktifkannya.
+
 ## Hal yang perlu keputusan atau tindakan pemilik (ringkas)
-- Fase 0: konfirmasi aturan canvasing (`dikunjungi` oleh pemilik dan asisten); PR #77 digabung atau tidak; matikan pemicu "Workers Builds" yang gagal.
+- Fase 0: selesai di sisi keputusan (lihat Keputusan pemilik). Sisa: pemilik menonaktifkan pemicu "Workers Builds".
 - Fase 1: buka staging di jendela privat tanpa login, catat hasilnya.
 - Fase 3, 4, 5: secret key proyek restore, akun Google terisolasi, dua perangkat Web Push.
-- Fase 10: sumber dan izin tertulis poligon; keputusan AI.
+- Fase 10: catatan tertulis penerimaan label "Terbuka" BIG; unduh file Batas Kecamatan 2026 dan jalankan pemeriksa offline.
 - Fase 11: target production dan sign-off tertulis.
 
 ## Catatan pembaruan
 - 2026-12-30: dokumen dibuat. Fase 0: kandidat UI PR #81 aktif di staging (#65). Fase 1: unit 3x bersih pada PR #81.
+- 2026-12-30 18.50: keputusan pemilik dicatat (poligon BIG 2026 sebagai kandidat, AI Workers AI, aturan canvasing, tema). Fase 10 berubah dari "menunggu keputusan" menjadi "keputusan diterima; syarat terbuka".
