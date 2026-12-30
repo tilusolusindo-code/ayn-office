@@ -167,6 +167,7 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
   const [selectedRt,setSelectedRt]=useState<JakartaRtProperties>()
   const [selected,setSelected]=useState<PoraLocationId>()
   const [mapRevision,setMapRevision]=useState(0)
+  const [full,setFull]=useState(false)
   const [drawer,setDrawer]=useState<'filters'|'locations'|'detail'>()
   const [status, setStatus] = useState<PoraStatus | ''>('')
   const visibleEvents = useMemo(() => !agenda&&status ? events.filter((event) => event.status === status) : events, [events, status,agenda])
@@ -352,6 +353,22 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
   },[mode,showJakartaKecamatan])
 
   const focused=visibleVenues.find(([id])=>id===selected)
+  // Full-screen working view: Esc leaves it, the page behind does not scroll, and the map is resized and re-fitted to Jakarta.
+  useEffect(()=>{
+    if(!native||!full) return
+    const onKey=(event:KeyboardEvent)=>{if(event.key==='Escape')setFull(false)}
+    window.addEventListener('keydown',onKey)
+    const previous=document.body.style.overflow
+    document.body.style.overflow='hidden'
+    return()=>{window.removeEventListener('keydown',onKey);document.body.style.overflow=previous}
+  },[native,full])
+  useEffect(()=>{
+    const map=mapRef.current
+    if(!native||mode!=='ready'||!map) return
+    const frame=window.requestAnimationFrame(()=>{map.resize();map.fitBounds(jakartaBounds,{padding:40,duration:0})})
+    return()=>window.cancelAnimationFrame(frame)
+  },[native,mode,full])
+
   function focusVenue(id:PoraLocationId) {
     setSelected(id)
     if(native) setDrawer('detail')
@@ -397,18 +414,10 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
         </button>
       </li>)}
     </ul> : <NativeState kind="empty" title="Tidak ada lokasi pada filter ini" description="Pilih wilayah atau status lain." />
-    return <section className="mandate-panel gis-map gis-native-map" aria-label="Basemap Jakarta dengan layer tematik">
-      <div className="gis-map-viewport" role="region" aria-label="Peta Jakarta" data-map-state={mode}>
-        <div ref={container} className={'gis-canvas'+(mode==='ready'?'':' gis-gl-pending')} />
-        {mode!=='ready' && <div className="gis-map-legacy-fallback">{native ? <p role="status">{mode==='loading'?'Memuat basemap Jakarta…':'Basemap Jakarta belum dapat dimuat. Periksa koneksi lalu muat ulang.'}</p> : schematic}</div>}
-        <div className="gis-map-actions" aria-label="Alat peta">
-          <button type="button" aria-label={region||status||showJakartaRt||showJakartaKelurahan||showJakartaKecamatan?'Filter peta aktif':'Filter peta'} aria-haspopup="dialog" onClick={() => setDrawer('filters')}><OfficeIcon name="menu"/></button>
-          <button type="button" aria-label="Pusatkan peta" onClick={()=>{setRegion('');setSelected(undefined);setMapRevision(n=>n+1);const map=mapRef.current;if(map)map.fitBounds(jakartaBounds,{padding:24,duration:250})}}>⌖</button>
-        </div>
-      </div>
-      <button className="gis-location-tray" type="button" aria-haspopup="dialog" onClick={()=>setDrawer('locations')}>
-        <OfficeIcon name="pin"/><span><strong>Lokasi katalog · {visibleVenues.length}</strong><small>{region?poraRegions[region].name:'Data sintetis; bukan batas Jakarta'}</small></span><OfficeIcon name="arrow"/>
+    const tray=<button className="gis-location-tray" type="button" aria-haspopup="dialog" onClick={()=>setDrawer('locations')}>
+      <OfficeIcon name="pin"/><span><strong>Lokasi katalog · {visibleVenues.length}</strong><small>{region?poraRegions[region].name:'Data sintetis; bukan batas Jakarta'}</small></span><OfficeIcon name="arrow"/>
       </button>
+    const info=<>
       {layerStatus}
       {(rtState==='ready'||kelurahanState==='ready'||kecamatanState==='ready')&&<div className="gis-layer-legend" aria-label="Legenda layer administrasi"><strong>Layer administrasi aktif</strong><div>{kecamatanState==='ready'&&<span><i className="gis-legend-swatch gis-legend-kecamatan"/>Kecamatan · {kecamatanCount.toLocaleString('id-ID')}</span>}{kelurahanState==='ready'&&<span><i className="gis-legend-swatch gis-legend-kelurahan"/>Kelurahan · {kelurahanCount.toLocaleString('id-ID')}</span>}{rtState==='ready'&&<span><i className="gis-legend-swatch gis-legend-rt"/>RT/RW · {rtProgress.total.toLocaleString('id-ID')}</span>}</div></div>}
       {showJakartaRt&&<p className="gis-map-status" role={rtState==='error'?'alert':'status'}>{rtState==='loading'?'Memuat geometri RT Jakarta '+(rtProgress.total?rtProgress.done.toLocaleString('id-ID')+' / '+rtProgress.total.toLocaleString('id-ID'):'') :rtState==='ready'?'Pratinjau poligon RT dari layanan DPMPTSP Jakarta. Edisi dan kelengkapan belum diverifikasi; klik poligon untuk detail. Data belum disahkan sebagai batas operasional AYN.':rtState==='error'?'Layer RT gagal dimuat: '+rtError:'Menyiapkan layer RT…'}</p>}
@@ -417,6 +426,25 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
       {selectedKecamatan&&<div className="gis-location-detail"><strong>{selectedKecamatan.wadmkc??'Kecamatan'}</strong><p>{selectedKecamatan.wadmkk??'DKI Jakarta'}</p><small>Kode kecamatan {selectedKecamatan.kdcpum??'—'} · Kota {selectedKecamatan.kdpkab??'—'}</small><button type="button" onClick={()=>setSelectedKecamatan(undefined)}>Tutup detail kecamatan</button></div>}
       {selectedKelurahan&&<div className="gis-location-detail"><strong>{selectedKelurahan.wadmkd??'Kelurahan'}</strong><p>{[selectedKelurahan.wadmkc,selectedKelurahan.wadmkk].filter(Boolean).join(' · ')}</p><small>Kode PUM {selectedKelurahan.kdepum??'—'} · Kecamatan {selectedKelurahan.kdcpum??'—'} · Kota {selectedKelurahan.kdpkab??'—'}</small><button type="button" onClick={()=>setSelectedKelurahan(undefined)}>Tutup detail kelurahan</button></div>}
       {selectedRt&&<div className="gis-location-detail"><strong>RT {selectedRt.no_rt??'—'} / RW {selectedRt.no_rw??'—'}</strong><p>{[selectedRt.kelurahan,selectedRt.kecamatan,selectedRt.wilayah].filter(Boolean).join(' · ')}</p><small>ID RT {selectedRt.id_rt_ar??'—'} · ID RW {selectedRt.id_rw_ar??'—'}</small><button type="button" onClick={()=>setSelectedRt(undefined)}>Tutup detail RT</button></div>}
+    </>
+    const fullIcon=<svg className="office-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={full?'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5':'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'}/></svg>
+    return <section className={'mandate-panel gis-map gis-native-map'+(full?' gis-full':'')} aria-label="Basemap Jakarta dengan layer tematik">
+      {full&&<aside className="gis-full-side" aria-label="Kontrol peta">
+        <div className="gis-full-head"><strong>Peta wilayah</strong><button type="button" onClick={()=>setFull(false)}>Keluar layar penuh</button></div>
+        {filters}
+        {tray}
+        {info}
+      </aside>}
+      <div className="gis-map-viewport" role="region" aria-label="Peta Jakarta" data-map-state={mode}>
+        <div ref={container} className={'gis-canvas'+(mode==='ready'?'':' gis-gl-pending')} />
+        {mode!=='ready' && <div className="gis-map-legacy-fallback">{native ? <p role="status">{mode==='loading'?'Memuat basemap Jakarta…':'Basemap Jakarta belum dapat dimuat. Periksa koneksi lalu muat ulang.'}</p> : schematic}</div>}
+        <div className="gis-map-actions" aria-label="Alat peta">
+          {!full&&<button type="button" aria-label={region||status||showJakartaRt||showJakartaKelurahan||showJakartaKecamatan?'Filter peta aktif':'Filter peta'} aria-haspopup="dialog" onClick={() => setDrawer('filters')}><OfficeIcon name="menu"/></button>}
+          <button type="button" aria-pressed={full} aria-label={full?'Keluar layar penuh':'Layar penuh'} title={full?'Keluar layar penuh (Esc)':'Layar penuh'} onClick={()=>setFull(v=>!v)}>{fullIcon}</button>
+          <button type="button" aria-label="Pusatkan peta" onClick={()=>{setRegion('');setSelected(undefined);setMapRevision(n=>n+1);const map=mapRef.current;if(map)map.fitBounds(jakartaBounds,{padding:24,duration:250})}}>⌖</button>
+        </div>
+      </div>
+      {!full&&<>{tray}{info}</>}
       <NativeSheet key={drawer} open={Boolean(drawer)} onClose={() => setDrawer(undefined)} eyebrow="Peta wilayah"
         title={drawer==='filters'?'Filter peta':drawer==='detail'?(focused?.[1].name ?? 'Detail lokasi'):'Daftar lokasi'}
         description={drawer==='detail'&&focused ? poraRegions[focused[1].region].name : undefined}>
