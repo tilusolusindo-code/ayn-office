@@ -1536,3 +1536,11 @@ Preview ini tidak menganggap pekerjaan lokal tersebut sudah terintegrasi.
 - Usulan SQL `database/postgres/proposals/campaign_canvassing_v1_PROPOSAL.sql` dan rollback (tidak bernomor, tidak ada runner yang memuat).
 - Bukti: `tests/postgres/campaign-canvassing-proposal-run.sh` pada PostgreSQL 17.12 sementara, eksekutor non-superuser, 32 pemeriksaan lulus; rollback menolak saat ada event.
 - Tidak ada yang diterapkan ke Supabase/Cloudflare/produksi. Skor 61,5/85 dan production NO-GO tidak berubah.
+
+## 2026-12-30 — Status staging dan UI/UX (catatan kerja, tanpa perubahan kode)
+
+- **Staging (Worker `ayn-office-postgres-staging`):** versi aktif #62 `7d66ee8f` ("gis osm fix"), 100% sejak 29 Des 14.39 UTC. Binding 14 di #59–#62, selisih 0. Modul Worker (`index.js`) **identik** pada #59, #60, #61, #62: sisi server PR #75 (rute Registry, ingest gate terpisah) **belum ada di staging**; hanya aset front-end yang berganti. Penyebab dugaan: folder `bundle` paket tidak ikut disalin (build utama belum dijalankan saat robocopy). Versi #60 dibangun dari `596946f` ditambah halaman uji asli yang belum di-commit; #61 dari `f3c876d`; #62 menambah perbaikan Referer OSM.
+- **Cara membandingkan modul Worker tanpa mencetak rahasia:** baca isi versi lewat API konten, buang pembatas multipart, hash modul non-aset. Binding dibandingkan lewat hash untuk nilai Access dan Hyperdrive.
+- **UI/UX:** PR #77 (tema merah marun, charcoal) ditinjau: 506 tes lulus, build bawaan berhasil, kontras teks redup tema terang 4,46 diperbaiki ke 5,18 (PR #78, merged ke branch #77). Typecheck dan lint memiliki galat lama di branch dasar G09 (tidak terkait). Belum ada QA visual di browser. Mockup rancangan ada di kanvas desain (arah B gelap dan arah A terang).
+- **Dataset batas wilayah:** belum ada sumber dan izin pakai; lihat `GIS_BOUNDARY_PACKAGE_INTAKE_2026-12-30.md` (tiga celah untuk keputusan PO). Peta Jakarta tetap tampilan rujukan, bukan resmi.
+- Tidak ada yang diterapkan ke Supabase atau produksi. Skor 61,5/85, production NO-GO.
