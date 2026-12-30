@@ -5,7 +5,7 @@
   --desk-paper:#f4f0eb;
   --desk-surface:#fffdfa;
   --desk-ink:#292526;
-  --desk-muted:#746d6c;
+  --desk-muted:#6a6362;
   --desk-line:#e6ddd8;
   --desk-subtle:#f1ebe6;
   --desk-accent:#8f1d2c;
@@ -19,7 +19,7 @@
   --desk-pad:clamp(15px,2.4vw,24px);
   --desk-gap:clamp(13px,2vw,20px);
   --office-ink:#292526;
-  --office-muted:#746d6c;
+  --office-muted:#6a6362;
   --office-base:#f4f0eb;
   --office-surface:#fffdfa;
   --office-line:#e6ddd8;
