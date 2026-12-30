@@ -11,6 +11,7 @@ import {postgresCampaignRegister} from './campaign/postgres-campaign-register'
 import {versionedGisFixtureRoutes} from './gis/versioned-gis-fixture-routes'
 import {gisGeometryRoutes} from './gis/geometry-routes'
 import {gisRegistryRoutes} from './gis/registry-routes'
+import {gisRegistryCommandRoutes} from './gis/registry-command-routes'
 import {catalogGisRoutes} from './gis/catalog-gis-routes'
 import {annualCashRoutes} from './analytics/annual-cash-routes'
 import {annualPoraCoverageRoutes} from './analytics/annual-pora-coverage-routes'
@@ -172,6 +173,9 @@ export function createPostgresStaging(
         &&env.ENABLE_POSTGRES_STAGING_GIS_GEOMETRY_INGEST==='true'))
     app.route('/',gisRegistryRoutes(requestIdentity,database,env=>
       enableV33(env)&&env.ENABLE_POSTGRES_STAGING_GIS_GEOMETRY==='true'))
+    app.route('/',gisRegistryCommandRoutes(requestIdentity,database,env=>
+      enableV33(env)&&env.ENABLE_POSTGRES_STAGING_GIS_GEOMETRY==='true'
+        &&env.ENABLE_POSTGRES_STAGING_GIS_REGISTRY_WRITE==='true'))
     if(localFeatures.gisFixtureReads===true)app.route('/',versionedGisFixtureRoutes(
       requestIdentity,scopedDatabase,true,
     ))

@@ -1,6 +1,6 @@
 # Rancangan rute siklus hidup Registry GIS (Fase 6, 30 Des 2026)
 
-Status: rancangan, belum ada kode. Skor 61,5/85, production NO-GO. Hanya data sintetis. Tidak menerapkan apa pun ke staging atau production.
+Status: irisan 1 (buat dan arsipkan dataset) sudah ada kode dan tes (31 Des 2026); irisan 2 sampai 5 masih rancangan. Skor 61,5/85, production NO-GO. Hanya data sintetis. Tidak menerapkan apa pun ke staging atau production.
 
 ## Tujuan
 Hari ini registry hanya dapat **dibaca** lewat HTTP (`GET .../registry`). Semua perintah siklus hidup sudah ada sebagai fungsi SQL (migrasi 0060) tetapi belum punya rute. Tujuan Fase 6 adalah membuka perintah itu lewat HTTP untuk **pemilik** saja, dengan pengaman yang sama ketatnya, agar G01 dan G02 punya UI/runtime di staging.
@@ -33,7 +33,7 @@ Dasar: `/api/v1/workspaces/:workspaceId/gis/:mandateId/registry`
 - `POST /datasets/:datasetId/versions/:versionId/scope` dan `DELETE .../scope/:grantEventId` (dipisah ke irisan terakhir)
 
 ## Irisan kerja (satu PR Draft per irisan)
-1. **Buat dan arsipkan dataset** + kontrak + tes (pemilik saja, idempotensi, lintas workspace ditolak, peran lain ditolak).
+1. **Buat dan arsipkan dataset** (SELESAI, PR #83: `apps/api/src/gis/registry-command-routes.ts`, gerbang `AYN_STAGING_GIS_REGISTRY_WRITE` yang tidak aktif secara bawaan, 3 tes baru; unit 601 lulus) + kontrak + tes (pemilik saja, idempotensi, lintas workspace ditolak, peran lain ditolak).
 2. **Ajukan versi dan catat bukti**.
 3. **Keputusan versi** (kembalikan, setujui untuk UAT, tolak).
 4. **Beri dan cabut cakupan per mandat** (G01 mandat per Dapil).
@@ -44,3 +44,9 @@ Tes unit kontrak; tes integrasi dengan PostgreSQL 17 sementara (bukan staging); 
 
 ## Yang tidak dilakukan
 Mengaktifkan gerbang tulis di staging; mengimpor poligon BIG; menerapkan migrasi baru; menyentuh production atau `main`.
+
+## Catatan irisan 1 (31 Des 2026)
+- Gerbang tulis baru: `ENABLE_POSTGRES_STAGING_GIS_REGISTRY_WRITE` (butuh profil V3.3 dan GIS Geometry). Tidak diisi, binding staging tetap 14 dan rute tidak ada (404).
+- Hanya mandat pemilik tanpa batas event atau divisi; mandat asisten ditolak 403 walau fungsi SQL akan menerimanya.
+- Pemeriksaan di tes PGlite: gerbang mati 404, tanpa sesi 401, Origin asing 403, tipe konten salah 400, field asing 400, URL bukan https 400, badan > 8 KiB 413, buat 201, ulang sama 200 (replayed), payload beda 409, arsip 200, ulang 200, arsip kedua 409, tidak ada rute hapus (404).
+- Tidak ada migrasi baru; fungsi SQL 0060 dan hak EXECUTE sudah ada.

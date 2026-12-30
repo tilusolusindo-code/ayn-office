@@ -68,3 +68,27 @@ export const gisRegistryResponse=z.strictObject({
 })
 
 export type GisRegistryResponse=z.infer<typeof gisRegistryResponse>
+
+const registryText=(max:number)=>z.string().trim().min(1).max(max)
+const registryHttpsUrl=z.string().max(2000).url().refine(value=>value.startsWith('https://'),'https required')
+
+/** Owner commands (slice 1). Unknown fields are rejected; no geometry, evidence or license claims here. */
+export const gisCreateDatasetRequest=z.strictObject({
+  datasetId:z.string().uuid(),
+  datasetKind:z.enum(['administrative_boundary','electoral_district_boundary']),
+  producerName:registryText(180),
+  stewardName:registryText(180),
+  sourcePortal:registryText(180),
+  sourceItemId:registryText(240),
+  title:registryText(180),
+  sourceUrl:registryHttpsUrl,
+})
+export const gisCreateDatasetResponse=z.strictObject({
+  result:z.enum(['created','replayed']),datasetId:z.string().uuid(),
+})
+export const gisArchiveDatasetRequest=z.strictObject({
+  requestId:z.string().uuid(),reasonCode:registryText(80),
+})
+export const gisArchiveDatasetResponse=z.strictObject({
+  result:z.enum(['archived','replayed']),decisionId:z.string().uuid(),
+})
