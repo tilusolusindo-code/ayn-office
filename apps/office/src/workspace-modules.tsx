@@ -25,6 +25,7 @@ import './native-workspace.css'
 import './desk-workspace.css'
 import './premium-shell.css'
 import './final-visual-polish.css'
+import './ayn-executive-design.css'
 import {DeskMark,DeskPageHeader,DeskState} from './desk-system'
 import {executiveReportId,executiveReportMandates} from './executive-report-model'
 import type {ExecutiveDestination,ExecutiveTarget} from './executive-queue'
@@ -186,6 +187,7 @@ export default function WorkspaceModules({session,focusOnMount,settings}:{sessio
   return (
     <section className="workspace-modules executive-layout native-workspace" data-workbench={active||menuOpen?true:undefined} data-top-level={!showBack?true:undefined} aria-label="Ruang kerja">
       <nav className="executive-sidebar" aria-label="Navigasi desktop">
+        <div className="executive-sidebar-brand" aria-label="AYN Office"><span aria-hidden="true">A</span><strong>AYN Office</strong></div>
         <a href={window.location.pathname} aria-current={!active&&!menuOpen?'page':undefined} onClick={event=>navigate(event,null)}><OfficeIcon name="home"/>Beranda</a>
         {groups.map(group=>{
           const items=group.items.filter(([id])=>links.includes(id))

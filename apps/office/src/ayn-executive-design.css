@@ -1,0 +1,365 @@
+/* AYN Office — Modern Executive OS
+   Structural refinement of the approved nine-screen concept.
+   No module data, permissions, routes, or API behavior is changed. */
+:root {
+  --desk-paper:#f4f0eb;
+  --desk-surface:#fffdfa;
+  --desk-ink:#292526;
+  --desk-muted:#6a6362;
+  --desk-line:#e6ddd8;
+  --desk-subtle:#f1ebe6;
+  --desk-accent:#8f1d2c;
+  --desk-accent-soft:#f3e5e7;
+  --desk-dark:#252124;
+  --desk-dark-ink:#fbf8f4;
+  --desk-dark-muted:#c9c0bc;
+  --desk-dark-line:#4a4144;
+  --desk-signal:#b45a61;
+  --desk-radius:16px;
+  --desk-pad:clamp(15px,2.4vw,24px);
+  --desk-gap:clamp(13px,2vw,20px);
+  --office-ink:#292526;
+  --office-muted:#6a6362;
+  --office-base:#f4f0eb;
+  --office-surface:#fffdfa;
+  --office-line:#e6ddd8;
+  --office-soft:#f1ebe6;
+  --office-hover:#ebe3de;
+  --office-accent:#8f1d2c;
+  --office-action:#8f1d2c;
+  --office-action-hover:#741725;
+  --office-active-mark:#8f1d2c;
+  --office-map-marker:#8f1d2c;
+}
+:root[data-theme="dark"] {
+  --desk-paper:#171518;
+  --desk-surface:#211e22;
+  --desk-ink:#f4efec;
+  --desk-muted:#b9b0ae;
+  --desk-line:#3b3539;
+  --desk-subtle:#2a2529;
+  --desk-accent:#d17a82;
+  --desk-accent-soft:#3b292e;
+  --desk-dark:#211d20;
+  --desk-dark-ink:#f9f4f0;
+  --desk-dark-muted:#c5b9b8;
+  --desk-dark-line:#4a3d42;
+  --desk-signal:#d17a82;
+  --office-ink:#f4efec;
+  --office-muted:#b9b0ae;
+  --office-base:#171518;
+  --office-surface:#211e22;
+  --office-line:#3b3539;
+  --office-soft:#2a2529;
+  --office-hover:#332c31;
+  --office-accent:#d17a82;
+  --office-action:#a94452;
+  --office-action-hover:#bd5c69;
+  --office-active-mark:#d17a82;
+  --office-map-marker:#d17a82;
+}
+.office-shell:has(.native-workspace) { background:var(--desk-paper); }
+.office-shell:has(.native-workspace) > header { background:var(--desk-surface); border-color:var(--desk-line); }
+.office-shell:has(.native-workspace) > header .office-brand { font-weight:730; letter-spacing:-.035em; }
+.office-shell:has(.native-workspace) > header .office-wordmark { border-radius:8px; }
+.office-shell main:has(.native-workspace) { max-width:100rem; padding-inline:clamp(14px,2.7vw,38px); }
+.native-workspace.executive-layout { grid-template-columns:minmax(0,1fr); gap:clamp(16px,2.2vw,28px); }
+.native-workspace .executive-main { min-width:0; }
+.native-workspace .executive-sidebar {
+  background:var(--desk-dark);
+  color:var(--desk-dark-ink);
+  border:1px solid var(--desk-dark-line);
+  border-radius:16px;
+  padding:13px 10px;
+  box-shadow:0 8px 24px -22px #0008;
+}
+.executive-sidebar-brand {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-height:48px;
+  margin:0 3px 13px;
+  padding:0 7px 12px;
+  border-bottom:1px solid var(--desk-dark-line);
+  color:var(--desk-dark-ink);
+}
+.executive-sidebar-brand > span {
+  display:grid;
+  place-items:center;
+  width:30px;
+  height:30px;
+  border-radius:9px;
+  background:var(--desk-accent);
+  color:#fff;
+  font-size:1.12rem;
+  font-weight:820;
+  letter-spacing:-.08em;
+}
+.executive-sidebar-brand strong { font-size:.94rem; font-weight:760; letter-spacing:-.025em; }
+.native-workspace .executive-sidebar h3 {
+  color:var(--desk-dark-muted);
+  font-size:.67rem;
+  letter-spacing:.105em;
+  text-transform:uppercase;
+  margin:14px 0 5px 10px;
+}
+.native-workspace .executive-sidebar a {
+  color:var(--desk-dark-muted);
+  min-height:42px;
+  border-radius:9px;
+  padding-inline:10px;
+  font-size:.84rem;
+  font-weight:590;
+  transition:background-color .15s ease,color .15s ease;
+}
+.native-workspace .executive-sidebar a:hover { background:#ffffff12; color:var(--desk-dark-ink); }
+.native-workspace .executive-sidebar a[aria-current="page"] {
+  background:var(--desk-accent);
+  color:#fff;
+  box-shadow:none;
+  font-weight:700;
+}
+.native-workspace .executive-sidebar a[aria-current="page"] .office-icon { color:#fff; }
+.native-workspace .executive-sidebar .office-icon { width:17px; height:17px; }
+.native-workspace .executive-bottom {
+  background:var(--desk-surface);
+  border-color:var(--desk-line);
+  box-shadow:0 -8px 28px -26px #0009;
+}
+.native-workspace .executive-bottom a[aria-current="page"] { color:var(--desk-accent); }
+.native-workspace .executive-bottom a[aria-current="page"] .office-icon { color:var(--desk-accent); }
+.native-workspace .executive-bottom a[aria-current="page"] .office-icon { background:var(--desk-accent-soft); box-shadow:0 0 0 4px var(--desk-accent-soft); }
+.native-workspace .executive-main { min-width:0; }
+.native-workspace[data-workbench] .desk-page,
+.native-workspace[data-workbench] .desk-menu { margin-block-start:clamp(8px,1.4vw,16px); }
+.native-workspace[data-workbench] .desk-page-header {
+  align-items:center;
+  padding:0 0 16px;
+  border-bottom:1px solid var(--desk-line);
+}
+.native-workspace[data-workbench] .desk-page-header :is(h1,h2) {
+  font-size:clamp(1.55rem,3.4vw,2.25rem);
+  letter-spacing:-.045em;
+  font-weight:760;
+}
+.native-workspace[data-workbench] .desk-page-identity > .desk-mark {
+  width:42px;
+  height:42px;
+  border-radius:12px;
+}
+.native-workspace[data-workbench] .desk-page-kicker { color:var(--desk-accent); letter-spacing:.11em; }
+.native-workspace[data-workbench] .desk-page-description { max-width:64ch; }
+.native-workspace .workspace-content .office-module,
+.native-workspace .workspace-content .desk-section,
+.native-workspace .workspace-content .desk-record-panel,
+.native-workspace .workspace-content .workspace-detail {
+  border-radius:var(--desk-radius);
+}
+.native-workspace .workspace-content .office-module {
+  border-color:var(--desk-line);
+  background:var(--desk-surface);
+  box-shadow:0 5px 20px -22px #171114;
+}
+.native-workspace .workspace-content .agenda-heading h2 { letter-spacing:-.035em; font-weight:730; }
+.native-workspace .workspace-content :where(input:not([type=checkbox],[type=radio]),select,textarea) {
+  border-color:var(--desk-line);
+  border-radius:9px;
+  background:var(--desk-surface);
+}
+.native-workspace .workspace-content :where(button):not(.maplibregl-ctrl button) { border-radius:9px; }
+.native-workspace .workspace-content .agenda-panel button.agenda-primary,
+.native-workspace .workspace-content .agenda-panel .agenda-primary {
+  background:var(--desk-accent);
+  border-color:var(--desk-accent);
+  color:#fff;
+}
+.native-workspace .workspace-content .agenda-panel button.agenda-primary:hover,
+.native-workspace .workspace-content .agenda-panel .agenda-primary:hover { background:var(--office-action-hover); }
+.native-workspace .desk-section { box-shadow:0 5px 20px -22px #171114; }
+.native-workspace .desk-section-heading h2 { font-weight:740; letter-spacing:-.035em; }
+.native-workspace .desk-hero {
+  background:var(--desk-dark);
+  border-color:var(--desk-dark-line);
+  border-radius:18px;
+  box-shadow:0 12px 30px -25px #000b;
+}
+.native-workspace .desk-hero-top { letter-spacing:.035em; }
+.native-workspace .desk-hero-content h2 { font-weight:730; }
+.native-workspace .desk-mark[data-tone="accent"] { background:var(--desk-accent-soft); color:var(--desk-accent); }
+.native-workspace .desk-tag[data-tone="accent"] { background:var(--desk-accent-soft); color:var(--desk-accent); }
+.native-workspace .desk-page .desk-worklist,
+.native-workspace .desk-menu .desk-worklist { border-color:var(--desk-line); border-radius:14px; background:var(--desk-surface); }
+.native-workspace .desk-menu .desk-menu-group h2 { color:var(--desk-muted); letter-spacing:.11em; }
+.native-workspace .desk-menu .desk-menu-group li a { min-height:58px; border-radius:10px; }
+.native-workspace .desk-menu .desk-menu-group li a:hover { background:var(--desk-subtle); }
+.native-workspace .desk-menu .desk-menu-group li a > svg:last-child { color:var(--desk-muted); }
+.native-workspace .desk-planning .slice-calendar-surface,
+.native-workspace .desk-planning .slice-timeline,
+.native-workspace .desk-planning .task-inbox,
+.native-workspace .desk-register-page .desk-record-panel,
+.native-workspace .gis-workspace .gis-native-map .gis-location-tray,
+.native-workspace .desk-admin .mandate-row {
+  border-color:var(--desk-line);
+  border-radius:14px;
+}
+.native-workspace .desk-planning .calendar-day[aria-pressed="true"] {
+  background:var(--desk-accent-soft);
+  color:var(--desk-accent);
+}
+.native-workspace .gis-workspace .gis-native-map .gis-map-viewport { border-color:var(--desk-line); }
+.native-workspace .gis-schematic {
+  --gis-bg:#eee7df;
+  --gis-grid:#ded4ca;
+  --gis-north:#d8c4b7;
+  --gis-south:#cbd2c4;
+  --gis-stroke:#79645a;
+  --gis-label:#392f2c;
+  --gis-pin:#8f1d2c;
+}
+:root[data-theme="dark"] .native-workspace .gis-schematic {
+  --gis-bg:#211e22;
+  --gis-grid:#383137;
+  --gis-north:#50363e;
+  --gis-south:#354039;
+  --gis-stroke:#a78d91;
+  --gis-label:#f2eae5;
+  --gis-pin:#d17a82;
+}
+.native-workspace .desk-register-page .desk-ledger-summary {
+  border-color:var(--desk-dark-line);
+  background:var(--desk-dark);
+  border-radius:16px;
+}
+.native-workspace .desk-register-page .desk-ledger-summary .register-primary dd { color:var(--desk-dark-ink); }
+.native-workspace .desk-admin .mandate-row,
+.native-workspace .desk-admin .mandate-card { border-radius:13px; }
+.native-workspace .desk-admin .mandate-row-actions > button { border-radius:9px; }
+.native-workspace .workspace-content .workspace-sheet {
+  border:1px solid var(--desk-line);
+  background:var(--desk-surface);
+  border-radius:16px;
+}
+@media(min-width:960px) {
+  .native-workspace.executive-layout { grid-template-columns:clamp(190px,18vw,236px) minmax(0,1fr); gap:clamp(20px,2.4vw,34px); }
+  .native-workspace .executive-sidebar { top:76px; max-height:calc(100dvh - 90px); }
+  .native-workspace .executive-main { min-width:0; }
+  .native-workspace .ayn-desk { padding-block:clamp(18px,2vw,28px); }
+}
+@media(max-width:959px) {
+  .native-workspace .executive-sidebar { display:none; }
+  .native-workspace .executive-bottom { display:flex; }
+}
+@media(max-width:739px) {
+  .office-shell main:has(.native-workspace) { padding-inline:12px; }
+  .native-workspace .workspace-content .office-module { border-radius:14px; }
+  .native-workspace .desk-page-header { align-items:start; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .native-workspace .executive-sidebar a,
+  .native-workspace .executive-bottom a,
+  .native-workspace .workspace-content .office-module { transition:background-color .15s ease,border-color .15s ease,color .15s ease; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .native-workspace .executive-sidebar a,
+  .native-workspace .executive-bottom a,
+  .native-workspace .workspace-content .office-module { transition:none; }
+}
+
+
+/* Nine-area finishing pass: module-specific hierarchy, not palette-only changes. */
+.native-workspace .workspace-content :is(.agenda-panel,.slice-page) > .agenda-heading,
+.native-workspace .workspace-content :is(.agenda-panel,.slice-page) > .desk-page-header {
+  margin-block-end:18px;
+}
+.native-workspace .workspace-content :is(.agenda-panel,.slice-page) .slice-actions,
+.native-workspace .workspace-content :is(.agenda-panel,.slice-page) .native-ops-toolbar,
+.native-workspace .workspace-content .calendar-native .calendar-identity {
+  gap:9px;
+  padding-block:10px;
+  border-bottom:1px solid var(--desk-line);
+}
+.native-workspace .workspace-content :is(.agenda-panel,.slice-page) .agenda-editor,
+.native-workspace .workspace-content :is(.agenda-panel,.slice-page) .agenda-briefing,
+.native-workspace .workspace-content :is(.agenda-panel,.slice-page) .agenda-item,
+.native-workspace .workspace-content :is(.agenda-panel,.slice-page) .queue-notice,
+.native-workspace .workspace-content :is(.agenda-panel,.slice-page) .queue-record,
+.native-workspace .workspace-content :is(.agenda-panel,.slice-page) .approval-detail,
+.native-workspace .workspace-content :is(.agenda-panel,.slice-page) .ops-approval,
+.native-workspace .workspace-content :is(.agenda-panel,.slice-page) .ops-report,
+.native-workspace .workspace-content :is(.agenda-panel,.slice-page) .ops-recon {
+  border-color:var(--desk-line);
+  border-radius:12px;
+}
+.native-workspace .workspace-content :is(.pora-stream,.ops-committee,.ops-recon,.ops-report,.native-ops) {
+  min-width:0;
+}
+.native-workspace .workspace-content :is(.pora-stream,.ops-committee,.ops-recon,.ops-report) :is(h2,h3) {
+  letter-spacing:-.025em;
+  font-weight:720;
+}
+.native-workspace .workspace-content :is(.executive-focus,.executive-schedule,.executive-section,.calendar-native,.agenda-briefing) {
+  border-color:var(--desk-line);
+  border-radius:14px;
+}
+.native-workspace .workspace-content :is(.premium-settings,.premium-settings-group,.premium-inbox-list,.desk-settings-hub) {
+  min-width:0;
+}
+.native-workspace .workspace-content :is(.premium-setting-record,.premium-setting-row,.desk-settings-record,.desk-inbox-row) {
+  border-color:var(--desk-line);
+  border-radius:11px;
+}
+.native-workspace .workspace-content .files-page {
+  border-radius:var(--desk-radius);
+}
+.native-workspace .workspace-content .files-rows {
+  border-color:var(--desk-line);
+}
+.native-workspace .workspace-content .files-page button.files-row {
+  border-radius:9px;
+  padding-inline:8px;
+}
+.native-workspace .workspace-content .files-page button.files-row:hover {
+  background:var(--desk-subtle);
+}
+.native-workspace .workspace-content :is(.desk-document-layout,.files-reader,.files-list-pane) {
+  border-color:var(--desk-line);
+  border-radius:12px;
+}
+.native-workspace .workspace-content :is(.mandate-panel,.mandate-list,.mandate-view,.ops-worklist,.desk-worklist) {
+  border-color:var(--desk-line);
+}
+.native-workspace .workspace-content :is(.workspace-detail,.workspace-sheet) {
+  color:var(--desk-ink);
+  box-shadow:0 16px 48px -34px #0009;
+}
+.native-workspace .workspace-content :is(.task-inbox,.slice-timeline,.executive-focus,.executive-schedule) {
+  background:var(--desk-surface);
+  border:1px solid var(--desk-line);
+}
+.native-workspace .workspace-content :is(.task-group,.task-record,.timeline-record) {
+  min-width:0;
+}
+.native-workspace .workspace-content :is(.desk-admin-toolbar,.desk-admin-actions,.desk-admin-mandates) {
+  gap:10px;
+}
+.native-workspace .workspace-content :is(.desk-admin-row,.mandate-row) {
+  background:var(--desk-surface);
+}
+.native-workspace .workspace-content .gis-native-map .gis-location-tray {
+  border-color:var(--desk-line);
+  border-radius:0 0 14px 14px;
+}
+.native-workspace .workspace-content .gis-native-map .gis-map-viewport {
+  border-radius:14px 14px 0 0;
+}
+@media(max-width:739px) {
+  .native-workspace .workspace-content :is(.executive-analytics-kpis,.executive-focus > div) {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .native-workspace .workspace-content .files-page button.files-row {
+    grid-template-columns:32px minmax(0,1fr) auto;
+  }
+  .native-workspace .workspace-content .files-page button.files-row > .files-glyph:last-child {
+    display:none;
+  }
+}
