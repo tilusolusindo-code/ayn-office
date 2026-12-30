@@ -27,7 +27,7 @@ Dokumen hidup. Diperbarui setiap tahap selesai (lihat "Catatan pembaruan" di baw
 | 3 | Restore independen | Claude; pemilik: secret key proyek restore (via terminal) | Laporan restore database dan objek terpisah | V1-28, V3-05 | Belum |
 | 4 | Google Calendar | Pemilik: akun Google terisolasi; Claude | UAT sinkron, Meet, konflik, dedup, pencabutan; cron tetap mati sampai lulus | V1-05, V1-06 | Belum |
 | 5 | Web Push | Pemilik: dua perangkat; Claude | Satu simulasi terkontrol maks 60 menit; deep link, kedaluwarsa, pencabutan | V1-22 | Belum |
-| 6 | GIS Dapil runtime | Claude (sintetis) | Rute siklus hidup registry + UI staging; mandat per Dapil; tes lintas workspace | G01, G02, G07, G08, C03 | Sedang berjalan: irisan 1 sampai 3 dari 5 selesai (PR #83) |
+| 6 | GIS Dapil runtime | Claude (sintetis) | Rute siklus hidup registry + UI staging; mandat per Dapil; tes lintas workspace | G01, G02, G07, G08, C03 | Sedang berjalan: irisan 1 sampai 4 dari 5 selesai (PR #83) |
 | 7 | Laporan tahunan dan analitik otomatis | Claude; pemilik: setujui migrasi dan cron | Cron 03.00 dan 06.00 WIB di staging; ekspor PDF/XLSX diuji di HP; manifest | A02, A06–A11 | Belum |
 | 8 | Organisasi, aksi lintas modul, sekretariat, dokumen | Claude | Alur diuji lintas peran; OCR dan pencarian semantik sesuai batas Rp0 | V3-07, V3-08, V3-13, V2-09, V2-10 | Belum |
 | 9 | UAT lintas peran dan pemulihan | Claude + pemilik | Laporan UAT per peran (HP dan desktop); latihan pemulihan data | V2-14, V3-04, V3-17 | Belum |
@@ -54,3 +54,4 @@ Dokumen hidup. Diperbarui setiap tahap selesai (lihat "Catatan pembaruan" di baw
 - 2026-12-31: Fase 6 irisan 1 selesai (rute buat dan arsip dataset, PR #83, 601 tes lulus, gerbang tulis mati secara bawaan). Pemilik memperbarui peta sendiri; perbaikan peta oleh Claude hanya dilakukan di atas pembaruan itu dan atas permintaan.
 - 2026-12-31: Fase 6 irisan 2 selesai (ajukan versi dan catat bukti, PR #83, unit 603 lulus). Berikutnya irisan 3 (keputusan versi).
 - 2026-12-31: Fase 6 irisan 3 selesai (keputusan versi, PR #83, unit 605 lulus). Berikutnya irisan 4 (cakupan per mandat).
+- 2026-12-31: Fase 6 irisan 4 selesai (beri dan cabut cakupan per mandat, PR #83, unit 607 lulus, efek baca diuji nyata). Tersisa irisan 5 (panel UI Registry); itu menyentuh area Peta wilayah, jadi dikerjakan di atas pembaruan peta pemilik.
