@@ -5,6 +5,7 @@ import {delegationId} from '../../../../packages/contracts/src/delegation'
 import {
   gisArchiveDatasetRequest,gisArchiveDatasetResponse,
   gisCreateDatasetRequest,gisCreateDatasetResponse,
+  gisDecideVersionRequest,gisDecideVersionResponse,
   gisRecordEvidenceRequest,gisRecordEvidenceResponse,
   gisSubmitVersionRequest,gisSubmitVersionResponse,
 } from '../../../../packages/contracts/src/gis-registry'
@@ -181,6 +182,27 @@ export function gisRegistryCommandRoutes(
       if(out==='forbidden')return c.json({error:{code:'forbidden'}},403,headers)
       const payload=gisRecordEvidenceResponse.parse({result:out?.result,evidenceId:out?.evidence_id})
       return c.json(payload,payload.result==='recorded'?201:200,headers)
+    } catch(error){return failure(c,error)}
+  })
+
+  app.post(base+'/:datasetId/versions/:versionId/decision',async c=>{
+    const a=await prepare(c);if(a instanceof Response)return a
+    const dataset=c.req.param('datasetId')??'',version=c.req.param('versionId')??''
+    if(!uuid.test(dataset)||!uuid.test(version))return c.json({error:{code:'not_found'}},404,headers)
+    const body=gisDecideVersionRequest.safeParse(a.input)
+    if(!body.success)return c.json({error:{code:'invalid_request'}},400,headers)
+    const d=body.data
+    try {
+      const out=await runOwnerCommand(c,a,async tx=>{
+        const {rows}=await tx.query<{result:string;decision_id:string}>(
+          `SELECT result,decision_id::text FROM ayn_office.gis_decide_dataset_version($1,$2,$3,$4,$5,$6,$7::jsonb)`,
+          [a.workspaceId,dataset,version,d.requestId,d.action,d.reasonCode,JSON.stringify(d.evidenceRefs??{})])
+        return rows[0]
+      })
+      if(out==='not_found')return c.json({error:{code:'not_found'}},404,headers)
+      if(out==='forbidden')return c.json({error:{code:'forbidden'}},403,headers)
+      const payload=gisDecideVersionResponse.parse({result:out?.result,decisionId:out?.decision_id})
+      return c.json(payload,payload.result==='replayed'?200:201,headers)
     } catch(error){return failure(c,error)}
   })
 

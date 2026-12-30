@@ -144,3 +144,31 @@ export const gisRecordEvidenceRequest=z.strictObject({
 export const gisRecordEvidenceResponse=z.strictObject({
   result:z.enum(['recorded','replayed']),evidenceId:z.string().min(1).max(180),
 })
+
+export const gisRegistryEvidenceKinds=[
+  'license','permission','attribution','checksum','crs','topology','feature_codes','source_metadata',
+] as const
+const decisionEvidenceRefs=z.strictObject({
+  license:registryText(180),permission:registryText(180),attribution:registryText(180),checksum:registryText(180),
+  crs:registryText(180),topology:registryText(180),feature_codes:registryText(180),source_metadata:registryText(180),
+}).partial()
+
+/** Slice 3: a decision only moves a submitted version to a review state. "approved_for_uat" is never an official status. */
+export const gisDecideVersionRequest=z.strictObject({
+  requestId:z.string().uuid(),
+  action:z.enum(['returned','approved_for_uat','rejected']),
+  reasonCode:registryText(80),
+  evidenceRefs:decisionEvidenceRefs.optional(),
+}).superRefine((value,ctx)=>{
+  const refs=value.evidenceRefs??{}
+  const given=Object.keys(refs).length
+  if(value.action==='approved_for_uat') {
+    if(given!==gisRegistryEvidenceKinds.length)
+      ctx.addIssue({code:'custom',path:['evidenceRefs'],message:'approval needs one evidence reference per kind'})
+  } else if(given>0) {
+    ctx.addIssue({code:'custom',path:['evidenceRefs'],message:'evidence references are only accepted for approval'})
+  }
+})
+export const gisDecideVersionResponse=z.strictObject({
+  result:z.enum(['returned','approved_for_uat','rejected','replayed']),decisionId:z.string().uuid(),
+})

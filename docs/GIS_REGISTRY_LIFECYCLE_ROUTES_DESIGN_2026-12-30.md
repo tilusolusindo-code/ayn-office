@@ -1,6 +1,6 @@
 # Rancangan rute siklus hidup Registry GIS (Fase 6, 30 Des 2026)
 
-Status: irisan 1 (buat dan arsipkan dataset) dan irisan 2 (ajukan versi, catat bukti) sudah ada kode dan tes (31 Des 2026); irisan 3 sampai 5 masih rancangan. Skor 61,5/85, production NO-GO. Hanya data sintetis. Tidak menerapkan apa pun ke staging atau production.
+Status: irisan 1 (buat dan arsipkan dataset) irisan 2 (ajukan versi, catat bukti), dan irisan 3 (keputusan versi) sudah ada kode dan tes (31 Des 2026); irisan 4 dan 5 masih rancangan. Skor 61,5/85, production NO-GO. Hanya data sintetis. Tidak menerapkan apa pun ke staging atau production.
 
 ## Tujuan
 Hari ini registry hanya dapat **dibaca** lewat HTTP (`GET .../registry`). Semua perintah siklus hidup sudah ada sebagai fungsi SQL (migrasi 0060) tetapi belum punya rute. Tujuan Fase 6 adalah membuka perintah itu lewat HTTP untuk **pemilik** saja, dengan pengaman yang sama ketatnya, agar G01 dan G02 punya UI/runtime di staging.
@@ -35,7 +35,7 @@ Dasar: `/api/v1/workspaces/:workspaceId/gis/:mandateId/registry`
 ## Irisan kerja (satu PR Draft per irisan)
 1. **Buat dan arsipkan dataset** (SELESAI, PR #83: `apps/api/src/gis/registry-command-routes.ts`, gerbang `AYN_STAGING_GIS_REGISTRY_WRITE` yang tidak aktif secara bawaan, 3 tes baru; unit 601 lulus) + kontrak + tes (pemilik saja, idempotensi, lintas workspace ditolak, peran lain ditolak).
 2. **Ajukan versi dan catat bukti** (SELESAI, PR #83: `POST .../datasets/:id/versions` dan `.../versions/:id/evidence`; unit 603 lulus).
-3. **Keputusan versi** (kembalikan, setujui untuk UAT, tolak).
+3. **Keputusan versi** (kembalikan, setujui untuk UAT, tolak) (SELESAI, PR #83: `POST .../versions/:id/decision`; unit 605 lulus).
 4. **Beri dan cabut cakupan per mandat** (G01 mandat per Dapil).
 5. **UI panel Registry** (form dan tabel) di Peta wilayah, hanya pemilik.
 
@@ -56,3 +56,9 @@ Mengaktifkan gerbang tulis di staging; mengimpor poligon BIG; menerapkan migrasi
 - Jejak asal harus cocok dengan identitas dataset yang tidak berubah (ditolak 400 oleh lapisan SQL); hanya satu pengajuan yang belum diputuskan per dataset (409).
 - Bukti: tanggapan hanya `result` dan `evidenceId`; URI bukti tidak pernah dikembalikan. Bukti pada versi yang sudah diputuskan ditolak 409 oleh SQL (diuji di irisan 3).
 - Batas badan permintaan naik dari 8 KiB ke 16 KiB karena payload versi lebih besar.
+
+## Catatan irisan 3 (31 Des 2026)
+- Keputusan hanya `returned`, `approved_for_uat`, atau `rejected`. Tidak ada status "resmi".
+- `approved_for_uat` hanya lolos bila status pakai `permission_granted` atau `open_license_verified`, operasi yang dimaksud termasuk dalam yang diizinkan, ada 8 rujukan bukti (satu per jenis), checksum bukti sama dengan artefak, URL bukti lisensi dan metadata sama dengan yang diajukan, dan bukti izin punya checksum. Diuji: tanpa bukti lengkap atau dengan status `permission_required` ditolak 400.
+- Versi yang sudah diputuskan menolak keputusan kedua dan bukti baru (409). Pengulangan permintaan sama 200 (replayed); isi berbeda dengan `requestId` sama 409.
+- Akibat untuk data BIG Batas Kecamatan 2026: karena halaman sumber tidak menyatakan lisensi, versi itu tidak akan lolos persetujuan sebelum pemilik mencatat dasar pakai dan bukti izin.
