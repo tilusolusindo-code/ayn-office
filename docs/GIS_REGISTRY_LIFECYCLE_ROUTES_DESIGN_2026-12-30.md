@@ -1,0 +1,46 @@
+# Rancangan rute siklus hidup Registry GIS (Fase 6, 30 Des 2026)
+
+Status: rancangan, belum ada kode. Skor 61,5/85, production NO-GO. Hanya data sintetis. Tidak menerapkan apa pun ke staging atau production.
+
+## Tujuan
+Hari ini registry hanya dapat **dibaca** lewat HTTP (`GET .../registry`). Semua perintah siklus hidup sudah ada sebagai fungsi SQL (migrasi 0060) tetapi belum punya rute. Tujuan Fase 6 adalah membuka perintah itu lewat HTTP untuk **pemilik** saja, dengan pengaman yang sama ketatnya, agar G01 dan G02 punya UI/runtime di staging.
+
+## Fungsi SQL yang sudah ada dan akan dibungkus
+| Perintah | Fungsi SQL | Keluaran |
+|---|---|---|
+| Buat dataset | `gis_create_dataset(workspace, dataset_id, kind, producer, steward, portal, item_id, title, url)` | `result`, `dataset_id` |
+| Ajukan versi | `gis_submit_dataset_version(... 30 argumen ...)` | `result`, `decision_id` |
+| Catat bukti | `gis_record_dataset_version_evidence(workspace, dataset, version, evidence_id, request_id, kind, uri, sha256, notes)` | `result`, `evidence_id` |
+| Putuskan versi | `gis_decide_dataset_version(workspace, dataset, version, request_id, action, reason, evidence_refs)` | `result`, `decision_id` |
+| Arsipkan dataset | `gis_archive_dataset(workspace, dataset, request_id, reason)` | `result`, `decision_id` |
+| Beri/cabut cakupan | `gis_grant_dataset_scope`, `gis_revoke_dataset_scope` | `result`, `event_id` |
+
+## Aturan yang berlaku untuk semua rute
+1. **Gerbang terpisah** untuk tulis (bukan gerbang baca), tidak aktif secara bawaan. Tidak ada binding baru di staging sebelum ada persetujuan pemilik.
+2. **Hanya pemilik** tanpa batas event atau divisi (sama seperti GET). Peran lain 403; mandat tidak dikenal 404.
+3. **Idempotensi:** setiap perintah membawa `requestId` (UUID) yang dikunci oleh `gis_lock_command_request`; pengulangan dengan isi sama mengembalikan hasil sama, isi berbeda ditolak.
+4. **Tanpa akses mentah:** rute tidak membaca tabel langsung; hanya memanggil fungsi SQL di atas dengan peran terbatas. Riwayat tetap append-only; tidak ada rute hapus.
+5. **Validasi Zod di `packages/contracts`**, tanpa field tak dikenal; batas panjang; URL harus https; hash 64 heksadesimal.
+6. **Respons tanpa rahasia:** `Cache-Control: no-store`, tidak memuat bukti mentah atau URI bukti.
+7. **Tidak ada impor geometri** di fase ini. Geometri tetap lewat jalur ingest terpisah yang tertutup.
+8. **Status resmi tidak dapat dicapai:** keputusan terbatas pada `submitted`, `returned`, `approved_for_uat`, `rejected` (sama dengan fungsi SQL); tidak ada "resmi".
+
+## Rute yang diusulkan
+Dasar: `/api/v1/workspaces/:workspaceId/gis/:mandateId/registry`
+- `POST /datasets` (buat), `POST /datasets/:datasetId/archive`
+- `POST /datasets/:datasetId/versions` (ajukan), `POST /datasets/:datasetId/versions/:versionId/evidence`
+- `POST /datasets/:datasetId/versions/:versionId/decision`
+- `POST /datasets/:datasetId/versions/:versionId/scope` dan `DELETE .../scope/:grantEventId` (dipisah ke irisan terakhir)
+
+## Irisan kerja (satu PR Draft per irisan)
+1. **Buat dan arsipkan dataset** + kontrak + tes (pemilik saja, idempotensi, lintas workspace ditolak, peran lain ditolak).
+2. **Ajukan versi dan catat bukti**.
+3. **Keputusan versi** (kembalikan, setujui untuk UAT, tolak).
+4. **Beri dan cabut cakupan per mandat** (G01 mandat per Dapil).
+5. **UI panel Registry** (form dan tabel) di Peta wilayah, hanya pemilik.
+
+## Bukti keluar tiap irisan
+Tes unit kontrak; tes integrasi dengan PostgreSQL 17 sementara (bukan staging); `typecheck`, `lint`, dan `vitest tests/unit` bersih; dokumen ini diperbarui. Migrasi baru: **tidak ada** pada irisan 1–4 (SQL 0060 sudah menyediakannya). Bila ternyata perlu migrasi, berhenti dan minta persetujuan pemilik.
+
+## Yang tidak dilakukan
+Mengaktifkan gerbang tulis di staging; mengimpor poligon BIG; menerapkan migrasi baru; menyentuh production atau `main`.
