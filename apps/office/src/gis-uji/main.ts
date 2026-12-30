@@ -78,7 +78,7 @@ const KODE_KEC_JAKARTA: Record<string, string> = {
   "Tebet": "31.74.01", "Setiabudi": "31.74.02", "Mampang Prapatan": "31.74.03", "Pasar Minggu": "31.74.04",
   "Kebayoran Lama": "31.74.05", "Cilandak": "31.74.06", "Kebayoran Baru": "31.74.07", "Pancoran": "31.74.08",
   "Jagakarsa": "31.74.09", "Pesanggrahan": "31.74.10",
-  "Matraman": "31.75.01", "Pulogadung": "31.75.02", "Jatinegara": "31.75.03", "Kramat Jati": "31.75.04",
+  "Matraman": "31.75.01", "Pulo Gadung": "31.75.02", "Jatinegara": "31.75.03", "Kramat Jati": "31.75.04",
   "Pasar Rebo": "31.75.05", "Cakung": "31.75.06", "Duren Sawit": "31.75.07", "Makasar": "31.75.08",
   "Ciracas": "31.75.09", "Cipayung": "31.75.10"
 };
@@ -167,7 +167,7 @@ const enrichedFeatures = (rawData.features || []).map((f: any, idx: number) => {
   const suaraPesaing = Math.round(suaraSah * (0.28 + ((h * 3) % 24) / 100));
 
   const kelNames = KELURAHAN_SAMPLE[nama] || [
-    `Kel. ${nama} Utara`, `Kel. ${nama} Tengah`, `Kel. ${nama} Selatan`, `Kel. ${nama} Timur`
+    `Kelurahan contoh 1 (${nama})`, `Kelurahan contoh 2 (${nama})`, `Kelurahan contoh 3 (${nama})`, `Kelurahan contoh 4 (${nama})`
   ];
   let totalRw = 0, doneRw = 0;
   const kelurahan: KelurahanItem[] = kelNames.map((kName, kIdx) => {

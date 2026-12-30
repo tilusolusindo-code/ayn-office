@@ -196,3 +196,24 @@
   .gis-full-panel { grid-row:auto; }
 }
 .gis-workspace .gis-map.gis-map-full,.gis-map.gis-map-full { inline-size:100%; block-size:100%; max-inline-size:none; max-block-size:none; border:0; border-radius:0; }
+:root:has(.gis-map-full) { overflow:hidden; }
+.gis-workspace .gis-map.gis-map-full,.gis-map.gis-map-full { scrollbar-width:thin; }
+.gis-map-full .agenda-fields { display:flex; flex-direction:column; align-items:stretch; gap:.5rem; margin:0; }
+.gis-map-full .agenda-fields>* { inline-size:100%; min-inline-size:0; }
+.gis-map-full .agenda-actions { display:flex; flex-direction:column; align-items:stretch; gap:.4rem; margin:0; }
+.gis-map-full .gis-full-panel button { inline-size:100%; min-block-size:2.5rem; }
+.gis-map-full .gis-full-panel :is(input,select) { inline-size:100%; }
+.gis-map-full .gis-full-panel button[aria-pressed=true] { background:var(--office-ink); color:var(--office-surface); border-color:var(--office-ink); }
+.gis-map-full .gis-full-panel p { margin:0; font-size:.75rem; line-height:1.4; color:var(--office-muted); }
+.gis-map-full>.gis-map-viewport { overflow:hidden; }
+.gis-map.gis-map-full .gis-map-viewport .gis-canvas { height:100%; }
+.gis-area-activity h5 { margin:.6rem 0 .25rem; font-weight:650; font-size:.85rem; }
+.gis-area-activity ul { margin:0; padding-inline-start:1rem; font-size:.85rem; }
+.gis-area-activity p { margin:.35rem 0; font-size:.75rem; color:var(--office-muted); }
+.gis-area-list { list-style:none; margin:0; padding:0; border:1px solid var(--office-line); border-radius:12px; }
+.gis-area-list button { display:flex; justify-content:space-between; gap:.5rem; inline-size:100%; padding:.45rem .6rem; border:0; border-block-end:1px solid var(--office-line); background:transparent; text-align:start; }
+.gis-area-list small { display:block; color:var(--office-muted); }
+.gis-map.gis-map-full>.gis-location-detail { position:fixed; inset-inline-end:1.5rem; inset-block-end:3rem; z-index:4; inline-size:min(21rem,calc(100vw - 3rem)); max-block-size:60dvh; overflow:auto; padding:.9rem; border:1px solid var(--office-line); border-radius:14px; background:var(--office-surface); box-shadow:0 6px 24px #0003; }
+.gis-source-card { border:1px solid var(--office-line); border-radius:12px; padding:.6rem .7rem; background:var(--office-surface); }
+.gis-source-card strong { font-size:.85rem; }
+.gis-source-card a { text-decoration:underline; }
