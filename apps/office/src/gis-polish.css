@@ -217,3 +217,38 @@
 .gis-source-card { border:1px solid var(--office-line); border-radius:12px; padding:.6rem .7rem; background:var(--office-surface); }
 .gis-source-card strong { font-size:.85rem; }
 .gis-source-card a { text-decoration:underline; }
+.gis-modes { display:grid; grid-template-columns:1fr 1fr; gap:.4rem; }
+.gis-modes button:first-child { grid-column:1/-1; }
+.gis-sample { display:flex; gap:.5rem; align-items:center; font-size:.8rem; }
+.gis-map-full .gis-full-panel .gis-sample input { inline-size:auto; }
+.gis-sample-banner { padding:.4rem .6rem; border:1px solid #d97706; border-radius:8px; background:#fef3c7; color:#92400e!important; font-weight:700; }
+.gis-kpi { display:grid; grid-template-columns:1fr 1fr; gap:.4rem; margin:0; }
+.gis-kpi div { border:1px solid var(--office-line); border-radius:10px; padding:.4rem .6rem; }
+.gis-kpi dt { font-size:.7rem; color:var(--office-muted); }
+.gis-kpi dd { margin:0; font-weight:700; font-size:.9rem; }
+.gis-find { display:grid; grid-template-columns:1fr 1fr; gap:.4rem; }
+.gis-find>* { min-inline-size:0; min-block-size:2.5rem; }
+.gis-score { display:grid; grid-template-columns:1fr auto; font-size:.8rem; margin-block:.35rem; }
+.gis-score progress { grid-column:1/-1; inline-size:100%; block-size:.4rem; }
+.gis-map-full .gis-full-panel { display:flex; flex-direction:column; gap:.5rem; }
+.gis-map-full .gis-full-panel input[type=checkbox] { inline-size:auto; }
+.gis-kpi { display:grid; grid-template-columns:1fr 1fr; gap:.4rem; }
+.gis-kpi div { border:1px solid var(--office-line); border-radius:10px; padding:.4rem .6rem; background:var(--office-surface); }
+.gis-kpi span { display:block; font-size:.7rem; color:var(--office-muted); }
+.gis-modes { display:grid; grid-template-columns:1fr 1fr; gap:.35rem; }
+.gis-modes button { font-size:.8rem; }
+.gis-area-list i { display:inline-block; inline-size:.6rem; block-size:.6rem; border-radius:50%; margin-inline-end:.35rem; }
+.gis-bar { display:grid; grid-template-columns:1fr auto; font-size:.8rem; gap:.1rem .5rem; margin-block-end:.4rem; }
+.gis-bar progress { grid-column:1 / -1; inline-size:100%; }
+.gis-map-full .gis-modes,.gis-map-full .gis-find { display:grid; grid-template-columns:1fr 1fr; gap:.35rem; }
+.gis-map-full .gis-modes button { font-size:.8rem; padding:.4rem; }
+.gis-map-full .gis-modes button[aria-pressed=true] { background:var(--office-ink); color:var(--office-surface); }
+.gis-map-full .gis-find>* { min-inline-size:0; inline-size:100%; }
+.gis-sample { font-size:.8rem; }
+.gis-sample-banner { margin:0; padding:.4rem .6rem; border-radius:8px; background:#fef3c7; color:#92400e; font-size:.75rem; font-weight:600; }
+.gis-kpi { display:grid; grid-template-columns:1fr 1fr; gap:.4rem; margin:0; }
+.gis-kpi div { border:1px solid var(--office-line); border-radius:10px; padding:.35rem .6rem; background:var(--office-surface); }
+.gis-kpi dt { font-size:.7rem; color:var(--office-muted); }
+.gis-kpi dd { margin:0; font-weight:700; font-size:.85rem; }
+.gis-score { display:grid; grid-template-columns:1fr auto; gap:.1rem .5rem; font-size:.8rem; margin-block-end:.4rem; }
+.gis-score progress { grid-column:1 / -1; inline-size:100%; }
