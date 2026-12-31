@@ -21,8 +21,8 @@ export function dapilOf(name:unknown):number|undefined{
   return index<0?undefined:index+1
 }
 export function areaColor(mode:Mode,key:string,name:unknown,sample:boolean,events:number):string{
-  if(mode==='dapil'){const n=dapilOf(name);return n?DAPIL_COLORS[n-1]!:'#b8bec6'}
-  if(mode==='kegiatan')return events?'#be185d':'#b8bec6'
+  if(mode==='dapil'){const n=dapilOf(name);return n?DAPIL_COLORS[n-1]!:'#8794a3'}
+  if(mode==='kegiatan')return events?'#be185d':'#8794a3'
   const score=areaScore(mode,key,sample)
-  return score===undefined?'#b8bec6':score>=75?'#16a34a':score>=50?'#eab308':'#dc2626'
+  return score===undefined?'#8794a3':score>=75?'#16a34a':score>=50?'#eab308':'#dc2626'
 }

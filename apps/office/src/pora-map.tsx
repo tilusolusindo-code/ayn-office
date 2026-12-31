@@ -14,6 +14,7 @@ import type { Region } from './premium-map-schematic'
 import type { ReactNode } from 'react'
 import './gis-polish.css'
 import { pointInGeometry } from './gis-area'
+import { outerBoundary } from './gis-dapil-outline'
 import { MODES, PARTS, areaColor, areaScore, dapilOf } from './gis-readiness'
 import type { Mode } from './gis-readiness'
 
@@ -339,6 +340,7 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
       current.on('mouseenter','jakarta-kelurahan-fill',()=>{current.getCanvas().style.cursor='pointer'})
       current.on('mouseleave','jakarta-kelurahan-fill',()=>{current.getCanvas().style.cursor=''})
       kelurahanRef.current=collection
+      for(const id of ['jakarta-dapil-casing','jakarta-dapil-line','jakarta-picked-line'])if(current.getLayer(id))current.moveLayer(id)
       setKelurahanCount(collection.features.length)
       setKelurahanState('ready')
     }).catch(reason=>{if(!disposed&&!controller.signal.aborted){setKelurahanError(reason instanceof Error?reason.message:'Gagal memuat batas kelurahan');setKelurahanState('error')}})
@@ -367,7 +369,12 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
       if(disposed||!mapRef.current)return
       current.addSource('jakarta-kecamatan',{type:'geojson',data:collection})
       current.addLayer({id:'jakarta-kecamatan-fill',type:'fill',source:'jakarta-kecamatan',paint:{'fill-color':['match',['get','kdpkab'],'01','#2a9d8f','71','#e9a23b','72','#4f7cac','73','#8a6fb3','74','#5aa469','75','#d1665a','#7b8794'],'fill-opacity':0.4}})
-      current.addLayer({id:'jakarta-kecamatan-line',type:'line',source:'jakarta-kecamatan',paint:{'line-color':'#ffffff','line-opacity':0.95,'line-width':['interpolate',['linear'],['zoom'],7,1.2,11,2,14,2.6]}})
+      current.addLayer({id:'jakarta-kecamatan-line',type:'line',source:'jakarta-kecamatan',paint:{'line-color':'#334155','line-opacity':0.85,'line-width':['interpolate',['linear'],['zoom'],7,0.9,11,1.6,14,2.2]}})
+      current.addSource('jakarta-dapil',{type:'geojson',data:{type:'FeatureCollection',features:[]}})
+      current.addLayer({id:'jakarta-dapil-casing',type:'line',source:'jakarta-dapil',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#ffffff','line-opacity':0.9,'line-width':['interpolate',['linear'],['zoom'],8,6,13,9]}})
+      current.addLayer({id:'jakarta-dapil-line',type:'line',source:'jakarta-dapil',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#7f1d1d','line-width':['interpolate',['linear'],['zoom'],8,3,13,5]}})
+      current.addSource('jakarta-picked',{type:'geojson',data:{type:'FeatureCollection',features:[]}})
+      current.addLayer({id:'jakarta-picked-line',type:'line',source:'jakarta-picked',layout:{'line-join':'round'},paint:{'line-color':'#111827','line-width':['interpolate',['linear'],['zoom'],8,2.5,14,4]}})
       current.on('click','jakarta-kecamatan-fill',event=>{const hits=current.queryRenderedFeatures(event.point,{layers:['jakarta-rt-fill','jakarta-kelurahan-fill','jakarta-kecamatan-fill']});const priority=['jakarta-rt-fill','jakarta-kelurahan-fill','jakarta-kecamatan-fill'].find(id=>hits.some(hit=>hit.layer.id===id));if(priority!=='jakarta-kecamatan-fill')return;const properties=event.features?.[0]?.properties as JakartaKecamatanProperties|undefined;if(properties){setSelectedKecamatan(properties);setSelectedRt(undefined);setSelectedKelurahan(undefined);const bounds=geometryBounds(event.features?.[0]?.geometry);if(bounds)current.fitBounds(bounds,{padding:72,maxZoom:12,duration:350})}})
       current.on('mouseenter','jakarta-kecamatan-fill',()=>{current.getCanvas().style.cursor='pointer'})
       current.on('mouseleave','jakarta-kecamatan-fill',()=>{current.getCanvas().style.cursor=''})
@@ -395,7 +402,7 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
   const colorExpression=()=>{
     const features=kecamatanRef.current?.features??[]
     if(!features.length)return undefined
-    const pairs=features.flatMap(f=>[areaKey(f.properties),dapil&&dapilOf(f.properties?.wadmkc)!==dapil?'#e5e7eb':areaColor(view,areaKey(f.properties),f.properties?.wadmkc,sample,eventsIn(f.geometry).length)])
+    const pairs=features.flatMap(f=>[areaKey(f.properties),areaColor(view,areaKey(f.properties),f.properties?.wadmkc,sample,eventsIn(f.geometry).length)])
     return ['match',['concat',['get','kdpkab'],'/',['get','kdcpum']],...pairs,'#b8bec6']
   }
   useEffect(()=>{
@@ -406,6 +413,37 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
     map.setPaintProperty('jakarta-kecamatan-fill','fill-color',expression as never)
     map.setPaintProperty('jakarta-kecamatan-fill','fill-opacity',0.6)
   })
+  // Dapil / kecamatan / kelurahan focus: only the chosen area is drawn, with the Dapil outline, the kecamatan outline and its kelurahan.
+  const pickedKey=selectedKecamatan?areaKey(selectedKecamatan):undefined
+  const pickedKelurahanKey=selectedKelurahan?areaKey(selectedKelurahan):undefined
+  const focusDapil=dapil||dapilOf(selectedKecamatan?.wadmkc??selectedKelurahan?.wadmkc)||0
+  const keysOfDapil=(n:number)=>(kecamatanRef.current?.features??[]).filter(f=>dapilOf(f.properties?.wadmkc)===n).map(f=>areaKey(f.properties))
+  const keyFilter=(keys:string[]|undefined):never=>(keys?['match',['concat',['get','kdpkab'],'/',['get','kdcpum']],keys.length?keys:['-'],true,false]:null) as never
+  useEffect(()=>{
+    const map=mapRef.current
+    if(!full||kecamatanState!=='ready'||!map?.getLayer?.('jakarta-kecamatan-fill'))return
+    const dapilKeys=dapil?keysOfDapil(dapil):undefined
+    map.setFilter('jakarta-kecamatan-fill',keyFilter(dapilKeys))
+    map.setFilter('jakarta-kecamatan-line',keyFilter(dapilKeys))
+    const kelurahanKeys=pickedKelurahanKey?[pickedKelurahanKey]:pickedKey?[pickedKey]:dapilKeys
+    for(const id of ['jakarta-kelurahan-fill','jakarta-kelurahan-line'])if(map.getLayer(id))map.setFilter(id,keyFilter(kelurahanKeys))
+    const members=focusDapil?(kecamatanRef.current?.features??[]).filter(f=>dapilOf(f.properties?.wadmkc)===focusDapil):[]
+    const lines=members.length?outerBoundary(members.map(f=>f.geometry)):[]
+    map.getSource<GeoJSONSource>('jakarta-dapil')?.setData({type:'FeatureCollection',features:lines.length?[{type:'Feature',properties:{},geometry:{type:'MultiLineString',coordinates:lines}}]:[]} as SourceData)
+    const picked=selectedKelurahan?kelurahanRef.current?.features.find(f=>f.properties?.kdepum===selectedKelurahan.kdepum):selectedKecamatan?kecamatanRef.current?.features.find(f=>areaKey(f.properties)===pickedKey):undefined
+    map.getSource<GeoJSONSource>('jakarta-picked')?.setData({type:'FeatureCollection',features:picked?[{type:'Feature',properties:{},geometry:picked.geometry}]:[]} as SourceData)
+  },[full,kecamatanState,kelurahanState,dapil,focusDapil,pickedKey,pickedKelurahanKey])
+  // A chosen kecamatan or kelurahan needs the kelurahan outlines, so that layer is switched on for it.
+  useEffect(()=>{if(full&&(selectedKecamatan||selectedKelurahan))setShowJakartaKelurahan(true)},[full,selectedKecamatan,selectedKelurahan])
+  function chooseDapil(n:number){
+    setDapil(n);setSelectedKecamatan(undefined);setSelectedKelurahan(undefined);setQuery('')
+    const map=mapRef.current
+    if(!map)return
+    if(!n){map.fitBounds(jakartaBounds,{padding:40,duration:350});return}
+    const boxes=(kecamatanRef.current?.features??[]).filter(f=>dapilOf(f.properties?.wadmkc)===n).map(f=>geometryBounds(f.geometry)).filter((b):b is [[number,number],[number,number]]=>Boolean(b))
+    if(!boxes.length)return
+    map.fitBounds([[Math.min(...boxes.map(b=>b[0][0])),Math.min(...boxes.map(b=>b[0][1]))],[Math.max(...boxes.map(b=>b[1][0])),Math.max(...boxes.map(b=>b[1][1]))]],{padding:60,duration:450})
+  }
   const scoreRow=(label:string,score:number|undefined)=><div className="gis-score" key={label}><span>{label}</span><strong>{score===undefined?'belum ada data':score+'%'}</strong>{score!==undefined&&<progress max={100} value={score} aria-label={label} style={{accentColor:score>=75?'#16a34a':score>=50?'#eab308':'#dc2626'}}/>}</div>
   const modeDetail=(feature:JakartaKecamatanCollection['features'][number]|undefined)=>{
     if(!full)return areaActivity(feature?.geometry)
@@ -492,6 +530,7 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
         <strong>Sumber batas wilayah</strong>
         <p>Kecamatan: {kecamatanState==='ready'?kecamatanCount+' dari 44'+(kecamatanCount===44?'':' · tidak sama dengan acuan'):'belum dimuat'}</p>
         <p>Kelurahan: {kelurahanState==='ready'?kelurahanCount+' dari 267'+(kelurahanCount===267?'':' · tidak sama dengan acuan'):'belum dimuat'}</p>
+        {focusDapil>0&&<p><strong>Garis tebal merah marun: batas Dapil {focusDapil}</strong> · gabungan kecamatan menurut daftar contoh, belum diverifikasi KPU, bukan batas resmi.</p>}
         <p><a href="https://gis-dpmptsp.jakarta.go.id/arcgis/rest/services/Hosted" target="_blank" rel="noreferrer">DPMPTSP DKI Jakarta</a> · diambil langsung saat dibuka · edisi dan hak pakai belum diverifikasi · bukan batas resmi</p>
       </div>}
       {full&&<div className="gis-modes" role="group" aria-label="Mode tampilan peta">{MODES.map(([id,label])=><button key={id} type="button" aria-pressed={view===id} onClick={()=>setView(id)}>{label}</button>)}</div>}
@@ -499,7 +538,7 @@ export default function PoraMap({ events, mini = false, agenda = false, native =
       {full&&view!=='dapil'&&<p>{view==='kegiatan'?'Merah muda: ada kegiatan · abu-abu: tidak ada':'Hijau ≥75% · kuning 50–74% · merah di bawah 50% · abu-abu: belum ada data'}</p>}
       {full&&sample&&<p className="gis-sample-banner" role="status">DATA CONTOH · warna dan persentase bukan data asli</p>}
       {full&&<dl className="gis-kpi"><div><dt>Kecamatan</dt><dd>{kecamatanState==='ready'?kecamatanList.length:'—'}</dd></div><div><dt>Kegiatan</dt><dd>{visibleEvents.length}</dd></div><div><dt>Canvasing</dt><dd>belum ada data</dd></div><div><dt>Saksi</dt><dd>belum ada data</dd></div></dl>}
-      {full&&<div className="gis-find"><input type="search" aria-label="Cari kecamatan" placeholder="Cari kecamatan" value={query} onChange={event=>setQuery(event.target.value)}/><select aria-label="Filter Dapil" value={dapil} onChange={event=>setDapil(Number(event.target.value))}><option value={0}>Semua Dapil</option>{Array.from({length:10},(_,i)=><option key={i} value={i+1}>Dapil {i+1}</option>)}</select></div>}
+      {full&&<div className="gis-find"><input type="search" aria-label="Cari kecamatan" placeholder="Cari kecamatan" value={query} onChange={event=>setQuery(event.target.value)}/><select aria-label="Filter Dapil" value={dapil} onChange={event=>chooseDapil(Number(event.target.value))}><option value={0}>Semua Dapil</option>{Array.from({length:10},(_,i)=><option key={i} value={i+1}>Dapil {i+1}</option>)}</select></div>}
       {full&&kecamatanState==='ready'&&<ul className="gis-area-list" aria-label="Daftar kecamatan">{kecamatanList.map(feature=>{
         const key=areaKey(feature.properties),score=areaScore(view,key,sample),events=eventsIn(feature.geometry).length
         return <li key={key}><button type="button" onClick={()=>openKecamatan(feature)}><span><strong>{feature.properties?.wadmkc}</strong><small>{feature.properties?.wadmkk}</small></span><span>{view==='dapil'?'Dapil '+(dapilOf(feature.properties?.wadmkc)??'?'):view==='kegiatan'?events||'—':score===undefined?'—':score+'%'}</span></button></li>})}</ul>}
