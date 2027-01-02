@@ -1,6 +1,8 @@
 # Fase 7 — Laporan tahunan dan analitik otomatis: rancangan
 
-Tanggal: 2 Januari 2027. Status: **rancangan, belum ada yang diterapkan ke staging**. Semua data sintetis.
+Tanggal: 2 Januari 2027. Status: **proposal migrasi ditulis dan dibuktikan di database sementara; belum ada yang diterapkan ke staging**. Semua data sintetis.
+
+**Keputusan pemilik, 2 Jan 2027 11.00 WIB: "tombol manual dulu".** Snapshot dan laporan dipicu tombol oleh pemilik; Cron menyusul belakangan dengan desain yang sama. Selama Cron belum terbukti jalan, A10 dan A11 tetap 0,5.
 
 ## 1. Kondisi sekarang (dari matriks penerimaan)
 
@@ -62,3 +64,22 @@ Nomor bisa bergeser bila Fase 2–5 menambah migrasi lebih dulu.
 ## 7. Bukti keluar Fase 7
 
 Cron 03.00 dan 06.00 WIB berjalan di staging dan tercatat; satu simulasi kegagalan menampilkan status tertunda; PDF/XLSX dibuka di HP; manifest memuat sumber, versi, cakupan, dan audit unduh. Sampai itu tercatat, A10 dan A11 tetap 0,5.
+
+## 8. Irisan 7.1 — bukti (2 Jan 2027)
+
+Berkas: `database/postgres/proposals/analytics_snapshots_v1_PROPOSAL.sql` dan `..._ROLLBACK_PROPOSAL.sql`; bukti: `tests/postgres/analytics-snapshots-proposal-run.sh` dan `...-check.sql`. Dijalankan di PostgreSQL 16 sementara: baseline 0001–0063 oleh peran non-superuser, lalu proposal, lalu 28 pemeriksaan (semua lulus), lalu rollback, lalu database dihapus.
+
+Yang dibuktikan:
+- Hanya pemilik tanpa batas event atau divisi yang bisa membuat snapshot dan laporan. Asisten dan pemilik workspace lain ditolak (42501). Asisten boleh membaca; pemilik workspace lain tidak melihat apa pun.
+- Hitungan dan waktu diisi pemicu di database. Aplikasi tidak bisa mengisi `agenda_count` atau `captured_at` (izin kolom menolak).
+- Jendela data adalah hari WIB yang sudah tutup sebelum tanggal bisnis; awal jendela termasuk, akhir tidak. Hanya Agenda kantor berstatus terjadwal; Agenda pimpinan, batal, dan workspace lain tidak dihitung.
+- Tanggal bisnis di masa depan ditolak (belum waktunya, 55000). Versi metrik selain `v1` ditolak (22023).
+- Ulang (replay) tidak membuat baris kedua. Snapshot dan laporan tidak bisa diubah atau dihapus.
+- Perubahan Agenda setelah snapshot tidak menimpa snapshot; fungsi status menunjukkan angka snapshot dan angka terkini berdampingan.
+- Laporan tidak bisa terbit tanpa snapshot (55000). Status membedakan `not_due`, `waiting_for_snapshot`, `ready_to_publish`, `published`.
+
+Belum dibuktikan: jam 03.00 dan 06.00 di hari berjalan (tes memakai tanggal kemarin dan masa depan karena jam sistem tidak bisa dipalsukan), rute HTTP, UI, dan penerapan di staging.
+
+## 9. Menunggu persetujuan pemilik
+
+Menerapkan proposal ini sebagai migrasi bernomor (diperkirakan 0064) ke staging. Rollback sudah ada dan terbukti. Rute HTTP dan tombol (irisan 7.2 dan 7.3) bisa saya tulis dan uji tanpa persetujuan itu.
