@@ -1,6 +1,6 @@
 # Fase 7 — Laporan tahunan dan analitik otomatis: rancangan
 
-Tanggal: 2 Januari 2027. Status: **proposal migrasi ditulis dan dibuktikan di database sementara; belum ada yang diterapkan ke staging**. Semua data sintetis.
+Tanggal: 2 Januari 2027. Status: **migrasi 0064 diterapkan ke staging (2 Jan 2027, setelah persetujuan pemilik); belum ada rute HTTP, UI, atau Cron**. Semua data sintetis.
 
 **Keputusan pemilik, 2 Jan 2027 11.00 WIB: "tombol manual dulu".** Snapshot dan laporan dipicu tombol oleh pemilik; Cron menyusul belakangan dengan desain yang sama. Selama Cron belum terbukti jalan, A10 dan A11 tetap 0,5.
 
@@ -67,7 +67,7 @@ Cron 03.00 dan 06.00 WIB berjalan di staging dan tercatat; satu simulasi kegagal
 
 ## 8. Irisan 7.1 — bukti (2 Jan 2027)
 
-Berkas: `database/postgres/proposals/analytics_snapshots_v1_PROPOSAL.sql` dan `..._ROLLBACK_PROPOSAL.sql`; bukti: `tests/postgres/analytics-snapshots-proposal-run.sh` dan `...-check.sql`. Dijalankan di PostgreSQL 16 sementara: baseline 0001–0063 oleh peran non-superuser, lalu proposal, lalu 28 pemeriksaan (semua lulus), lalu rollback, lalu database dihapus.
+Berkas: `database/postgres/0064_analytics_snapshots.sql` dan `database/postgres/rollback/0064_analytics_snapshots_rollback.sql`; bukti: `tests/postgres/analytics-snapshots-run.sh` dan `analytics-snapshots-check.sql`. Dijalankan di PostgreSQL 16 sementara: baseline 0001–0063 oleh peran non-superuser, lalu proposal, lalu 28 pemeriksaan (semua lulus), lalu rollback, lalu database dihapus.
 
 Yang dibuktikan:
 - Hanya pemilik tanpa batas event atau divisi yang bisa membuat snapshot dan laporan. Asisten dan pemilik workspace lain ditolak (42501). Asisten boleh membaca; pemilik workspace lain tidak melihat apa pun.
@@ -80,6 +80,10 @@ Yang dibuktikan:
 
 Belum dibuktikan: jam 03.00 dan 06.00 di hari berjalan (tes memakai tanggal kemarin dan masa depan karena jam sistem tidak bisa dipalsukan), rute HTTP, UI, dan penerapan di staging.
 
-## 9. Menunggu persetujuan pemilik
+## 9. Penerapan ke staging (2 Jan 2027)
 
-Menerapkan proposal ini sebagai migrasi bernomor (diperkirakan 0064) ke staging. Rollback sudah ada dan terbukti. Rute HTTP dan tombol (irisan 7.2 dan 7.3) bisa saya tulis dan uji tanpa persetujuan itu.
+Pemilik menyetujui ("lanjutkan" atas pertanyaan penerapan). Diterapkan ke proyek staging `ayn-office` sebagai migrasi `ayn_0064_analytics_snapshots` (isi sama dengan berkas 0064 di repo). Pemeriksaan read-only sesudahnya: 2 tabel dengan RLS aktif, 4 pemicu, 4 kebijakan, kedua tabel kosong, tanpa hak untuk PUBLIC, peran aplikasi hanya SELECT dan INSERT pada 5 kolom (bukan hitungan dan waktu), 6 baris Agenda lama tidak berubah. Tidak ada data nyata, tidak ada Cron, tidak ada perubahan versi Worker.
+
+Rollback: `database/postgres/rollback/0064_analytics_snapshots_rollback.sql` (hanya menghapus objek yang dibuat 0064).
+
+Berikutnya: irisan 7.2 (rute HTTP, gerbang mati secara bawaan) dan 7.3 (tombol dan status di UI).

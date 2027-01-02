@@ -1,4 +1,4 @@
--- Scratch-DB proof for database/postgres/proposals/analytics_snapshots_v1_PROPOSAL.sql (synthetic data only).
+-- Scratch-DB proof for database/postgres/0064_analytics_snapshots.sql (synthetic data only).
 \set ON_ERROR_STOP on
 SET search_path=ayn_office,pg_catalog;
 INSERT INTO workspaces VALUES ('w1','W1'),('w2','W2');

@@ -1,4 +1,4 @@
--- PROPOSAL ONLY. Undoes analytics_snapshots_v1_PROPOSAL.sql. Touches only the objects that proposal created.
+-- Undoes 0064_analytics_snapshots.sql. Touches only the objects that proposal created.
 BEGIN;
 SET LOCAL search_path=ayn_office,pg_catalog;
 DROP FUNCTION IF EXISTS analytics_report_status(text,date,text);

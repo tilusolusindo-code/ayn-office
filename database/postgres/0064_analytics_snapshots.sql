@@ -1,4 +1,4 @@
--- PROPOSAL ONLY. Not a numbered migration; not applied to any environment. Needs the owner's approval before staging.
+-- Migration 0064. Staging only; approved by the owner on 2 Jan 2027 ("lanjutkan" after the question about applying it).
 -- Fase 7 irisan 7.1: snapshot analitik harian (03.00 WIB) dan laporan eksekutif harian (06.00 WIB), dipicu tombol pemilik.
 -- Semua angka dan waktu diisi oleh pemicu di database; peran aplikasi tidak bisa memberi nilainya. Tanpa Cron.
 -- Snapshot dan laporan hanya bisa ditambah, tidak bisa diubah atau dihapus.
